@@ -587,6 +587,121 @@ Future<Uint8List> buildStoreReportPdf({
   return doc.save();
 }
 
+/// مولّد PDF لكشف أرصدة المخازن
+/// The PDF builder of the stores' balance statement.
+///
+/// ── الأعمدة من قالب الشاشة نفسه (`ReportColumns.balances`): ما يحدّده المستخدم على
+///    الشاشة هو ما يُطبع، لا جدول ثابت كُتب بيد مختلفة.
+/// ── Columns come from the screen's own template (`ReportColumns.balances`): what the
+///    user shows on screen is what prints, not a second hard-coded table.
+///
+/// ── لا فترة هنا: الكشف يجيب «كم أملك الآن أو عند تاريخ ماضٍ»، فمرجع الزمن سطر تحت
+///    العنوان لا مجال تقرير حركة.
+/// ── No period here: a balance answers "what do I hold now, or held at a past date",
+///    so the as-of line sits under the title instead of a movement report's date range.
+Future<Uint8List> buildBalancesPdf({
+  required ReportLetterheadInfo letterhead,
+  required BalanceFilter filter,
+  StoreReference? reference,
+  required List<StockBalanceRow> rows,
+  /// سطر مجاميع الجدول — من `ReportTotals.balances` لا مجموع بيد ثانية
+  /// The table's totals row — from `ReportTotals.balances`, never a hand-summed copy.
+  required Map<String, String> totals,
+  /// إحصاء الكشف — نفس مصدر شريط الشاشة، فلا يلفظ الورق لفظاً غيره
+  /// The statement's statistics — the screen strip's very source, so paper cannot word
+  /// them differently.
+  required List<ReportStatField> stats,
+  List<String>? columnIds,
+}) async {
+  final theme = await ReportPdfFonts.theme();
+  final doc = pw.Document(theme: theme);
+  final logo = await loadPdfLetterheadLogo(height: 46);
+  final template = ReportColumns.balances(filter.groupBy);
+
+  final columns = ReportColumns.ordered(
+    template,
+    columnIds ?? ReportColumns.defaultIds(template),
+  );
+
+  // العرض المتاح بعد هامشي الورقة: هو المقياس الذي تُحسب عليه كل الخانات
+  // The width left after the margins — the measure every cell is computed on.
+  final width = _reportContentWidth;
+
+  doc.addPage(
+    pw.MultiPage(
+      // سقف الصفحات الصريح كما في بقية تقارير المخازن
+      // The explicit page ceiling, as in every other stores report.
+      maxPages: kReportPdfMaxPages,
+      pageFormat: PdfPageFormat.a4,
+      margin: _reportPageMargin,
+      textDirection: pw.TextDirection.rtl,
+      header: (context) => buildReportPdfHeader(
+        letterhead: letterhead,
+        title: 'كشف أرصدة المخازن',
+        logo: logo,
+        metaSection: _balanceTitleLines(filter, reference),
+      ),
+      footer: (context) => buildReportPdfFooter(context),
+      build: (context) => [
+        buildStoreReportGrid<StockBalanceRow>(
+          columns: columns,
+          rows: rows,
+          totals: totals,
+          width: width,
+        ),
+        pw.SizedBox(height: 10),
+        // إحصاء الكشف بعد المتن لا قبله — حقول الشاشة نفسها باللفظ نفسه
+        // The statement's statistics after the body, not before it — the screen's own
+        // fields under their own wording.
+        pdfStatsStrip(
+          title: 'إحصاءات الكشف',
+          fields: _statBoxes(stats),
+        ),
+        pw.SizedBox(height: 12),
+        // التذييل الرسمي — مخازن: أمين المخزن
+        // The official footer — stores: the storekeeper's slot.
+        pdfSignatures(keeper: 'توقيع أمين المخزن'),
+      ],
+    ),
+  );
+
+  return doc.save();
+}
+
+/// أسطر عنوان كشف الأرصدة في رأس الـ PDF — مرجع الزمن والمخازن عند التخصيص فقط
+/// The balance statement's title lines in the PDF head — the as-of date and the stores,
+/// only when customised.
+///
+/// ── «حتى تاريخ» يظهر فقط للكشف التاريخي: الرصيد الحالي لا يحمل تاريخاً ليس صاحبه
+/// ── "As of" appears only for a historical statement: a current balance carries no date
+///    that is not its own.
+pw.Widget _balanceTitleLines(BalanceFilter filter, StoreReference? reference) {
+  final lines = <String>[
+    if (filter.asOfText != null) 'حتى تاريخ ${filter.asOfText!}',
+    if (filter.storeNos.isNotEmpty)
+      'من مخازن: ${[
+        for (final no in filter.storeNos)
+          reference?.storeById(no)?.storeName ?? '$no',
+      ].join('، ')}',
+  ];
+
+  if (lines.isEmpty) {
+    return pw.SizedBox.shrink();
+  }
+
+  return pw.Column(
+    crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+    children: [
+      for (final line in lines)
+        pw.Text(
+          pdfArabic(line),
+          textDirection: kPdfShapedTextDirection,
+          style: const pw.TextStyle(fontSize: 8.5),
+        ),
+    ],
+  );
+}
+
 /// أعمدة الحركة لقالب الشاشة نفسها — بنفس ترتيب المستخدم لا بترتيب القالب
 /// The movement columns exactly as the screen's template resolves them, in the user's order.
 List<ReportColumn<StockMovementRow>> _movementColumns(List<String>? columnIds) {
@@ -949,6 +1064,75 @@ List<int> buildStoreReportXlsx({
   meta.appendRow([
     TextCellValue('القيمة'),
     TextCellValue(StoreFormat.money(totalValue)),
+  ]);
+
+  return excel.save() ?? <int>[];
+}
+
+/// مولّد XLSX لكشف أرصدة المخازن — ورقة السطور وورقة المعطيات
+/// The balances statement's XLSX: a rows sheet plus a parameters sheet.
+///
+/// ── ورقة المعطيات ليست ترفاً: ملف يُفتح بعد أسبوع بلا مرجع الزمن ولا المخازن ولا
+///    الأعمدة التي صُدِّرت به لا يُحكم عليه.
+/// ── The parameters sheet is not decoration: a file opened a week later with no as-of
+///    date, store list or column set is a file nobody can judge.
+List<int> buildBalancesXlsx({
+  required BalanceFilter filter,
+  StoreReference? reference,
+  required List<StockBalanceRow> rows,
+  required Map<String, String> totals,
+  required double totalQty,
+  required double totalValue,
+  required int negative,
+  List<String>? columnIds,
+}) {
+  final template = ReportColumns.balances(filter.groupBy);
+
+  final columns = ReportColumns.ordered(
+    template,
+    columnIds ?? ReportColumns.defaultIds(template),
+  );
+
+  final excel = Excel.createExcel();
+  final sheet = excel['الأرصدة'];
+
+  // النوع يبقى حقيقيًا هنا أيضًا: قارئ محاك يرمي `is not a subtype` عند أول صف
+  // The type stays real here too: an erased reader throws on the first cell written.
+  _appendColumns<StockBalanceRow>(sheet, columns, rows, totals);
+
+  final meta = excel['المعطيات'];
+
+  meta.appendRow([TextCellValue('البند'), TextCellValue('القيمة')]);
+
+  for (final parameter
+      in ReportParameters.balances(filter, reference: reference)) {
+    meta.appendRow([
+      TextCellValue(parameter.label),
+      TextCellValue(
+        parameter.isActive ? parameter.value : '${parameter.value} —',
+      ),
+    ]);
+  }
+
+  meta.appendRow([]);
+  meta.appendRow([
+    TextCellValue('عدد السطور'),
+    TextCellValue('${rows.length}'),
+  ]);
+  meta.appendRow([
+    TextCellValue('الكمية'),
+    TextCellValue(StoreFormat.qty(totalQty)),
+  ]);
+  meta.appendRow([
+    TextCellValue('القيمة'),
+    TextCellValue(StoreFormat.money(totalValue)),
+  ]);
+  // السطر السالب رقم الحذر: ظهوره في المعطيات يستوقف القارئ قبل أن يبحث في السطور
+  // The negative count is the caution figure: printed up front, it stops the reader
+  // before they hunt the rows for it.
+  meta.appendRow([
+    TextCellValue('سطر سالب'),
+    TextCellValue('$negative'),
   ]);
 
   return excel.save() ?? <int>[];

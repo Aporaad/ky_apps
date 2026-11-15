@@ -138,18 +138,19 @@ class _FabricCard extends StatelessWidget {
                       dense: true,
                       icon: Icons.content_cut_rounded,
                     ),
-                    piece.hasTailor?MeasurementField(
+                    MeasurementField(
                       label: 'الخيّاط',
-                      // «غير مسند» لا «—»: غير المسند حالة إنتاجية لا معلومة ناقصة
-                      // "Unassigned" is a production state, not a missing value.
+                      // «غير مسند» لا «—»: غير المسند حالة إنتاجية لا معلومة ناقصة،
+                      // والخلية تُعرض دائماً — إخفاؤها يحوّل الحالة إلى غياب
+                      // "Unassigned" is a production state, not a missing value, and the
+                      // cell always shows — hiding it turns the state into absence.
                       value: piece.hasTailor ? piece.tailorName : 'غير مسند',
                       dense: true,
                       icon: Icons.design_services_rounded,
                       valueColor: piece.hasTailor
                           ? null
                           : AppColors.textSecondary,
-                    ):const SizedBox.shrink(),
-                    
+                    ),
                     
                     _StageCell(piece: piece),
                   ],

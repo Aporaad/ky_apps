@@ -44,6 +44,10 @@ class ModelMovementsTable extends ConsumerWidget {
   /// The section title; falls back to the model's label when absent.
   final String? title;
 
+  /// زر إخفاء/إظهار في أقصى نهاية العنوان يطوي سجل الحركة
+  /// A hide/show button at the far end of the title that folds the movement log.
+  final bool collapsible;
+
   const ModelMovementsTable({
     super.key,
     required this.model,
@@ -53,6 +57,7 @@ class ModelMovementsTable extends ConsumerWidget {
     this.ohdIds,
     this.fabricName,
     this.title,
+    this.collapsible = false,
   });
 
   /// أرقام الطلبات المطلوبة: الصريحة، ثم القماش المحدد، ثم كل أقمشة الموديل
@@ -76,6 +81,7 @@ class ModelMovementsTable extends ConsumerWidget {
         title: sectionTitle,
         icon: Icons.history_rounded,
         accent: AppColors.primaryLight,
+        collapsible: collapsible,
         child: Text(
           'اختر قماشاً من قسم الأقمشة لعرض سجل حركته',
           style: TextStyle(
@@ -97,6 +103,7 @@ class ModelMovementsTable extends ConsumerWidget {
       title: sectionTitle,
       icon: Icons.history_rounded,
       accent: AppColors.primaryLight,
+      collapsible: collapsible,
       trailing: async.maybeWhen(
         data: (rows) => TailoringChip(
           label: '${rows.length} حركة',

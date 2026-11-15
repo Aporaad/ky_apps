@@ -190,11 +190,13 @@ void main() {
       final notifier = container.read(balancesProvider.notifier);
 
       await notifier.search('قميص');
-      expect(container.read(balancesProvider).search, 'قميص');
+      // البحث صار معطى داخل `BalanceFilter` لا حقلاً مستقلاً في الحالة
+      // The search became a parameter inside BalanceFilter, not a standalone state field.
+      expect(container.read(balancesProvider).filter?.search, 'قميص');
 
       notifier.resetTransient();
 
-      expect(container.read(balancesProvider).search, '');
+      expect(container.read(balancesProvider).filter?.search ?? '', '');
 
       await _flush();
     });

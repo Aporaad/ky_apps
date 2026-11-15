@@ -16,6 +16,7 @@ import '../../data/models/cutting_bill_detail_model.dart';
 import '../../data/models/cutting_bill_summary_model.dart';
 import '../../data/repositories/tailoring_repository.dart';
 import '../providers/tailoring_providers.dart';
+import '../utils/cutting_bill_official_receipt_pdf_builder.dart';
 import '../utils/cutting_bill_pdf_builder.dart';
 import '../widgets/bill_customer_card.dart';
 import '../widgets/bill_header_card.dart';
@@ -165,20 +166,36 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
             tooltip: 'متابعة سير الفاتورة',
           ),
         ),
+        // خيارا الطباعة: النموذج التفصيلي الحالي أو القالب الرسمي (سند تفصيل)
+        // Two print choices: the current detailed template or the official tailoring receipt.
         PermissionGate(
           code: Perm.tailoringPrint,
-          child: IconButton(
-            onPressed: detail == null || _busy ? null : () => _print(detail),
-            icon: const Icon(Icons.print_rounded, size: 21),
+          child: PopupMenuButton<CuttingBillPdfTemplate>(
+            enabled: detail != null && !_busy,
             tooltip: 'طباعة',
+            icon: const Icon(Icons.print_rounded, size: 21),
+            itemBuilder: (context) => [
+              for (final template in CuttingBillPdfTemplate.values)
+                PopupMenuItem(value: template, child: Text(template.label)),
+            ],
+            onSelected: (template) {
+              if (detail != null) _print(detail, template);
+            },
           ),
         ),
         PermissionGate(
           code: Perm.tailoringExport,
-          child: IconButton(
-            onPressed: detail == null || _busy ? null : () => _export(detail),
-            icon: const Icon(Icons.picture_as_pdf_rounded, size: 21),
+          child: PopupMenuButton<CuttingBillPdfTemplate>(
+            enabled: detail != null && !_busy,
             tooltip: 'تصدير PDF',
+            icon: const Icon(Icons.picture_as_pdf_rounded, size: 21),
+            itemBuilder: (context) => [
+              for (final template in CuttingBillPdfTemplate.values)
+                PopupMenuItem(value: template, child: Text(template.label)),
+            ],
+            onSelected: (template) {
+              if (detail != null) _export(detail, template);
+            },
           ),
         ),
         IconButton(
@@ -317,8 +334,8 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
             onSelected: (id) => setState(() => _selectedFabricOhd = id),
           );
 
-    // 8 · سجل حركة القماش المختار فقط
-    // The selected fabric's movement log only.
+    // 8 · سجل حركة القماش المختار فقط — قابل للطيّ بزر إخفاء/إظهار في نهاية العنوان
+    // The selected fabric's movement log only — collapsible via a hide/show button in the title.
     final movementsCard = model == null
         ? null
         : ModelMovementsTable(
@@ -326,6 +343,7 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
             billNo: detail.header.billNo,
             year: detail.header.year,
             ohdId: selectedFabric?.ohdId,
+            collapsible: true,
             fabricName: selectedFabric == null
                 ? null
                 : '${selectedFabric.clothName ?? 'قماش'} · ${selectedFabric.ohdId ?? '—'}',
@@ -412,14 +430,21 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
     );
   }
 
-  /// بناء الملف نفسه للطباعة والتصدير
-  /// Build the same file for both printing and export.
-  Future<Uint8List> _buildPdf(CuttingBillDetail detail) {
-    return buildCuttingBillPdf(
-      letterhead: _letterhead(),
-      detail: detail,
-      printedBy: _printedBy(),
-    );
+  /// بناء الملف بالقالب المختار: التفصيلي بترويسة التطبيق، والرسمي بطاقةً وحدها بحجمها
+  /// Build the file in the chosen template: the detailed one with the app letterhead, the
+  /// official one as the card alone — its own page size, no header and no footer.
+  Future<Uint8List> _buildPdf(CuttingBillDetail detail, CuttingBillPdfTemplate template) {
+    return switch (template) {
+      CuttingBillPdfTemplate.detailed => buildCuttingBillPdf(
+        letterhead: _letterhead(),
+        detail: detail,
+        printedBy: _printedBy(),
+      ),
+      CuttingBillPdfTemplate.officialReceipt => buildCuttingBillOfficialReceiptPdf(
+        detail: detail,
+        printedBy: _printedBy(),
+      ),
+    };
   }
 
   /// فتح كشف حساب العميل من اسم الفاتورة — الشاشة موجودة أصلاً وتقرأ من `/customers/{no}/statement`
@@ -446,11 +471,14 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
     );
   }
 
-  Future<void> _print(CuttingBillDetail detail) async {
+  Future<void> _print(
+    CuttingBillDetail detail,
+    CuttingBillPdfTemplate template,
+  ) async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final bytes = await _buildPdf(detail);
+      final bytes = await _buildPdf(detail, template);
       await Printing.layoutPdf(onLayout: (_) async => bytes);
       _recordActivity('print');
     } catch (_) {
@@ -460,14 +488,20 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
     }
   }
 
-  Future<void> _export(CuttingBillDetail detail) async {
+  Future<void> _export(
+    CuttingBillDetail detail,
+    CuttingBillPdfTemplate template,
+  ) async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final bytes = await _buildPdf(detail);
+      final bytes = await _buildPdf(detail, template);
       await Printing.sharePdf(
         bytes: bytes,
-        filename: 'cutting-bill-${detail.header.billNo}-${detail.header.year}.pdf',
+        // اسم الملف يحمل القالب: «رسمي» للقالب الجديد حتى لا يخلطه المستخدم مع القديم
+        // The filename carries the template so the official one is never mistaken for the old.
+        filename: 'cutting-bill-${detail.header.billNo}-${detail.header.year}'
+            '${template == CuttingBillPdfTemplate.officialReceipt ? '-official' : ''}.pdf',
       );
       _recordActivity('export');
     } catch (_) {

@@ -46,6 +46,10 @@ class ApiConstants {
   // The bill identity is the composite (number, year) because the number alone is not unique.
   static const String tailoringBills = '/tailoring/bills';
   static const String tailoringReference = '/tailoring/reference';
+  
+  // خيارات فلترة القائمة (facets): الأنواع والسنوات والفروع المميزة من الخادم.
+  // The list filter options (facets): distinct kinds, years and branches from the server.
+  static const String tailoringBillFilters = '/tailoring/bills/filters';
 
   static String tailoringBill(int billNo, int year) =>
       '$tailoringBills/$billNo/$year';

@@ -82,6 +82,32 @@ class ReportTotals {
       'lines': '${rows.fold<int>(0, (total, row) => total + row.rowsCount)}',
     };
   }
+
+  /// مجاميع سطور الأرصدة — الكمية والقيمة فقط: التكلفة سعر وحدة لا تُجمع
+  /// Balance row totals — quantity and value only: cost is a unit price and is never summed.
+  ///
+  /// ── صفوف الأرصدة مجمّعة من قبل وبلا تداخل: كل سطر صنف × مخزن مستقل، فجمع الكميات هو
+  ///    الرصيد الكلي وجمع القيم قيمة المخزون المعروض، ولهذا يطابق التذييل إجماليات الخادم.
+  /// ── Balance rows are aggregated already and disjoint: every row is a distinct item × store,
+  ///    so the quantity sum is the total balance and the value sum the value of the stock shown
+  ///    — which is why the footer matches the server's totals.
+  static Map<String, String> balances(List<StockBalanceRow> rows) {
+    double sum(double Function(StockBalanceRow row) of) {
+      var total = 0.0;
+
+      for (final row in rows) {
+        total += of(row);
+      }
+
+      return total;
+    }
+
+    return {
+      'no': '${rows.length}',
+      'qty': StoreFormat.qty(sum((row) => row.qty)),
+      'value': StoreFormat.money(sum((row) => row.value)),
+    };
+  }
 }
 
 /// حقل إحصائي واحد جاهز للرسم — معرّف ثابت وعنوان مختصر وقيمة ولون

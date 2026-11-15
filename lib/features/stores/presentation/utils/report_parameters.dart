@@ -260,6 +260,62 @@ class ReportParameters {
     ];
   }
 
+  /// معطيات كشف الأرصدة لورقة «المعطيات» في Excel
+  /// The balance statement's parameters for the Excel "parameters" sheet.
+  ///
+  /// ── مرجع الزمن بصياغة الشاشة نفسها: «الرصيد الحالي» لا تاريخ وهمي، و«حتى تاريخ كذا»
+  ///    يُكتب فقط حين اختار المستخدم تاريخاً ماضياً — ملف لا يخالف الورق ولا الشاشة.
+  /// ── The as-of line is worded exactly as the screen: "current balance", never a phantom
+  ///    date; "as of" plus the date is written only when the user chose a past one — a file
+  ///    that contradicts neither the paper nor the screen.
+  static List<ReportParameter> balances(
+    BalanceFilter filter, {
+    StoreReference? reference,
+  }) {
+    return [
+      ReportParameter(
+        'نوع الكشف',
+        filter.isHistorical ? 'أرصدة حتى تاريخ' : 'الرصيد الحالي',
+      ),
+      if (filter.asOfText != null)
+        ReportParameter('حتى تاريخ', filter.asOfText!),
+      ReportParameter(
+        'المخازن',
+        _names(
+          filter.storeNos,
+          (id) => reference?.storeById(id)?.storeName ?? '$id',
+        ),
+      ),
+      ReportParameter(
+        'المجموعة الرئيسية',
+        _names(
+          filter.groupNos,
+          (id) => reference?.groupById(id)?.groupName ?? '$id',
+        ),
+      ),
+      ReportParameter(
+        'المجموعة الفرعية',
+        _names(
+          filter.itemTypeNos,
+          (id) => reference?.typeById(id)?.typeName ?? '$id',
+        ),
+      ),
+      ReportParameter(
+        'الفئة',
+        filter.catNo == null
+            ? unconstrained
+            : reference?.categoryById(filter.catNo!)?.name ?? '${filter.catNo}',
+      ),
+      ReportParameter('فئة الأرصدة', filter.only.label),
+      ReportParameter('مستوى التجميع', filter.groupBy.label),
+      ReportParameter(
+        'الترتيب',
+        '${filter.sort.label} ${filter.sortDescending ? 'تنازلياً' : 'تصاعدياً'}',
+      ),
+      if (filter.search.isNotEmpty) ReportParameter('بحث', filter.search),
+    ];
+  }
+
   static String _names(List<int> ids, String Function(int) nameOf) {
     if (ids.isEmpty) return unconstrained;
 

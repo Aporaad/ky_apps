@@ -219,4 +219,60 @@ class AdminUserRepository {
       rethrow;
     }
   }
+
+  /// السجل العام مع الفلترة المتقدمة — `/activity` بكل متغيّرات `ActivityFilters`
+  /// The general trail with advanced filtering — `/activity` carrying every `ActivityFilters` key.
+  ///
+  /// الفلترة والخادم جهة واحدة: التواريخ والحالة والفلترة لا تُطبَّق محلياً على صفحة واحدة،
+  /// وإلا كان العدّاد كاذباً و«تحميل المزيد» يعيد فلترة ما هو محمّل فقط.
+  /// Filtering is server-side by design: a local slice of one page would fake the total and make
+  /// "load more" re-filter only what already happened to be in memory.
+  Future<PagedResult<UserActivityModel>> fetchTrail({
+    ActivityFilters filters = const ActivityFilters(),
+    int page = 1,
+    int limit = 50,
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final resp = await client.dio.get(
+        '/activity',
+        queryParameters: {...filters.toQuery(), 'page': page, 'limit': limit},
+        cancelToken: cancelToken,
+      );
+      final body = resp.data as Map<String, dynamic>;
+      if (body['success'] == true) {
+        return PagedResult.fromJson(body, UserActivityModel.fromJson);
+      }
+
+      return const PagedResult<UserActivityModel>.empty();
+    } on DioException catch (e) {
+      if (CancelToken.isCancel(e)) {
+        return const PagedResult<UserActivityModel>.empty();
+      }
+      rethrow;
+    }
+  }
+
+  /// قيم الفلاتر المتاحة من الجدول نفسه — تُملأ بها قوائم ورقة الفلترة
+  /// Distinct filter values read from the table, feeding the filter sheet's dropdowns.
+  Future<ActivityFilterOptions> fetchFilterOptions({
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final resp = await client.dio.get(
+        '/activity/filters',
+        cancelToken: cancelToken,
+      );
+      final body = resp.data as Map<String, dynamic>;
+      final data = body['data'];
+      if (body['success'] == true && data is Map<String, dynamic>) {
+        return ActivityFilterOptions.fromJson(data);
+      }
+
+      return const ActivityFilterOptions();
+    } on DioException catch (e) {
+      if (CancelToken.isCancel(e)) return const ActivityFilterOptions();
+      rethrow;
+    }
+  }
 }

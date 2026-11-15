@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ky_apps/core/network/dio_client.dart';
 import 'package:ky_apps/core/storage/secure_storage_service.dart';
+import 'package:ky_apps/features/tailoring/presentation/utils/cutting_bill_official_receipt_pdf_builder.dart';
 import 'package:ky_apps/features/auth/data/models/permission_snapshot_model.dart';
 import 'package:ky_apps/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:ky_apps/features/tailoring/data/models/cutting_bill_detail_model.dart';
@@ -339,11 +340,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.widgetWithIcon(IconButton, Icons.print_rounded), findsNothing);
-      expect(
-        find.widgetWithIcon(IconButton, Icons.picture_as_pdf_rounded),
-        findsNothing,
-      );
+      expect(find.byIcon(Icons.print_rounded), findsNothing);
+      expect(find.byIcon(Icons.picture_as_pdf_rounded), findsNothing);
     });
 
     testWidgets('print and export appear with their grants', (tester) async {
@@ -354,12 +352,36 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // الزرّان صارا قائمة خيارات: نموذج تفصيلي وقالب رسمي، ولا يظهران بلا صلاحية
+      // Both buttons are now option menus (detailed + official template) and never show ungranted.
       expect(
-        find.widgetWithIcon(IconButton, Icons.print_rounded),
+        find.byType(PopupMenuButton<CuttingBillPdfTemplate>),
+        findsNWidgets(2),
+      );
+      expect(find.byIcon(Icons.print_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.picture_as_pdf_rounded), findsOneWidget);
+    });
+
+    testWidgets('the print menu offers the official receipt template beside the current one',
+        (tester) async {
+      await _pumpScreen(
+        tester,
+        _FakeRepo(detail: _detail()),
+        grants: const ['tailoring.view', 'tailoring.print', 'tailoring.export'],
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.print_rounded));
+      await tester.pumpAndSettle();
+
+      // خياران لا ثالث لهما، واسماهما من نفس تعداد القالب
+      // Exactly two choices, labelled from the template enum itself.
+      expect(
+        find.text(CuttingBillPdfTemplate.detailed.label),
         findsOneWidget,
       );
       expect(
-        find.widgetWithIcon(IconButton, Icons.picture_as_pdf_rounded),
+        find.text(CuttingBillPdfTemplate.officialReceipt.label),
         findsOneWidget,
       );
     });

@@ -8,9 +8,9 @@ import '../../accounts/data/models/chart_account_model.dart';
 import '../../accounts/presentation/providers/accounts_provider.dart';
 import '../../accounts/presentation/screens/edit_account_screen.dart';
 import '../../admin/data/models/app_user_model.dart';
+import '../../admin/presentation/screens/activity_log_screen.dart';
 import '../../admin/presentation/screens/assign_permissions_screen.dart';
 import '../../admin/presentation/screens/edit_user_screen.dart';
-import '../../admin/presentation/screens/user_activity_screen.dart';
 import '../../admin/presentation/widgets/user_picker_screen.dart';
 import '../../customers/data/models/customer_model.dart';
 import '../../customers/presentation/screens/customer_statement_screen.dart';
@@ -98,27 +98,12 @@ Future<void> openCustomerMeasurements(BuildContext context) async {
   );
 }
 
-/// سجل نشاط مستخدم: الاختيار أولًا لأن الخادم لا يقدّم سجلًا عامًا
-/// User activity: the pick comes first because the server exposes no general trail.
+/// سجل النشاط: يُفتح على السجل العام بفلترة متقدمة، والمستخدم أحد الفلاتر لا شرط مسبق
+/// The activity trail opens on the general log with advanced filtering; user is one filter, not a gate.
 Future<void> openUserActivity(BuildContext context) async {
-  final picked = await Navigator.of(context).push<AppUserModel>(
-    MaterialPageRoute(
-      builder:
-          (_) => const UserPickerScreen(
-            title: 'سجل النشاط',
-            subtitle: 'اختر مستخدمًا لعرض سجل عملياته',
-          ),
-    ),
-  );
-  if (picked == null || !context.mounted) return;
-
   await Navigator.of(context).push(
     MaterialPageRoute(
-      builder:
-          (_) => UserActivityScreen(
-            userId: picked.userId,
-            userName: picked.displayName,
-          ),
+      builder: (_) => const ActivityLogScreen(),
     ),
   );
 }

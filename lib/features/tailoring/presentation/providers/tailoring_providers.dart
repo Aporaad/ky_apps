@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../data/models/cutting_bill_detail_model.dart';
+import '../../data/models/cutting_bill_filter_options_model.dart';
 import '../../data/models/cutting_bill_summary_model.dart';
 import '../../data/models/cutting_movement_model.dart';
 import '../../data/models/tailoring_reference_model.dart';
@@ -24,8 +25,8 @@ final tailoringRepositoryProvider = Provider<TailoringRepository>((ref) {
 // قائمة الفواتير
 // ================================================================
 
-/// حالة قائمة فواتير التفصيل مع البحث والفلترة الزمنية والتصفح اللانهائي
-/// The cutting-bill list state with search, date range and infinite paging.
+/// حالة قائمة فواتير التفصيل: بحث، فلاتر موسّعة، فرز، وتصفح لانهائي
+/// The cutting-bill list state: search, extended filters, sort and infinite paging.
 class CuttingBillsListState {
   final List<CuttingBillSummary> items;
   final bool isLoading;
@@ -37,6 +38,39 @@ class CuttingBillsListState {
   final String query;
   final DateTime? fromDate;
   final DateTime? toDate;
+
+  /// نوع الفاتورة (كود رقمي) — `null` يعني الكل
+  /// The bill kind (numeric code) — `null` means all.
+  final int? billKind;
+
+  /// حالة التسليم: `pending` / `delivered` — `null` يعني الكل
+  /// Delivery state: `pending` / `delivered` — `null` means all.
+  final String? delivery;
+
+  /// مرحلة السير الحالية (ORDSID) — `null` يعني الكل
+  /// The current workflow stage (ORDSID) — `null` means all.
+  final int? stage;
+
+  /// حالة الدفع: `paid` / `partial` / `unpaid` — تُعرض فقط مع صلاحية الدفع
+  /// Payment state: `paid` / `partial` / `unpaid` — offered only with the payment grant.
+  final String? payment;
+
+  /// الاستعجال: `true` مستعجلة فقط، `false` غير المستعجلة، `null` الكل
+  /// Urgency: `true` urgent only, `false` non-urgent, `null` all.
+  final bool? urgent;
+
+  /// رقم الفرع — `null` يعني الكل / the branch number — `null` means all
+  final int? branch;
+
+  /// سنة الفاتورة — `null` يعني الكل / the bill year — `null` means all
+  final int? year;
+
+  /// حقل الفرز الحالي — الافتراضي التاريخ / the current sort field — date by default
+  final CuttingBillSortField sortField;
+
+  /// اتجاه الفرز: تنازلي افتراضياً / sort direction: descending by default
+  final bool sortDesc;
+
   final int page;
   final bool hasMore;
   final int total;
@@ -49,14 +83,47 @@ class CuttingBillsListState {
     this.query = '',
     this.fromDate,
     this.toDate,
+    this.billKind,
+    this.delivery,
+    this.stage,
+    this.payment,
+    this.urgent,
+    this.branch,
+    this.year,
+    this.sortField = CuttingBillSortField.date,
+    this.sortDesc = true,
     this.page = 1,
     this.hasMore = false,
     this.total = 0,
   });
 
-  /// هل الفلتر الزمني مطبَّق؟ — يُستخدم لإظهار زر «مسح الفلتر»
-  /// Is a date range applied? — drives the "clear filter" button.
+  /// هل الفلتر الزمني مطبَّق؟ — يُستخدم لإظهار شريحة النطاق
+  /// Is a date range applied? — drives the range chip.
   bool get hasRange => fromDate != null || toDate != null;
+
+  /// هل أي فلتر (غير البحث) مطبَّق؟ — يقود شارة زر الفلترة وحالة الفراغ
+  /// Is any filter (besides search) applied? — drives the filter badge and empty state.
+  bool get hasActiveFilters =>
+      hasRange ||
+      billKind != null ||
+      delivery != null ||
+      stage != null ||
+      payment != null ||
+      urgent != null ||
+      branch != null ||
+      year != null;
+
+  /// عدد الفلاتر النشطة — يظهر على زر الفلترة
+  /// The number of active filters — shown on the filter button.
+  int get activeFilterCount =>
+      (hasRange ? 1 : 0) +
+      (billKind != null ? 1 : 0) +
+      (delivery != null ? 1 : 0) +
+      (stage != null ? 1 : 0) +
+      (payment != null ? 1 : 0) +
+      (urgent != null ? 1 : 0) +
+      (branch != null ? 1 : 0) +
+      (year != null ? 1 : 0);
 
   /// حالة فراغ بلا خطأ وبلا تحميل
   /// An empty state with no error and no loading.
@@ -70,6 +137,8 @@ class CuttingBillsListState {
     String? query,
     DateTime? fromDate,
     DateTime? toDate,
+    CuttingBillSortField? sortField,
+    bool? sortDesc,
     int? page,
     bool? hasMore,
     int? total,
@@ -84,6 +153,15 @@ class CuttingBillsListState {
       query: query ?? this.query,
       fromDate: clearRange ? null : fromDate ?? this.fromDate,
       toDate: clearRange ? null : toDate ?? this.toDate,
+      billKind: billKind,
+      delivery: delivery,
+      stage: stage,
+      payment: payment,
+      urgent: urgent,
+      branch: branch,
+      year: year,
+      sortField: sortField ?? this.sortField,
+      sortDesc: sortDesc ?? this.sortDesc,
       page: page ?? this.page,
       hasMore: hasMore ?? this.hasMore,
       total: total ?? this.total,
@@ -91,8 +169,8 @@ class CuttingBillsListState {
   }
 }
 
-/// إدارة قائمة الفواتير: تحميل أول، بحث مؤجَّل، فلترة زمنية، وتحميل المزيد
-/// The bill list manager: first load, debounced search, date range and load-more.
+/// إدارة قائمة الفواتير: تحميل أول، بحث مؤجَّل، فلاتر موسّعة، فرز، وتحميل المزيد
+/// The bill list manager: first load, debounced search, extended filters, sort and load-more.
 class CuttingBillsListNotifier extends Notifier<CuttingBillsListState> {
   /// حجم الصفحة — 20 توازن بين زمن الاستجابة على أوراكل وطول القائمة
   /// The page size — 20 balances the Oracle response time against list length.
@@ -146,11 +224,15 @@ class CuttingBillsListNotifier extends Notifier<CuttingBillsListState> {
     _debounceTimer = Timer(debounce, () => _fetch(page: 1));
   }
 
-  /// مسح البحث والفلتر معاً
-  /// Clear both the search and the date range.
+  /// مسح البحث والفلاتر معاً — الفرز الحالي يبقى كما هو
+  /// Clear the search and every filter together — the current sort stays.
   Future<void> clearFilters() async {
     _debounceTimer?.cancel();
-    state = state.copyWith(query: '', clearRange: true, clearError: true);
+    state = CuttingBillsListState(
+      sortField: state.sortField,
+      sortDesc: state.sortDesc,
+      isLoading: true,
+    );
     await _fetch(page: 1);
   }
 
@@ -169,16 +251,92 @@ class CuttingBillsListNotifier extends Notifier<CuttingBillsListState> {
     if (reload) Future.microtask(load);
   }
 
-  /// تطبيق نطاق زمني (أحدهما قد يكون `null`) ثم إعادة التحميل
-  /// Apply a date range (either end may be `null`), then reload.
+  /// تطبيق نطاق زمني (أحدهما قد يكون `null`) مع بقاء بقية الفلاتر والبحث
+  /// Apply a date range (either end may be `null`) keeping the other filters and search.
   Future<void> setRange(DateTime? from, DateTime? to) async {
+    await applyFilters(
+      from: from,
+      to: to,
+      billKind: state.billKind,
+      delivery: state.delivery,
+      stage: state.stage,
+      payment: state.payment,
+      urgent: state.urgent,
+      branch: state.branch,
+      year: state.year,
+    );
+  }
+
+  /// إزالة فلتر واحد باسمه مع بقاء بقية الفلاتر والبحث والفرز — تُستخدم من شرائح
+  /// الفلاتر النشطة فوق القائمة.
+  /// Remove one filter by name keeping the other filters, the search and the sort —
+  /// used by the active-filter chips above the list.
+  Future<void> removeFilter(String key) async {
+    final s = state;
+    await applyFilters(
+      from: key == 'date' ? null : s.fromDate,
+      to: key == 'date' ? null : s.toDate,
+      billKind: key == 'billKind' ? null : s.billKind,
+      delivery: key == 'delivery' ? null : s.delivery,
+      stage: key == 'stage' ? null : s.stage,
+      payment: key == 'payment' ? null : s.payment,
+      urgent: key == 'urgent' ? null : s.urgent,
+      branch: key == 'branch' ? null : s.branch,
+      year: key == 'year' ? null : s.year,
+    );
+  }
+
+  /// تطبيق كل الفلاتر دفعة واحدة (من لوحة الفلترة) ثم إعادة التحميل.
+  /// كل قيمة `null` تعني «الكل» — اللوحة تُرسل صورتها كاملة لا فرقاً جزئياً.
+  /// Apply every filter at once (from the filter sheet), then reload.
+  /// A `null` value means "all" — the sheet sends its whole picture, not a partial diff.
+  Future<void> applyFilters({
+    DateTime? from,
+    DateTime? to,
+    int? billKind,
+    String? delivery,
+    int? stage,
+    String? payment,
+    bool? urgent,
+    int? branch,
+    int? year,
+  }) async {
     _debounceTimer?.cancel();
     state = CuttingBillsListState(
       query: state.query,
       fromDate: from,
       toDate: to,
+      billKind: billKind,
+      delivery: delivery,
+      stage: stage,
+      payment: payment,
+      urgent: urgent,
+      branch: branch,
+      year: year,
+      sortField: state.sortField,
+      sortDesc: state.sortDesc,
       isLoading: true,
     );
+    await _fetch(page: 1);
+  }
+
+  /// اختيار حقل فرز: الحقل نفسه يعكس الاتجاه، وحقل جديد يبدأ بالتصاعدي
+  /// (إلا التاريخ فيبدأ تنازلياً — الأحدث أولاً هو عرف القسم).
+  /// Pick a sort field: the same field flips the direction; a new field starts ascending
+  /// (except date, which starts descending — newest first is the section's convention).
+  Future<void> setSort(CuttingBillSortField field) async {
+    final desc = field == state.sortField
+        ? !state.sortDesc
+        : field == CuttingBillSortField.date;
+    await setSortDirection(field, desc);
+  }
+
+  /// ضبط اتجاه الفرز صراحة ثم إعادة التحميل من الصفحة الأولى
+  /// Set the sort direction explicitly, then reload from the first page.
+  Future<void> setSortDirection(CuttingBillSortField field, bool desc) async {
+    if (field == state.sortField && desc == state.sortDesc) return;
+    _debounceTimer?.cancel();
+    state = state.copyWith(sortField: field, sortDesc: desc, isLoading: true);
     await _fetch(page: 1);
   }
 
@@ -188,6 +346,13 @@ class CuttingBillsListNotifier extends Notifier<CuttingBillsListState> {
     if (state.isLoading || state.isLoadingMore || !state.hasMore) return;
     await _fetch(page: state.page + 1, append: true);
   }
+
+  /// بصمة المعايير: تغيّر أي معيار بعد الإرسال يُلغي قبول الرد
+  /// The criteria fingerprint: any criterion changing after sending invalidates the reply.
+  String get _criteriaFingerprint =>
+      '${state.query}|${state.fromDate}|${state.toDate}|${state.billKind}|'
+      '${state.delivery}|${state.stage}|${state.payment}|${state.urgent}|'
+      '${state.branch}|${state.year}|${state.sortField.key}|${state.sortDesc}';
 
   /// الجلب الفعلي — نسخة الاستعلام تُحرس كي لا تطمس نتيجة قديمة نتيجة أحدث
   /// The actual fetch — the query version is guarded so a stale result never
@@ -199,7 +364,7 @@ class CuttingBillsListNotifier extends Notifier<CuttingBillsListState> {
 
     // بصمة الطلب: تغيّر أي معيار بعد الإرسال يُلغي قبول الرد
     // The request fingerprint: any criterion changing after sending invalidates the reply.
-    final fingerprint = '${state.query}|${state.fromDate}|${state.toDate}|$page';
+    final fingerprint = '$_criteriaFingerprint|$page';
 
     state = append
         ? state.copyWith(isLoadingMore: true, clearError: true)
@@ -210,12 +375,21 @@ class CuttingBillsListNotifier extends Notifier<CuttingBillsListState> {
         search: state.query,
         fromDate: state.fromDate,
         toDate: state.toDate,
+        billKind: state.billKind,
+        delivery: state.delivery,
+        stage: state.stage,
+        payment: state.payment,
+        urgent: state.urgent,
+        branch: state.branch,
+        year: state.year,
+        sort: state.sortField,
+        sortDesc: state.sortDesc,
         page: page,
         limit: pageSize,
         cancelToken: token,
       );
 
-      if (fingerprint != '${state.query}|${state.fromDate}|${state.toDate}|$page') {
+      if (fingerprint != '$_criteriaFingerprint|$page') {
         // طلب تجاوزه أحدث: يُطفأ مؤشر التحميل كي لا تعلق الشاشة على الدوران
         // A newer request superseded this one: the loading flag is cleared so the screen never
         // stays on the spinner.
@@ -234,7 +408,7 @@ class CuttingBillsListNotifier extends Notifier<CuttingBillsListState> {
       );
     } catch (e) {
       if (e is DioException && CancelToken.isCancel(e)) return;
-      if (fingerprint != '${state.query}|${state.fromDate}|${state.toDate}|$page') {
+      if (fingerprint != '$_criteriaFingerprint|$page') {
         return;
       }
 
@@ -253,6 +427,21 @@ final cuttingBillsListProvider =
     NotifierProvider<CuttingBillsListNotifier, CuttingBillsListState>(
       CuttingBillsListNotifier.new,
     );
+
+/// خيارات فلترة القائمة (facets): الأنواع والسنوات والفروع من الخادم.
+/// The list filter options (facets): kinds, years and branches from the server.
+///
+/// لا `autoDispose`: القيم شبه ثابتة ويستفيد منها كل فتح للوحة الفلترة.
+/// Not `autoDispose`: the values are near-static and every filter-sheet open reuses them.
+final cuttingBillFilterOptionsProvider =
+    FutureProvider<CuttingBillFilterOptions>((ref) async {
+  final token = CancelToken();
+  ref.onDispose(token.cancel);
+
+  return ref
+      .read(tailoringRepositoryProvider)
+      .fetchBillFilterOptions(cancelToken: token);
+});
 
 // ================================================================
 // تفصيل فاتورة واحدة

@@ -5,6 +5,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ky_apps/core/network/dio_client.dart';
 import 'package:ky_apps/core/storage/secure_storage_service.dart';
+import 'package:ky_apps/features/tailoring/data/models/cutting_bill_filter_options_model.dart';
+import 'package:ky_apps/features/tailoring/data/models/cutting_bill_summary_model.dart';
 import 'package:ky_apps/features/tailoring/data/repositories/tailoring_repository.dart';
 
 /// مستودع قسم التفصيل على عميل Dio وهمي — الشكل نفسه المستخدم في كشف الحساب
@@ -148,6 +150,146 @@ void main() {
           ),
         ),
       );
+    });
+  });
+
+  // ================================================================
+  // الفلاتر الموسّعة والفرز
+  // ================================================================
+  group('TailoringRepository.fetchBills filters and sort', () {
+    test('every active filter reaches the server as its own parameter',
+        () async {
+      final adapter = _CapturingAdapter(_listBody());
+      await _repo(adapter).fetchBills(
+        billKind: 2,
+        delivery: 'delivered',
+        stage: 4,
+        payment: 'partial',
+        urgent: true,
+        branch: 1,
+        year: 2026,
+        sort: CuttingBillSortField.net,
+        sortDesc: false,
+      );
+
+      final params = adapter.captured!.queryParameters;
+      expect(params['bill_kind'], 2);
+      expect(params['delivery'], 'delivered');
+      expect(params['stage'], 4);
+      expect(params['payment'], 'partial');
+      expect(params['urgent'], '1');
+      expect(params['branch'], 1);
+      expect(params['year'], 2026);
+      expect(params['sort'], 'net');
+      expect(params['dir'], 'asc');
+    });
+
+    test('null filters and the default sort send nothing extra', () async {
+      final adapter = _CapturingAdapter(_listBody());
+      await _repo(adapter).fetchBills(urgent: false);
+
+      final params = adapter.captured!.queryParameters;
+      // «غير مستعجلة» قيمة حقيقية تُرسل صفراً، والبقية غائب
+      // "Not urgent" is a real value sent as zero; the rest stay absent.
+      expect(params['urgent'], '0');
+      for (final key in [
+        'bill_kind',
+        'delivery',
+        'stage',
+        'payment',
+        'branch',
+        'year',
+        'sort',
+        'dir',
+      ]) {
+        expect(params.containsKey(key), isFalse, reason: '$key يجب أن يغيب');
+      }
+    });
+
+    test('the enriched row fields are parsed defensively', () async {
+      final adapter = _CapturingAdapter({
+        'success': true,
+        'data': [
+          {
+            'BILL_NO': '555',
+            'YEAR': '2026',
+            'CUST_NAME': 'سالم',
+            'MODELS_COUNT': '1',
+            'PIECES_COUNT': '1',
+            'BILL_KIND': '2',
+            'URGENT': '1',
+            'BRANCH_NO': '3',
+            'TOTAL': '1000',
+            'PAID': '400.5',
+            'REMAINING': '599.5',
+            'PAYMENT_STATUS': 'partial',
+          },
+        ],
+        'meta': {'total': '1', 'page': '1', 'limit': '20', 'pages': '1'},
+      });
+
+      final page = await _repo(adapter).fetchBills();
+      final bill = page.items.single;
+
+      expect(bill.billKind, 2);
+      expect(bill.urgent, isTrue);
+      expect(bill.branchNo, 3);
+      expect(bill.paid, 400.5);
+      expect(bill.remaining, 599.5);
+      expect(bill.paymentStatus, CuttingPaymentStatus.partial);
+    });
+
+    test('withheld money fields stay null, never zero', () async {
+      // الخادم يحجب المال بلا صلاحية: الحقول غائبة لا أصفار
+      // The server withholds money without the grant: fields absent, not zeros.
+      final adapter = _CapturingAdapter(_listBody());
+      final page = await _repo(adapter).fetchBills();
+      final bill = page.items.first;
+
+      expect(bill.paid, isNull);
+      expect(bill.remaining, isNull);
+      expect(bill.paymentStatus, isNull);
+      expect(bill.urgent, isFalse);
+    });
+  });
+
+  // ================================================================
+  // خيارات الفلترة (facets)
+  // ================================================================
+  group('TailoringRepository.fetchBillFilterOptions', () {
+    test('reads the facets endpoint and parses string numbers', () async {
+      final adapter = _CapturingAdapter({
+        'success': true,
+        'data': {
+          'bill_kinds': ['1', '2', 3],
+          'years': ['2026', '2025'],
+          'branches': [1, '2'],
+        },
+      });
+
+      final options = await _repo(adapter).fetchBillFilterOptions();
+
+      expect(adapter.captured!.path, '/tailoring/bills/filters');
+      expect(options.billKinds, [1, 2, 3]);
+      expect(options.years, [2026, 2025]);
+      expect(options.branches, [1, 2]);
+    });
+
+    test('a malformed payload degrades to empty lists, never throws',
+        () async {
+      final adapter = _CapturingAdapter({
+        'success': true,
+        'data': {
+          'bill_kinds': ['x', null, '2'],
+          'years': 'oops',
+        },
+      });
+
+      final options = await _repo(adapter).fetchBillFilterOptions();
+
+      expect(options.billKinds, [2]);
+      expect(options.years, isEmpty);
+      expect(options.branches, isEmpty);
     });
   });
 

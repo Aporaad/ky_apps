@@ -40,7 +40,11 @@ class MeasurementSpecsPanel extends StatelessWidget {
     // cell that can never fill is not information, and it costs height on a screen built to be
     // compact.
     final items = <(String, String?, IconData?)>[
-      ('نوع الكم', specs.comCabakType!, Icons.check_circle_outline),
+      // نوع الكم محفوظ كأول بند في ترتيب المستخدم لكنه يُعرض عند وجوده فقط: القاعدة
+      // قد تتركه فارغاً وعلامة التعجّب على قيمة غائبة تهوي الشاشة كلها
+      // Sleeve type leads the user's order but shows only when present: the database may
+      // leave it empty, and a bang on an absent value collapses the whole screen.
+      if (specs.comCabakType != null) ('نوع الكم', specs.comCabakType!, Icons.check_circle_outline),
       if (specs.neckType != null) ('نوع الرقبة', specs.neckType!,Icons.check_circle_outline),
       if (specs.pocketOrWithout != null) ('الجيوب', specs.pocketOrWithout!, Icons.check_circle_outline),
       if (specs.gabzorType != null) ('نوع الجبزور', specs.gabzorType!, Icons.check_circle_outline),

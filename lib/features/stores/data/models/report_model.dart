@@ -748,3 +748,233 @@ class StockSheetRow {
     );
   }
 }
+
+/// مستوى تجميع كشف الأرصدة — الأبعاد التي يجمع عليها الـ VIEW وحدها
+/// The balance statement's grouping level — the dimensions the view itself carries.
+///
+/// ── لماذا لا نستعمل `StoreReportGroupBy`؟ لأن كشف الأرصدة لا يحمل الفرعيات (`sub`) أو
+///    الفروع: الـ VIEW `AVVG` تُجمَّع على الصنف الرئيسي × المخزن بطبيعتها، فمستوى لا تعرفه
+///    الـ VIEW يعني أعمدة فارغة يدّعي المستخدم أنها معطى.
+/// ── Why not reuse StoreReportGroupBy? A balance statement carries no branches or sub items:
+///    AVVG is aggregated item × store by nature, so a level the view does not know would only
+///    print empty columns the user believes are data.
+enum BalanceGroupBy {
+  itemStore('item*store', 'صنف × مخزن'),
+  item('item', 'الصنف الرئيسي'),
+  store('store', 'المخزن'),
+  subGroup('subgroup', 'المجموعة الفرعية'),
+  subGroupItem('subgroup*item', 'المجموعة الفرعية × الصنف الرئيسي'),
+  mainGroup('group', 'المجموعة الرئيسية'),
+  groupSubGroup('group*subgroup', 'المجموعة الرئيسية × الفرعية'),
+  category('category', 'الفئة');
+
+  const BalanceGroupBy(this.code, this.label);
+
+  final String code;
+  final String label;
+}
+
+/// ترتيب كشف الأرصدة — أسماء مستعارة يفهمها الخادم من قائمة بيضاء
+/// The balance statement's sort field — aliases the server understands from a whitelist.
+enum BalanceSort {
+  item('item', 'اسم الصنف'),
+  qty('qty', 'الكمية'),
+  value('value', 'القيمة'),
+  store('store', 'المخزن'),
+  group('group', 'المجموعة الرئيسية'),
+  subGroup('subgroup', 'المجموعة الفرعية'),
+  category('category', 'الفئة');
+
+  const BalanceSort(this.code, this.label);
+
+  final String code;
+  final String label;
+}
+
+/// فئة الأرصدة — الكل، أو الموجبة، أو السالبة (تُطبَّق HAVING على الكمية المجمّعة)
+/// The balance class — all, positive or negative (applied as HAVING on the aggregated qty).
+enum BalanceClass {
+  all('all', 'الكل'),
+  positive('positive', 'الموجبة'),
+  negative('negative', 'السالبة');
+
+  const BalanceClass(this.code, this.label);
+
+  final String code;
+  final String label;
+}
+
+/// الخيار السريع للتاريخ المرجعي — «حتى تاريخ» كشف الأرصدة
+/// The quick as-of choice — the balance statement's "up to date".
+///
+/// ── الأسئلة التي تُسأل فعلاً جاهزة لا تاريخ خام: «ما كان رصيدي نهاية الشهر الماضي؟»
+///    سؤال واحد بلا تقويم، و«مخصص» وحده يفتح حقل التاريخ.
+/// ── The questions actually asked ship ready: "what did I hold at the end of last month?" is
+///    one tap with no calendar; only "custom" opens the date field.
+enum BalanceAsOf {
+  none('الرصيد الحالي'),
+  today('اليوم'),
+  yesterday('أمس'),
+  monthEnd('نهاية الشهر الماضي'),
+  yearEnd('نهاية السنة الماضية'),
+  custom('تاريخ مخصص');
+
+  const BalanceAsOf(this.label);
+
+  final String label;
+}
+
+/// معطيات كشف الأرصدة التي تختارها النافذة المنبثقة
+/// The balance statement parameters chosen in the filter sheet.
+///
+/// ── «بلا تاريخ» يعني الرصيد الحالي من `AVVG` (مصدر أوامر الصرف)، وأي تاريخ ماضٍ يحوّل
+///    الكشف إلى رصيد تراكمي حتى ذلك اليوم من سجل الحركة — والخادم يقرر المسار لا العميل.
+/// ── "None" means the current AVVG balance (the source issue orders validate against); any
+///    past date turns the statement into a cumulative balance up to that day from the movement
+///    log — the server picks the path, never the client.
+class BalanceFilter {
+  const BalanceFilter({
+    this.asOf = BalanceAsOf.none,
+    this.customAsOf,
+    this.storeNos = const [],
+    this.groupNos = const [],
+    this.itemTypeNos = const [],
+    this.catNo,
+    this.only = BalanceClass.all,
+    this.groupBy = BalanceGroupBy.itemStore,
+    this.sort = BalanceSort.item,
+    this.sortDir = 'asc',
+    this.search = '',
+  });
+
+  final BalanceAsOf asOf;
+
+  /// التاريخ المخصص حين يختار المستخدم «تاريخ مخصص»
+  /// The custom date when the user picks a custom as-of.
+  final DateTime? customAsOf;
+  final List<int> storeNos;
+  final List<int> groupNos;
+  final List<int> itemTypeNos;
+  final int? catNo;
+  final BalanceClass only;
+  final BalanceGroupBy groupBy;
+  final BalanceSort sort;
+
+  /// اتجاه الترتيب: `asc` تصاعدي أو `desc` تنازلي
+  /// The sort direction: `asc` or `desc`.
+  final String sortDir;
+  final String search;
+
+  /// التاريخ المرجعي الفعلي الذي يُحسب منه الكشف، أو null للرصيد الحالي
+  /// The effective as-of date the statement is computed for, or null for the current balance.
+  DateTime? get asOfDate {
+    final now = DateTime.now();
+
+    switch (asOf) {
+      case BalanceAsOf.none:
+        return null;
+      case BalanceAsOf.today:
+        return DateTime(now.year, now.month, now.day);
+      case BalanceAsOf.yesterday:
+        return DateTime(
+          now.year,
+          now.month,
+          now.day,
+        ).subtract(const Duration(days: 1));
+      case BalanceAsOf.monthEnd:
+        // نهاية الشهر الماضي: أول يوم من الشهر الحالي ناقص يوم واحد
+        // End of last month: the first of this month minus one day.
+        return DateTime(now.year, now.month, 1).subtract(const Duration(days: 1));
+      case BalanceAsOf.yearEnd:
+        // نهاية السنة الماضية: 31 ديسمبر للسنة السابقة
+        // End of last year: 31 December of the previous year.
+        return DateTime(now.year - 1, 12, 31);
+      case BalanceAsOf.custom:
+        return customAsOf;
+    }
+  }
+
+  /// نص التاريخ المرجعي بصيغة الخادم، أو null حين لا يوجد
+  /// The as-of date in the server's format, or null when there is none.
+  String? get asOfText {
+    final date = asOfDate;
+
+    return date == null ? null : _dateText(date);
+  }
+
+  /// هل الكشف تاريخي (حتى تاريخ) لا رصيد حالي؟
+  /// Is the statement historical (up to a date) rather than a current balance?
+  bool get isHistorical => asOfDate != null;
+
+  bool get sortDescending => sortDir == 'desc';
+
+  /// عدد القيود الفعلية — يظهر في شريط المعطيات
+  /// How many constraints are actually in force — shown on the meta band.
+  int get constraintCount {
+    var count = 0;
+    if (asOfDate != null) count++;
+    if (storeNos.isNotEmpty) count++;
+    if (groupNos.isNotEmpty) count++;
+    if (itemTypeNos.isNotEmpty) count++;
+    if (catNo != null) count++;
+    if (only != BalanceClass.all) count++;
+    if (search.trim().isNotEmpty) count++;
+
+    return count;
+  }
+
+  BalanceFilter copyWith({
+    BalanceAsOf? asOf,
+    DateTime? customAsOf,
+    List<int>? storeNos,
+    List<int>? groupNos,
+    List<int>? itemTypeNos,
+    int? catNo,
+    BalanceClass? only,
+    BalanceGroupBy? groupBy,
+    BalanceSort? sort,
+    String? sortDir,
+    String? search,
+    bool clearCustomAsOf = false,
+    bool clearCat = false,
+  }) {
+    return BalanceFilter(
+      asOf: asOf ?? this.asOf,
+      customAsOf: clearCustomAsOf ? null : customAsOf ?? this.customAsOf,
+      storeNos: storeNos ?? this.storeNos,
+      groupNos: groupNos ?? this.groupNos,
+      itemTypeNos: itemTypeNos ?? this.itemTypeNos,
+      catNo: clearCat ? null : catNo ?? this.catNo,
+      only: only ?? this.only,
+      groupBy: groupBy ?? this.groupBy,
+      sort: sort ?? this.sort,
+      sortDir: sortDir ?? this.sortDir,
+      search: search ?? this.search,
+    );
+  }
+
+  /// معاملات الاستعلام — تُستهلك في المستودع مباشرة
+  /// The query parameters, consumed directly by the repository.
+  Map<String, dynamic> toQuery() {
+    return {
+      'group_by': groupBy.code,
+      'sort': sort.code,
+      'dir': sortDir,
+      'only': only.code,
+      if (asOfText != null) 'as_of': asOfText,
+      if (storeNos.isNotEmpty) 'store_nos': storeNos.join(','),
+      if (groupNos.isNotEmpty) 'group_nos': groupNos.join(','),
+      if (itemTypeNos.isNotEmpty) 'item_type_nos': itemTypeNos.join(','),
+      if (catNo != null) 'cat_no': catNo,
+      if (search.trim().isNotEmpty) 'search': search.trim(),
+    };
+  }
+
+  static String _dateText(DateTime date) {
+    final y = date.year.toString().padLeft(4, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    final d = date.day.toString().padLeft(2, '0');
+
+    return '$y-$m-$d';
+  }
+}

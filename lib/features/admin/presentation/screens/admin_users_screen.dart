@@ -11,9 +11,9 @@ import '../providers/admin_users_provider.dart';
 import '../widgets/admin_filter_sheet.dart';
 import '../widgets/user_card.dart';
 import 'add_user_screen.dart';
+import 'activity_log_screen.dart';
 import 'assign_permissions_screen.dart';
 import 'edit_user_screen.dart';
-import 'user_activity_screen.dart';
 
 /// شاشة إدارة المستخدمين — القائمة مع البحث والفلترة والفرز والتصفح
 /// The admin users screen: the list with search, filters, sorting, and paging.
@@ -408,8 +408,10 @@ class _Body extends ConsumerWidget {
       case UserCardAction.activity:
         await Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) =>
-                UserActivityScreen(userId: user.userId, userName: user.displayName),
+            builder: (_) => ActivityLogScreen(
+              initialUserId: user.userId,
+              userName: user.displayName,
+            ),
           ),
         );
 

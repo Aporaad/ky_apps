@@ -6,6 +6,7 @@ import 'package:ky_apps/core/network/dio_client.dart';
 import 'package:ky_apps/core/storage/secure_storage_service.dart';
 import 'package:ky_apps/features/auth/data/models/permission_snapshot_model.dart';
 import 'package:ky_apps/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:ky_apps/features/tailoring/data/models/cutting_bill_filter_options_model.dart';
 import 'package:ky_apps/features/tailoring/data/models/cutting_bill_summary_model.dart';
 import 'package:ky_apps/features/tailoring/data/models/tailoring_reference_model.dart';
 import 'package:ky_apps/features/tailoring/data/repositories/tailoring_repository.dart';
@@ -44,20 +45,52 @@ class _FakeListRepo extends TailoringRepository {
   String? lastSearch;
   int calls = 0;
 
+  // آخر فلاتر وفرز وصل للمستودع — تُثبت أن اللوحات تُرسل خياراتها فعلاً
+  // The last filters and sort that reached the repository — prove the sheets send their choices.
+  int? lastBillKind;
+  String? lastPayment;
+  bool? lastUrgent;
+  CuttingBillSortField? lastSort;
+  bool? lastSortDesc;
+
   @override
   Future<CuttingBillPage> fetchBills({
     String search = '',
     DateTime? fromDate,
     DateTime? toDate,
+    int? billKind,
+    String? delivery,
+    int? stage,
+    String? payment,
+    bool? urgent,
+    int? branch,
+    int? year,
+    CuttingBillSortField sort = CuttingBillSortField.date,
+    bool sortDesc = true,
     int page = 1,
     int limit = 20,
     CancelToken? cancelToken,
   }) async {
     calls++;
     lastSearch = search;
+    lastBillKind = billKind;
+    lastPayment = payment;
+    lastUrgent = urgent;
+    lastSort = sort;
+    lastSortDesc = sortDesc;
     if (error != null) throw error!;
     return this.page!;
   }
+
+  @override
+  Future<CuttingBillFilterOptions> fetchBillFilterOptions({
+    CancelToken? cancelToken,
+  }) async =>
+      const CuttingBillFilterOptions(
+        billKinds: [1, 2],
+        years: [2026, 2025],
+        branches: [1],
+      );
 
   @override
   Future<TailoringReference> fetchReference({CancelToken? cancelToken}) async =>
@@ -174,15 +207,130 @@ void main() {
         ),
       );
 
-      // لوحة الفلترة تُفتح من زرها، وتحمل النطاقات الجاهزة الخمسة
-      // The filter sheet opens from its button and carries the five quick ranges.
-      expect(find.text('فلترة بالتاريخ'), findsOneWidget);
-      await tester.tap(find.text('فلترة بالتاريخ'));
+      // لوحة الفلترة الموسّعة تُفتح من زرها، وتحمل النطاقات الجاهزة الخمسة
+      // The extended filter sheet opens from its button and carries the five quick ranges.
+      expect(find.text('فلترة'), findsOneWidget);
+      await tester.tap(find.text('فلترة'));
       await tester.pumpAndSettle();
 
       for (final label in ['اليوم', 'الأسبوع', 'الشهر', 'السنة', 'الكل']) {
         expect(find.text(label), findsWidgets, reason: 'نطاق $label غائب');
       }
+    });
+
+    testWidgets('the filter sheet applies its choices and shows active chips',
+        (tester) async {
+      final repo = _FakeListRepo(
+        page: CuttingBillPage(items: [_summary()], total: 1, page: 1, pages: 1),
+      );
+      await _pumpList(tester, repo);
+
+      await tester.tap(find.text('فلترة'));
+      await tester.pumpAndSettle();
+
+      // حالة الدفع معروضة لأن الحساب مدير (يملك كل الصلاحيات)
+      // The payment state is offered because the stub account is an admin.
+      expect(find.text('حالة الدفع'), findsOneWidget);
+      await tester.tap(find.text('غير مدفوعة'));
+      await tester.pump();
+      await tester.tap(find.text('تطبيق الفلاتر'));
+      await tester.pumpAndSettle();
+
+      // الخيار وصل للمستودع، وشارة الفلتر النشط ظاهرة فوق القائمة
+      // The choice reached the repository, and the active chip shows above the list.
+      expect(repo.lastPayment, 'unpaid');
+      expect(find.text('غير مدفوعة'), findsOneWidget);
+      expect(find.text('فلترة (1)'), findsOneWidget);
+
+      // إزالة الشريحة وحدها تعيد القائمة بلا فلتر
+      // Deleting the chip alone restores the unfiltered list.
+      await tester.tap(find.byIcon(Icons.close_rounded).last);
+      await tester.pumpAndSettle();
+      expect(repo.lastPayment, isNull);
+      expect(find.text('فلترة'), findsOneWidget);
+    });
+
+    testWidgets('the bill kind filter speaks the legacy names, not codes',
+        (tester) async {
+      final repo = _FakeListRepo(
+        page: CuttingBillPage(items: [_summary()], total: 1, page: 1, pages: 1),
+      );
+      await _pumpList(tester, repo);
+
+      await tester.tap(find.text('فلترة'));
+      await tester.pumpAndSettle();
+
+      // قائمة الأنواع تعرض الأسماء لا الأكواد: «موقفة» هي الكود 2
+      // The kind dropdown lists names, not codes: "موقفة" is code 2.
+      await tester.tap(find.text('كل الأنواع'));
+      await tester.pumpAndSettle();
+      expect(find.text('عادية'), findsOneWidget);
+      expect(find.text('نوع 1'), findsNothing);
+
+      await tester.tap(find.text('موقفة').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('تطبيق الفلاتر'));
+      await tester.pumpAndSettle();
+
+      // الكود يصل للخادم، والاسم يظهر في الشريحة النشطة
+      // The code reaches the server while the name shows on the active chip.
+      expect(repo.lastBillKind, 2);
+      expect(find.text('موقفة'), findsOneWidget);
+    });
+
+    testWidgets('the sort sheet changes the field and the direction',
+        (tester) async {
+      final repo = _FakeListRepo(
+        page: CuttingBillPage(items: [_summary()], total: 1, page: 1, pages: 1),
+      );
+      await _pumpList(tester, repo);
+
+      // الزر يعرض الحقل الافتراضي: التاريخ تنازلياً
+      // The button shows the default field: date, descending.
+      expect(find.text('ترتيب: التاريخ'), findsOneWidget);
+      await tester.tap(find.text('ترتيب: التاريخ'));
+      await tester.pumpAndSettle();
+
+      // اختيار «الصافي» ثم «تصاعدي» ثم التطبيق
+      // Pick "net", then "ascending", then apply.
+      await tester.tap(find.text('الصافي'));
+      await tester.pump();
+      await tester.tap(find.text('تصاعدي'));
+      await tester.pump();
+      await tester.tap(find.text('تطبيق الترتيب'));
+      await tester.pumpAndSettle();
+
+      expect(repo.lastSort, CuttingBillSortField.net);
+      expect(repo.lastSortDesc, false);
+      expect(find.text('ترتيب: الصافي'), findsOneWidget);
+    });
+
+    testWidgets('the card carries the urgency and payment badges',
+        (tester) async {
+      final bill = CuttingBillSummary.fromJson({
+        'bill_no': '555',
+        'year': '2026',
+        'date': '11/03/2026',
+        'cust_name': 'سالم',
+        'models_count': '1',
+        'pieces_count': '1',
+        'handing_done': '0',
+        'ordsdid': '4',
+        'urgent': '1',
+        'payment_status': 'partial',
+      });
+      await _pumpList(
+        tester,
+        _FakeListRepo(
+          page: CuttingBillPage(items: [bill], total: 1, page: 1, pages: 1),
+        ),
+      );
+
+      // الشارتان الجديدتان في سطر البيانات ولا تزاحمان الأعمدة الثابتة
+      // Both badges live in the data line and never squeeze the fixed columns.
+      expect(find.text('مستعجل'), findsOneWidget);
+      expect(find.text('جزئية'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('an empty page explains the view scope, not a blank screen',

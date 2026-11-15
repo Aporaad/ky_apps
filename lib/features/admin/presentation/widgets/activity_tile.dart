@@ -75,10 +75,10 @@ class ActivityTile extends StatelessWidget {
                       text: row.actionCode.isEmpty ? '—' : row.actionCode,
                       isCode: true,
                     ),
-                    if (showActor && row.userId != null)
+                    if (showActor && (row.actorLabel != null || row.userId != null))
                       _Meta(
                         icon: Icons.person_rounded,
-                        text: 'من المستخدم ${row.userId}',
+                        text: 'من ${row.actorLabel ?? row.userId}',
                       ),
                     if (row.targetUserId != null &&
                         row.targetUserId != row.userId)

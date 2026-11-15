@@ -7,7 +7,7 @@ import '../../../../core/theme/app_colors.dart';
 ///
 /// توحيد الإطار يعني أن الأقسام الثمانية تُقرأ كسجل واحد لا كثمانية صُنعها أشخاص مختلفون.
 /// The shared frame makes the eight sections read as one record rather than eight hand-built boxes.
-class TailoringSectionCard extends StatelessWidget {
+class TailoringSectionCard extends StatefulWidget {
   final String title;
   final IconData icon;
   final Widget child;
@@ -28,6 +28,14 @@ class TailoringSectionCard extends StatelessWidget {
   /// cannot be a `const` default value.
   final Color? accent;
 
+  /// إخفاء/إظهار: زر أيقونة في أقصى نهاية العنوان يطوي محتوى القسم ويكشفه
+  /// Collapsible: an icon button at the far end of the title folds and reveals the body.
+  final bool collapsible;
+
+  /// حالة البداية عند الطي: مفتوح افتراضياً
+  /// The initial state when collapsible: expanded by default.
+  final bool initiallyExpanded;
+
   const TailoringSectionCard({
     super.key,
     required this.title,
@@ -36,11 +44,25 @@ class TailoringSectionCard extends StatelessWidget {
     this.trailing,
     this.titleTrailing,
     this.accent,
+    this.collapsible = false,
+    this.initiallyExpanded = true,
   });
 
   @override
+  State<TailoringSectionCard> createState() => _TailoringSectionCardState();
+}
+
+class _TailoringSectionCardState extends State<TailoringSectionCard> {
+  /// هل القسم مفتوح؟ لا يتغيّر إلا بنقر زر الطيّ
+  /// Whether the section is open; it changes only by tapping the fold button.
+  late bool _expanded = widget.initiallyExpanded;
+
+  @override
   Widget build(BuildContext context) {
-    final accent = this.accent ?? AppColors.primary;
+    final accent = widget.accent ?? AppColors.primary;
+    // الطيّ فعّال فقط للأقسام القابلة له
+    // Folding is active only for collapsible sections.
+    final collapsed = widget.collapsible && !_expanded;
 
     return Container(
       width: double.infinity,
@@ -58,14 +80,19 @@ class TailoringSectionCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
               color: accent.withValues(alpha: 0.07),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(9)),
-              border: Border(
-                bottom: BorderSide(color: accent.withValues(alpha: 0.18)),
+              borderRadius: BorderRadius.vertical(
+                top: const Radius.circular(9),
+                // عند الطي يصبح الحدّ السفلي مستقيماً لأن لا محتوى تحته
+                // When folded the bottom edge is square since nothing sits below it.
+                bottom: Radius.circular(collapsed ? 9 : 0),
               ),
+              border: collapsed
+                  ? null
+                  : Border(bottom: BorderSide(color: accent.withValues(alpha: 0.18))),
             ),
             child: Row(
               children: [
-                Icon(icon, size: 14, color: accent),
+                Icon(widget.icon, size: 14, color: accent),
                 const SizedBox(width: 6),
                 // العنوان وما يلتصق به داخل مساحة مرنة واحدة: لا تجاوز على أي عرض
                 // The title and whatever is glued to it live in one flexible space, so no
@@ -78,7 +105,7 @@ class TailoringSectionCard extends StatelessWidget {
                           fit: BoxFit.scaleDown,
                           alignment: AlignmentDirectional.centerStart,
                           child: Text(
-                            title,
+                            widget.title,
                             maxLines: 1,
                             style: TextStyle(
                               fontSize: 12.5,
@@ -88,14 +115,14 @@ class TailoringSectionCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (titleTrailing != null) ...[
+                      if (widget.titleTrailing != null) ...[
                         const SizedBox(width: 8),
-                        Flexible(child: titleTrailing!),
+                        Flexible(child: widget.titleTrailing!),
                       ],
                     ],
                   ),
                 ),
-                if (trailing != null) ...[
+                if (widget.trailing != null) ...[
                   const SizedBox(width: 6),
                   // سقف عرض للذيل مع تصغير تلقائي: الشارة لا تدفع السطر إلى التجاوز
                   // عند تكبير الخط
@@ -106,17 +133,38 @@ class TailoringSectionCard extends StatelessWidget {
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: AlignmentDirectional.centerEnd,
-                      child: trailing!,
+                      child: widget.trailing!,
                     ),
                   ),
                 ],
+                // زر الطيّ في أقصى نهاية العنوان — عين تُخفي/تُظهر محتوى القسم
+                // The fold button at the very end of the title — an eye hides/reveals the body.
+                if (widget.collapsible)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 2),
+                    child: InkWell(
+                      onTap: () => setState(() => _expanded = !_expanded),
+                      borderRadius: BorderRadius.circular(6),
+                      child: Padding(
+                        padding: const EdgeInsets.all(2),
+                        child: Icon(
+                          _expanded
+                              ? Icons.visibility_rounded
+                              : Icons.visibility_off_rounded,
+                          size: 17,
+                          color: accent,
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(7, 5, 7, 7),
-            child: child,
-          ),
+          if (!collapsed)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(7, 5, 7, 7),
+              child: widget.child,
+            ),
         ],
       ),
     );

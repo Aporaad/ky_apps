@@ -3747,3 +3747,92 @@ SELECT DISTINCT ct.TR_INV_D_ID, TO_CHAR(ct.DDATE,'YYYY-MM-DD') DDATE_ISO, ...
 ```
 
 **النموذج:** Qoder · **الوقت:** 2026-11-11 18:52 · **قراءة فقط** · **لا DDL/DML**.
+
+## [2026-11-12 12:00] استعلامات فلترة سجل النشاط (قراءة فقط عبر التطبيق)
+
+- **النموذج المنفذ / AI Model:** Qoder
+- **السياق:** طُبِّقت هذه الاستعلامات داخل `UserAdminController` ونُفِّذت فعلياً على Oracle الحي
+  عبر اختبارات Pest (22 ناجحاً). لا تنفيذ يدوي ولا كتابة؛ قراءة فقط.
+- **نطاق النافذة (فاعل أو مستهدف أو سجل عام):**
+```sql
+-- صفّ السجل العام مع الفلاتر؛ كل شرط مربوط، والتقطيع بـ ROW_NUMBER لغياب OFFSET في 11g
+SELECT *
+  FROM (
+        SELECT x.*, ROW_NUMBER() OVER (ORDER BY x.CREATED_ON DESC, x.ACTIVITY_ID DESC) AS RN
+          FROM (
+                SELECT a.ACTIVITY_ID, a.USER_ID, a.TARGET_USER_ID, a.ACTION_CODE, a.MODULE_CODE,
+                       a.ENTITY_TYPE, a.ENTITY_ID, a.DESCRIPTION_AR, a.STATUS, a.IP_ADDRESS,
+                       a.USER_AGENT, a.PLATFORM, a.CREATED_ON,
+                       au.USER_NAME_EN AS ACTOR_NAME_EN, au.USER_NAME_AR AS ACTOR_NAME_AR,
+                       tu.USER_NAME_EN AS TARGET_NAME_EN, tu.USER_NAME_AR AS TARGET_NAME_AR
+                  FROM ACCOUNTS.APP_USER_ACTIVITY a
+                  LEFT JOIN ACCOUNTS.APP_USERS au ON au.USER_ID = a.USER_ID
+                  LEFT JOIN ACCOUNTS.APP_USERS tu ON tu.USER_ID = a.TARGET_USER_ID
+                 WHERE (a.USER_ID = :trail_user OR a.TARGET_USER_ID = :trail_user)
+                   AND a.STATUS = :act_status
+                   AND LOWER(a.MODULE_CODE) = :act_module
+                   AND a.CREATED_ON >= TO_DATE(:act_from, 'YYYY-MM-DD HH24:MI:SS')
+                   AND a.CREATED_ON <= TO_DATE(:act_to,   'YYYY-MM-DD HH24:MI:SS')
+               ) x
+       )
+ WHERE RN > :rn_from AND RN <= :rn_to
+ ORDER BY RN;
+```
+- **خيارات الفلاتر (قيم مميزة من أعمدة قائمة بيضاء ثابتة):**
+```sql
+SELECT DISTINCT MODULE_CODE  AS VAL FROM ACCOUNTS.APP_USER_ACTIVITY WHERE MODULE_CODE  IS NOT NULL ORDER BY MODULE_CODE;
+SELECT DISTINCT ACTION_CODE  AS VAL FROM ACCOUNTS.APP_USER_ACTIVITY WHERE ACTION_CODE  IS NOT NULL ORDER BY ACTION_CODE;
+SELECT DISTINCT ENTITY_TYPE  AS VAL FROM ACCOUNTS.APP_USER_ACTIVITY WHERE ENTITY_TYPE  IS NOT NULL ORDER BY ENTITY_TYPE;
+SELECT DISTINCT PLATFORM     AS VAL FROM ACCOUNTS.APP_USER_ACTIVITY WHERE PLATFORM     IS NOT NULL ORDER BY PLATFORM;
+```
+
+**النموذج:** Qoder · **الوقت:** 2026-11-12 12:00 · **قراءة فقط** · **لا DDL/DML**.
+
+## [2026-11-14 23:08] استعلامات فلترة وفرز قائمة فواتير التفصيل (قراءة فقط عبر التطبيق)
+
+- **النموذج المنفذ / AI Model:** Qoder
+- **السياق:** طُبِّقت هذه الاستعلامات داخل `TailoringController` ونُفِّذت فعلياً على Oracle الحي
+  عبر اختبارات Pest (`TailoringTest` 19 ناجحاً، 473 تأكيداً). لا تنفيذ يدوي ولا كتابة؛ قراءة فقط.
+- **استعلام مفاتيح الصفحة مع الفرز (القائمة البيضاء تُترجم إلى تعبير، والاتجاه ASC/DESC فقط):**
+```sql
+-- مثال: الفرز بالصافي تصاعدياً؛ SRT اسم مستعار يحفظ تحسين stopkey في 11g
+SELECT BILL_NO, YEAR FROM (
+  SELECT v.BILL_NO, v.YEAR, MAX(v.NET) AS SRT
+    FROM ACCOUNTS.CUTTING_SALES_BILL_VIEW v
+   WHERE v.DAT >= TO_DATE(:from_date, 'YYYY-MM-DD')
+     AND v.BILLS_KINDS = :bill_kind
+     AND NVL(v.HANDING_DONE, 0) <> 0
+     AND EXISTS (SELECT 1 FROM ACCOUNTS.SALES_BILL s
+                  WHERE s.BILL_NO = v.BILL_NO AND s.YEAR = v.YEAR
+                    AND NVL(s.URGENT, 0) = 1)
+   GROUP BY v.BILL_NO, v.YEAR
+  HAVING MAX(v.ORDSDID) = :stage
+   ORDER BY SRT ASC, v.BILL_NO DESC, v.YEAR DESC
+) WHERE ROWNUM <= :rn_to;
+```
+- **فلتر حالة الدفع (EXISTS مربوط — يُطبّق فقط لحملة tailoring.payments_view):**
+```sql
+-- مدفوعة
+EXISTS (SELECT 1 FROM ACCOUNTS.SALES_BILL s
+         WHERE s.BILL_NO = v.BILL_NO AND s.YEAR = v.YEAR
+           AND NVL(s.AMOUNT_PAID, 0) > 0 AND NVL(s.AMOUNT_PAID, 0) >= NVL(s.TOTAL, 0));
+-- جزئية: نفس الشرط مع NVL(s.AMOUNT_PAID,0) < NVL(s.TOTAL,0)
+-- غير مدفوعة: NVL(s.AMOUNT_PAID,0) <= 0
+```
+- **خيارات الفلاتر (facets — قيم حقيقية من القاعدة):**
+```sql
+SELECT DISTINCT BILLS_KINDS FROM ACCOUNTS.CUTTING_SALES_BILL_VIEW
+ WHERE BILLS_KINDS IS NOT NULL ORDER BY BILLS_KINDS;
+SELECT DISTINCT YEAR FROM ACCOUNTS.CUTTING_SALES_BILL_VIEW
+ WHERE YEAR IS NOT NULL ORDER BY YEAR DESC;
+SELECT DISTINCT BRANCH_NO FROM ACCOUNTS.SALES_BILL
+ WHERE BRANCH_NO IS NOT NULL ORDER BY BRANCH_NO;
+```
+- **إثراء الصفحة بدفعة واحدة (الاستعجال/الفرع للجميع، والمال فقط لحملة الصلاحية):**
+```sql
+SELECT s.BILL_NO, s.YEAR, s.URGENT, s.BRANCH_NO, s.BILLS_KINDS, s.TOTAL, s.AMOUNT_PAID
+  FROM ACCOUNTS.SALES_BILL s
+ WHERE (s.BILL_NO, s.YEAR) IN ((:b0, :y0), (:b1, :y1) /* ... مفاتيح الصفحة */);
+```
+
+**النموذج:** Qoder · **الوقت:** 2026-11-14 23:08 · **قراءة فقط** · **لا DDL/DML**.

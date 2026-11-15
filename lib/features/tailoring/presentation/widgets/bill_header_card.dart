@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../data/models/cutting_bill_detail_model.dart';
+import '../../data/models/cutting_bill_summary_model.dart';
 import '../../data/models/tailoring_parse.dart';
 import 'tailoring_section_card.dart';
 
@@ -29,23 +30,11 @@ class BillHeaderCard extends StatelessWidget {
     // والملاحظة لا تُعرض إلا على فاتورة مستعجلة.
     // The text-line cells: the note then the urgent note — each shows only with a value, and the
     // note appears only on an urgent bill.
-    String billKindName ;
-    switch(header.billKind){
-     case 1:
-      billKindName=' عادية';
-      break;
-     case 2:      
-      billKindName=' موقفة';
-      break;
-    case 3:
-      billKindName= 'ملغية';
-      break;
-    case 4:
-      billKindName=' معلقة';
-      break;
-    default:
-    billKindName='';
-    }
+    // اسم النوع من الخريطة المشتركة (1 عادية، 2 موقفة، 3 ملغية، 4 معلقة) —
+    // نفس المصدر الذي يغذي لوحة الفلترة وشرائحها، لا ترجمة مكررة هنا.
+    // The kind name comes from the shared map (1 normal, 2 stopped, 3 cancelled,
+    // 4 pending) — the same source feeding the filter sheet and its chips.
+    final billKindName = cuttingBillKindName(header.billKind);
     final noteTiles = <Widget>[
       if ((header.details ?? '').trim().isNotEmpty)
         TailoringInfoTile(
@@ -91,11 +80,11 @@ class BillHeaderCard extends StatelessWidget {
               _identity(header.referenceLabel, color: AppColors.primary, bold: true),
              // _identity('يدوي ${header.manualLabel}', color: AppColors.textPrimary),
               _identity(header.date ?? '—', color: AppColors.textPrimary),
-              // نوع الفاتورة بجانب التاريخ — ولا يظهر إن لم تكن له قيمة
-              // The bill kind sits beside the date, and never shows when it has no value.
-              if (header.billKind != null)
+              // نوع الفاتورة بجانب التاريخ باسمه لا بكوده — ولا يظهر إن لم تُعرف تسميته
+              // The bill kind sits beside the date by name, not code — hidden when unnamed.
+              if (billKindName != null)
                 _identity(
-                  'فاتورة ${billKindName}',
+                  'فاتورة $billKindName',
                   color: AppColors.info,
                 ),
               if (header.urgent)

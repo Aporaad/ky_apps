@@ -46,8 +46,16 @@ class UserFormWidget extends ConsumerStatefulWidget {
   ConsumerState<UserFormWidget> createState() => _UserFormWidgetState();
 }
 
-class _UserFormWidgetState extends ConsumerState<UserFormWidget> {
+class _UserFormWidgetState extends ConsumerState<UserFormWidget>
+    with SingleTickerProviderStateMixin {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+
+  /// مبدّل التبويبين: «تفاصيل المستخدم» و«الصلاحيات». يبقى التبويبان في الشجرة
+  /// (maintainState عبر Visibility) لأن حقول التفاصيل يجب أن تُتحقَّق حتى لو كان
+  /// المستخدم على تبويب الصلاحيات عند الضغط على حفظ.
+  /// The two-tab switcher. Both tabs stay mounted so the details validators still run while the
+  /// permissions tab is open — otherwise a create could pass with empty required fields.
+  late final TabController _tabs;
   final TextEditingController _nameEnCtrl = TextEditingController();
   final TextEditingController _nameArCtrl = TextEditingController();
   final TextEditingController _passwordCtrl = TextEditingController();
@@ -83,6 +91,8 @@ class _UserFormWidgetState extends ConsumerState<UserFormWidget> {
   void initState() {
     super.initState();
     final user = widget.existing;
+    _tabs = TabController(length: 2, vsync: this);
+    _tabs.addListener(_onTabChanged);
     _nameEnCtrl.text = user?.userNameEn ?? '';
     _nameArCtrl.text = user?.userNameAr ?? '';
     _branchCtrl.text = user?.branchNo?.toString() ?? '';
@@ -100,6 +110,8 @@ class _UserFormWidgetState extends ConsumerState<UserFormWidget> {
 
   @override
   void dispose() {
+    _tabs.removeListener(_onTabChanged);
+    _tabs.dispose();
     _nameEnCtrl.dispose();
     _nameArCtrl.dispose();
     _passwordCtrl.dispose();
@@ -114,6 +126,12 @@ class _UserFormWidgetState extends ConsumerState<UserFormWidget> {
   /// هل يُطلب إدخال كلمة مرور الآن؟ الإنشاء دائماً، والتعديل فقط عند تفعيل التغيير
   /// Is a password required right now? Always on create, on edit only when a change is requested.
   bool get _passwordRequired => widget.isCreate || _changePassword;
+
+  /// يعيد الرسم عند تغيير التبويب ليُقلَب ظهور المحتويين
+  /// Rebuilds on a tab change so the two bodies swap visibility.
+  void _onTabChanged() {
+    if (mounted) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -158,6 +176,19 @@ class _UserFormWidgetState extends ConsumerState<UserFormWidget> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          _FormTabs(controller: _tabs),
+          const SizedBox(height: 14),
+          // تبويب التفاصيل يبقى mount (maintainState) حتى تُتحقَّق حقوله ولو كان تبويب
+          // الصلاحيات هو المفتوح؛ فصله عن الشجرة كان سيسمح بإنشاء ببيانات ناقصة
+          // The details tab stays mounted so its validators still run while the permissions tab is
+          // open; detaching it would let a create slip through with required fields empty.
+          Visibility(
+            visible: _tabs.index == 0,
+            maintainState: true,
+            maintainInteractivity: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
           const _FormSectionTitle(label: 'هوية الحساب'),
           const SizedBox(height: 10),
           TextFormField(
@@ -307,17 +338,29 @@ class _UserFormWidgetState extends ConsumerState<UserFormWidget> {
             title: const Text('السماح بالحساب المصرفي', style: TextStyle(fontSize: 14)),
             activeColor: AppColors.primary,
           ),
-          const SizedBox(height: 18),
-          PermissionsPickerWidget(
-            selected: _selected,
-            onToggle: _toggleCode,
-            onSetMany: _setMany,
-            grantorPermissions: grantor,
-            grantorIsAdmin: grantorIsAdmin,
-            disabled: _isAdmin,
-            hint: _isAdmin
-                ? 'مدير النظام يملك كل الصلاحيات تجاوزاً، فاختيار أدناه لا يغيّر شيئاً ولا يُرسل'
-                : 'اختر أفعال كل قسم حسب الحاجة. الأساسيات هي العرض والإضافة والتعديل والحذف.',
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          // تبويب الصلاحيات — منفصل عن التفاصيل كما طلبت الخطة، ويبقى mount ليتزامن
+          // المنتقي مع الحالة نفسها المستخدمة في بناء الحمولة
+          // The permissions tab is separate from the details as requested, and stays mounted so the
+          // picker keeps driving the very same selection the payload is built from.
+          Visibility(
+            visible: _tabs.index == 1,
+            maintainState: true,
+            maintainInteractivity: false,
+            child: PermissionsPickerWidget(
+              selected: _selected,
+              onToggle: _toggleCode,
+              onSetMany: _setMany,
+              grantorPermissions: grantor,
+              grantorIsAdmin: grantorIsAdmin,
+              disabled: _isAdmin,
+              hint: _isAdmin
+                  ? 'مدير النظام يملك كل الصلاحيات تجاوزاً، فاختيار أدناه لا يغيّر شيئاً ولا يُرسل'
+                  : 'اختر أفعال كل قسم حسب الحاجة. الأساسيات هي العرض والإضافة والتعديل والحذف.',
+            ),
           ),
           const SizedBox(height: 20),
           _SubmitBar(
@@ -476,6 +519,11 @@ class _UserFormWidgetState extends ConsumerState<UserFormWidget> {
 
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) {
+      // قد يفشل حقل في تبويب التفاصيل والمستخدم واقف على تبويب الصلاحيات: رجّعه للتفاصيل
+      // ليُعاين الخطأ في الحقل نفسه بدل شريط خطأ أعلى جسم لا علاقة له بالحقول
+      // A details field can fail while the user stands on the permissions tab, so return them to
+      // the details tab to see the offending field rather than a banner over an unrelated body.
+      _tabs.animateTo(0);
       widget.onValidationError('أكمل الحقول الناقصة أعلاه');
 
       return;
@@ -564,6 +612,44 @@ class _UserFormWidgetState extends ConsumerState<UserFormWidget> {
 
       return null;
     };
+  }
+}
+
+/// تبويبا النموذج: تفاصيل المستخدم والصلاحيات
+/// The two form tabs: user details and permissions.
+///
+/// المؤشّر سفلي فقط لا علوي — تماشياً مع معيار إبقاء التبويب المحدَّد بلا خطّ علوي.
+/// Bottom indicator only, matching the convention of no top indicator on the selected tab.
+class _FormTabs extends StatelessWidget {
+  final TabController controller;
+
+  const _FormTabs({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.border)),
+      ),
+      child: TabBar(
+        controller: controller,
+        // تبويبان نصّيان بلا ارتفاع مفروض: الأيقونة مع النص داخل Tab بارتفاع ثابت
+        // كانت تتجاوز RenderFlex بأربعة بكسل عند تكبير الخط. النص وحده يتوسّع بحرية.
+        // Text-only tabs, no fixed height: an icon stacked with text overflowed by ~4px at larger
+        // text scales. Plain labels size themselves freely.
+        isScrollable: false,
+        labelColor: AppColors.primary,
+        unselectedLabelColor: AppColors.textSecondary,
+        indicatorColor: AppColors.primary,
+        indicatorWeight: 2.5,
+        labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+        unselectedLabelStyle: const TextStyle(fontSize: 14),
+        tabs: const [
+          Tab(text: 'تفاصيل المستخدم'),
+          Tab(text: 'الصلاحيات'),
+        ],
+      ),
+    );
   }
 }
 

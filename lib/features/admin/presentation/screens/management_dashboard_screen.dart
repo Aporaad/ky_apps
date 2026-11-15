@@ -4,14 +4,12 @@ import '../../../../core/constants/permission_codes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/permission_gate.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
-import '../../data/models/app_user_model.dart';
-import '../widgets/user_picker_screen.dart';
 import 'active_sessions_screen.dart';
+import 'activity_log_screen.dart';
 import 'admin_users_screen.dart';
 import 'permissions_catalog_screen.dart';
 import 'security_settings_screen.dart';
 import 'support_inquiries_screen.dart';
-import 'user_activity_screen.dart';
 
 /// بطاقة لوحة الإدارة: العنوان والوصف والرمز واللون وصلاحية الفتح ووجهتها
 /// A dashboard card: title, description, icon, colour, the gate code, and where it goes.
@@ -175,9 +173,9 @@ class ManagementDashboardScreen extends ConsumerWidget {
         icon: Icons.receipt_long_outlined,
         color: AppColors.warning,
         code: Perm.usersActivityView,
-        // لا مسار «سجل عام» في الخادم (§7.4): يُختار المستخدم أولاً ثم يُفتح سجله وحده.
-        // There is no server-side general trail, so a user is picked first.
-        flow: (context) => _openTrail(context),
+        // صار للخادم سجل عام (`/activity`)، فتُفتح الشاشة على كل السجل ويُستخدم المستخدم أحد الفلاتر
+        // The server now exposes a general trail, so the screen opens on the whole log; user is a filter.
+        screen: () => const ActivityLogScreen(),
       ),
       _AdminCard(
         title: 'استفسارات الدعم',
@@ -188,29 +186,6 @@ class ManagementDashboardScreen extends ConsumerWidget {
         screen: () => const SupportInquiriesScreen(),
       ),
     ];
-  }
-
-  /// منتقي مستخدم ← سجل نشاط؛ والـ `mounted` إلزامي لأن الشاشة قد تُغلق أثناء الاختيار
-  /// Picker then trail; the mounted check is required because the dashboard can be popped away.
-  Future<void> _openTrail(BuildContext context) async {
-    final picked = await Navigator.of(context).push<AppUserModel>(
-      MaterialPageRoute(
-        builder: (_) => const UserPickerScreen(
-          title: 'سجل النشاط',
-          subtitle: 'اختر مستخدماً لعرض سجل عملياته',
-        ),
-      ),
-    );
-    if (picked == null || !context.mounted) return;
-
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => UserActivityScreen(
-          userId: picked.userId,
-          userName: picked.displayName,
-        ),
-      ),
-    );
   }
 }
 

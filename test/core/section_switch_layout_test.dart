@@ -9,6 +9,7 @@ import 'package:ky_apps/features/auth/presentation/providers/permissions_notifie
 import 'package:ky_apps/features/employee_portal/domain/portal_section_titles.dart';
 import 'package:ky_apps/features/employee_portal/presentation/screens/employee_main_layout.dart';
 import 'package:ky_apps/features/employee_portal/presentation/widgets/collapsible_side_drawer.dart';
+import 'package:ky_apps/features/tailoring/data/models/cutting_bill_filter_options_model.dart';
 import 'package:ky_apps/features/tailoring/data/models/cutting_bill_summary_model.dart';
 import 'package:ky_apps/features/tailoring/data/models/tailoring_reference_model.dart';
 import 'package:ky_apps/features/tailoring/data/repositories/tailoring_repository.dart';
@@ -39,6 +40,15 @@ class _FakeTailoringRepo extends TailoringRepository {
     String search = '',
     DateTime? fromDate,
     DateTime? toDate,
+    int? billKind,
+    String? delivery,
+    int? stage,
+    String? payment,
+    bool? urgent,
+    int? branch,
+    int? year,
+    CuttingBillSortField sort = CuttingBillSortField.date,
+    bool sortDesc = true,
     int page = 1,
     int limit = 20,
     CancelToken? cancelToken,

@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/network/dio_client.dart';
 import '../models/cutting_bill_detail_model.dart';
+import '../models/cutting_bill_filter_options_model.dart';
 import '../models/cutting_bill_summary_model.dart';
 import '../models/cutting_movement_model.dart';
 import '../models/tailoring_reference_model.dart';
@@ -40,12 +41,26 @@ class TailoringRepository {
 
   TailoringRepository({required this.client});
 
-  /// قائمة الفواتير: الأحدث أولاً مع البحث والفلترة الزمنية والتصفح
-  /// The bill list: newest first, with search, date range and paging.
+  /// قائمة الفواتير: بحث وفلاتر (تاريخ، نوع، تسليم، مرحلة، دفع، استعجال، فرع، سنة)
+  /// وفرز تصاعدي/تنازلي، مع التصفح اللانهائي.
+  /// The bill list: search plus filters (date, kind, delivery, stage, payment, urgency,
+  /// branch, year) and ascending/descending sort, with infinite paging.
+  ///
+  /// القيم الفارغة لا تُرسل أصلاً، ومفاتيح الفرز هي القائمة البيضاء على الخادم.
+  /// Empty values are never sent, and the sort keys are the server's whitelist.
   Future<CuttingBillPage> fetchBills({
     String search = '',
     DateTime? fromDate,
     DateTime? toDate,
+    int? billKind,
+    String? delivery,
+    int? stage,
+    String? payment,
+    bool? urgent,
+    int? branch,
+    int? year,
+    CuttingBillSortField sort = CuttingBillSortField.date,
+    bool sortDesc = true,
     int page = 1,
     int limit = 20,
     CancelToken? cancelToken,
@@ -57,6 +72,19 @@ class TailoringRepository {
           if (search.trim().isNotEmpty) 'search': search.trim(),
           if (fromDate != null) 'from_date': _isoDate(fromDate),
           if (toDate != null) 'to_date': _isoDate(toDate),
+          if (billKind != null) 'bill_kind': billKind,
+          if (delivery != null && delivery.isNotEmpty) 'delivery': delivery,
+          if (stage != null) 'stage': stage,
+          if (payment != null && payment.isNotEmpty) 'payment': payment,
+          if (urgent != null) 'urgent': urgent ? '1' : '0',
+          if (branch != null) 'branch': branch,
+          if (year != null) 'year': year,
+          // الافتراضي (تاريخ تنازلي) لا يُرسل — الخادم يطبقه أصلاً.
+          // The default (date desc) is not sent — the server applies it anyway.
+          if (sort != CuttingBillSortField.date || !sortDesc) ...{
+            'sort': sort.key,
+            'dir': sortDesc ? 'desc' : 'asc',
+          },
           'page': page,
           'limit': limit,
         },
@@ -88,6 +116,33 @@ class TailoringRepository {
     } on DioException catch (e) {
       if (CancelToken.isCancel(e)) rethrow;
       throw _toException(e, 'تعذّر جلب فواتير التفصيل');
+    }
+  }
+
+  /// خيارات الفلترة (facets): الأنواع والسنوات والفروع المميزة من الخادم
+  /// The filter options (facets): distinct kinds, years and branches from the server.
+  Future<CuttingBillFilterOptions> fetchBillFilterOptions({
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final resp = await client.dio.get(
+        ApiConstants.tailoringBillFilters,
+        cancelToken: cancelToken,
+      );
+
+      final body = resp.data as Map<String, dynamic>;
+      if (body['success'] != true) {
+        throw TailoringException(
+          (body['message'] ?? 'تعذّر جلب خيارات الفلترة').toString(),
+        );
+      }
+
+      return CuttingBillFilterOptions.fromJson(
+        Map<String, dynamic>.from(body['data'] as Map? ?? const {}),
+      );
+    } on DioException catch (e) {
+      if (CancelToken.isCancel(e)) rethrow;
+      throw _toException(e, 'تعذّر جلب خيارات الفلترة');
     }
   }
 

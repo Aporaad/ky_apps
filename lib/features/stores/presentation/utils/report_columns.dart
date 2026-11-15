@@ -430,6 +430,123 @@ class ReportColumns {
 
     return picked;
   }
+
+  /// أعمدة كشف الأرصدة — كل ما يمكن أن يظهره مستوى تجميع، والظاهر منه يحده المستوى
+  /// Balance columns: whatever a grouping level can show, with the level deciding the defaults.
+  ///
+  /// ── الظاهر افتراضياً يتبع مستوى التجميع لا قائمة ثابتة: كشف مجمَّع بالمخزن لا يفتح عمود
+  ///    «الصنف» فارغاً، وكشف مجمَّع بالصنف لا يفتح «المخزن» — والمستخدم يستطيع إظهار أي عمود
+  ///    بعد ذلك من نافذة الأعمدة.
+  /// ── Defaults follow the grouping level, never a fixed list: a store-level statement does
+  ///    not open with an empty item column and an item-level one with an empty store column —
+  ///    and the user can still turn any column on from the columns sheet.
+  static List<ReportColumn<StockBalanceRow>> balances(BalanceGroupBy level) {
+    final itemShown = switch (level) {
+      BalanceGroupBy.itemStore ||
+      BalanceGroupBy.item ||
+      BalanceGroupBy.subGroupItem => true,
+      _ => false,
+    };
+    final storeShown = switch (level) {
+      BalanceGroupBy.itemStore || BalanceGroupBy.store => true,
+      _ => false,
+    };
+    final subShown = switch (level) {
+      BalanceGroupBy.subGroup ||
+      BalanceGroupBy.subGroupItem ||
+      BalanceGroupBy.groupSubGroup => true,
+      _ => false,
+    };
+    final groupShown = switch (level) {
+      BalanceGroupBy.mainGroup || BalanceGroupBy.groupSubGroup => true,
+      _ => false,
+    };
+
+    return [
+      ReportColumn(
+        id: 'no',
+        label: 'م.',
+        weight: 0.4,
+        numeric: true,
+        defaultOn: true,
+        read: _balNo,
+      ),
+      ReportColumn(
+        id: 'part',
+        label: 'الكود',
+        weight: 0.9,
+        defaultOn: itemShown,
+        read: _balPart,
+      ),
+      ReportColumn(
+        id: 'item',
+        label: 'الصنف',
+        weight: 1.7,
+        defaultOn: itemShown,
+        read: _balItem,
+      ),
+      ReportColumn(
+        id: 'unit',
+        label: 'الوحدة',
+        weight: 0.7,
+        defaultOn: itemShown,
+        read: _balUnit,
+      ),
+      ReportColumn(
+        id: 'store',
+        label: 'المخزن',
+        weight: 1.2,
+        defaultOn: storeShown,
+        read: _balStore,
+      ),
+      ReportColumn(
+        id: 'group',
+        label: 'المجموعة الرئيسية',
+        weight: 1.1,
+        defaultOn: groupShown,
+        read: _balGroup,
+      ),
+      ReportColumn(
+        id: 'sub',
+        label: 'المجموعة الفرعية',
+        weight: 1.2,
+        defaultOn: subShown,
+        read: _balSub,
+      ),
+      ReportColumn(
+        id: 'category',
+        label: 'الفئة',
+        weight: 1,
+        defaultOn: level == BalanceGroupBy.category,
+        read: _balCategory,
+      ),
+      const ReportColumn(
+        id: 'qty',
+        label: 'الكمية',
+        weight: 0.9,
+        numeric: true,
+        defaultOn: true,
+        read: _balQty,
+      ),
+      // التكلفة سعر وحدة للسطر، لا مجموع لها معنى في التذييل لكنها تظهر عند الطلب
+      // Cost is a unit price — it never totals, yet stays available on request.
+      const ReportColumn(
+        id: 'cost',
+        label: 'التكلفة',
+        weight: 1,
+        numeric: true,
+        read: _balCost,
+      ),
+      const ReportColumn(
+        id: 'value',
+        label: 'القيمة',
+        weight: 1.1,
+        numeric: true,
+        defaultOn: true,
+        read: _balValue,
+      ),
+    ];
+  }
 }
 
 // ─── قراءات الحركة / movement readers ───────────────────────────────────────
@@ -531,3 +648,30 @@ String _smBalanceValue(StockSummaryRow row, int index) =>
 
 String _smSubName(StockSummaryRow row, int index) =>
     row.subName ?? 'فرع ${row.subDno ?? 0}';
+
+// ─── قراءات الأرصدة / balance readers ───────────────────────────────────────
+String _balNo(StockBalanceRow row, int index) => '${index + 1}';
+
+String _balPart(StockBalanceRow row, int index) => row.partNo ?? '—';
+
+String _balItem(StockBalanceRow row, int index) =>
+    row.itemName ?? 'صنف ${row.sanfNo}';
+
+String _balUnit(StockBalanceRow row, int index) => row.uomCode ?? '—';
+
+String _balStore(StockBalanceRow row, int index) =>
+    row.storeName ?? '${row.storeNo}';
+
+String _balGroup(StockBalanceRow row, int index) => row.groupName ?? '—';
+
+String _balSub(StockBalanceRow row, int index) => row.typeName ?? '—';
+
+String _balCategory(StockBalanceRow row, int index) => row.category ?? '—';
+
+// الكمية صفر رصيد حقيقي وليس فراغاً: صنف نفاده مخزنه يظهر بصفر لا بشرطة
+// A zero quantity is a real balance, not a blank: an item its store consumed shows 0, not a dash.
+String _balQty(StockBalanceRow row, int index) => StoreFormat.qty(row.qty);
+
+String _balCost(StockBalanceRow row, int index) => StoreFormat.money(row.cost);
+
+String _balValue(StockBalanceRow row, int index) => StoreFormat.money(row.value);

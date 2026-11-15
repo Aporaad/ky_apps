@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../data/models/cutting_bill_filter_options_model.dart';
 import '../../data/models/cutting_bill_summary_model.dart';
+import '../../data/models/tailoring_reference_model.dart';
 import '../providers/tailoring_providers.dart';
 import '../widgets/bill_list_tile.dart';
+import '../widgets/bills_filter_sheet.dart';
+import '../widgets/bills_sort_sheet.dart';
 import 'cutting_bill_progress_screen.dart';
 import 'cutting_bill_view_screen.dart';
 
@@ -25,14 +29,14 @@ enum CuttingBillsListMode {
   };
 
   String get subtitle => switch (this) {
-    CuttingBillsListMode.view => 'استعراض فواتير التفصيل الأحدث أولاً',
+    CuttingBillsListMode.view => 'استعراض فواتير التفصيل مع الفلترة والفرز',
     CuttingBillsListMode.editPicker => 'حدّد الفاتورة التي تريد تعديل بياناتها',
     CuttingBillsListMode.progressPicker => 'حدّد الفاتورة لتتابع سيرها',
   };
 }
 
-/// قائمة فواتير التفصيل — البحث والفلترة الزمنية والتصفح اللانهائي
-/// The cutting-bill list — search, date range and infinite paging.
+/// قائمة فواتير التفصيل — البحث والفلترة الموسّعة والفرز والتصفح اللانهائي
+/// The cutting-bill list — search, extended filtering, sorting and infinite paging.
 ///
 /// مصدرها `ACCOUNTS.CUTTING_SALES_BILL_VIEW` حصراً، وهي تُسقط أي فاتورة بلا قصّاص أو
 /// خيّاط (نحو 20% تغطية)؛ لذلك تُعرض ملاحظة صريحة في رأس القائمة وحالة فراغ تفسيرية.
@@ -101,6 +105,9 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(cuttingBillsListProvider);
+    // أسماء مراحل السير للشرائح النشطة — من القاموس نفسه الذي يغذي لوحة الفلترة.
+    // Workflow stage names for the active chips — from the same dictionary feeding the sheet.
+    final reference = ref.watch(tailoringReferenceProvider).value;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -160,16 +167,19 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
       ),
       body: Column(
         children: [
-          _buildSearchBar(state),
+          _buildSearchBar(state, reference),
           Expanded(child: _buildContent(state)),
         ],
       ),
     );
   }
 
-  /// شريط البحث + فلتر التاريخ + سطر النطاق والعدد
-  /// The search bar, the date filter and the range/count line.
-  Widget _buildSearchBar(CuttingBillsListState state) {
+  /// شريط البحث + زرا الفلترة والفرز + شرائح الفلاتر النشطة + سطر العدد
+  /// The search bar, the filter/sort buttons, the active-filter chips and the count line.
+  Widget _buildSearchBar(
+    CuttingBillsListState state,
+    TailoringReference? reference,
+  ) {
     return Container(
       color: Colors.white,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
@@ -218,37 +228,60 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
           const SizedBox(height: 10),
           Row(
             children: [
+              // زر الفلترة الموسّعة — شارة بعدد الفلاتر النشطة
+              // The extended filter button — a badge with the active-filter count.
               OutlinedButton.icon(
-                onPressed: _openRangeSheet,
-                icon: const Icon(Icons.date_range_rounded, size: 16),
-                label: Text('فلترة بالتاريخ', style: TextStyle(fontSize: 11.5)),
+                onPressed: _openFilterSheet,
+                icon: const Icon(Icons.filter_alt_rounded, size: 16),
+                label: Text(
+                  state.hasActiveFilters
+                      ? 'فلترة (${state.activeFilterCount})'
+                      : 'فلترة',
+                  style: const TextStyle(fontSize: 11.5),
+                ),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: state.hasRange
+                  foregroundColor: state.hasActiveFilters
                       ? AppColors.primary
                       : AppColors.textSecondary,
                   side: BorderSide(
-                    color: state.hasRange ? AppColors.primary : AppColors.border,
+                    color: state.hasActiveFilters
+                        ? AppColors.primary
+                        : AppColors.border,
                   ),
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   visualDensity: VisualDensity.compact,
                 ),
               ),
-              if (state.hasRange) ...[
-                const SizedBox(width: 8),
-                Expanded(child: _rangeLabel(state)),
-                IconButton(
-                  onPressed: () =>
-                      ref.read(cuttingBillsListProvider.notifier).setRange(null, null),
-                  icon: const Icon(Icons.close_rounded, size: 16),
-                  tooltip: 'مسح الفلتر',
-                  visualDensity: VisualDensity.compact,
-                  color: AppColors.error,
+              const SizedBox(width: 8),
+              // زر الفرز — يعرض الحقل الحالي واتجاهه
+              // The sort button — shows the current field and its direction.
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _openSortSheet,
+                  icon: Icon(
+                    state.sortDesc
+                        ? Icons.arrow_downward_rounded
+                        : Icons.arrow_upward_rounded,
+                    size: 14,
+                  ),
+                  label: Text(
+                    'ترتيب: ${state.sortField.label}',
+                    style: const TextStyle(fontSize: 11.5),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.textSecondary,
+                    side: const BorderSide(color: AppColors.border),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    visualDensity: VisualDensity.compact,
+                  ),
                 ),
-              ] else
-                const Spacer(),
+              ),
               // عدّاد النتائج في سطر الفلترة نفسه: لا سطر إضافي يستهلك ارتفاعاً
               // The result count lives on the filter line itself: no extra row eating height.
-              if (!state.isLoading && state.error == null)
+              if (!state.isLoading && state.error == null) ...[
+                const SizedBox(width: 8),
                 Text(
                   '${state.total} فاتورة',
                   style: TextStyle(
@@ -257,49 +290,157 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
                     color: AppColors.textSecondary,
                   ),
                 ),
+              ],
             ],
           ),
+          // شرائح الفلاتر النشطة: كل فلتر يُزال وحده، و«مسح الكل» يعيد القائمة كاملة
+          // Active-filter chips: each filter is removed alone, "clear all" restores the full list.
+          if (state.hasActiveFilters) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: _activeFilterChips(state, reference),
+            ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _rangeLabel(CuttingBillsListState state) {
+  /// نص النطاق الزمني لشريحة الفلتر النشطة
+  /// The date-range text for the active filter chip.
+  String _rangeText(CuttingBillsListState state) {
     final from = state.fromDate;
     final to = state.toDate;
-    final text = switch ((from, to)) {
+    return switch ((from, to)) {
       (final DateTime a, final DateTime b) => '${_fmt(a)} — ${_fmt(b)}',
       (final DateTime a, null) => 'من ${_fmt(a)}',
       (null, final DateTime b) => 'إلى ${_fmt(b)}',
       _ => '',
     };
-
-    return Text(
-      text,
-      style:  TextStyle(fontSize: 11, color: AppColors.textSecondary),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    );
   }
 
   String _fmt(DateTime d) =>
       '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 
-  /// لوحة الفلترة: نطاقات جاهزة + تاريخان يدويان
-  /// The filter sheet: quick ranges plus two manual dates.
-  Future<void> _openRangeSheet() async {
+  /// لوحة الفلترة الموسّعة — تعيد صورة كاملة لكل الفلاتر فتُطبّق دفعة واحدة
+  /// The extended filter sheet — returns a whole picture of every filter, applied at once.
+  Future<void> _openFilterSheet() async {
     final state = ref.read(cuttingBillsListProvider);
-    final result = await showModalBottomSheet<({DateTime? from, DateTime? to})>(
+    final result = await showModalBottomSheet<BillsFilterResult>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
-      builder: (_) => _RangeSheet(from: state.fromDate, to: state.toDate),
+      builder: (_) => BillsFilterSheet(state: state),
     );
 
     if (result == null || !mounted) return;
-    await ref.read(cuttingBillsListProvider.notifier).setRange(result.from, result.to);
+    await ref.read(cuttingBillsListProvider.notifier).applyFilters(
+      from: result.from,
+      to: result.to,
+      billKind: result.billKind,
+      delivery: result.delivery,
+      stage: result.stage,
+      payment: result.payment,
+      urgent: result.urgent,
+      branch: result.branch,
+      year: result.year,
+    );
+  }
+
+  /// لوحة الفرز — الحقل والاتجاه معاً
+  /// The sort sheet — the field and the direction together.
+  Future<void> _openSortSheet() async {
+    final state = ref.read(cuttingBillsListProvider);
+    final result = await showModalBottomSheet<BillsSortResult>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (_) =>
+          BillsSortSheet(current: state.sortField, desc: state.sortDesc),
+    );
+
+    if (result == null || !mounted) return;
+    await ref
+        .read(cuttingBillsListProvider.notifier)
+        .setSortDirection(result.field, result.desc);
+  }
+
+  /// شرائح الفلاتر النشطة — تسمية عربية لكل فلتر مع إمكانية إزالته وحده.
+  /// أسماء المراحل من قاموس ORDSTATE نفسه الذي يغذي لوحة الفلترة.
+  /// The active-filter chips — an Arabic label per filter, removable on its own.
+  /// Stage names come from the same ORDSTATE dictionary feeding the filter sheet.
+  List<Widget> _activeFilterChips(
+    CuttingBillsListState state,
+    TailoringReference? reference,
+  ) {
+    final notifier = ref.read(cuttingBillsListProvider.notifier);
+    final chips = <Widget>[];
+
+    void add(String label, String key) {
+      chips.add(InputChip(
+        label: Text(label, style: const TextStyle(fontSize: 11)),
+        labelStyle: TextStyle(
+          color: AppColors.primary,
+          fontWeight: FontWeight.w700,
+        ),
+        deleteIcon: const Icon(Icons.close_rounded, size: 14),
+        onDeleted: () => notifier.removeFilter(key),
+        backgroundColor: AppColors.primary.withValues(alpha: 0.08),
+        side: BorderSide(color: AppColors.primary.withValues(alpha: 0.35)),
+        visualDensity: VisualDensity.compact,
+      ));
+    }
+
+    if (state.hasRange) add(_rangeText(state), 'date');
+    if (state.billKind != null) {
+      // الشريحة باسم النوع لا بكوده — نفس خريطة بطاقة الفاتورة ولوحة الفلترة
+      // The chip carries the kind name, not its code — the same map as the card and sheet.
+      add(
+        cuttingBillKindName(state.billKind) ?? 'نوع ${state.billKind}',
+        'billKind',
+      );
+    }
+    if (state.delivery != null) {
+      add(
+        CuttingDeliveryFilter.fromKey(state.delivery)?.label ?? state.delivery!,
+        'delivery',
+      );
+    }
+    if (state.stage != null) {
+      final name = reference?.activeStages
+          .where((s) => s.ordsid == state.stage)
+          .firstOrNull
+          ?.ordsname;
+      add(name ?? 'مرحلة ${state.stage}', 'stage');
+    }
+    if (state.payment != null) {
+      add(
+        CuttingPaymentStatus.fromKey(state.payment)?.label ?? state.payment!,
+        'payment',
+      );
+    }
+    if (state.urgent != null) {
+      add(state.urgent! ? 'مستعجلة' : 'غير مستعجلة', 'urgent');
+    }
+    if (state.branch != null) add('فرع ${state.branch}', 'branch');
+    if (state.year != null) add('سنة ${state.year}', 'year');
+
+    chips.add(ActionChip(
+      label: const Text('مسح الكل', style: TextStyle(fontSize: 11)),
+      onPressed: () => notifier.clearFilters(),
+      backgroundColor: AppColors.surfaceSubtle,
+      side: const BorderSide(color: AppColors.border),
+      visualDensity: VisualDensity.compact,
+    ));
+    return chips;
   }
 
   Widget _buildContent(CuttingBillsListState state) {
@@ -400,10 +541,10 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
         'لا نتائج للبحث',
         'لم تُطابق «${s.query}» أي فاتورة. جرّب رقم الفاتورة أو اسم العميل أو رقم الهاتف.',
       ),
-      final s when s.hasRange => (
-        Icons.event_busy_rounded,
-        'لا فواتير في هذه الفترة',
-        'لا توجد فواتير مسندة داخل النطاق المحدد. وسّع الفترة أو امسح الفلتر.',
+      final s when s.hasActiveFilters => (
+        Icons.filter_alt_off_rounded,
+        'لا فواتير مطابقة للفلاتر',
+        'لا توجد فواتير تطابق الفلاتر المحددة. وسّع النطاق أو امسح بعض الفلاتر.',
       ),
       _ => (
         Icons.content_cut_rounded,
@@ -435,7 +576,7 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
               textAlign: TextAlign.center,
               style:  TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
             ),
-            if (state.query.isNotEmpty || state.hasRange) ...[
+            if (state.query.isNotEmpty || state.hasActiveFilters) ...[
               const SizedBox(height: 16),
               OutlinedButton.icon(
                 onPressed: () {
@@ -475,182 +616,5 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
           ),
         );
     }
-  }
-}
-
-/// لوحة اختيار النطاق الزمني
-/// The date-range selection sheet.
-class _RangeSheet extends StatefulWidget {
-  final DateTime? from;
-  final DateTime? to;
-
-  const _RangeSheet({this.from, this.to});
-
-  @override
-  State<_RangeSheet> createState() => _RangeSheetState();
-}
-
-class _RangeSheetState extends State<_RangeSheet> {
-  DateTime? _from;
-  DateTime? _to;
-
-  @override
-  void initState() {
-    super.initState();
-    _from = widget.from;
-    _to = widget.to;
-  }
-
-  String _fmt(DateTime d) =>
-      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
-
-  /// النطاقات الجاهزة تُغلق اللوحة فوراً لأنها قرار مكتمل
-  /// Quick ranges close the sheet immediately: they are a complete decision.
-  void _quick(String type) {
-    final now = DateTime.now();
-    final (DateTime? from, DateTime? to) = switch (type) {
-      'today' => (now, now),
-      'week' => (now.subtract(const Duration(days: 7)), now),
-      'month' => (DateTime(now.year, now.month, 1), now),
-      'year' => (DateTime(now.year, 1, 1), now),
-      _ => (null, null),
-    };
-    Navigator.of(context).pop((from: from, to: to));
-  }
-
-  Future<void> _pick(bool isFrom) async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: (isFrom ? _from : _to) ?? DateTime.now(),
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
-      helpText: isFrom ? 'اختر تاريخ البداية' : 'اختر تاريخ النهاية',
-      cancelText: 'إلغاء',
-      confirmText: 'تحديد',
-    );
-    if (picked == null) return;
-    setState(() => isFrom ? _from = picked : _to = picked);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 18,
-        right: 18,
-        top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 18,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-           Text(
-            'فلترة بالتاريخ',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _quickChip('اليوم', 'today'),
-              _quickChip('الأسبوع', 'week'),
-              _quickChip('الشهر', 'month'),
-              _quickChip('السنة', 'year'),
-              _quickChip('الكل', 'all'),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(child: _dateField('من تاريخ', _from, () => _pick(true))),
-              const SizedBox(width: 10),
-              Expanded(child: _dateField('إلى تاريخ', _to, () => _pick(false))),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => Navigator.of(context).pop(null),
-                  child: Text('إلغاء'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: () {
-                    if (_from != null && _to != null && _from!.isAfter(_to!)) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('تاريخ البداية بعد تاريخ النهاية'),
-                        ),
-                      );
-                      return;
-                    }
-                    Navigator.of(context).pop((from: _from, to: _to));
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                  ),
-                  child: Text('تطبيق'),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _quickChip(String label, String type) {
-    return ActionChip(
-      label: Text(label, style: const TextStyle(fontSize: 11.5)),
-      onPressed: () => _quick(type),
-      backgroundColor: AppColors.surfaceSubtle,
-      side: const BorderSide(color: AppColors.border),
-      visualDensity: VisualDensity.compact,
-    );
-  }
-
-  Widget _dateField(String label, DateTime? value, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceSubtle,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.event_rounded, size: 15, color: AppColors.textMuted),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                value == null ? label : _fmt(value),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: value == null
-                      ? AppColors.textMuted
-                      : AppColors.textPrimary,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }

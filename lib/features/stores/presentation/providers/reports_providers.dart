@@ -16,32 +16,29 @@ final storeReportsRepositoryProvider = Provider<StoreReportsRepository>((ref) {
 // Balances
 // ================================================================
 
+/// حالة كشف الأرصدة — معطياته وسطوره وإجمالياته معاً
+/// The balance statement's state — its parameters, rows and totals together.
 class BalancesState {
   const BalancesState({
+    this.filter,
     this.rows = const [],
     this.isLoading = false,
     this.error,
-    this.search = '',
-    this.storeNos = const [],
-    this.groupNo,
-    this.typeNo,
-    this.only = 'all',
     this.page = 1,
     this.pages = 1,
     this.total = 0,
     this.totalQty = 0,
     this.totalValue = 0,
     this.negative = 0,
+    this.hasRun = false,
   });
 
+  /// معطيات آخر تشغيل — الترويسة المطبوعة وشريط المعطيات يقرآن منها
+  /// The last run's parameters — the printed header and the meta band read them.
+  final BalanceFilter? filter;
   final List<StockBalanceRow> rows;
   final bool isLoading;
   final String? error;
-  final String search;
-  final List<int> storeNos;
-  final int? groupNo;
-  final int? typeNo;
-  final String only;
   final int page;
   final int pages;
   final int total;
@@ -49,50 +46,41 @@ class BalancesState {
   final double totalValue;
   final int negative;
 
-  int get filtersCount {
-    var count = 0;
-    if (storeNos.isNotEmpty) count++;
-    if (groupNo != null) count++;
-    if (typeNo != null) count++;
-    if (only != 'all') count++;
+  /// هل نُفِّذ كشف واحد على الأقل؟ (يميّز «لم يعرض بعد» عن «لا نتائج»)
+  /// Has any statement been run? (distinguishes "not yet" from "no results").
+  final bool hasRun;
 
-    return count;
-  }
+  /// هل الكشف تاريخي (حتى تاريخ ماضٍ)؟ الترويسة تذكر التاريخ حينئذٍ لا غير
+  /// Is the statement historical (up to a past date)? The header names the date then, alone.
+  bool get isHistorical => filter?.isHistorical ?? false;
 
   BalancesState copyWith({
+    BalanceFilter? filter,
     List<StockBalanceRow>? rows,
     bool? isLoading,
     String? error,
-    String? search,
-    List<int>? storeNos,
-    int? groupNo,
-    int? typeNo,
-    String? only,
     int? page,
     int? pages,
     int? total,
     double? totalQty,
     double? totalValue,
     int? negative,
+    bool? hasRun,
     bool clearError = false,
-    bool clearGroup = false,
-    bool clearType = false,
+    bool clearFilter = false,
   }) {
     return BalancesState(
+      filter: clearFilter ? null : filter ?? this.filter,
       rows: rows ?? this.rows,
       isLoading: isLoading ?? this.isLoading,
       error: clearError ? null : error ?? this.error,
-      search: search ?? this.search,
-      storeNos: storeNos ?? this.storeNos,
-      groupNo: clearGroup ? null : groupNo ?? this.groupNo,
-      typeNo: clearType ? null : typeNo ?? this.typeNo,
-      only: only ?? this.only,
       page: page ?? this.page,
       pages: pages ?? this.pages,
       total: total ?? this.total,
       totalQty: totalQty ?? this.totalQty,
       totalValue: totalValue ?? this.totalValue,
       negative: negative ?? this.negative,
+      hasRun: hasRun ?? this.hasRun,
     );
   }
 }
@@ -105,29 +93,68 @@ class BalancesNotifier extends Notifier<BalancesState> {
   BalancesState build() {
     ref.onDispose(() => _cancelToken?.cancel());
 
-    Future.microtask(() => load());
-
-    return const BalancesState(isLoading: true);
+    // لا جلب عند البناء: الشاشة تفتح نافذة المعطيات بنفسها عند الدخول، وكشفٌ
+    // بلا معطيات لا معنى له — السطر الأول يُبنى على اختيار لا على افتراض صامت
+    // Nothing fetches on build: the screen opens its own parameters sheet on entry,
+    // and a statement without parameters means nothing — the first row is built on
+    // a choice, never on a silent assumption.
+    return const BalancesState();
   }
 
   StoreReportsRepository get _repository =>
       ref.read(storeReportsRepositoryProvider);
 
-  Future<void> load({bool keepPage = false}) async {
+  /// تشغيل الكشف بمعطيات النافذة المنبثقة — من الصفحة الأولى دائماً
+  /// Run the statement with the sheet's parameters — always from the first page.
+  Future<void> run(BalanceFilter filter) async {
     _cancelToken?.cancel();
     _cancelToken = CancelToken();
     final version = ++_searchVersion;
-    final page = keepPage ? state.page : 1;
 
-    state = state.copyWith(isLoading: true, clearError: true, page: page);
+    state = state.copyWith(
+      filter: filter,
+      page: 1,
+      isLoading: true,
+      clearError: true,
+    );
+
+    await _fetch(version, 1);
+  }
+
+  /// بحث سريع داخل المعطيات الحالية — يُدمج في المعطيات ويُشغّل من جديد
+  /// A quick search inside the current parameters — merged in and run afresh.
+  Future<void> search(String value) async {
+    final filter = (state.filter ?? const BalanceFilter()).copyWith(
+      search: value.trim(),
+    );
+
+    return run(filter);
+  }
+
+  Future<void> goToPage(int page) async {
+    if (state.filter == null) return;
+
+    _cancelToken?.cancel();
+    _cancelToken = CancelToken();
+    final version = ++_searchVersion;
+
+    state = state.copyWith(page: page, isLoading: true, clearError: true);
+
+    await _fetch(version, page);
+  }
+
+  /// الجلب المشترك: حرس الإصدار يمنع سباق طلبين، وحرس الإلغاء يمنع ظهور
+  /// إلغاءٍ مقصود كخطأ
+  /// The shared fetch: the version guard stops two requests racing, and the
+  /// cancel guard keeps an intentional cancellation from surfacing as an error.
+  Future<void> _fetch(int version, int page) async {
+    final filter = state.filter;
+
+    if (filter == null) return;
 
     try {
       final result = await _repository.fetchBalances(
-        search: state.search,
-        storeNos: state.storeNos,
-        groupNo: state.groupNo,
-        typeNo: state.typeNo,
-        only: state.only,
+        filter: filter,
         page: page,
         cancelToken: _cancelToken,
       );
@@ -142,12 +169,16 @@ class BalancesNotifier extends Notifier<BalancesState> {
             ? (result.meta['pages'] as num).toInt()
             : 1,
         total: result.totalRows,
-        totalQty: result.meta['qty'] is num ? (result.meta['qty'] as num).toDouble() : 0,
-        totalValue:
-            result.meta['value'] is num ? (result.meta['value'] as num).toDouble() : 0,
+        totalQty: result.meta['qty'] is num
+            ? (result.meta['qty'] as num).toDouble()
+            : 0,
+        totalValue: result.meta['value'] is num
+            ? (result.meta['value'] as num).toDouble()
+            : 0,
         negative: result.meta['negative'] is num
             ? (result.meta['negative'] as num).toInt()
             : 0,
+        hasRun: true,
       );
     } catch (error) {
       if (error is DioException && CancelToken.isCancel(error)) return;
@@ -157,52 +188,29 @@ class BalancesNotifier extends Notifier<BalancesState> {
     }
   }
 
-  Future<void> search(String value) async {
-    state = state.copyWith(search: value.trim());
-
-    return load();
-  }
-
-  Future<void> applyFilters({
-    List<int>? storeNos,
-    int? groupNo,
-    int? typeNo,
-    String? only,
-    bool clearGroup = false,
-    bool clearType = false,
-  }) async {
-    state = state.copyWith(
-      storeNos: storeNos,
-      groupNo: groupNo,
-      typeNo: typeNo,
-      only: only,
-      clearGroup: clearGroup,
-      clearType: clearType,
+  /// تسجيل طباعة/تصدير الكشف
+  /// Log the statement's print/export event.
+  Future<void> logExport(String action) async {
+    await _repository.logAction(
+      path: '/stores/reports/export-log',
+      action: action,
+      extra: {'report': 'balances'},
     );
-
-    return load();
   }
 
-  Future<void> goToPage(int page) async {
-    state = state.copyWith(page: page);
-
-    return load(keepPage: true);
-  }
-
-  /// تفريغ البحث والمعطيات عند مغادرة شاشة الأرصدة أو نهاية الجلسة.
-  /// Clears the search and every parameter when the balances screen exits.
+  /// تفريغ المعطيات والنتائج عند مغادرة الشاشة — لا جلب تلقائي، والمعطيات
+  /// نفسها هي القرار الذي يعيده المستخدم من النافذة عند العودة
+  /// Clears the parameters and rows when the screen exits — no auto fetch; the
+  /// parameters are the decision the user re-takes in the sheet on return.
   ///
-  /// الأرصدة صفحة تُحمَّل تلقائياً عند `build()`؛ تبديل التبويب يبقيها mounted
-  /// داخل `IndexedStack` فلا يُعاد `build()` — الجلب ضروري لعرض الصفحة الأولى
-  /// كاملة بدل آخر مجموعة فلاتر.
-  /// Balances auto-load on `build()`, but a tab switch keeps the screen mounted
-  /// inside the `IndexedStack` so `build()` never reruns — refetching here is
-  /// what replaces the last filter set with the first page again.
+  /// `reload` مقصود به اتساق التوقيع مع بقية المزودات؛ كشف بلا معطيات
+  /// لا معنى له أصلاً فلا يُعاد جلبه.
+  /// `reload` is kept only to align the signature with every other notifier;
+  /// an unparameterised statement has nothing to refetch.
   void resetTransient({bool reload = false}) {
     _searchVersion++;
     _cancelToken?.cancel('screen-exited');
-    state = const BalancesState(isLoading: true);
-    if (reload) Future.microtask(load);
+    state = const BalancesState();
   }
 }
 

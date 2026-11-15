@@ -67,14 +67,15 @@ class StoreReportsRepository {
 
   final DioClient client;
 
-  /// الأرصدة الحالية من `AVVG`
-  /// Current balances from AVVG.
+  /// الأرصدة — الحالية من `AVVG` أو التاريخية حتى تاريخ، حسب معطيات الكشف
+  /// Balances — current from AVVG or historical up to a date, per the statement's parameters.
+  ///
+  /// ── المعطيات تتحول استعلاماً في مكان واحد (`toQuery`) فيبقى ما ترسله النافذة هو ما
+  ///    يفهمه الخادم حرفياً، بلا إعادة ترجمة في كل مستدعٍ.
+  /// ── The parameters become the query in one place (`toQuery`), so what the sheet sends is
+  ///    literally what the server understands — no re-translation at every call site.
   Future<StoreReportResult<StockBalanceRow>> fetchBalances({
-    String search = '',
-    List<int> storeNos = const [],
-    int? groupNo,
-    int? typeNo,
-    String only = 'all',
+    required BalanceFilter filter,
     int page = 1,
     int limit = 200,
     CancelToken? cancelToken,
@@ -82,15 +83,7 @@ class StoreReportsRepository {
     try {
       final response = await client.dio.get(
         ApiConstants.storeBalances,
-        queryParameters: {
-          if (search.isNotEmpty) 'search': search,
-          if (storeNos.isNotEmpty) 'store_no': storeNos.join(','),
-          if (groupNo != null) 'group_no': groupNo,
-          if (typeNo != null) 'type_no': typeNo,
-          if (only != 'all') 'only': only,
-          'page': page,
-          'limit': limit,
-        },
+        queryParameters: {...filter.toQuery(), 'page': page, 'limit': limit},
         cancelToken: cancelToken,
       );
 

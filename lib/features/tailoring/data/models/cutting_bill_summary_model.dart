@@ -1,5 +1,47 @@
 import 'tailoring_parse.dart';
 
+/// حالة دفع الفاتورة في القائمة — تصل من الخادم فقط لمن يملك صلاحية الدفع،
+/// وغيابها يعني «محجوبة» لا «غير مدفوعة».
+/// The bill payment state in the list — it arrives from the server only for payment-grant
+/// holders; its absence means "withheld", never "unpaid".
+enum CuttingPaymentStatus {
+  paid('paid', 'مدفوعة'),
+  partial('partial', 'جزئية'),
+  unpaid('unpaid', 'غير مدفوعة');
+
+  const CuttingPaymentStatus(this.key, this.label);
+
+  /// المفتاح المتفق عليه مع الخادم / the key agreed with the server
+  final String key;
+
+  /// التسمية العربية للعرض / the Arabic display label
+  final String label;
+
+  /// قراءة آمنة لمفتاح الخادم — أي قيمة غريبة تصبح `null`
+  /// A safe read of the server key — any odd value becomes `null`.
+  static CuttingPaymentStatus? fromKey(String? key) => switch (key) {
+    'paid' => CuttingPaymentStatus.paid,
+    'partial' => CuttingPaymentStatus.partial,
+    'unpaid' => CuttingPaymentStatus.unpaid,
+    _ => null,
+  };
+}
+
+/// اسم نوع الفاتورة كما يعرفه النظام القديم: 1 عادية، 2 موقفة، 3 ملغية، 4 معلقة.
+/// الخريطة على العميل لأن القاعدة تخزن الكود الرقمي (BILLS_KINDS) بلا قاموس أسماء،
+/// وهي المصدر الوحيد للتسمية في البطاقة ولوحة الفلترة والشرائح النشطة معاً.
+/// The bill-kind name as the legacy system knows it: 1 normal, 2 stopped, 3 cancelled,
+/// 4 pending. The map lives on the client because the database stores the numeric code
+/// (BILLS_KINDS) with no name dictionary — the single naming source for the header card,
+/// the filter sheet and the active chips alike.
+String? cuttingBillKindName(int? kind) => switch (kind) {
+  1 => 'عادية',
+  2 => 'موقفة',
+  3 => 'ملغية',
+  4 => 'معلقة',
+  _ => null,
+};
+
 /// صف واحد في قائمة فواتير التفصيل
 /// One row in the cutting-bill list.
 ///
@@ -36,6 +78,29 @@ class CuttingBillSummary {
   final int? handingDone;
   final int ordsdid;
 
+  /// نوع الفاتورة: كود رقمي كما في القاعدة بلا قاموس أسماء
+  /// The bill kind: a numeric code as stored, with no name dictionary.
+  final int? billKind;
+
+  /// هل الفاتورة مستعجلة؟ — علم URGENT من صف الفاتورة
+  /// Is the bill urgent? — the URGENT flag from the bill row.
+  final bool urgent;
+
+  /// رقم الفرع من صف الفاتورة / the branch number from the bill row
+  final int? branchNo;
+
+  /// المدفوع (العربون) — يصل فقط مع صلاحية `tailoring.payments_view`
+  /// The paid deposit — arrives only with the `tailoring.payments_view` grant.
+  final double? paid;
+
+  /// المتبقي = الإجمالي − المدفوع — نفس قرار شاشة الدفع
+  /// Remaining = total − paid — the same rule as the payment screen.
+  final double? remaining;
+
+  /// حالة الدفع المحسوبة على الخادم — `null` حين تُحجب خانات المال
+  /// The server-computed payment state — `null` when money fields are withheld.
+  final CuttingPaymentStatus? paymentStatus;
+
   const CuttingBillSummary({
     required this.billNo,
     required this.year,
@@ -52,6 +117,12 @@ class CuttingBillSummary {
     this.net,
     this.handingDone,
     this.ordsdid = 0,
+    this.billKind,
+    this.urgent = false,
+    this.branchNo,
+    this.paid,
+    this.remaining,
+    this.paymentStatus,
   });
 
   factory CuttingBillSummary.fromJson(Map<String, dynamic> json) {
@@ -71,6 +142,14 @@ class CuttingBillSummary {
       net: tailoringDouble(json, 'net'),
       handingDone: tailoringInt(json, 'handing_done'),
       ordsdid: tailoringInt(json, 'ordsdid') ?? 0,
+      billKind: tailoringInt(json, 'bill_kind'),
+      urgent: (tailoringInt(json, 'urgent') ?? 0) != 0,
+      branchNo: tailoringInt(json, 'branch_no'),
+      paid: tailoringDouble(json, 'paid'),
+      remaining: tailoringDouble(json, 'remaining'),
+      paymentStatus: CuttingPaymentStatus.fromKey(
+        tailoringPlainText(json, 'payment_status'),
+      ),
     );
   }
 

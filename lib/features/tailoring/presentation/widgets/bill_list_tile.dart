@@ -148,7 +148,19 @@ class BillListTile extends StatelessWidget {
           runSpacing: 1,
           children: [
             if (bill.telNo1 != null) _meta(Icons.phone_rounded, bill.telNo1!),
-            if (bill.date != null) _meta(Icons.event_rounded, bill.date!),            
+            if (bill.date != null) _meta(Icons.event_rounded, bill.date!),
+            // شارة الاستعجال — حمراء بارزة لأنها أولوية تنفيذ
+            // The urgency badge — a prominent red because it is an execution priority.
+            if (bill.urgent)
+              _meta(Icons.bolt_rounded, 'مستعجل', color: AppColors.error),
+            // حالة الدفع تظهر فقط عندما يرسلها الخادم (صلاحية tailoring.payments_view)
+            // The payment state shows only when the server sends it (tailoring.payments_view grant).
+            if (bill.paymentStatus != null)
+              _meta(
+                Icons.payments_rounded,
+                bill.paymentStatus!.label,
+                color: _paymentColor(bill.paymentStatus!),
+              ),
             // if (bill.manualBillNo != null)
             //   _meta(Icons.tag_rounded, 'يدوي ${bill.manualBillNo}'),
           ],
@@ -157,23 +169,32 @@ class BillListTile extends StatelessWidget {
     );
   }
 
-  Widget _meta(IconData icon, String text) {
+  Widget _meta(IconData icon, String text, {Color? color}) {
+    final tint = color ?? AppColors.textSecondary;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 10, color: AppColors.textSecondary),
+        Icon(icon, size: 10, color: tint),
         const SizedBox(width: 2),
         Text(
           text,
           style: TextStyle(
             fontSize: 10.5,
             fontWeight: FontWeight.w700,
-            color: AppColors.textSecondary,
+            color: tint,
           ),
         ),
       ],
     );
   }
+
+  /// لون حالة الدفع: مدفوعة أخضر، جزئية برتقالي، غير مدفوعة أحمر
+  /// The payment-state color: paid green, partial orange, unpaid red.
+  Color _paymentColor(CuttingPaymentStatus status) => switch (status) {
+    CuttingPaymentStatus.paid => AppColors.success,
+    CuttingPaymentStatus.partial => AppColors.warning,
+    CuttingPaymentStatus.unpaid => AppColors.error,
+  };
 
   /// عمود الأرقام بعرض ثابت: شارات العدّ + الصافي + الحالة — كلها داخل `FittedBox`
   /// The fixed-width numbers column: count badges, net and state — all inside `FittedBox`.

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ky_apps/features/tailoring/data/models/cutting_bill_detail_model.dart';
+import 'package:ky_apps/features/tailoring/data/models/cutting_bill_filter_options_model.dart';
 import 'package:ky_apps/features/tailoring/data/models/cutting_bill_summary_model.dart';
 import 'package:ky_apps/features/tailoring/data/models/cutting_model_item.dart';
 import 'package:ky_apps/features/tailoring/data/models/cutting_movement_model.dart';
@@ -449,6 +450,96 @@ void main() {
       expect(reference.labelFor('L1'), 'الطول');
       expect(reference.labelFor('L3'), 'L3');
       expect(TailoringReference.empty.measureLabels, isEmpty);
+    });
+  });
+
+  // ================================================================
+  // حقول القائمة الموسّعة وخيارات الفلترة
+  // ================================================================
+  group('CuttingBillSummary extended fields', () {
+    test('reads kind, urgency, branch and the payment triple', () {
+      final bill = CuttingBillSummary.fromJson(<String, dynamic>{
+        'bill_no': '555',
+        'year': '2026',
+        'bill_kind': '2',
+        'urgent': '1',
+        'branch_no': '3',
+        'paid': '400.5',
+        'remaining': '599.5',
+        'payment_status': 'partial',
+      });
+
+      expect(bill.billKind, 2);
+      expect(bill.urgent, isTrue);
+      expect(bill.branchNo, 3);
+      expect(bill.paid, 400.5);
+      expect(bill.remaining, 599.5);
+      expect(bill.paymentStatus, CuttingPaymentStatus.partial);
+    });
+
+    test('absent enrichment means null money and no urgency', () {
+      final bill = CuttingBillSummary.fromJson(<String, dynamic>{
+        'bill_no': '555',
+        'year': '2026',
+      });
+
+      expect(bill.billKind, isNull);
+      expect(bill.urgent, isFalse);
+      expect(bill.branchNo, isNull);
+      expect(bill.paid, isNull);
+      expect(bill.remaining, isNull);
+      expect(bill.paymentStatus, isNull);
+    });
+
+    test('payment status keys map to their Arabic labels', () {
+      expect(CuttingPaymentStatus.fromKey('paid'), CuttingPaymentStatus.paid);
+      expect(CuttingPaymentStatus.fromKey('partial'), CuttingPaymentStatus.partial);
+      expect(CuttingPaymentStatus.fromKey('unpaid'), CuttingPaymentStatus.unpaid);
+      expect(CuttingPaymentStatus.fromKey('nonsense'), isNull);
+      expect(CuttingPaymentStatus.paid.label, 'مدفوعة');
+    });
+
+    test('bill kinds carry the legacy-system names, unknown codes stay null', () {
+      // خريطة النظام القديم كما في بطاقة الفاتورة: 1 عادية، 2 موقفة، 3 ملغية، 4 معلقة
+      // The legacy map as on the bill card: 1 normal, 2 stopped, 3 cancelled, 4 pending.
+      expect(cuttingBillKindName(1), 'عادية');
+      expect(cuttingBillKindName(2), 'موقفة');
+      expect(cuttingBillKindName(3), 'ملغية');
+      expect(cuttingBillKindName(4), 'معلقة');
+      expect(cuttingBillKindName(9), isNull);
+      expect(cuttingBillKindName(null), isNull);
+    });
+  });
+
+  group('CuttingBillFilterOptions', () {
+    test('parses string numbers and drops the odd entries', () {
+      final options = CuttingBillFilterOptions.fromJson(<String, dynamic>{
+        'bill_kinds': ['1', 2, 'x', null],
+        'years': ['2026', '2025'],
+        'branches': [1, '2'],
+      });
+
+      expect(options.billKinds, [1, 2]);
+      expect(options.years, [2026, 2025]);
+      expect(options.branches, [1, 2]);
+    });
+
+    test('the empty constant and a malformed payload are safe', () {
+      expect(CuttingBillFilterOptions.empty.billKinds, isEmpty);
+      final options = CuttingBillFilterOptions.fromJson(<String, dynamic>{
+        'years': 'oops',
+      });
+      expect(options.years, isEmpty);
+      expect(options.branches, isEmpty);
+    });
+
+    test('sort field keys are the server whitelist with a date fallback', () {
+      expect(CuttingBillSortField.fromKey('net'), CuttingBillSortField.net);
+      expect(CuttingBillSortField.fromKey('bill_no'), CuttingBillSortField.billNo);
+      expect(CuttingBillSortField.fromKey('unknown'), CuttingBillSortField.date);
+      expect(CuttingBillSortField.customer.label, 'اسم العميل');
+      expect(CuttingDeliveryFilter.fromKey('delivered'), CuttingDeliveryFilter.delivered);
+      expect(CuttingDeliveryFilter.fromKey(null), isNull);
     });
   });
 }
