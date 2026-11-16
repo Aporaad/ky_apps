@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
+import '../../../workers/data/models/worker_work_report_model.dart' show WorkReportType;
 import '../../data/repositories/my_statement_repository.dart';
 
 /// صيغة yyyy-MM-dd لكشف الحساب المالي
@@ -139,7 +140,15 @@ class MyWorkReportNotifier extends Notifier<MyWorkReportState> {
     return const MyWorkReportState(isLoading: true);
   }
 
-  Future<void> load({DateTime? from, DateTime? to}) async {
+  /// تحميل كشف العمل الشخصي.
+  /// [reportType]: المرحل (الافتراضي) أو الغير مرحل — يحدد جدول المصدر على الخادم.
+  /// Loads the personal work report.
+  /// [reportType]: posted (default) or unposted — picks the server-side source table.
+  Future<void> load({
+    DateTime? from,
+    DateTime? to,
+    WorkReportType reportType = WorkReportType.posted,
+  }) async {
     final authState = ref.read(authNotifierProvider);
     final accNo = authState.user?.accNo;
     if (accNo == null) {
@@ -155,6 +164,7 @@ class MyWorkReportNotifier extends Notifier<MyWorkReportState> {
       final result = await repo.fetchMyWorkReport(
         fromDate: from != null ? _fmtDmy(from) : null,
         toDate: to != null ? _fmtDmy(to) : null,
+        reportType: reportType,
       );
       state = MyWorkReportState(report: result);
     } catch (e) {

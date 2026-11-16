@@ -28,6 +28,9 @@ Future<Uint8List> buildWorkerGroupWorkReportPdf({
   required double totalCount,
   required double totalAmount,
   required int workerCount,
+  // نوع الكشف (المرحل/الغير مرحل) — يُعرض في ترويسة الـ PDF لتمييز النسخة المطبوعة
+  // Report type label (posted/unposted) — printed on the PDF header to distinguish copies.
+  String reportTypeLabel = '',
 }) async {
   final theme = await ReportPdfFonts.theme();
   final doc = pw.Document(theme: theme);
@@ -47,7 +50,13 @@ Future<Uint8List> buildWorkerGroupWorkReportPdf({
         letterhead: letterhead,
         title: title,
         logo: logo,
-        metaSection: _metaSection(groupLabel, fromDate, toDate, workerCount),
+        metaSection: _metaSection(
+          groupLabel,
+          fromDate,
+          toDate,
+          workerCount,
+          reportTypeLabel,
+        ),
       ),
       footer: (context) => buildReportPdfFooter(context),
       build: (context) => [
@@ -67,6 +76,7 @@ pw.Widget _metaSection(
   String fromDate,
   String toDate,
   int workerCount,
+  String reportTypeLabel,
 ) {
   return pw.Column(
     crossAxisAlignment: pw.CrossAxisAlignment.stretch,
@@ -79,6 +89,14 @@ pw.Widget _metaSection(
             style: const pw.TextStyle(fontSize: 10),
             textDirection: kPdfShapedTextDirection,
           ),
+          // نوع الكشف عند توفره (المرحل/الغير مرحل)
+          // Report type when provided (posted/unposted).
+          if (reportTypeLabel.isNotEmpty)
+            pw.Text(
+              pdfArabic('نوع الكشف: $reportTypeLabel'),
+              style: const pw.TextStyle(fontSize: 10),
+              textDirection: kPdfShapedTextDirection,
+            ),
           pw.Text(
             pdfArabic('عدد  $groupLabel: $workerCount'),
             style: const pw.TextStyle(fontSize: 10),

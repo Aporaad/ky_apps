@@ -154,16 +154,20 @@ class SupportInquiriesNotifier extends Notifier<SupportInquiriesState> {
   }
 
   /// الرد / الإغلاق ثم إعادة التحميل — لأن صف الجدول هو مصدر الحالة الوحيد
+  /// `sendVia` يمر إلى المستودع ليضيف الرد إلى طابور القناة المختارة (sms/whatsapp)
   /// Reply or close, then reload — the table row is the single source of the ticket's state.
+  /// `sendVia` flows to the repository to enqueue the reply on the chosen channel (sms/whatsapp).
   Future<AdminResult<Map<String, dynamic>>> reply(
     int ticketId, {
     String? reply,
     required String status,
+    String? sendVia,
   }) async {
     final result = await _repo.replyToInquiry(
       ticketId,
       reply: reply,
       status: status,
+      sendVia: sendVia,
     );
     if (result.success) await load();
 

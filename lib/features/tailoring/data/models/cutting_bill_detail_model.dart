@@ -123,7 +123,9 @@ class CuttingBillHeader {
       billKind: tailoringInt(json, 'bill_kind'),
       urgentNote: tailoringText(json, 'urgent_note'),
       printedAt: tailoringPlainText(json, 'printed_at'),
-      printedBy: tailoringPlainText(json, 'printed_by'),
+      // اسم من طبع عربيّ غالباً: القراءات اللاتينية وحدها تتركه بايتات CP1256 مشوّهة
+      // The printer's name is usually Arabic; the plain reader would keep it as CP1256 mojibake.
+      printedBy: tailoringText(json, 'printed_by'),
     );
   }
 

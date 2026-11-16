@@ -10,6 +10,11 @@ import '../models/support_inquiry_model.dart';
 /// The ticket statuses `SupportInquiryController::conditions()` actually recognises.
 const List<String> kSupportStatuses = ['all', 'new', 'answered', 'closed'];
 
+/// قناتا إرسال الرد عبر الطابور — نفس القيم التي يقبلها `send_via` في الخادم
+/// The reply send channels for the queue — the same values the server's `send_via` accepts.
+const String kReplySendViaSms = 'sms';
+const String kReplySendViaWhatsapp = 'whatsapp';
+
 /// مستودع استفسارات الدعم — الإرسال العام وقائمة الإدارة والرد
 /// Support-inquiry repository — the public submit, the admin list, and the reply.
 ///
@@ -94,12 +99,15 @@ class SupportRepository {
     }
   }
 
-  /// حفظ الرد / إغلاق التذكرة
-  /// Save the reply / close the ticket.
+  /// حفظ الرد / إغلاق التذكرة — و`sendVia` يضيف نص الرد إلى طابور القناة المختارة
+  /// ليهاتف صاحب الاستفسار عبر مهمة الإرسال الزمنية في الخادم
+  /// Save the reply / close the ticket — `sendVia` also enqueues the reply text on the chosen
+  /// channel so the inquirer's phone gets it via the server's scheduler job.
   Future<AdminResult<Map<String, dynamic>>> replyToInquiry(
     int ticketId, {
     String? reply,
     required String status,
+    String? sendVia,
   }) async {
     try {
       final resp = await client.dio.put(
@@ -107,6 +115,9 @@ class SupportRepository {
         data: {
           'status': status,
           if ((reply ?? '').trim().isNotEmpty) 'reply': reply!.trim(),
+          // القناة تُرسل فقط حين توفر — غيابها يعني حفظاً بلا إرسال
+          // The channel is sent only when present — its absence means a save without delivery.
+          if ((sendVia ?? '').trim().isNotEmpty) 'send_via': sendVia!.trim(),
         },
       );
 

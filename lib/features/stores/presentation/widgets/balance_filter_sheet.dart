@@ -3,8 +3,33 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../data/models/report_model.dart';
 import '../../data/models/store_reference.dart';
+import '../utils/report_columns.dart';
 import '../widgets/store_ui.dart';
 import 'multi_select_field.dart';
+
+/// نتيجة نافذة معطيات الأرصدة: الفلتر مع معرّفات الحقول المعروضه
+/// The balances parameters sheet's result: the filter plus the chosen visible columns.
+///
+/// ── الحقول المعروضه تخرج من النافذة لا من زرّ جانبيّ: المستخدم يحدّد ما يُعرضه الكشف
+///    في خطوة واحدة مع بقية المعطيات، ولا يحتاج زراً آخر بعد العرض.
+/// ── Visible fields leave with the sheet, not from a side button: the user picks what the
+///    statement shows in one step with the rest of the parameters, never a second button
+///    after the fact.
+///
+/// ── `columnIds` قابلة للفراغ عمداً: الفراغ يعني «أساسيات مستوى التجميع كما هي»، فتبقى
+///    النافذة صامتة عن اختيار لم يمسّه المستخدم ولا تعيد ضبطه خلف ظهره.
+/// ── `columnIds` is deliberately nullable: null means "the grouping level's own basics",
+///    so the sheet stays silent about a choice the user never touched instead of resetting
+///    it behind their back.
+class BalanceSheetResult {
+  const BalanceSheetResult({required this.filter, this.columnIds});
+
+  final BalanceFilter filter;
+
+  /// معرّفات الأعمدة الظاهرة بترتيبها، أو `null` لأساسيات المستوى
+  /// The visible column ids in order, or `null` for the level's basics.
+  final List<String>? columnIds;
+}
 
 /// نافذة معطيات كشف الأرصدة
 /// The balance statement's parameters sheet.
@@ -24,23 +49,34 @@ class BalanceFilterSheet extends StatefulWidget {
     super.key,
     required this.initial,
     required this.reference,
+    this.initialColumnIds,
   });
 
   final BalanceFilter initial;
   final StoreReference reference;
 
-  /// يفتح النافذة ويعيد المعطيات الجديدة، أو `null` عند الإلغاء
-  /// Opens the sheet and returns the new parameters, or `null` when cancelled.
-  static Future<BalanceFilter?> show(
+  /// ترتيب الأعمدة الوارث من الشاشة — `null` يعني أساسيات المستوى
+  /// The column order inherited from the screen — null means the level's basics.
+  final List<String>? initialColumnIds;
+
+  /// يفتح النافذة ويعيد المعطيات الجديدة مع الحقول المعروضه، أو `null` عند الإلغاء
+  /// Opens the sheet and returns the new parameters with the visible fields,
+  /// or `null` when cancelled.
+  static Future<BalanceSheetResult?> show(
     BuildContext context, {
     required BalanceFilter initial,
     required StoreReference reference,
+    List<String>? initialColumnIds,
   }) {
-    return showModalBottomSheet<BalanceFilter>(
+    return showModalBottomSheet<BalanceSheetResult>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => BalanceFilterSheet(initial: initial, reference: reference),
+      builder: (_) => BalanceFilterSheet(
+        initial: initial,
+        reference: reference,
+        initialColumnIds: initialColumnIds,
+      ),
     );
   }
 
@@ -64,6 +100,13 @@ class _BalanceFilterSheetState extends State<BalanceFilterSheet> {
   late BalanceGroupBy _groupBy = widget.initial.groupBy;
   late BalanceSort _sort = widget.initial.sort;
   late bool _sortDescending = widget.initial.sortDescending;
+
+  /// الحقول المعروضه المختارة — `null` حتى يلمسها المستخدم فتُعرض أساسيات المستوى
+  /// The chosen visible fields — null until touched, then the level's basics show.
+  late List<String>? _columnIds = widget.initialColumnIds == null
+      ? null
+      : [...widget.initialColumnIds!];
+
   late final TextEditingController _search = TextEditingController(
     text: widget.initial.search,
   );
@@ -98,6 +141,18 @@ class _BalanceFilterSheetState extends State<BalanceFilterSheet> {
     for (final type in widget.reference.typesOfGroups(_groupNos))
       MultiOption('${type.typeNo}', type.typeName),
   ];
+
+  /// خيارات الحقول المعروضه من قالب مستوى التجميع الحالي — (المعرّف، العنوان)
+  /// The visible-fields options off the current level's template — (id, label).
+  List<MultiOption> get _columnOptions => [
+    for (final column in ReportColumns.balances(_groupBy))
+      MultiOption(column.id, column.label),
+  ];
+
+  /// المحدَّد الفعلي على وجه الحقل: اختيار المستخدم أو أساسيات المستوى
+  /// The selection actually shown on the field face: the user's pick or the level's basics.
+  List<String> get _effectiveColumnIds =>
+      _columnIds ?? ReportColumns.defaultIds(ReportColumns.balances(_groupBy));
 
   @override
   Widget build(BuildContext context) {
@@ -187,6 +242,26 @@ class _BalanceFilterSheetState extends State<BalanceFilterSheet> {
                   _groupByField(),
                   const SizedBox(height: 10),
 
+                  // الحقول المعروضه: أعمدة القالب نفسها تُختار داخل النافذة — جدول الكشف
+                  // يُبنى بما يُختار هنا لا بما يقرره القالب وحده
+                  // Visible fields: the template's own columns are picked inside the sheet —
+                  // the statement's table is built from this choice, not the template alone.
+                  MultiSelectField(
+                    label: 'الحقول المعروضه',
+                    options: _columnOptions,
+                    selected: _effectiveColumnIds,
+                    itemIcon: Icons.view_column_rounded,
+                    // أحد عشر عموداً لا تحتاج بحثاً داخلياً
+                    // Eleven columns need no in-panel search.
+                    searchable: false,
+                    onChanged: (values) => setState(() {
+                      // الإفراغ يعود بأساسيات المستوى لا جدولاً بلا أعمدة
+                      // Clearing returns to the level's basics, never a column-less table.
+                      _columnIds = values.isEmpty ? null : values;
+                    }),
+                  ),
+                  const SizedBox(height: 10),
+
                   _sortRow(),
                   const SizedBox(height: 10),
 
@@ -271,6 +346,7 @@ class _BalanceFilterSheetState extends State<BalanceFilterSheet> {
       _groupBy = BalanceGroupBy.itemStore;
       _sort = BalanceSort.item;
       _sortDescending = false;
+      _columnIds = null;
       _search.clear();
     });
   }
@@ -381,8 +457,14 @@ class _BalanceFilterSheetState extends State<BalanceFilterSheet> {
             child: Text(level.label, style: const TextStyle(fontSize: 12.5)),
           ),
       ],
-      onChanged: (value) =>
-          setState(() => _groupBy = value ?? BalanceGroupBy.itemStore),
+      onChanged: (value) => setState(() {
+        _groupBy = value ?? BalanceGroupBy.itemStore;
+
+        // مستوى جديد يعني أعمدة قالب جديدة: الاختيار المحفوظ يعود لأساسيات المستوى
+        // A new level means a new template's columns: the saved choice returns to the
+        // level's basics.
+        _columnIds = null;
+      }),
     );
   }
 
@@ -492,18 +574,23 @@ class _BalanceFilterSheetState extends State<BalanceFilterSheet> {
 
     Navigator.pop(
       context,
-      BalanceFilter(
-        asOf: asOf,
-        customAsOf: _customAsOf,
-        storeNos: _storeNos,
-        groupNos: _groupNos,
-        itemTypeNos: _itemTypeNos,
-        catNo: _catNo,
-        only: _only,
-        groupBy: _groupBy,
-        sort: _sort,
-        sortDir: _sortDescending ? 'desc' : 'asc',
-        search: _search.text.trim(),
+      BalanceSheetResult(
+        filter: BalanceFilter(
+          asOf: asOf,
+          customAsOf: _customAsOf,
+          storeNos: _storeNos,
+          groupNos: _groupNos,
+          itemTypeNos: _itemTypeNos,
+          catNo: _catNo,
+          only: _only,
+          groupBy: _groupBy,
+          sort: _sort,
+          sortDir: _sortDescending ? 'desc' : 'asc',
+          search: _search.text.trim(),
+        ),
+        // الحقول المعروضه تخرج مع المعطيات — `null` حين لم يلمسها المستخدم
+        // Visible fields leave with the parameters — null when the user never touched them.
+        columnIds: _columnIds,
       ),
     );
   }

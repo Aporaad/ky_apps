@@ -160,6 +160,13 @@ class StoreReportFilter {
     this.movementTypeNos = const [],
     this.groupBy = StoreReportGroupBy.itemStore,
     this.customPeriod = false,
+    // خلاصة وحدها تُفرَز؛ الافتراضي الرسمي «الرصيد تنازلياً» لأنه السؤال الأول في
+    // مراجعة المخزن: «أين بقي لي الأكثر؟» — تقرير الحركة يبقى على ترتيبه التاريخي
+    // Only the summary is user-sortable; the official default is "balance, descending",
+    // because that is the reviewer's first question — "what is left of me the most?".
+    // A movement statement keeps its own chronological ordering.
+    this.summarySort = 'balance',
+    this.summarySortDir = 'desc',
   });
 
   final StoreReportKind kind;
@@ -188,6 +195,18 @@ class StoreReportFilter {
   /// Did the user customise the period? The official title prints the range only when they did:
   /// the default window belongs to the report's meaning, not to its result.
   final bool customPeriod;
+
+  /// ── خلاصة فقط: معرّف أعمدة الخلاصة الظاهر على الشاشة (`label`, `part`, `store`,
+  ///    `in`, `out`, `salesOut`, `otherOut`, `net`, `opening`, `balance`, …) — الخادم
+  ///    يتحققّ من قائمة بيضاء لا من اسم SQL، فلا يصل أي نص مستخدم إلى الاستعلام.
+  /// ── Summary only: a *visible* column id from `ReportColumns.summary` — the server
+  ///    validates it against its own whitelist, never against a raw SQL column, so user
+  ///    text cannot reach the query. A movement report ignores both these fields.
+  final String summarySort;
+
+  /// اتجاه الفرز في الخلاصة: `asc` تصاعدي أو `desc` تنازلي
+  /// The summary sort direction — `asc` or `desc`.
+  final String summarySortDir;
 
   String get fromText => _dateText(from);
 
@@ -277,6 +296,8 @@ class StoreReportFilter {
     List<int>? movementTypeNos,
     StoreReportGroupBy? groupBy,
     bool? customPeriod,
+    String? summarySort,
+    String? summarySortDir,
     bool clearCat = false,
     bool clearSanf = false,
     bool clearSanfDno = false,
@@ -297,6 +318,8 @@ class StoreReportFilter {
       movementTypeNos: movementTypeNos ?? this.movementTypeNos,
       groupBy: groupBy ?? this.groupBy,
       customPeriod: customPeriod ?? this.customPeriod,
+      summarySort: summarySort ?? this.summarySort,
+      summarySortDir: summarySortDir ?? this.summarySortDir,
     );
   }
 
@@ -318,6 +341,10 @@ class StoreReportFilter {
     if (usesMovementTypes && movementTypeNos.isNotEmpty)
       'type_nos': movementTypeNos.join(','),
     if (usesGroupBy) 'group_by': groupBy.code,
+    // الفرز في الخلاصة وحدها: الحركة لها ترتيبها التاريخي الذي لا يُختار
+    // Sorting belongs to the summary alone; a movement statement keeps its chronological order.
+    if (usesGroupBy) 'sort': summarySort,
+    if (usesGroupBy) 'dir': summarySortDir,
   };
 
   static String _dateText(DateTime date) {
@@ -608,6 +635,8 @@ class StockSummaryRow {
     this.closingQty = 0,
     this.inValue = 0,
     this.outValue = 0,
+    this.salesOut = 0,
+    this.otherOut = 0,
     this.subDno,
     this.subName,
   });
@@ -639,6 +668,17 @@ class StockSummaryRow {
   /// which way the stock actually moved.
   final double inValue;
   final double outValue;
+
+  /// ── تفصيل المنصرف كمياً حسب نوع المستند: «منصرف مبيعات» حيث BILL_DOC_TYPE = 2
+  ///    (نوع مبيعات في `TRANS_TYPE`) و«منصرف آخر» لباقي المخارج (صرف · تحويل · مردودات ·
+  ///    تسويات مدينة...). مجموعهما يساوي `qtyOut` في أي سطر سليم — الخادم يحسبها من
+  ///    نفس الصّف فلا يفتريان أبداً.
+  /// ── Outbound split by document type: "sales issues" (BILL_DOC_TYPE = 2 in TRANS_TYPE) and
+  ///    "other issues" (store issues, transfers, returns, debit settlements…). Their sum
+  ///    equals `qtyOut` on any well-formed row — the server computes both from the same SQL
+  ///    aggregate, so they cannot drift apart.
+  final double salesOut;
+  final double otherOut;
 
   /// الصنف الفرعي كمجمّع محتمل في خلاصة الصنف الرئيسي
   /// The branch, which may itself be the grouping key of a main-item summary.
@@ -688,6 +728,10 @@ class StockSummaryRow {
           JsonValues.asDoubleOrNull(json['CLOSING_QTY'] ?? json['closing_qty']) ?? 0,
       inValue: JsonValues.asDoubleOrNull(json['IN_VALUE'] ?? json['in_value']) ?? 0,
       outValue: JsonValues.asDoubleOrNull(json['OUT_VALUE'] ?? json['out_value']) ?? 0,
+      salesOut:
+          JsonValues.asDoubleOrNull(json['SALES_OUT'] ?? json['sales_out']) ?? 0,
+      otherOut:
+          JsonValues.asDoubleOrNull(json['OTHER_OUT'] ?? json['other_out']) ?? 0,
       subDno: JsonValues.asIntOrNull(json['P_CODE'] ?? json['p_code']),
       subName: JsonValues.asArabic(json['SUB_NAME'] ?? json['sub_name']),
     );

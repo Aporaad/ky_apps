@@ -1,5 +1,33 @@
 import '../../../../core/utils/arabic_encoding_utils.dart';
 
+// ================================================================
+// نوع التقرير: المرحل (من جداول *_FROM_CALC) أو الغير مرحل (من جداول *_FROM_UNCALC)
+// Report type: posted (from *_FROM_CALC) or unposted (from *_FROM_UNCALC).
+// المرحل هو الوضع الحالي والافتراضي؛ «الغير مرحل» خيار الفلترة الجديد.
+// Posted is the current and default behaviour; unposted is the new filter option.
+// ================================================================
+enum WorkReportType {
+  posted('calc', 'المرحل'),
+  unposted('uncalc', 'الغير مرحل');
+
+  const WorkReportType(this.apiValue, this.label);
+
+  /// القيمة المرسلة للخادم في بارامتر report_type (قائمة بيضاء على الخادم)
+  /// Value sent to the API as the report_type query parameter (whitelisted server-side).
+  final String apiValue;
+
+  /// التسمية العربية المعروضة في الفلتر وشريط البيانات والـ PDF
+  /// Arabic label shown in the filter, meta bar and PDF.
+  final String label;
+
+  /// التحليل من قيمة الخادم (summary.report_type) مع الافتراضي المرحل
+  /// Parses the server value (summary.report_type); anything unknown → posted.
+  static WorkReportType fromApi(String? value) =>
+      value?.trim().toLowerCase() == 'uncalc'
+          ? WorkReportType.unposted
+          : WorkReportType.posted;
+}
+
 /// سطر واحد في كشف العمل (تاريخ | موديل | عدد | سعر | إجمالي)
 /// One row of the work report — the same five columns the legacy Oracle work table prints.
 class WorkerWorkRow {
@@ -53,6 +81,9 @@ class WorkerWorkReport {
   final String workerName;
   final String accNo;
   final String? typeLabel; // نوع العمل (خياط/القصاص) — يوفّره endpoint الكشوفات الشخصية فقط
+  // نوع الكشف: المرحل (الافتراضي) أو الغير مرحل — يعكس جدول المصدر على الخادم
+  // Report type: posted (default) or unposted — mirrors the server's source table.
+  final WorkReportType reportType;
   final String currency;
   final String fromDate;
   final String toDate;
@@ -65,6 +96,7 @@ class WorkerWorkReport {
     required this.workerName,
     required this.accNo,
     this.typeLabel,
+    this.reportType = WorkReportType.posted,
     required this.currency,
     required this.fromDate,
     required this.toDate,
@@ -87,6 +119,9 @@ class WorkerWorkReport {
       typeLabel: worker['type_label'] != null
           ? ArabicEncodingUtils.fix(worker['type_label'])
           : null,
+      reportType: WorkReportType.fromApi(
+        (summary['report_type'] ?? summary['REPORT_TYPE'])?.toString(),
+      ),
       currency: ArabicEncodingUtils.fix(
         summary['currency'] ?? 'يمني YR',
       ),

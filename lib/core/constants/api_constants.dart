@@ -60,6 +60,35 @@ class ApiConstants {
   static String tailoringActivity(int billNo, int year) =>
       '$tailoringBills/$billNo/$year/activity';
 
+  // قسم المبيعات — قراءة في المرحلة أ، وكتابة (إنشاء/تعديل/حذف) في المرحلة ب.
+  // Sales — reads in phase A, writes (create/update/delete) in phase B.
+  // هوية الفاتورة والمردود مركّبة (رقم، سنة) لأن الرقم وحده غير فريد.
+  // The invoice/return identity is composite (number, year) because the number is not unique.
+  static const String salesInvoices = '/sales/invoices';
+  static const String salesInvoiceFilters = '/sales/invoices/filters';
+  static const String salesReturns = '/sales/returns';
+  static const String salesReturnFilters = '/sales/returns/filters';
+  static const String salesReports = '/sales/reports';
+  static const String salesReportActivity = '/sales/reports/activity';
+
+  // مراجع النموذجين + بحث الأصناف والعملاء (تُمنح بصلاحيات المبيعات لا المخازن).
+  // Form references plus item/customer lookups (granted by sales, not stores).
+  static const String salesReference = '/sales/reference';
+  static const String salesItems = '/sales/items';
+  static const String salesCustomers = '/sales/customers';
+
+  static String salesInvoice(int billNo, int year) =>
+      '$salesInvoices/$billNo/$year';
+
+  static String salesInvoiceActivity(int billNo, int year) =>
+      '$salesInvoices/$billNo/$year/activity';
+
+  static String salesReturn(int returnNo, int year) =>
+      '$salesReturns/$returnNo/$year';
+
+  static String salesReturnActivity(int returnNo, int year) =>
+      '$salesReturns/$returnNo/$year/activity';
+
   // مقاسات العملاء — داخل قسم العملاء، تُقرأ من واجهة فواتير التفصيل نفسها.
   // Customer measurements — inside the customers section, read from the same cutting-bill view.
   // المفتاح رباعي (عميل، فاتورة، سنة، موديل): رقم الفاتورة وحده غير فريد، والموديل يُعرَّف

@@ -36,6 +36,10 @@ class _MyWorkStatementScreenState extends ConsumerState<MyWorkStatementScreen> {
   DateTime? _toDate;
   bool _showFilterPanel = true;
 
+  // نوع التقرير: المرحل (الافتراضي — الوضع الحالي) أو الغير مرحل (جداول UNCALC)
+  // Report type: posted (default — current behaviour) or unposted (UNCALC tables).
+  WorkReportType _reportType = WorkReportType.posted;
+
   String _fmt(DateTime d) =>
       '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 
@@ -53,7 +57,16 @@ class _MyWorkStatementScreenState extends ConsumerState<MyWorkStatementScreen> {
     ref.read(myWorkReportProvider.notifier).load(
           from: _fromDate,
           to: _toDate,
+          reportType: _reportType,
         );
+  }
+
+  /// تبديل نوع التقرير مع إعادة التحميل الفوري (لا شيء يتغير عند التكرار)
+  /// Switch the report type and reload immediately (no-op when unchanged).
+  void _selectReportType(WorkReportType type) {
+    if (type == _reportType) return;
+    setState(() => _reportType = type);
+    _loadData();
   }
 
   @override
@@ -136,6 +149,9 @@ class _MyWorkStatementScreenState extends ConsumerState<MyWorkStatementScreen> {
       rows: report.rows,
       totalCount: report.totalCount,
       totalAmount: report.totalAmount,
+      // نوع الكشف من ردّ الخادم نفسه حتى تطابق النسخة المطبوعة المعروضة دائماً
+      // Type from the server reply itself so the printed copy always matches the screen.
+      reportTypeLabel: report.reportType.label,
     );
   }
 
@@ -296,6 +312,40 @@ class _MyWorkStatementScreenState extends ConsumerState<MyWorkStatementScreen> {
               ],
             ),
           ),
+          const SizedBox(height: 8),
+          // ── فلتر نوع التقرير: المرحل (الافتراضي) / الغير مرحل ──
+          // Report-type filter: posted (default) / unposted.
+          Row(
+            children: [
+              const Text(
+                'نوع التقرير: ',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
+                ),
+              ),
+              Expanded(
+                child: Wrap(
+                  spacing: 0,
+                  runSpacing: 4,
+                  children: [
+                    _chip(
+                      WorkReportType.posted.label,
+                      _reportType == WorkReportType.posted,
+                      () => _selectReportType(WorkReportType.posted),
+                    ),
+                    _chip(
+                      WorkReportType.unposted.label,
+                      _reportType == WorkReportType.unposted,
+                      () => _selectReportType(WorkReportType.unposted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           Row(
             children: [
               Expanded(
@@ -659,6 +709,31 @@ class _MyWorkStatementScreenState extends ConsumerState<MyWorkStatementScreen> {
                   fontSize: 10,
                   fontWeight: FontWeight.bold,
                   color: Colors.black87,
+                ),
+              ),
+            ],
+          ),
+          // نوع الكشف من ردّ الخادم (المرحل / الغير مرحل)
+          // Report type from the server reply (posted / unposted).
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'نوع الكشف:  ',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
+                ),
+              ),
+              Text(
+                report.reportType.label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w900,
+                  color: report.reportType == WorkReportType.unposted
+                      ? const Color(0xFFB45309)
+                      : const Color(0xFF047857),
                 ),
               ),
             ],

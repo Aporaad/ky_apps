@@ -636,6 +636,16 @@ class _StoreReportsScreenState extends ConsumerState<StoreReportsScreen> {
       for (final column in all) (column.id, column.label),
     ];
 
+    // ── الفرز للخلاصة وحدها: نفس معرّفات الأعمدة المتاحة في العمود، بنفس عناوينها —
+    //    حتى يبقى «ما تفرز عليه هو ما تراه»؛ عمود مخفي يُبقي حقله في القائمة لأن
+    //    المستخدم قد يفرز به ثم يظهره.
+    // ── Sorting is the summary's own: the same column ids as the visible columns, with
+    //    the same captions — so "whatever you sort by is what you see". Hidden columns
+    //    still appear in the list, because the user may sort by one before showing it.
+    final sortLabels = isMovement
+        ? const <(String, String)>[]
+        : labels;
+
     final choice = await ReportColumnsSheet.show(
       context,
       labels: labels,
@@ -643,9 +653,26 @@ class _StoreReportsScreenState extends ConsumerState<StoreReportsScreen> {
       statLabels: ReportStatFields.labels,
       visibleStats: _statIds,
       title: isMovement ? 'أعمدة تقرير الحركة' : 'أعمدة تقرير الخلاصة',
+      sortFieldLabels: sortLabels,
+      currentSortField: isMovement ? null : filter.summarySort,
+      currentSortDir: isMovement ? null : filter.summarySortDir,
     );
 
     if (choice == null) return;
+
+    // ── الفرز في المعطيات لا في حالة الشاشة: هو سؤال إلى الخادم — «أعد الجلب
+    //    مرتّباً على الرصيد تنازلياً» — فإن بقي محلياً لن يصل إلى SQL ولن تتغير
+    //    السطور. بقية الاختيارات (أعمدة/إحصاءات) عرضٌ محلي لا يُعيد الجلب.
+    // ── The sort lives on the filter, not on local view state: it is a question to the
+    //    server — "refetch ordered by balance descending" — and a purely local choice
+    //    would never reach SQL nor change the rows. Column/statistic choices are display
+    //    only and do not re-fetch.
+    final sortChanged =
+        !isMovement &&
+        choice.sortFieldId != null &&
+        choice.sortDir != null &&
+        (choice.sortFieldId != filter.summarySort ||
+            choice.sortDir != filter.summarySortDir);
 
     setState(() {
       if (isMovement) {
@@ -656,6 +683,15 @@ class _StoreReportsScreenState extends ConsumerState<StoreReportsScreen> {
 
       _statIds = choice.statIds;
     });
+
+    if (sortChanged) {
+      await ref.read(storeReportProvider.notifier).run(
+        filter.copyWith(
+          summarySort: choice.sortFieldId,
+          summarySortDir: choice.sortDir,
+        ),
+      );
+    }
   }
 
   // ─────────────────────────── النافذة ───────────────────────────

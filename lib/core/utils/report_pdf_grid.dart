@@ -480,7 +480,7 @@ pw.Widget pdfStatsStrip({
               pdfArabic(title),
               textDirection: kPdfShapedTextDirection,
               style: pw.TextStyle(
-                fontSize: compact ? 6 : 6.5,
+                fontSize: compact ? 8 : 9.5,
                 fontWeight: pw.FontWeight.bold,
                 color: palette.headText,
               ),

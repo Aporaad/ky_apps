@@ -1,4 +1,5 @@
 import '../../../../core/utils/arabic_encoding_utils.dart';
+import 'worker_work_report_model.dart' show WorkReportType;
 
 // ================================================================
 // كشف عمل المجموعة — جميع القصاصين أو جميع الخياطين في فترة محددة
@@ -56,6 +57,9 @@ class WorkerGroupWorkRow {
 /// The full group work report — all rows with totals and worker count.
 class WorkerGroupWorkReport {
   final String group;
+  // نوع الكشف: المرحل (الافتراضي) أو الغير مرحل — يعكس جدول المصدر على الخادم
+  // Report type: posted (default) or unposted — mirrors the server's source table.
+  final WorkReportType reportType;
   final String fromDate;
   final String toDate;
   final List<WorkerGroupWorkRow> rows;
@@ -65,6 +69,7 @@ class WorkerGroupWorkReport {
 
   const WorkerGroupWorkReport({
     required this.group,
+    this.reportType = WorkReportType.posted,
     required this.fromDate,
     required this.toDate,
     required this.rows,
@@ -81,6 +86,9 @@ class WorkerGroupWorkReport {
 
     return WorkerGroupWorkReport(
       group: (json['group'] ?? json['GROUP'] ?? '').toString(),
+      reportType: WorkReportType.fromApi(
+        (summary['report_type'] ?? summary['REPORT_TYPE'])?.toString(),
+      ),
       fromDate: (summary['from_date'] ?? summary['FROM_DATE'] ?? '').toString(),
       toDate: (summary['to_date'] ?? summary['TO_DATE'] ?? '').toString(),
       rows: data

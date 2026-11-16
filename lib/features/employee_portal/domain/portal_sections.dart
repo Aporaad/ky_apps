@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/permission_codes.dart';
 import '../../../core/utils/permission_check.dart';
+import '../../sales/presentation/screens/sales_dashboard_screen.dart';
 import '../presentation/screens/sections/accounts_section.dart';
 import '../presentation/screens/sections/customers_section.dart';
 import '../presentation/screens/sections/home_dashboard_section.dart';
 import '../presentation/screens/sections/management_section.dart';
-import '../presentation/screens/sections/sales_section.dart';
 import '../presentation/screens/sections/services_section.dart';
 import '../presentation/screens/sections/settings_section.dart';
 import '../presentation/screens/sections/stores_section.dart';
@@ -89,7 +89,13 @@ const List<PortalSection> portalSections = [
     icon: Icons.point_of_sale_outlined,
     selectedIcon: Icons.point_of_sale_rounded,
     builder: _buildSales,
-    viewCodes: [Perm.salesView],
+    // القسم يظهر لأيٍّ من أكواد العرض الثلاثة: الفواتير، المردودات، التقارير.
+    // The section appears for any of the three view codes: invoices, returns, reports.
+    viewCodes: [
+      Perm.salesView,
+      Perm.salesReturnsView,
+      Perm.salesReportsView,
+    ],
     showInBottomBar: false,
   ),
   PortalSection(
@@ -202,7 +208,7 @@ List<PortalSection> visiblePortalSections({
 // Top-level functions instead of closures: the registry is `const`, and only a function reference
 // can be a constant expression. Each screen has a const constructor, so nothing rebuilds per frame.
 Widget _buildHome(BuildContext _) => const HomeDashboardSection();
-Widget _buildSales(BuildContext _) => const SalesSection();
+Widget _buildSales(BuildContext _) => const SalesDashboardScreen();
 Widget _buildTailoring(BuildContext _) => const TailoringSection();
 Widget _buildCustomers(BuildContext _) => const CustomersSection();
 Widget _buildWorkers(BuildContext _) => const WorkersSection();

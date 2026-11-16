@@ -143,8 +143,8 @@ class _StockBalancesScreenState extends ConsumerState<StockBalancesScreen> {
       return StoreEmptyState(
         icon: Icons.tune_rounded,
         title: 'حدّد معطيات الكشف',
-        description: 'التاريخ المرجعي والمخازن والمجموعات الرئيسية والفرعية '
-            'والفئة وفئة الأرصدة ومستوى التجميع والترتيب — وكلها تحتمل «لاشي».',
+        description: 'المرجع الزمني والمخازن والمجموعات الرئيسية والفرعية '
+            'والفئة وفئة الأرصدة ومستوى التجميع والحقول المعروضة والترتيب.',
         actionLabel: 'معطيات الكشف',
         onAction: _openFilter,
       );
@@ -437,14 +437,22 @@ class _StockBalancesScreenState extends ConsumerState<StockBalancesScreen> {
     final StoreReference reference;
 
     // حزمة المراجع تُحمَّل مرة واحدة في المستوى الأعلى؛ إن لم تصل بعد يُنتظر وصولها —
-    // إلغاء صامت هنا يترك الشاشة فارغة بلا سبب مذكور.
-    // The reference bundle loads once upstream; if it has not arrived yet, await it — a
-    // silent bail-out would leave an empty screen with no reason named.
+    // والفشل يُعرض لا يُبتلع: شاشة فارغة صامتة تُقرأ عطلاً لا قراراً.
+    // The reference bundle loads once upstream; if it has not arrived yet, await it — and
+    // a failure is surfaced, never swallowed: a silent empty screen reads as a defect,
+    // not a decision.
     try {
       reference = await ref.read(storeReferenceProvider.future);
-    } catch (_) {
-      // فشل التحميل لا يفتح النافذة: الشاشة الفارغة وزر «معطيات الكشف» هما إعادة المحاولة
-      // A load failure does not open the sheet: the empty state and its button are the retry.
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('تعذر تحميل معطيات المخازن: $error'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+
       return;
     }
 
@@ -456,6 +464,10 @@ class _StockBalancesScreenState extends ConsumerState<StockBalancesScreen> {
       context,
       initial: current,
       reference: reference,
+      // الحقول المعروضه الحالية تورّث للنافذة فتظهر كما هي لا أساسيات القالب
+      // The current visible fields are inherited into the sheet, shown as they are,
+      // never reset to the template's basics behind the user's back.
+      initialColumnIds: _columnOrder,
     );
 
     if (result == null || !mounted) return;
@@ -463,13 +475,21 @@ class _StockBalancesScreenState extends ConsumerState<StockBalancesScreen> {
     // تغيّر مستوى التجميع يغيّر أعمدة القالب نفسها: اختيارات أعمدة مستوى سابق لا معنى لها
     // A new grouping level changes the template's own columns: an old level's choices
     // mean nothing under the new one.
-    if (result.groupBy != _columnsLevel) {
+    if (result.filter.groupBy != _columnsLevel) {
       _columnOrder = null;
     }
 
-    _columnsLevel = result.groupBy;
+    _columnsLevel = result.filter.groupBy;
 
-    await ref.read(balancesProvider.notifier).run(result);
+    // الحقول المعروضه المختارة في النافذة تُطبّق هنا — `null` يعني أساسيات المستوى
+    // The visible fields picked in the sheet apply here — null means the level's basics.
+    final ids = result.columnIds;
+
+    if (ids != null) {
+      _columnOrder = ids;
+    }
+
+    await ref.read(balancesProvider.notifier).run(result.filter);
   }
 
   // ─────────────────────────── الإحصاءات ───────────────────────────

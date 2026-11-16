@@ -97,4 +97,53 @@ void main() {
       expect(report.totalAmount, 0.0);
     });
   });
+
+  group('WorkerWorkReport reportType (نوع التقرير)', () {
+    test('defaults to posted (المرحل) when the summary has no report_type', () {
+      // الوضع الحالي والافتراضي: كشف مرحل من *_FROM_CALC
+      final report = WorkerWorkReport.fromJson({
+        'worker': {'name': 'ØÇÍÏ'},
+        'data': <Object>[],
+        'summary': {},
+      });
+
+      expect(report.reportType, WorkReportType.posted);
+    });
+
+    test('parses calc as posted and uncalc as unposted', () {
+      final posted = WorkerWorkReport.fromJson({
+        'worker': {'name': 'x'},
+        'data': <Object>[],
+        'summary': {'report_type': 'calc'},
+      });
+      final unposted = WorkerWorkReport.fromJson({
+        'worker': {'name': 'x'},
+        'data': <Object>[],
+        'summary': {'report_type': 'uncalc'},
+      });
+
+      expect(posted.reportType, WorkReportType.posted);
+      expect(posted.reportType.label, 'المرحل');
+      expect(unposted.reportType, WorkReportType.unposted);
+      expect(unposted.reportType.label, 'الغير مرحل');
+      expect(unposted.reportType.apiValue, 'uncalc');
+    });
+
+    test('unknown or uppercase values fall back to posted', () {
+      // القائمة البيضاء على الخادم تعيد أي قيمة غريبة إلى calc؛ الموديل يحاكي ذلك
+      final garbage = WorkerWorkReport.fromJson({
+        'worker': {'name': 'x'},
+        'data': <Object>[],
+        'summary': {'report_type': 'whatever'},
+      });
+      final upper = WorkerWorkReport.fromJson({
+        'worker': {'name': 'x'},
+        'data': <Object>[],
+        'summary': {'REPORT_TYPE': 'UNCALC'},
+      });
+
+      expect(garbage.reportType, WorkReportType.posted);
+      expect(upper.reportType, WorkReportType.unposted);
+    });
+  });
 }

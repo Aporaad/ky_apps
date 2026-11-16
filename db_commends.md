@@ -3836,3 +3836,262 @@ SELECT s.BILL_NO, s.YEAR, s.URGENT, s.BRANCH_NO, s.BILLS_KINDS, s.TOTAL, s.AMOUN
 ```
 
 **النموذج:** Qoder · **الوقت:** 2026-11-14 23:08 · **قراءة فقط** · **لا DDL/DML**.
+
+
+## 2026-11-15 14:20 — خلاصة المخازن: تفصيل المنصرف داخل SELECT + فرز PHP
+
+لم يُنفَّذ أي DDL/DML. الاستعلام الوحيد المعدَّل هو `summary()` في
+`kyApp_API/app/Http/Controllers/Stores/StoreReportController.php` على `ACCOUNTS.ITEM_MOVEMENT_D`:
+
+```sql
+-- قبل التعديل
+SUM(CASE WHEN m.P_QTY > 0 THEN m.P_QTY ELSE 0 END) AS QTY_IN,
+SUM(CASE WHEN m.P_QTY < 0 THEN -m.P_QTY ELSE 0 END) AS QTY_OUT,
+SUM(m.P_QTY) AS NET_QTY, ...
+
+-- بعد التعديل — عمودان إضافيان بنفس مستوى التجميع
+SUM(CASE WHEN m.P_QTY > 0 THEN m.P_QTY ELSE 0 END) AS QTY_IN,
+SUM(CASE WHEN m.P_QTY < 0 THEN -m.P_QTY ELSE 0 END) AS QTY_OUT,
+SUM(CASE WHEN m.P_QTY < 0 AND m.BILL_DOC_TYPE = 2
+         THEN -m.P_QTY ELSE 0 END) AS SALES_OUT,
+SUM(CASE WHEN m.P_QTY < 0 AND NVL(m.BILL_DOC_TYPE, -1) <> 2
+         THEN -m.P_QTY ELSE 0 END) AS OTHER_OUT,
+SUM(m.P_QTY) AS NET_QTY, ...
+```
+
+- `2` هو `TRANS_TYPE.TYPE_NO` لنوع «مبيعات»؛ مصدر ثابت `StorePolicy::SALES_MOVEMENT_TYPE`
+  حتى لا يتبدّل الرقم في مكانين.
+- `NVL(m.BILL_DOC_TYPE, -1)` يحمي السطور القديمة ذات النوع null من السقوط في عمود
+  «مبيعات» بالخطأ.
+- `SALES_OUT + OTHER_OUT == QTY_OUT` لكل سطر سليم، لأن القاسم المشترك هو `P_QTY < 0`.
+
+الفرز لا SQL له: `OPENING_QTY`/`CLOSING_QTY` لا يُحسبان إلا في PHP بعد `stampSummary`،
+لذا الفرز `usort` PHP بعد الوسم، ولا يصل أي نص مستخدم إلى ORDER BY — قائمة
+`SUMMARY_SORT_FIELDS` وحدها مع الافتراضي «balance/desc».
+
+**النموذج:** Qoder · **الوقت:** 2026-11-15 14:20 · **قراءة فقط** · **لا DDL/DML**.
+
+## 2026-11-16 02:12 — استعلامات تحقّق فلتر «نوع التقرير» (كلها SELECT قراءة فقط عبر MCP oracledb)
+
+### 1) مطابقة البنية بين CALC وUNCALC (MINUS)
+```sql
+SELECT COLUMN_NAME, DATA_TYPE, DATA_LENGTH FROM ALL_TAB_COLUMNS
+ WHERE OWNER='ACCOUNTS' AND TABLE_NAME='CUTTER_FROM_CALC'
+MINUS
+SELECT COLUMN_NAME, DATA_TYPE, DATA_LENGTH FROM ALL_TAB_COLUMNS
+ WHERE OWNER='ACCOUNTS' AND TABLE_NAME='CUTTER_FROM_UNCALC';
+-- النتيجة: صف واحد = STYLE_NAME VARCHAR2(30) — في UNCALC الطول 100، فرق طول غير مؤثر.
+-- مثله بين TAILOR_FROM_CALC و TAILOR_FROM_UNCALC: صف واحد = DDATE VARCHAR2(10) —
+-- في UNCALC النوع DATE.
+```
+
+### 2) خريطة أنواع أعمدة التاريخ والمبالغ في الجداول الأربعة
+```sql
+SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE, DATA_LENGTH FROM ALL_TAB_COLUMNS
+ WHERE OWNER='ACCOUNTS' AND TABLE_NAME IN ('CUTTER_FROM_CALC','CUTTER_FROM_UNCALC',
+       'TAILOR_FROM_CALC','TAILOR_FROM_UNCALC')
+   AND COLUMN_NAME IN ('DDATE','CUTTING_DATE','TAILOR_DATE','AMT','AMT_ALL','POST')
+ ORDER BY TABLE_NAME, COLUMN_NAME;
+-- DDATE: DATE في الثلاثة، VARCHAR2(10) في TAILOR_FROM_CALC فقط.
+-- CUTTING_DATE/TAILOR_DATE: DATE في الأربعة. AMT للقصاصين وAMT_ALL للخياطين NUMBER.
+```
+
+### 3) العدّادات (كل جدول على حدة)
+```sql
+SELECT COUNT(*) TOTAL, COUNT(CUTTING_DATE) HAS_WDATE, COUNT(*)-COUNT(CUTTING_DATE) NULL_WDATE,
+       TO_CHAR(MAX(DDATE),'YYYY-MM-DD') MAX_DDATE, TO_CHAR(MAX(CUTTING_DATE),'YYYY-MM-DD') MAX_WDATE
+  FROM ACCOUNTS.CUTTER_FROM_CALC;
+-- 3127 / 3126 / 1 / 2026-11-13 / 2026-11-13
+
+SELECT COUNT(*) TOTAL, COUNT(CUTTING_DATE) HAS_WDATE, COUNT(*)-COUNT(CUTTING_DATE) NULL_WDATE,
+       TO_CHAR(MAX(DDATE),'YYYY-MM-DD') MAX_DDATE, TO_CHAR(MAX(CUTTING_DATE),'YYYY-MM-DD') MAX_WDATE
+  FROM ACCOUNTS.CUTTER_FROM_UNCALC;
+-- 28 / 11 / 17 / 2026-11-15 / 2026-11-15
+
+SELECT COUNT(*) TOTAL, COUNT(TAILOR_DATE) HAS_WDATE, COUNT(*)-COUNT(TAILOR_DATE) NULL_WDATE,
+       MIN(DDATE) MIN_DDATE_TEXT, MAX(DDATE) MAX_DDATE_TEXT,
+       TO_CHAR(MAX(TAILOR_DATE),'YYYY-MM-DD') MAX_WDATE
+  FROM ACCOUNTS.TAILOR_FROM_CALC;
+-- 10531 / 10531 / 0 / 01/01/2026 / 31/12/2025 / 2026-11-13  (DDATE نصية dd/mm/yyyy)
+
+SELECT COUNT(*) TOTAL, COUNT(TAILOR_DATE) HAS_WDATE, COUNT(*)-COUNT(TAILOR_DATE) NULL_WDATE,
+       TO_CHAR(MAX(DDATE),'YYYY-MM-DD') MAX_DDATE, TO_CHAR(MAX(TAILOR_DATE),'YYYY-MM-DD') MAX_WDATE
+  FROM ACCOUNTS.TAILOR_FROM_UNCALC;
+-- 75 / 51 / 24 / 2026-11-15 / 2026-11-15
+```
+ملاحظة: محاولة تجميع الجداول الأربعة بـ`TO_CHAR(MAX(DDATE),...)` في جملة واحدة رجعت
+ORA-01722 بسبب DDATE النصية في TAILOR_FROM_CALC (TO_CHAR على VARCHAR2 يفسره رقماً) —
+لذلك فُصلت الجداول، وهذا هو نفسه سبب حظر DDATE في مسار CALC على الخادم.
+
+### 4) اختبار حيّ لتعبير التاريخ المعتمد على مسار uncalc
+```sql
+SELECT COUNT(*) ROWS_, COUNT(DDATE) HAS_DDATE, SUM(AMT) TOTAL,
+       TO_CHAR(MAX(NVL(CUTTING_DATE, DDATE)),'YYYY-MM-DD') LAST_DATE
+  FROM ACCOUNTS.CUTTER_FROM_UNCALC;
+-- 28 / 28 / 40600 / 2026-11-15
+
+SELECT COUNT(*) ROWS_, COUNT(DDATE) HAS_DDATE, SUM(AMT_ALL) TOTAL,
+       TO_CHAR(MAX(NVL(TAILOR_DATE, DDATE)),'YYYY-MM-DD') LAST_DATE
+  FROM ACCOUNTS.TAILOR_FROM_UNCALC;
+-- 75 / 75 / 348400 / 2026-11-15
+```
+DDATE معبّأة 100% في جدولي UNCALC فتغطي الصفوف (17 قصاص + 24 خياط) الساقطة بلا تاريخ عمل.
+
+**النموذج:** Qoder · **الوقت:** 2026-11-16 02:12 · **قراءة فقط** · **لا DDL/DML**.
+
+---
+
+## 2026-11-15 — استكشاف مخطط المبيعات + بذر صلاحياته (قسم المبيعات، مرحلة أ)
+
+استعلامات اكتشاف (قراءة فقط) عبر PHP/OCI8 على `ACCOUNTS` الحية:
+
+```sql
+-- تثبيت أسماء وأعمدة الجداول الأربعة
+SELECT COLUMN_NAME, DATA_TYPE
+  FROM ALL_TAB_COLUMNS
+ WHERE OWNER = 'ACCOUNTS' AND TABLE_NAME = 'SALES_BILL'         -- 85 عموداً
+ ORDER BY COLUMN_ID;
+-- بالمثل: SALES_DETAILES (62) · RETURN_SALES (35) · RETURN_SALES_DETAILES (25)
+
+-- التمييز بين المبيعات والتفصيل + توزيع الحالة/النوع
+SELECT CUTTING_OR_SLAES, COUNT(*) FROM ACCOUNTS.SALES_BILL GROUP BY CUTTING_OR_SLAES;  -- 1=تفصيل، 2=مبيعات(20515)
+SELECT DISTINCT CUTTING_OR_SLAES FROM ACCOUNTS.CUTTING_SALES_BILL_VIEW;                  -- =1 فقط (واجهة التفصيل)
+SELECT BILLS_KINDS, COUNT(DISTINCT BILL_NO||'-'||YEAR) FROM ACCOUNTS.SALES_BILL WHERE CUTTING_OR_SLAES=1 GROUP BY BILLS_KINDS;
+SELECT PAYMENT_METHOD, COUNT(*) FROM ACCOUNTS.SALES_BILL GROUP BY PAYMENT_METHOD;        -- نص حر: "1-تحويل داخلي"…
+-- أسماء الأصناف والعملات
+SELECT s.SANF_NAME FROM ACCOUNTS.SANFS s WHERE s.SANF_NO = 1;   -- العربية مخزّنة CP1256
+SELECT CUR_NAME FROM ACCOUNTS.CURRENCY WHERE CUR_NO = :n;
+```
+
+بذر الصلاحيات (idempotent، على جدول التطبيق `APP_PERMISSIONS` لا على أي جدول إرث مالي):
+
+```
+php artisan tinker database/oracle/02_ibac_seed.php
+  → PERMISSIONS  catalog=182 inserted=9 updated=173 total=182
+```
+
+**النموذج:** Qoder · **الوقت:** 2026-11-15 · **DDL:** لا · **DML:** فقط بذر IBAC idempotent على `APP_PERMISSIONS`؛ لا كتابة على أي جدول إرث (المبيعات قراءة فقط في هذه المرحلة).
+
+---
+
+## 2026-11-16 — عبارات SQL الجديدة في مسار رد الدعم (تنفيذ التطبيق لا يدوي)
+
+تفعيل إرسال رد استفسارات الدعم عبر طابور الرسائل — كل العبارات على اتصال `oracle` داخل
+`MessageQueueWriter` و`SupportInquiryController::reply()`، بلا DDL ولا تنفيذ يدوي:
+
+```sql
+-- 1) التسلسل الصحيح: أكبر ID بين الطابور والأرشيف + 1 — على MSG_* للنصية وعلى W_MSG_* للواتساب
+--    (صارت أيضاً مصدر MessageChannelController::nextQueueId بعد تفويضها للكاتب الموحّد)
+SELECT GREATEST(
+            (SELECT NVL(MAX(ID), 0) FROM ACCOUNTS.MSG_QUEUE),
+            (SELECT NVL(MAX(ID), 0) FROM ACCOUNTS.MSG_ARCHIVE)
+        ) AS NEXT_ID
+   FROM DUAL;
+
+-- 2) جلب صف التذكرة + اسم العميل الاحتياطي (بديل فحص العدّاد السابق؛ 404 إن غاب الصف)
+SELECT t.CONTACT_NAME, t.CONTACT_PHONE, u.USER_NAME_AR AS USER_NAME
+  FROM ACCOUNTS.APP_SUPPORT_TICKETS t
+  LEFT JOIN ACCOUNTS.APP_USERS u ON u.USER_ID = t.USER_ID
+ WHERE t.TICKET_ID = :ticket_id;
+
+-- 3) إدراج الطابور — الشكل المكافئ لـ Query Builder في MessageQueueWriter::enqueue
+--    (النصية على MSG_QUEUE؛ واتساب نفس الشكل على W_MSG_QUEUE)
+--    MSG_TEXT يُمرَّر مشفّراً ArabicEncoding::toOracleSearchChars() وMOBILE_NO رقمياً بعد تنظيف غير الأرقام
+--    SERVICE_ID/PROVIDER_ID يُحلَّان قبل الإدراج من الاشتراك النشط لخدمة القناة
+--    (resolveDestination: PROVIDERS_DTL ⋈ SERVICES بـ SERVICE_TYPE وSTATUS=1) —
+--    مهمة SEND_MSG تطابق الصف بهذين المفتاحين وبلا مطابقة يعلق بلا إرسال أبداً
+--    حيّاً: النصية (1,1) والواتساب (1,3)
+SELECT PROVIDER_ID, SERVICE_ID
+  FROM (
+        SELECT d.PROVIDER_ID, d.SERVICE_ID
+          FROM ACCOUNTS.PROVIDERS_DTL d
+          JOIN ACCOUNTS.SERVICES s ON s.SERVICE_ID = d.SERVICE_ID
+         WHERE s.SERVICE_TYPE IN ('URL', 'FIREBASE')   -- للواتساب: IN ('WHATSAPP')
+           AND d.STATUS = 1
+         ORDER BY d.ID
+       )
+ WHERE ROWNUM = 1;
+
+INSERT INTO ACCOUNTS.MSG_QUEUE
+       (ID, MSG_TEXT, MOBILE_NO, IS_SENT, SEND_ATTEMPT,
+        SERVICE_ID, PROVIDER_ID, CUSTOMER_NAME, CREATED_AT, CREATED_BY)
+VALUES (:id, :msg_text, :mobile_no, 'N', 0,
+        :service_id, :provider_id, :customer_name, SYSDATE, :created_by);
+
+-- 4) حفظ الرد — داخل المعاملة نفسها مع الإدراج (3): فشل الإدراج يلغي التحديث بأكمله
+UPDATE ACCOUNTS.APP_SUPPORT_TICKETS
+   SET STATUS = :status,
+       ADMIN_REPLY = :admin_reply,
+       REPLIED_BY = :replied_by,
+       REPLIED_ON = SYSDATE,
+       UPDATED_ON = SYSDATE
+ WHERE TICKET_ID = :ticket_id;
+```
+
+ملاحظات: المسار كله خلف `permission:support.update` (الإدراج أثر جانبي للرد لا عملية رسائل
+مستقلة، فلا حاجة لـ sms.create)؛ الرفض المبكر يسبق أي كتابة: قناة بلا رقم صالح (6–15 رقماً)
+أو بلا اشتراك إرسال نشط للقناة ⇒ 422؛ والتحقق من قاعدة (1) ومن تطابق الوجهة المحلَّلة مع
+اشتراك نشط تم قراءةً فقط عبر Pest على أوراكل الحيّة (11 ناجح/77 توكيد) — لا إدراج اختباري
+أبداً (مهمة `SEND_MSG`/`W_SEND_MSG` ترسل فعلاً).
+
+**النموذج:** Qoder · **الوقت:** 2026-11-16 07:41 (التنفيذ الأول 02:36 ثم تصحيح وجهة الإرسال بعد ملاحظة المستخدم) · **DDL:** لا · **DML:** إدراج طابور عند الرد على استفسار عبر مسار التطبيق فقط؛ لا تنفيذ يدوي على القاعدة.
+
+---
+
+## 2026-11-16 08:53 — المرحلة ب من المبيعات: تحقق مخطط (قراءة) + استعلامات مرجع النموذج المصححة
+
+### 1) تحقق مخطط قراءة فقط (فن إثبات الأعمدة قبل كتابة أي استعلام)
+
+```sql
+-- الأعمدة الفعلية لجداول المرجع — كشفت غياب CUR_PRICE و BRANCH_NAME
+SELECT COLUMN_NAME, DATA_TYPE FROM ALL_TAB_COLUMNS
+ WHERE OWNER = 'ACCOUNTS' AND TABLE_NAME = 'CURRENCY';
+SELECT COLUMN_NAME, DATA_TYPE FROM ALL_TAB_COLUMNS
+ WHERE OWNER = 'ACCOUNTS' AND TABLE_NAME = 'BRANCHES';
+SELECT COLUMN_NAME, DATA_TYPE FROM ALL_TAB_COLUMNS
+ WHERE OWNER = 'ACCOUNTS' AND TABLE_NAME = 'STORES';
+SELECT COLUMN_NAME, DATA_TYPE FROM ALL_TAB_COLUMNS
+ WHERE OWNER = 'ACCOUNTS' AND TABLE_NAME IN ('SANFS', 'CUST');
+```
+
+النتيجة: `CURRENCY(CUR_NO, CUR_NAME)` فقط، `BRANCHES(BRANCH_NO, BRANCH_NAME_AR, BRANCH_NAME_EN)`،
+`STORES` تحمل `INV_ACC_NO` — عليها صُحّح `reference()` في `SalesInvoiceController` و
+`SalesReturnController` (كانا يفشلان 500 على `CUR_PRICE` و`BRANCH_NAME`).
+
+### 2) استعلامات المرجع والأدلة بعد التصحيح (كما تعمل في الخادم اليوم)
+
+```sql
+SELECT STORE_NO, STORE_NAME, INV_ACC_NO FROM ACCOUNTS.STORES ORDER BY STORE_NO;
+SELECT CUR_NO, CUR_NAME FROM ACCOUNTS.CURRENCY ORDER BY CUR_NO;
+SELECT BRANCH_NO, BRANCH_NAME_AR, BRANCH_NAME_EN FROM ACCOUNTS.BRANCHES ORDER BY BRANCH_NO;
+
+-- أدلة البحث للنموذجين (بحث بالاسم/الرقم، حد صفوف)
+SELECT SANF_NO, SANF_NAME, CAP, BUY_PRICE, SANF_PRICE, CAT_NO, STYL_NO, CATEGORY
+  FROM ACCOUNTS.SANFS WHERE UPPER(SANF_NAME) LIKE :q OR TO_CHAR(SANF_NO) LIKE :q;
+SELECT CUST_NO, CUST_NAME, ACC_NO, TEL1, ADDR
+  FROM ACCOUNTS.CUST WHERE UPPER(CUST_NAME) LIKE :q OR TO_CHAR(CUST_NO) LIKE :q;
+```
+
+### 3) SQL الكتابة الذي ينفذه مسار التطبيق الآن (موثّق لا مُنفَّذ يدويًا)
+
+```sql
+-- الفاتورة: ترقيم ثم قيد سطرين ثم رأس ثم سطور (كلها في معاملة واحدة)
+SELECT NVL(MAX(BILL_NO),0)+1 FROM ACCOUNTS.SALES_BILL WHERE YEAR = :year AND CUTTING_OR_SLAES = 2;
+INSERT INTO ACCOUNTS.ENTRY_MAIN (...) VALUES (...);
+INSERT INTO ACCOUNTS.ENTRY_SUB (...) VALUES (...);
+INSERT INTO ACCOUNTS.SALES_BILL (BILL_NO, YEAR, BILL_TYPE, DAT, TOTAL, DETAILES, ENTRY_NO,
+       CUST_NO, CUST_NAME, ...) VALUES (...); -- OHID يتركه الزناد SEQ_BILL_TRG
+INSERT INTO ACCOUNTS.SALES_DETAILES (BILL_NO, YEAR, SEQ, SANF_NO, QTY, PRICE, ...) VALUES (...);
+-- المردود: نفس البنية على RETURN_SALES / RETURN_SALES_DETAILES بقيد أربعة أسطر
+-- التعديل: قيد جديد ثم UPDATE SALES_BILL ... ENTRY_NO = :new ثم حذف القيد والسطور القديمة
+-- الحذف: DELETE SALES_DETAILES → DELETE SALES_BILL → DELETE ENTRY_SUB → DELETE ENTRY_MAIN
+--   ويُرفض حذف فاتورة عليها مردودات بـ 422 (فحص RETURN_SALES قبل أي حذف)
+```
+
+### 4) الاختبار على القاعدة الحيّة
+
+Pest `SalesTest` = 15 ناجح/127 توكيد — قراءة فقط + مسارات رفع تحقّق مع إثبات
+(عدّ `SALES_BILL` قبل/بعد الرفض يثبت عدم كتابة أي صف)؛ المسار السعيد للكتابة لا يُختبَر
+عمدًا حفاظًا على البيانات المالية الحقيقية.
+
+**النموذج:** Qoder · **الوقت:** 2026-11-16 08:53 · **DDL:** لا · **DML:** لا تنفيذ يدوي — قراءات مخطط فقط أثناء التطوير، وكتابات البيع عبر مسار التطبيق داخل معاملات.

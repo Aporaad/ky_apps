@@ -172,11 +172,15 @@ class WorkerRepository {
 
   /// كشف عمل العامل (القصاص/الخياط) - جدول كشف العمل فقط (تاريخ|موديل|عدد|سعر|إجمالي)
   /// Work report for a cutter/tailor — the work table only, never the financial statement.
+  ///
+  /// [reportType]: المرحل (calc — الافتراضي) أو الغير مرحل (uncalc) — يحدد جدول المصدر على الخادم.
+  /// [reportType]: posted (calc — default) or unposted (uncalc) — picks the server-side source table.
   Future<WorkerWorkReport?> fetchWorkReport(
     WorkerType type,
     int id, {
     String? fromDate,
     String? toDate,
+    WorkReportType reportType = WorkReportType.posted,
     CancelToken? cancelToken,
   }) async {
     try {
@@ -185,6 +189,7 @@ class WorkerRepository {
         queryParameters: {
           if (fromDate != null && fromDate.isNotEmpty) 'from_date': fromDate,
           if (toDate != null && toDate.isNotEmpty) 'to_date': toDate,
+          'report_type': reportType.apiValue,
         },
         cancelToken: cancelToken,
       );
@@ -201,10 +206,14 @@ class WorkerRepository {
 
   /// كشف عمل المجموعة — جميع العمال في مجموعة (قصاصين/خياطين) بفترة زمنية
   /// Group work report — all workers in a group (cutters/tailors) within a date range.
+  ///
+  /// [reportType]: المرحل (calc — الافتراضي) أو الغير مرحل (uncalc) — يحدد جدول المصدر على الخادم.
+  /// [reportType]: posted (calc — default) or unposted (uncalc) — picks the server-side source table.
   Future<WorkerGroupWorkReport?> fetchGroupWorkReport(
     WorkerType type, {
     String? fromDate,
     String? toDate,
+    WorkReportType reportType = WorkReportType.posted,
     CancelToken? cancelToken,
   }) async {
     try {
@@ -213,6 +222,7 @@ class WorkerRepository {
         queryParameters: {
           if (fromDate != null && fromDate.isNotEmpty) 'from_date': fromDate,
           if (toDate != null && toDate.isNotEmpty) 'to_date': toDate,
+          'report_type': reportType.apiValue,
         },
         cancelToken: cancelToken,
       );

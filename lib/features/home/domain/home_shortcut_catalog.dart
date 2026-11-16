@@ -17,6 +17,11 @@ import '../../admin/presentation/screens/security_settings_screen.dart'
 import '../../app_config/presentation/screens/app_config_screen.dart';
 import '../../customers/presentation/screens/add_customer_screen.dart';
 import '../../customers/presentation/screens/all_customers_screen.dart';
+import '../../sales/presentation/screens/sales_invoice_form_screen.dart';
+import '../../sales/presentation/screens/sales_invoices_list_screen.dart';
+import '../../sales/presentation/screens/sales_reports_screen.dart';
+import '../../sales/presentation/screens/sales_return_form_screen.dart';
+import '../../sales/presentation/screens/sales_returns_list_screen.dart';
 import '../../tailoring/presentation/screens/cutting_bill_add_screen.dart';
 import '../../workers/presentation/screens/cutters_list_screen.dart';
 import '../../workers/presentation/screens/employees_list_screen.dart';
@@ -96,16 +101,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     codes: [Perm.accountsStatementGroup],
     defaultOn: true,
   ),
-  // ── المبيعات / sales ─────────────────────────────────────
-  HomeShortcut(
-    id: 'sales.section',
-    title: 'المبيعات',
-    icon: Icons.point_of_sale_rounded,
-    sectionId: 'sales',
-    target: SectionTarget('sales'),
-    codes: [Perm.salesView],
-    underDevelopment: true,
-  ),
+  
 
   // ── التفصيل / tailoring ──────────────────────────────────
   // القسم خرج من «قيد التطوير»: وجهته الآن لوحة تحكم فيها العمليات الأربع فعلياً.
@@ -152,6 +148,70 @@ const List<HomeShortcut> homeShortcutCatalog = [
     codes: [Perm.tailoringProgress],
   ),
 
+// ── المبيعات / sales ─────────────────────────────────────
+  // القسم خرج من «قيد التطوير»: وجهته الآن لوحة تحكم بثلاث عمليات فعلية.
+  // The section left "under development": it now lands on a dashboard with three real operations.
+  HomeShortcut(
+    id: 'sales.section',
+    title: 'المبيعات',
+    icon: Icons.point_of_sale_rounded,
+    sectionId: 'sales',
+    target: SectionTarget('sales'),
+    // تُطابق `viewCodes` سجل البوابة حرفيًا: الفواتير، المردودات، التقارير.
+    // Mirrors the portal registry viewCodes verbatim: invoices, returns, reports.
+    codes: [
+      Perm.salesView,
+      Perm.salesReturnsView,
+      Perm.salesReportsView,
+    ],
+  ),
+  HomeShortcut(
+    id: 'sales.bills',
+    title: 'فواتير المبيعات',
+    icon: Icons.receipt_long_rounded,
+    sectionId: 'sales',
+    target: ScreenTarget(SalesInvoicesListScreen.new),
+    codes: [Perm.salesView],
+    defaultOn: true,
+  ),
+  HomeShortcut(
+    id: 'sales.returns',
+    title: 'مردودات المبيعات',
+    icon: Icons.assignment_return_rounded,
+    sectionId: 'sales',
+    target: ScreenTarget(SalesReturnsListScreen.new),
+    codes: [Perm.salesReturnsView],
+    defaultOn: true,
+  ),
+  HomeShortcut(
+    id: 'sales.reports',
+    title: 'تقارير المبيعات',
+    icon: Icons.insights_rounded,
+    sectionId: 'sales',
+    target: ScreenTarget(SalesReportsScreen.new),
+    codes: [Perm.salesReportsView],
+  ),
+  // اختصارا الإدخال (المرحلة ب): يظهران خلف صلاحية الكتابة ولا يُفعّلان افتراضيًا في الشبكة
+  // لتوافق نمط التفصيل — يُضيفهما المستخدم من شاشة التخصيص.
+  // The entry shortcuts (Phase B): shown behind their write grants and off by default in the
+  // grid, matching the tailoring pattern — the user pins them from the customize screen.
+  HomeShortcut(
+    id: 'sales.add',
+    title: 'فاتورة مبيعات جديدة',
+    icon: Icons.add_circle_outline_rounded,
+    sectionId: 'sales',
+    target: ScreenTarget(SalesInvoiceFormScreen.new),
+    codes: [Perm.salesCreate],
+  ),
+  HomeShortcut(
+    id: 'sales.add_return',
+    title: 'مردود مبيعات جديد',
+    icon: Icons.keyboard_return_rounded,
+    sectionId: 'sales',
+    target: ScreenTarget(SalesReturnFormScreen.new),
+    codes: [Perm.salesReturnsCreate],
+  ),
+  
   // ── العملاء / customers ──────────────────────────────────
   HomeShortcut(
     id: 'customers.section',
@@ -294,8 +354,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     icon: Icons.account_balance_rounded,
     sectionId: 'accounts',
     target: SectionTarget('accounts'),
-    codes: [Perm.accountsView],
-    defaultOn: false,
+    codes: [Perm.accountsView],    
   ),
   HomeShortcut(
     id: 'accounts.tree',
@@ -351,8 +410,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     icon: Icons.inventory_2_rounded,
     sectionId: 'stores',
     target: SectionTarget('stores'),
-    codes: [Perm.storesView],
-    defaultOn: true,
+    codes: [Perm.storesView],    
   ),
   HomeShortcut(
     id: 'stores.receiving',
@@ -396,8 +454,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     icon: Icons.account_tree_outlined,
     sectionId: 'stores',
     target: ScreenTarget(CatalogsScreen.new),
-    codes: [Perm.storesCatalogsView, Perm.storesCatalogsManage],
-    defaultOn: true,
+    codes: [Perm.storesCatalogsView, Perm.storesCatalogsManage],    
   ),
   HomeShortcut(
     id: 'stores.balances',
@@ -405,8 +462,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     icon: Icons.inventory_rounded,
     sectionId: 'stores',
     target: ScreenTarget(StockBalancesScreen.new),
-    codes: [Perm.storesReportsView],
-    defaultOn: true,
+    codes: [Perm.storesReportsView],    
   ),
   HomeShortcut(
     id: 'stores.reports',
@@ -423,8 +479,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     icon: Icons.fact_check_outlined,
     sectionId: 'stores',
     target: ScreenTarget(StockSheetScreen.new),
-    codes: [Perm.storesStocktakeView],
-    defaultOn: true,
+    codes: [Perm.storesStocktakeView],    
   ),
   HomeShortcut(
     id: 'stores.warehouses',
@@ -446,8 +501,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     // `support.view` وحدها يجب أن يصل إليها من الرئيسية أيضاً.
     // The same codes as the portal's management section: the support card lives there, and a
     // holder of support.view alone must reach it from the home grid too.
-    codes: [Perm.managementView, Perm.supportView],
-    defaultOn: true,
+    codes: [Perm.managementView, Perm.supportView],    
   ),
   HomeShortcut(
     id: 'management.users',
@@ -623,7 +677,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     target: ScreenTarget(HomeCustomizeScreen.new),
     // `pinned` وحدها تكفي: البطاقة ظاهرة دائمًا، و`defaultOn` هنا كانت ستُحصى مرتين
     // `pinned` alone is enough: the card is always visible, and `defaultOn` would double-count it.
-    pinned: true,
+    pinned: false,
   ),
 ];
 

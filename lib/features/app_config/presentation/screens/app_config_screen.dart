@@ -172,7 +172,7 @@ class _AppConfigScreenState extends ConsumerState<AppConfigScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            _sectionTitle('معلومات الشركة'),
+            _sectionTitle('معلومات المؤسسة'),
             _textField(_companyName, 'اسم الشركة'),
             // الحقول الإنجليزية تُرسم من اليسار لأنها نص لاتيني، وتظهر في العمود
             // الأيسر من ترويسة التقارير المطبوعة.

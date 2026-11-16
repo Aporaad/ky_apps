@@ -305,6 +305,25 @@ class ReportColumns {
         defaultOn: true,
         read: _smOut,
       ),
+      // ── تفصيل المنصرف حسب المستند: عمودان متاحان في «تخصيص الخلاصة» لا يفتحان
+      //    افتراضياً حتى لا يزدحم الشريط قبل أن يطلبهما المحاسب صراحة.
+      // ── Outbound split by document kind — two extra columns available under the summary
+      //    customiser but kept hidden by default so the strip stays readable until the
+      //    accountant explicitly asks for them.
+      const ReportColumn(
+        id: 'salesOut',
+        label: 'منصرف مبيعات',
+        weight: 1,
+        numeric: true,
+        read: _smSalesOut,
+      ),
+      const ReportColumn(
+        id: 'otherOut',
+        label: 'منصرف آخر',
+        weight: 1,
+        numeric: true,
+        read: _smOtherOut,
+      ),
       const ReportColumn(
         id: 'net',
         label: 'صافي الفترة',
@@ -619,6 +638,14 @@ String _smUnit(StockSummaryRow row, int index) => row.uomCode ?? '—';
 String _smIn(StockSummaryRow row, int index) => StoreFormat.qty(row.qtyIn);
 
 String _smOut(StockSummaryRow row, int index) => StoreFormat.qty(row.qtyOut);
+
+/// منصرف مبيعات ومنصرف آخر — قراءة مباشرة من الحقلين اللذين يرسلهما الخادم
+/// Sales vs other issues: straight off the two fields the server ships.
+String _smSalesOut(StockSummaryRow row, int index) =>
+    row.salesOut == 0 ? '—' : StoreFormat.qty(row.salesOut);
+
+String _smOtherOut(StockSummaryRow row, int index) =>
+    row.otherOut == 0 ? '—' : StoreFormat.qty(row.otherOut);
 
 String _smNet(StockSummaryRow row, int index) => StoreFormat.qty(row.netQty);
 

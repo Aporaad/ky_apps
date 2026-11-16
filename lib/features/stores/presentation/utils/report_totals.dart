@@ -73,6 +73,12 @@ class ReportTotals {
       'opening': StoreFormat.qty(sum((row) => row.openingQty)),
       'in': StoreFormat.qty(sum((row) => row.qtyIn)),
       'out': StoreFormat.qty(sum((row) => row.qtyOut)),
+      // مجاميع التفصيل: مجموع «مبيعات» و«آخر» يساوي «منصرف» في كل سطر سليم،
+      // وحين يختار المستخدم إظهار العمودين يراهما مجمعين في التذييل كما في المتن
+      // Detailed totals: sales + other equals the plain outbound on every well-formed row,
+      // so if the user turns either column on, its footer total reads the same way.
+      'salesOut': StoreFormat.qty(sum((row) => row.salesOut)),
+      'otherOut': StoreFormat.qty(sum((row) => row.otherOut)),
       'net': StoreFormat.qty(sum((row) => row.netQty)),
       'balance': StoreFormat.qty(sum((row) => row.closingQty)),
       'inValue': StoreFormat.money(sum((row) => row.inValue)),

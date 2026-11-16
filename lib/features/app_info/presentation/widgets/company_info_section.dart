@@ -26,7 +26,7 @@ class CompanyInfoSection extends ConsumerWidget {
     final state = ref.watch(appConfigNotifierProvider);
 
     return AppInfoCard(
-      title: 'معلومات الشركة',
+      title: 'عن المؤسسة',
       icon: Icons.storefront_rounded,
       action: IconButton(
         onPressed: state.loading

@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/worker_model.dart';
 import '../../data/models/worker_group_work_report_model.dart';
+import '../../data/models/worker_work_report_model.dart' show WorkReportType;
 import '../../data/repositories/worker_repository.dart';
 import 'workers_provider.dart';
 
@@ -52,11 +53,14 @@ class WorkerGroupWorkReportNotifier extends Notifier<WorkerGroupWorkReportState>
   WorkerRepository get _repo => ref.read(workerRepositoryProvider);
 
   /// تحميل كشف عمل المجموعة بفترة محددة. التواريخ بصيغة dd/mm/yyyy.
+  /// [reportType]: المرحل (الافتراضي) أو الغير مرحل — يحدد جدول المصدر على الخادم.
   /// Load the group work report for a date window. Dates use dd/mm/yyyy.
+  /// [reportType]: posted (default) or unposted — picks the server-side source table.
   Future<void> loadReport(
     WorkerType type, {
     String? fromDate,
     String? toDate,
+    WorkReportType reportType = WorkReportType.posted,
   }) async {
     // إلغاء الطلب السابق قبل إطلاق الجديد
     _cancelToken?.cancel('superseded');
@@ -69,6 +73,7 @@ class WorkerGroupWorkReportNotifier extends Notifier<WorkerGroupWorkReportState>
         type,
         fromDate: fromDate,
         toDate: toDate,
+        reportType: reportType,
         cancelToken: token,
       );
       if (result == null) return;

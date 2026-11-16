@@ -71,10 +71,14 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
     ref.read(appConfigNotifierProvider).config,
   );
 
+  /// اسم من طبع — عبر `displayName` لا الحقل الخام: `nameAr` يصل بايتات Windows-1256 من
+  /// أوراكل، وطباعته كما هي تخرج في PDF رموزاً أعجمية بدل الاسم.
+  /// The printer's name goes through `displayName`, never the raw field: `nameAr` arrives as
+  /// Windows-1256 bytes from Oracle, and printing it untouched puts mojibake in the PDF.
   String? _printedBy() {
     final user = ref.read(authNotifierProvider).user;
     if (user == null) return null;
-    return user.nameAr ?? user.nameEn ?? user.username;
+    return user.displayName;
   }
 
   @override

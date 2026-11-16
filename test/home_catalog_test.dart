@@ -73,16 +73,18 @@ void main() {
       );
     });
 
-    test('the remaining empty section is flagged, not hidden', () {
+    test('no section is flagged as under development any more', () {
       final flagged =
           homeShortcutCatalog
               .where((shortcut) => shortcut.underDevelopment)
               .map((shortcut) => shortcut.sectionId)
               .toSet();
 
-      // المخازن خرجت من «قيد التطوير» بعد اكتمال وحداتها الثمانية.
-      // Stores left "under development" once its eight units shipped.
-      expect(flagged, {'sales'});
+      // المبيعات خرجت من «قيد التطوير» بعد اكتمال عملياتها الثلاث (فواتير/مردودات/تقارير)،
+      // فلم يبقَ أي قسم موسومًا.
+      // Sales left "under development" once its three operations (invoices/returns/reports)
+      // shipped, so no section remains flagged.
+      expect(flagged, isEmpty);
     });
 
     test('the four tailoring operations are wired to real destinations', () {

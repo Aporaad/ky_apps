@@ -29,6 +29,9 @@ Future<Uint8List> buildWorkerWorkReportPdf({
   required List<WorkerWorkRow> rows,
   required double totalCount,
   required double totalAmount,
+  // نوع الكشف (المرحل/الغير مرحل) — يُعرض في ترويسة الـ PDF لتمييز النسخة المطبوعة
+  // Report type label (posted/unposted) — printed on the PDF header to distinguish copies.
+  String reportTypeLabel = '',
 }) async {
   final theme = await ReportPdfFonts.theme();
   final doc = pw.Document(theme: theme);
@@ -46,7 +49,14 @@ Future<Uint8List> buildWorkerWorkReportPdf({
         letterhead: letterhead,
         title: title,
         logo: logo,
-        metaSection: _metaSection(workerName, accNo, currency, fromDate, toDate),
+        metaSection: _metaSection(
+          workerName,
+          accNo,
+          currency,
+          fromDate,
+          toDate,
+          reportTypeLabel,
+        ),
       ),
       footer: (context) => buildReportPdfFooter(context, currency: currency),
       build: (context) => [
@@ -67,7 +77,14 @@ pw.Widget _metaSection(
   String currency,
   String fromDate,
   String toDate,
+  String reportTypeLabel,
 ) {
+  // نص الهوية + نوع الكشف عند توفره (المرحل/الغير مرحل)
+  // Identity text + report type when provided (posted/unposted).
+  final identity = reportTypeLabel.isEmpty
+      ? 'كشف له: $workerName  |  حساب: $accNo'
+      : 'كشف له: $workerName  |  حساب: $accNo  |  الكشف: $reportTypeLabel';
+
   return pw.Column(
     crossAxisAlignment: pw.CrossAxisAlignment.stretch,
     children: [
@@ -76,7 +93,7 @@ pw.Widget _metaSection(
         children: [
           pw.Expanded(
             child: pw.Text(
-              pdfArabic('كشف له: $workerName  |  حساب: $accNo'),
+              pdfArabic(identity),
               style: const pw.TextStyle(fontSize: 10),
               textDirection: kPdfShapedTextDirection,
             ),

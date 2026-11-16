@@ -55,12 +55,15 @@ class WorkerWorkReportNotifier extends Notifier<WorkerWorkReportState> {
   WorkerRepository get _repo => ref.read(workerRepositoryProvider);
 
   /// تحميل كشف العمل بفترة محددة. التواريخ بصيغة dd/mm/yyyy. فارغة ⇒ افتراضي الخادم (آخر يوم سجل عمل).
+  /// [reportType]: المرحل (الافتراضي) أو الغير مرحل — يحدد جدول المصدر على الخادم.
   /// Load the work report for a date window. Dates use dd/mm/yyyy; empty ⇒ server default (last work-record day).
+  /// [reportType]: posted (default) or unposted — picks the server-side source table.
   Future<void> loadReport(
     WorkerType type,
     int workerId, {
     String? fromDate,
     String? toDate,
+    WorkReportType reportType = WorkReportType.posted,
   }) async {
     // إلغاء الطلب السابق قبل إطلاق الجديد (حارس ضد سباق البحث/الفلاتر)
     _cancelToken?.cancel('superseded');
@@ -74,6 +77,7 @@ class WorkerWorkReportNotifier extends Notifier<WorkerWorkReportState> {
         workerId,
         fromDate: fromDate,
         toDate: toDate,
+        reportType: reportType,
         cancelToken: token,
       );
       if (result == null) return; // ملغى أو success=false صامت

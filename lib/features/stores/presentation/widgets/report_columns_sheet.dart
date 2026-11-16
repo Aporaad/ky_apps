@@ -9,10 +9,17 @@ import '../../../../core/theme/app_colors.dart';
 ///    لا تحفظ ترتيباً — فيعود كل عمود إلى مكانه الأول بعد كل تعديل.
 /// ── Why an object rather than a plain id set? Order is now part of the answer, and a `Set`
 ///    keeps none — so every column would snap back to its template position after each edit.
+///
+/// ── الفرز حقُّ الخلاصة وحدها: حقل من الأعمدة الظاهرة واتجاه asc/desc. الحركة لها
+///    ترتيبها التاريخي الثابت ولا معنى لفرزها هنا، فيبقى الحقلان `null` في ردها.
+/// ── Sorting is the summary's own right: one visible column and a direction. A movement
+///    statement has its own fixed chronological order, so those two fields stay null.
 class ReportColumnsChoice {
   const ReportColumnsChoice({
     required this.columnIds,
     required this.statIds,
+    this.sortFieldId,
+    this.sortDir,
   });
 
   /// الأعمدة الظاهرة بترتيب المستخدم نفسه
@@ -22,6 +29,14 @@ class ReportColumnsChoice {
   /// حقول الإحصاءات الظاهرة — قائمة فارغة تعني «أخفها كلها»
   /// The visible statistics fields — an empty list means "hide them all".
   final List<String> statIds;
+
+  /// حقل الفرز المختار في الخلاصة، أو `null` حين لا تعرض النافذة هذا القسم
+  /// The chosen summary sort field id, or null when the sheet did not offer sorting.
+  final String? sortFieldId;
+
+  /// اتجاه الفرز: `asc` أو `desc`، أو `null` مع غياب القسم أعلاه
+  /// The sort direction, or null together with the missing section above.
+  final String? sortDir;
 }
 
 /// نافذة تخصيص الجدول — إظهار وإخفاء وترتيب الأعمدة، وإظهار/إخفاء حقول الإحصاءات
@@ -45,6 +60,9 @@ class ReportColumnsSheet extends StatefulWidget {
     this.statLabels = const [],
     this.visibleStats,
     this.title = 'أعمدة العرض',
+    this.sortFieldLabels = const [],
+    this.currentSortField,
+    this.currentSortDir,
   });
 
   /// كل الأعمدة المتاحة بترتيب القالب — تُستخدم لإلحاق المخفي في نهاية القائمة
@@ -65,6 +83,17 @@ class ReportColumnsSheet extends StatefulWidget {
 
   final String title;
 
+  /// حقول الفرز المتاحة في الخلاصة — نفس معرّفات الأعمدة الظاهرة، وتُعرض فارغة في
+  /// تقرير الحركة فلا يظهر القسم أصلاً
+  /// The sort fields the summary can offer — same ids as the visible columns. Empty for a
+  /// movement report, so the whole section is skipped.
+  final List<(String, String)> sortFieldLabels;
+
+  /// الفرز الحالي واتجاهه — للافتراضي عند أول فتح
+  /// The current sort field and its direction — pre-selection on first open.
+  final String? currentSortField;
+  final String? currentSortDir;
+
   static Future<ReportColumnsChoice?> show(
     BuildContext context, {
     required List<(String, String)> labels,
@@ -72,6 +101,9 @@ class ReportColumnsSheet extends StatefulWidget {
     List<(String, String)> statLabels = const [],
     List<String>? visibleStats,
     String title = 'أعمدة العرض',
+    List<(String, String)> sortFieldLabels = const [],
+    String? currentSortField,
+    String? currentSortDir,
   }) {
     return showModalBottomSheet<ReportColumnsChoice>(
       context: context,
@@ -83,6 +115,9 @@ class ReportColumnsSheet extends StatefulWidget {
         statLabels: statLabels,
         visibleStats: visibleStats,
         title: title,
+        sortFieldLabels: sortFieldLabels,
+        currentSortField: currentSortField,
+        currentSortDir: currentSortDir,
       ),
     );
   }
@@ -100,6 +135,13 @@ class _ReportColumnsSheetState extends State<ReportColumnsSheet> {
 
   late Set<String> _stats;
 
+  /// الفرز الحالي — يبدأ بالقيمة التي مررتها الشاشة، و الافتراضي الرسمي «الرصيد
+  /// تنازلياً» إن وصلت خالية؛ القسم نفسه لا يظهر إطلاقاً حين تكون قائمة الحقول فارغة
+  /// The chosen sort — starts on whatever the caller passed and defaults to "balance desc"
+  /// if left blank; the whole section is hidden when no fields are offered.
+  late String _sortField;
+  late String _sortDir;
+
   @override
   void initState() {
     super.initState();
@@ -111,6 +153,24 @@ class _ReportColumnsSheetState extends State<ReportColumnsSheet> {
     _stats = widget.visibleStats == null
         ? {for (final entry in widget.statLabels) entry.$1}
         : {...widget.visibleStats!};
+
+    // التراجع الافتراضي محلياً هنا وفي الخادم — نفس القيمة لا نسختان تبتعدان مع الوقت
+    // The default lives in one place here and one in the server; both say balance desc,
+    // so nothing has to keep them in sync at runtime.
+    _sortField = widget.currentSortField ?? 'balance';
+    _sortDir = widget.currentSortDir ?? 'desc';
+
+    // إن جاء الاختيار الحالي خارج القائمة المتاحة (سقط عمود من القالب مثلاً) يُستبدل
+    // بأول مُتاح حتى لا يظهر الحقل فارغاً ويُقرأ كأنه لم يُحدَّد
+    // If the incoming choice is not in the offered list (a column dropped from the
+    // template), fall back to the first available so the picker never looks unselected.
+    if (widget.sortFieldLabels.isNotEmpty) {
+      final known = {for (final entry in widget.sortFieldLabels) entry.$1};
+
+      if (!known.contains(_sortField)) {
+        _sortField = widget.sortFieldLabels.first.$1;
+      }
+    }
   }
 
   List<String> _initialOrder() {
@@ -201,6 +261,105 @@ class _ReportColumnsSheetState extends State<ReportColumnsSheet> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (int i = 0; i < _order.length; i++) _columnRow(i),
+                  // ── فرع الفرز بعد الأعمدة وقبل الإحصاءات: الخلاصة وحدها تملك هذا
+                  //    القسم، فيظهر عنوانه «ترتيب السطور» مع حقل الفرز والاتجاه.
+                  // ── The sort block sits after the columns and before the statistics — the
+                  //    summary alone owns it, titled «ترتيب السطور» with a field and direction.
+                  if (widget.sortFieldLabels.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      'ترتيب السطور',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    const Text(
+                      'الافتراضي: الرصيد تنازلياً — اختر أي عمود ظاهر ليُعاد الطلب بترتيبه',
+                      style: TextStyle(fontSize: 10, color: AppColors.textMuted),
+                    ),
+                    const SizedBox(height: 6),
+                    // DropdownButtonFormField يتطلب Form أب — Column لا يقدّم واحداً،
+                    // لذا نغلف القسم بصيغة مختصرة تحفظ نفس الشكل بدون عناء
+                    // DropdownButtonFormField insists on an ancestor Form; a bare Column has
+                    // none, so this block is wrapped in a short Form for the same look.
+                    Form(
+                      autovalidateMode: AutovalidateMode.disabled,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: DropdownButtonFormField<String>(
+                              value: _sortField,
+                              isExpanded: true,
+                              decoration: const InputDecoration(
+                                labelText: 'الفرز حسب',
+                                isDense: true,
+                                border: OutlineInputBorder(),
+                              ),
+                              // لا `const`: `textPrimary` مشتق من لوحة الألوان، لا ثابت
+                              // No const: textPrimary is a palette-derived getter, not a literal.
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: AppColors.textPrimary,
+                              ),
+                              items: [
+                                for (final entry in widget.sortFieldLabels)
+                                  DropdownMenuItem<String>(
+                                    value: entry.$1,
+                                    child: Text(
+                                      entry.$2,
+                                      style: const TextStyle(fontSize: 12.5),
+                                    ),
+                                  ),
+                              ],
+                              onChanged: (value) => setState(() {
+                                if (value != null) _sortField = value;
+                              }),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            flex: 2,
+                            child: DropdownButtonFormField<String>(
+                              value: _sortDir,
+                              isExpanded: true,
+                              decoration: const InputDecoration(
+                                labelText: 'الاتجاه',
+                                isDense: true,
+                                border: OutlineInputBorder(),
+                              ),
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: AppColors.textPrimary,
+                              ),
+                              items: const [
+                                DropdownMenuItem<String>(
+                                  value: 'asc',
+                                  child: Text(
+                                    'تصاعدي',
+                                    style: TextStyle(fontSize: 12.5),
+                                  ),
+                                ),
+                                DropdownMenuItem<String>(
+                                  value: 'desc',
+                                  child: Text(
+                                    'تنازلي',
+                                    style: TextStyle(fontSize: 12.5),
+                                  ),
+                                ),
+                              ],
+                              onChanged: (value) => setState(() {
+                                if (value != null) _sortDir = value;
+                              }),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   if (widget.statLabels.isNotEmpty) ...[
                     const SizedBox(height: 10),
                     // لا const: `textPrimary` قيمة مشتقة من لوحة الألوان لا ثابت
@@ -287,6 +446,12 @@ class _ReportColumnsSheetState extends State<ReportColumnsSheet> {
                         for (final entry in widget.statLabels)
                           if (_stats.contains(entry.$1)) entry.$1,
                       ],
+                      // الفرز يسري في الخلاصة وحدها؛ تقرير الحركة يردّف الحقلين null
+                      // Sorting applies only to the summary; a movement sheet returns null.
+                      sortFieldId: widget.sortFieldLabels.isEmpty
+                          ? null
+                          : _sortField,
+                      sortDir: widget.sortFieldLabels.isEmpty ? null : _sortDir,
                     ),
                   ),
             child: const Text('تطبيق'),

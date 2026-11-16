@@ -1,22 +1,44 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ky_apps/core/utils/arabic_encoding_utils.dart';
+import 'package:ky_apps/core/utils/report_letterhead_info.dart';
 import 'package:ky_apps/features/tailoring/data/models/cutting_bill_detail_model.dart';
 import 'package:ky_apps/features/tailoring/presentation/utils/cutting_bill_official_receipt_pdf_builder.dart';
-import 'package:ky_apps/features/tailoring/presentation/utils/cutting_bill_pdf_builder.dart';
-import 'package:ky_apps/core/utils/report_letterhead_info.dart';
+
+import 'pdf_probe.dart';
 
 /// قالب «بطاقة الفاتورة»: صفحة لكل موديل بحجم البطاقة نفسها، بلا ترويسة ولا تذييل.
 /// The card template: one page per model sized to the card itself, with no header or footer.
 ///
-/// الاختبار يبني الملف فعلاً (خطوط من الأصول): مولّد PDF بلا اختبار هو ما أبقى أعطال
-/// الطباعة حيّة سابقاً.
-/// It really builds the document (asset fonts): an untested PDF builder is what kept print
-/// defects alive before.
+/// الاختبار يبني الملف فعلاً (خطوط من الأصول) ويقرأ bytes الناتج: مولّد PDF بلا اختبار هو ما
+/// أبقى أعطال الطباعة حيّة سابقاً. الأدلة من `pdf_probe.dart` المشترك — MediaBox للصفحة،
+/// و`q … cm … Q` مع `Tf` لموضع النص وحجمه، وعامل `rg` للألوان المشروطة.
+/// It really builds the document (asset fonts) and reads the bytes back: an untested PDF
+/// builder is what kept print defects alive before. The evidence comes from the shared
+/// `pdf_probe.dart` — MediaBox for pages, live translations plus `Tf` for text, and the `rg`
+/// operator for the conditional colours.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   /// قياس البطاقة المنقول من شبكة `فاتورة.pdf`: (773.92 − 11.2) × 0.75 و (359.2 − 11.2) × 0.75
   const cardW = 572.04;
   const cardH = 261.0;
+
+  /// يسار خانة اسم القصاص: X(185.9) + pad — تتشارك العرض مع خانة فئة الخياط
+  const cutterLeft = 133.025;
+
+  /// ألوان البطاقة كما يكتبها الملف: الأحمر وشريط الإلحاح، ولا يظهران على العادية
+  /// The card's own colours as the file writes them: red and the rush rail, absent on an
+  /// ordinary bill because urgency is the only thing that paints them.
+  const redRgb = 0xFFFF1A1A;
+  const railRgb = 0xFFE10600;
+
+  /// موضع شريط «مستعجل»: X(497.9) + pad — لا يُرسم نصٌّ عنده إطلاقاً على الفاتورة العادية
+  /// Where the rush strip's text sits: an ordinary bill writes nothing at that edge at all.
+  const rushStripLeft = 367.025;
+
+  /// موضع خانة ملاحظة المستعجل: X(269.9) + pad
+  /// And where the urgent note is written.
+  const rushNoteLeft = 196.025;
 
   const letterhead = ReportLetterheadInfo(
     companyName: ReportLetterheadInfo.kFallbackNameAr,
@@ -29,7 +51,12 @@ void main() {
 
   /// بطاقة مطابقة لعينة الأصل: موديل واحد بكل حقوله
   /// One complete card, mirroring the sample in the legacy file.
-  CuttingBillDetail sample({bool withPayment = true, int models = 1}) {
+  CuttingBillDetail sample({
+    bool withPayment = true,
+    int models = 1,
+    String? cutter,
+    bool urgent = false,
+  }) {
     return CuttingBillDetail.fromJson(<String, dynamic>{
       'header': {
         'bill_no': '15234',
@@ -40,7 +67,8 @@ void main() {
         'ref_no': '5555',
         'handing_date': 'شرخ ٢٠',
         'details': 'مرجع خزانه 14849',
-        'urgent_note': 'التطريز يوم الخميس',
+        'urgent': urgent ? 1 : 0,
+        'urgent_note': urgent ? 'التطريز يوم الخميس' : '',
         'printed_at': '11/11/2026 09:23 PM',
         'printed_by': 'HOSAM',
       },
@@ -73,7 +101,7 @@ void main() {
                 'seq_no1': '1',
                 'ohdid': '262115234',
                 'cloth_name': 'قماش جاهز ع٥٨ ١',
-                'cutter_name': 'احمد',
+                'cutter_name': cutter ?? 'احمد',
                 'embroidery_no': 55,
                 'hinsh': '2.69',
                 'yards': '87',
@@ -91,21 +119,12 @@ void main() {
     });
   }
 
-  /// عدد الصفحات كما يقرؤها قارئ PDF من MediaBox لا بعدّ نصّ
-  /// Page count read from the file's own MediaBox entries, not from a text search.
-  List<List<double>> mediaBoxes(List<int> bytes) => RegExp(
-        r'/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)',
-      ).allMatches(String.fromCharCodes(bytes)).map((m) => [
-        double.parse(m.group(1)!),
-        double.parse(m.group(2)!),
-      ]).toList();
-
   group('CuttingBill card template', () {
     test('the page is exactly the card — no A4, no margins', () async {
       final bytes = await buildCuttingBillOfficialReceiptPdf(detail: sample());
 
       expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
-      final boxes = mediaBoxes(bytes);
+      final boxes = pdfMediaBoxes(bytes);
       expect(boxes, hasLength(1), reason: 'بطاقة واحدة = صفحة واحدة');
       expect(boxes.single[0], closeTo(cardW, 0.6));
       expect(boxes.single[1], closeTo(cardH, 0.6));
@@ -114,8 +133,9 @@ void main() {
     test('no letterhead and no footer reach the card', () async {
       // الترويسة والتذييل حُذفا: لا اسم الشركة ولا «الكبودي» ولا توقيعات المحاسب appear
       // The header and footer are gone: neither the company name nor the signature block.
-      final bytes = await buildCuttingBillOfficialReceiptPdf(detail: sample());
-      final text = String.fromCharCodes(bytes);
+      final text = String.fromCharCodes(
+        await buildCuttingBillOfficialReceiptPdf(detail: sample()),
+      );
 
       expect(text, isNot(contains(letterhead.companyName)));
       expect(text, isNot(contains('الكبودي')));
@@ -124,8 +144,10 @@ void main() {
     });
 
     test('every model gets its own page, each sized to the card', () async {
-      final bytes = await buildCuttingBillOfficialReceiptPdf(detail: sample(models: 4));
-      final boxes = mediaBoxes(bytes);
+      final bytes = await buildCuttingBillOfficialReceiptPdf(
+        detail: sample(models: 4),
+      );
+      final boxes = pdfMediaBoxes(bytes);
 
       expect(boxes, hasLength(4));
       for (final box in boxes) {
@@ -135,8 +157,10 @@ void main() {
     });
 
     test('a long bill still prints one card per page', () async {
-      final bytes = await buildCuttingBillOfficialReceiptPdf(detail: sample(models: 30));
-      expect(mediaBoxes(bytes), hasLength(30));
+      final bytes = await buildCuttingBillOfficialReceiptPdf(
+        detail: sample(models: 30),
+      );
+      expect(pdfMediaBoxes(bytes), hasLength(30));
     });
 
     test('without the payment grant the money cells stay blank, the card stands',
@@ -146,7 +170,7 @@ void main() {
       );
 
       expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
-      expect(mediaBoxes(bytes), hasLength(1));
+      expect(pdfMediaBoxes(bytes), hasLength(1));
     });
 
     test('an empty bill never crashes and still prints one card', () async {
@@ -160,21 +184,114 @@ void main() {
       final bytes = await buildCuttingBillOfficialReceiptPdf(detail: empty);
 
       expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
-      expect(mediaBoxes(bytes), hasLength(1));
+      expect(pdfMediaBoxes(bytes), hasLength(1));
     });
 
-    test('the detailed template keeps its letterhead beside the bare card', () async {
-      // القالب القديم لم يمسّه الحذف: هو وحده من يحمل الترويسة الرسمية
-      // Only the detailed template still carries the official letterhead.
-      final official = await buildCuttingBillOfficialReceiptPdf(detail: sample());
-      final detailed = await buildCuttingBillPdf(
-        letterhead: letterhead,
-        detail: sample(),
+    test('a long cutter name shrinks its own font instead of being cut', () async {
+      // خانة اسم القصاص عرضها 63 نقطة: «عبد الشعيري» كانت تُقصّ إلى «ب الشعيري» عند 12 نقطة.
+      // الآن يصغر خطّها وحدها ويبقى الاسم كاملاً — والقصير لا يُمسّ، وإلا ضاع تطابق الأصل.
+      // The cutter cell is 63 pt: «عبد الشعيري» used to lose its first letters at 12 pt. Now only
+      // that font falls and the name stays whole; a short name is left exactly as the legacy card.
+      final short = pdfTextRuns(
+        await buildCuttingBillOfficialReceiptPdf(detail: sample()),
+      );
+      final long = pdfTextRuns(
+        await buildCuttingBillOfficialReceiptPdf(
+          detail: sample(cutter: 'عبد الشعيري'),
+        ),
       );
 
-      expect(String.fromCharCodes(official.take(5)), '%PDF-');
-      expect(String.fromCharCodes(detailed.take(5)), '%PDF-');
-      expect(mediaBoxes(detailed).first[1], greaterThan(600), reason: 'A4 طولي');
+      expect(pdfSizesAt(short, cutterLeft), contains(12.0),
+          reason: '«احمد» يسع الخانة: يبقى بحجم أصل البطاقة');
+      final fitted = pdfSizesAt(long, cutterLeft)
+          .where((v) => v < 12.0 && v > 8.5)
+          .toList();
+      expect(fitted, isNotEmpty, reason: 'الاسم الطويل صغّر خطّه ليبقى كاملاً في خانته');
+    });
+
+    test('the shrink stops at a readable floor and never below it', () async {
+      // اسم ممتد إلى أبعد مما تسعه الخانة: يقف عند الحدّ الأدنى المقروء، لا يتلاشى
+      // A name longer than any cell can hold stops at the readable floor instead of vanishing.
+      final runs = pdfTextRuns(
+        await buildCuttingBillOfficialReceiptPdf(
+          detail: sample(cutter: 'عبدالرحمن محمد بن عبدالله الوصابي الشميري'),
+        ),
+      );
+      final atCutter = pdfSizesAt(runs, cutterLeft);
+
+      expect(atCutter.any((v) => v < 6.0), isTrue, reason: 'الاسم الممتد صغّر إلى أدنى خطه');
+      expect(atCutter.every((v) => v >= 4.5), isTrue, reason: 'ولا ينزل تحت الحدّ المقروء');
+    });
+
+    test('the delivery-date column is gone from the card', () async {
+      // «موعد التسليم» حُذف بطلب صريح: لا تسميته عند X(164.16) ولا خليته عند X(281.9).
+      // The delivery column was removed on request: neither its caption nor its cell.
+      const captionLeft = 114.72; // X(164.16)
+      const countersLeft = 205.025; // X(281.9) + pad
+      final runs = pdfTextRuns(
+        await buildCuttingBillOfficialReceiptPdf(detail: sample(cutter: 'عبدالرحمن')),
+      );
+
+      expect(pdfSizesAt(runs, captionLeft), isEmpty, reason: 'تسمية موعد التسليم لا تُرسم');
+      // ثلاث خانات كانت تبدأ عند 281.9: العدّادان وخانة الموعد — بقي عدّادان فقط
+      expect(pdfSizesAt(runs, countersLeft), hasLength(2),
+          reason: 'بقي العدّادان وحدهما عند هذا العرض');
+    });
+
+    test('the foot line carries the invoice date and a readable printer name', () {
+      // الأسفل كان يطبع «11/11/2026 09:23 PM» — إنه وقت الطبع لا تاريخ الفاتورة
+      // The foot printed the print timestamp; the card wants its own invoice date there.
+      final header = sample().header;
+      final line = officialPrintStamp(header, 'ÇÑÔåäÇ');
+
+      expect(line, startsWith('11/11/2026'));
+      expect(line, isNot(contains('09:23')), reason: 'لا وقت الطبع في سطر التاريخ');
+      expect(line, isNot(contains('Ç')), reason: 'لا بايتات CP1256 خاماً');
+      expect(line, contains(ArabicEncodingUtils.fix('ÇÑÔåäÇ')));
+
+      // واسم من طبع القاعدة هو من يكتبه إن لم يأتِ من الجلسة
+      expect(officialPrintStamp(header, null), contains('HOSAM'));
+      // وبلا تاريخ فاتورة لا سطر أسفل البطاقة أصلاً
+      expect(
+        officialPrintStamp(const CuttingBillHeader(billNo: 7, year: 2026), 'خالد'),
+        isEmpty,
+      );
+    });
+
+    test('an ordinary bill is not red anywhere and has no rush strip', () async {
+      // الأحمر علامة إلحاح لا زينة: فاتورة عادية لا يُكتب في تدفقها عامل أحمر إطلاقاً،
+      // ولا شريط «مستعجل» (خط 30 نقطة لا يوجد إلا في الشريط).
+      // Red is the urgency mark, not decoration: an ordinary bill writes no red operator at
+      // all, and the rush strip — the only 30 pt text on the card — is not drawn.
+      final bytes = await buildCuttingBillOfficialReceiptPdf(detail: sample());
+      final ink = pdfInflatedText(bytes);
+      final runs = pdfTextRuns(bytes);
+
+      expect(ink, isNot(contains(pdfFillOperator(redRgb))),
+          reason: 'لا تعبئة حمراء على فاتورة غير مستعجلة');
+      expect(ink, isNot(contains(pdfFillOperator(railRgb))),
+          reason: 'ولا شريط جانبي أحمر');
+      expect(pdfSizesAt(runs, rushStripLeft), isEmpty,
+          reason: 'شريط «مستعجل» لا يُرسم على العادية');
+      expect(pdfSizesAt(runs, rushNoteLeft), isEmpty,
+          reason: 'ولا ملاحظته: لا نص على فاتورة غير مستعجلة');
+    });
+
+    test('an urgent bill turns red and prints the rush strip', () async {
+      // والشرط يعمل في الاتجاه الآخر: مستعجل = الأحمر كله + الشريط + ملاحظته
+      // The condition works the other way too: urgent means the reds, the strip and its note.
+      final bytes = await buildCuttingBillOfficialReceiptPdf(
+        detail: sample(urgent: true),
+      );
+      final ink = pdfInflatedText(bytes);
+      final runs = pdfTextRuns(bytes);
+
+      expect(ink, contains(pdfFillOperator(redRgb)), reason: 'الأحمر يظهر مع الإلحاح');
+      expect(ink, contains(pdfFillOperator(railRgb)), reason: 'والشريط الأحمر');
+      expect(pdfSizesAt(runs, rushStripLeft), contains(30.0),
+          reason: 'وشريط «مستعجل» في موضعه بحجمه');
+      expect(pdfSizesAt(runs, rushNoteLeft), contains(18.0),
+          reason: 'وملاحظته في صندوقها');
     });
   });
 }

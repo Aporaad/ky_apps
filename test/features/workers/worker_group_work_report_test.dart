@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ky_apps/features/workers/data/models/worker_group_work_report_model.dart';
+import 'package:ky_apps/features/workers/data/models/worker_work_report_model.dart' show WorkReportType;
 
 // ================================================================
 // اختبارات موديل كشف عمل المجموعة (FOR_CUTTER_CALC)
@@ -128,6 +129,35 @@ void main() {
       expect(report.workerCount, 0);
       expect(report.fromDate, '');
       expect(report.toDate, '');
+    });
+  });
+
+  group('WorkerGroupWorkReport reportType (نوع التقرير)', () {
+    test('defaults to posted (المرحل) when the summary omits report_type', () {
+      final report = WorkerGroupWorkReport.fromJson({
+        'group': 'cutters',
+        'data': <Object>[],
+        'summary': {},
+      });
+
+      expect(report.reportType, WorkReportType.posted);
+    });
+
+    test('parses calc as posted and uncalc as unposted', () {
+      final posted = WorkerGroupWorkReport.fromJson({
+        'group': 'cutters',
+        'data': <Object>[],
+        'summary': {'report_type': 'calc'},
+      });
+      final unposted = WorkerGroupWorkReport.fromJson({
+        'group': 'tailors',
+        'data': <Object>[],
+        'summary': {'report_type': 'uncalc'},
+      });
+
+      expect(posted.reportType, WorkReportType.posted);
+      expect(unposted.reportType, WorkReportType.unposted);
+      expect(unposted.reportType.label, 'الغير مرحل');
     });
   });
 }

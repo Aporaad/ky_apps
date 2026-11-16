@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/permission_codes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/permission_gate.dart';
+import '../../../app_info/presentation/widgets/whatsapp_icon.dart';
 import '../../../support/data/models/support_inquiry_model.dart';
+import '../../../support/data/repositories/support_repository.dart';
 import '../providers/support_inquiries_provider.dart';
 
 /// شاشة إدارة استفسارات الدعم — ما يكتبه الموظفون والزوار في شاشة «معلومات البرنامج والدعم»
@@ -460,6 +462,10 @@ class _TicketSheetState extends ConsumerState<_TicketSheet> {
   bool _saving = false;
   String? _error;
 
+  // قناة إرسال الرد — «نصية» افتراضياً، وتُستخدم فقط مع زر «تم الرد»
+  // The reply send channel — "sms" by default, used only with the "answered" button.
+  String _sendVia = kReplySendViaSms;
+
   @override
   void initState() {
     super.initState();
@@ -578,6 +584,13 @@ class _TicketSheetState extends ConsumerState<_TicketSheet> {
                       ),
                     ),
                   ),
+                  const SizedBox(height: 10),
+                  _SendViaSelector(
+                    hasPhone: (ticket.contactPhone ?? '').trim().isNotEmpty,
+                    phone: ticket.contactPhone,
+                    selected: _sendVia,
+                    onSelect: (value) => setState(() => _sendVia = value),
+                  ),
                   if (_error != null) ...[
                     const SizedBox(height: 4),
                     Text(
@@ -671,10 +684,17 @@ class _TicketSheetState extends ConsumerState<_TicketSheet> {
       _error = null;
     });
 
+    // الإرسال يقتصر على زر «تم الرد» ولا يقع إلا مع هاتف مرفق — الإغلاق إجراء إداري بلا رسالة
+    // Sending is limited to the "answered" button and only with an attached phone — closing is
+    // an administrative action with no message.
     final result = await widget.notifier.reply(
       widget.ticket.ticketId,
       reply: reply,
       status: status,
+      sendVia: status == 'answered' &&
+              (widget.ticket.contactPhone ?? '').trim().isNotEmpty
+          ? _sendVia
+          : null,
     );
 
     if (!mounted) return;
@@ -685,7 +705,108 @@ class _TicketSheetState extends ConsumerState<_TicketSheet> {
       return;
     }
 
+    // رسالة الخادم في SnackBar قبل إغلاق اللوحة: تذكر القناة ورقم الرسالة في الطابور
+    // The server's message in a SnackBar before the sheet closes: it names the channel and the
+    // queue message id.
+    final note = result.message.trim();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(note.isEmpty ? 'تم حفظ الرد' : note),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+
     Navigator.of(context).pop();
+  }
+}
+
+/// منتقي قناة إرسال الرد — خياران فقط (نصية/واتساب)، ويُستبدل بملاحظة حين لا يوجد هاتف مرفق
+/// The reply send-channel selector — two options only (SMS/WhatsApp); replaced by a note when
+/// the ticket carries no phone.
+class _SendViaSelector extends StatelessWidget {
+  final bool hasPhone;
+  final String? phone;
+  final String selected;
+  final ValueChanged<String> onSelect;
+
+  const _SendViaSelector({
+    required this.hasPhone,
+    required this.phone,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    // بلا هاتف لا يوجد ما يُرسل إليه: ملاحظة صغيرة بدل المنتقي — والخادم يرفض أي قناة أصلاً
+    // With no phone there is nothing to deliver to: a small note instead of the selector — and
+    // the server refuses any channel anyway.
+    if (!hasPhone) {
+      return Row(
+        children: [
+          Icon(
+            Icons.info_outline_rounded,
+            size: 14,
+            color: AppColors.textMuted,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              'لا يوجد رقم هاتف مرفق بالاستفسار — سيُحفظ الرد دون إرسال',
+              style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.send_outlined, size: 14, color: AppColors.textMuted),
+            const SizedBox(width: 6),
+            Text(
+              'إرسال الرد إلى:',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Text(
+              phone!.trim(),
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SegmentedButton<String>(
+          segments: [
+            ButtonSegment(
+              value: kReplySendViaSms,
+              icon: const Icon(Icons.sms_outlined, size: 16),
+              label: const Text('رسالة نصية'),
+            ),
+            ButtonSegment(
+              value: kReplySendViaWhatsapp,
+              icon: WhatsAppIcon(size: 15),
+              label: const Text('واتساب'),
+            ),
+          ],
+          selected: {selected},
+          onSelectionChanged: (values) => onSelect(values.first),
+          showSelectedIcon: false,
+        ),
+      ],
+    );
   }
 }
 

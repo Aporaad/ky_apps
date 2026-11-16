@@ -24,6 +24,19 @@ class Perm {
   static const String salesDelete = 'sales.delete';
   static const String salesPrint = 'sales.print';
   static const String salesExport = 'sales.export';
+  // مردودات المبيعات عمليات مستقلة داخل القسم — رؤية الفواتير ليست رؤية المردودات.
+  // Sales returns are their own operation inside the module.
+  static const String salesReturnsView = 'sales.returns_view';
+  static const String salesReturnsCreate = 'sales.returns_create';
+  static const String salesReturnsUpdate = 'sales.returns_update';
+  static const String salesReturnsDelete = 'sales.returns_delete';
+  static const String salesReturnsPrint = 'sales.returns_print';
+  static const String salesReturnsExport = 'sales.returns_export';
+  // تقارير المبيعات لوحة إحصائية مستقلة: عرضها وطباعتها وتصديرها ثلاثة منح.
+  // Sales reports are their own dashboard — view/print/export are three grants.
+  static const String salesReportsView = 'sales.reports_view';
+  static const String salesReportsPrint = 'sales.reports_print';
+  static const String salesReportsExport = 'sales.reports_export';
 
   // ── كروت التفصيل / tailoring ─────────────────────────────
   static const String tailoringWildcard = 'tailoring.*';
@@ -281,6 +294,15 @@ const List<String> allPermissionCodes = [
   Perm.salesDelete,
   Perm.salesPrint,
   Perm.salesExport,
+  Perm.salesReturnsView,
+  Perm.salesReturnsCreate,
+  Perm.salesReturnsUpdate,
+  Perm.salesReturnsDelete,
+  Perm.salesReturnsPrint,
+  Perm.salesReturnsExport,
+  Perm.salesReportsView,
+  Perm.salesReportsPrint,
+  Perm.salesReportsExport,
   Perm.tailoringWildcard,
   Perm.tailoringView,
   Perm.tailoringCreate,
@@ -571,6 +593,12 @@ const Map<String, String> permActionLabels = {
   'stocktake_view': 'عرض الجرد',
   'stocktake_print': 'طباعة الجرد',
   'stocktake_export': 'تصدير الجرد',
+  'returns_view': 'عرض المردودات',
+  'returns_create': 'إضافة مردود',
+  'returns_update': 'تعديل مردود',
+  'returns_delete': 'حذف مردود',
+  'returns_print': 'طباعة المردودات',
+  'returns_export': 'تصدير المردودات',
 };
 
 /// اسم القسم المستخرج من الكود (`customers.view` ⇒ `customers`)
