@@ -248,6 +248,9 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
                     'المتبقي',
                     'الحالة',
                   ],
+                  // كل الأعمدة على الشاشة دائماً: العميل أعرض والأرقام متقاربة.
+                  // All columns on screen always: customer wider, numbers close in size.
+                  flexes: const [1.3, 1.5, 2.6, 1.2, 1.2, 1.2, 1.3],
                   rows: [
                     for (final r in report.rows)
                       [

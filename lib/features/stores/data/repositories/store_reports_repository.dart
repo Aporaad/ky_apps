@@ -243,6 +243,11 @@ class StoreReadResult {
 /// Turn a network exception into a readable message for a read-only screen.
 String storeErrorMessage(Object error) {
   if (error is DioException) {
+    // Show the actionable validation reason; keep permission and server errors intact.
+    if (error.response?.statusCode == 422) {
+      final fieldError = StoreResult.fromDio(error).firstFieldError;
+      if (fieldError != null) return fieldError;
+    }
     final data = error.response?.data;
 
     if (data is Map<String, dynamic> && data['message'] != null) {

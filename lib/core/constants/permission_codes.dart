@@ -132,6 +132,55 @@ class Perm {
   static const String currenciesPricesView = 'currencies.prices_view';
   static const String currenciesPricesManage = 'currencies.prices_manage';
 
+  // ── القيود المرحلة / journal ────────────────────────────
+  /// القيد المرحل والمؤقت وحدتان منفصلتان عمداً: الترحيل منح صريح في `journal_temp.post`.
+  /// Posted and temporary entries are separate modules; posting is the explicit `journal_temp.post`.
+  static const String journalWildcard = 'journal.*';
+  static const String journalView = 'journal.view';
+  static const String journalCreate = 'journal.create';
+  static const String journalUpdate = 'journal.update';
+  static const String journalDelete = 'journal.delete';
+  static const String journalClosingCreate = 'journal.closing_create';
+  static const String journalPrint = 'journal.print';
+  static const String journalExport = 'journal.export';
+
+  // ── القيود المؤقتة / journal_temp ─────────────────────
+  static const String journalTempWildcard = 'journal_temp.*';
+  static const String journalTempView = 'journal_temp.view';
+  static const String journalTempCreate = 'journal_temp.create';
+  static const String journalTempUpdate = 'journal_temp.update';
+  static const String journalTempDelete = 'journal_temp.delete';
+  static const String journalTempPost = 'journal_temp.post';
+  static const String journalTempPrint = 'journal_temp.print';
+  static const String journalTempExport = 'journal_temp.export';
+
+  // ── سندات القبض / receipts ─────────────────────────
+  static const String receiptsWildcard = 'receipts.*';
+  static const String receiptsView = 'receipts.view';
+  static const String receiptsCreate = 'receipts.create';
+  static const String receiptsUpdate = 'receipts.update';
+  static const String receiptsDelete = 'receipts.delete';
+  static const String receiptsPrint = 'receipts.print';
+  static const String receiptsExport = 'receipts.export';
+
+  // ── سندات الصرف / payments ─────────────────────────
+  static const String paymentsWildcard = 'payments.*';
+  static const String paymentsView = 'payments.view';
+  static const String paymentsCreate = 'payments.create';
+  static const String paymentsUpdate = 'payments.update';
+  static const String paymentsDelete = 'payments.delete';
+  static const String paymentsPrint = 'payments.print';
+  static const String paymentsExport = 'payments.export';
+
+  // ── البحث عن عملية مالية / fin_search ──────────────
+  static const String finSearchWildcard = 'fin_search.*';
+  static const String finSearchView = 'fin_search.view';
+
+  // ── احتساب الأجور / wages ───────────────────────────
+  static const String wagesWildcard = 'wages.*';
+  static const String wagesView = 'wages.view';
+  static const String wagesCalculate = 'wages.calculate';
+
   // ── الفواتير / invoices ──────────────────────────────────
   static const String invoicesWildcard = 'invoices.*';
   static const String invoicesView = 'invoices.view';
@@ -369,6 +418,41 @@ const List<String> allPermissionCodes = [
   Perm.currenciesDelete,
   Perm.currenciesPricesView,
   Perm.currenciesPricesManage,
+  Perm.journalWildcard,
+  Perm.journalView,
+  Perm.journalCreate,
+  Perm.journalUpdate,
+  Perm.journalDelete,
+  Perm.journalClosingCreate,
+  Perm.journalPrint,
+  Perm.journalExport,
+  Perm.journalTempWildcard,
+  Perm.journalTempView,
+  Perm.journalTempCreate,
+  Perm.journalTempUpdate,
+  Perm.journalTempDelete,
+  Perm.journalTempPost,
+  Perm.journalTempPrint,
+  Perm.journalTempExport,
+  Perm.receiptsWildcard,
+  Perm.receiptsView,
+  Perm.receiptsCreate,
+  Perm.receiptsUpdate,
+  Perm.receiptsDelete,
+  Perm.receiptsPrint,
+  Perm.receiptsExport,
+  Perm.paymentsWildcard,
+  Perm.paymentsView,
+  Perm.paymentsCreate,
+  Perm.paymentsUpdate,
+  Perm.paymentsDelete,
+  Perm.paymentsPrint,
+  Perm.paymentsExport,
+  Perm.finSearchWildcard,
+  Perm.finSearchView,
+  Perm.wagesWildcard,
+  Perm.wagesView,
+  Perm.wagesCalculate,
   Perm.invoicesWildcard,
   Perm.invoicesView,
   Perm.invoicesPrint,
@@ -481,6 +565,12 @@ const List<String> permModuleOrder = [
   'tailors',
   'accounts',
   'currencies',
+  'journal',
+  'journal_temp',
+  'receipts',
+  'payments',
+  'fin_search',
+  'wages',
   'invoices',
   'stores',
   'reports',
@@ -511,6 +601,12 @@ const Map<String, String> permModuleLabels = {
   'tailors': 'الخياطين',
   'accounts': 'الحسابات',
   'currencies': 'العملات',
+  'journal': 'القيود المرحلة',
+  'journal_temp': 'القيود المؤقتة',
+  'receipts': 'سندات القبض',
+  'payments': 'سندات الصرف',
+  'fin_search': 'البحث عن عملية مالية',
+  'wages': 'احتساب الأجور',
   'invoices': 'الفواتير',
   'stores': 'المخازن',
   'reports': 'التقارير',
@@ -599,6 +695,9 @@ const Map<String, String> permActionLabels = {
   'returns_delete': 'حذف مردود',
   'returns_print': 'طباعة المردودات',
   'returns_export': 'تصدير المردودات',
+  'closing_create': 'قيد إقفال',
+  'post': 'ترحيل',
+  'calculate': 'احتساب',
 };
 
 /// اسم القسم المستخرج من الكود (`customers.view` ⇒ `customers`)

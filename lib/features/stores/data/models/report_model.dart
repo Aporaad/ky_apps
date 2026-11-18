@@ -233,7 +233,13 @@ class StoreReportFilter {
     return count;
   }
 
-  bool get isValid => !from.isAfter(to);
+  /// Calendar-day distance matching the YYYY-MM-DD values sent to the API.
+  /// UTC date components avoid hidden clock times and daylight-saving offsets.
+  int get rangeDays => DateTime.utc(to.year, to.month, to.day)
+      .difference(DateTime.utc(from.year, from.month, from.day))
+      .inDays;
+
+  bool get isValid => rangeDays >= 0;
 
   /// كشف حركة صنف رئيسي — نفس قالب «تقارير المخازن» يفتح مباشرة بمعطياته
   /// A main-item movement statement — the very stores-reports template, opened with its params.

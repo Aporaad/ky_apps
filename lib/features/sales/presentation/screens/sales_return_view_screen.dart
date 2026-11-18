@@ -162,58 +162,30 @@ class _SalesReturnViewScreenState extends ConsumerState<SalesReturnViewScreen> {
         ],
     ];
 
+    final typeLabel = detail.billTypeLabel;
+
     return ReportZoomView(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(10, 10, 10, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [AppColors.error, AppColors.primary],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(_letterhead().companyName,
-                      maxLines: 2,
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 4),
-                  Text('مردود مبيعات رقم ${detail.referenceLabel}',
-                      style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                ],
-              ),
-            ),
+            _letterheadHeader(detail),
             const SizedBox(height: 8),
             SalesSectionCard(
               title: 'بيانات المردود',
               icon: Icons.assignment_return_outlined,
               accent: AppColors.error,
-              child: Column(
-                children: [
-                  SalesInfoRow(label: 'رقم المردود', value: detail.referenceLabel),
-                  SalesInfoRow(
-                      label: 'الرقم اليدوي',
-                      value: detail.manualReturnNo?.toString() ?? '—'),
-                  SalesInfoRow(label: 'التاريخ', value: detail.date ?? '—'),
-                  SalesInfoRow(
-                      label: 'الفاتورة الأصلية', value: detail.originLabel),
-                  if (detail.branchNo != null)
-                    SalesInfoRow(label: 'الفرع', value: '${detail.branchNo}'),
-                  if (detail.storeNo != null)
-                    SalesInfoRow(label: 'المخزن', value: '${detail.storeNo}'),
-                  SalesInfoRow(label: 'العملة', value: detail.currencyLabel),
+              child: SalesInfoGrid(
+                items: [
+                  SalesInfoItem('رقم المردود', detail.referenceLabel, emphasize: true),
+                  SalesInfoItem('الرقم اليدوي', detail.manualReturnNo?.toString() ?? '—'),
+                  SalesInfoItem('التاريخ', detail.date ?? '—'),
+                  SalesInfoItem('نوع المردود', typeLabel ?? '—'),
+                  SalesInfoItem('الفاتورة الأصلية', detail.originLabel),
+                  SalesInfoItem('العملة', detail.currencyLabel),
                   if (detail.note != null)
-                    SalesInfoRow(label: 'البيان', value: detail.note!),
+                    SalesInfoItem('البيان', detail.note!, span: true),
                 ],
               ),
             ),
@@ -221,15 +193,17 @@ class _SalesReturnViewScreenState extends ConsumerState<SalesReturnViewScreen> {
             SalesSectionCard(
               title: 'بيانات العميل',
               icon: Icons.person_outline_rounded,
-              child: Column(
-                children: [
-                  SalesInfoRow(
-                      label: 'العميل',
-                      value: detail.custName.isEmpty ? '—' : detail.custName),
-                  SalesInfoRow(
-                      label: 'رقم العميل', value: detail.custNo?.toString() ?? '—'),
+              child: SalesInfoGrid(
+                items: [
+                  SalesInfoItem(
+                    'العميل',
+                    detail.custName.isEmpty ? '—' : detail.custName,
+                    emphasize: true,
+                    span: true,
+                  ),
+                  SalesInfoItem('رقم العميل', detail.custNo?.toString() ?? '—'),
                   if (detail.createdByName != null)
-                    SalesInfoRow(label: 'أنشأه', value: detail.createdByName!),
+                    SalesInfoItem('أنشأه', detail.createdByName!),
                 ],
               ),
             ),
@@ -238,28 +212,110 @@ class _SalesReturnViewScreenState extends ConsumerState<SalesReturnViewScreen> {
               title: 'الأصناف المرتجعة (${detail.lines.length})',
               icon: Icons.list_alt_rounded,
               child: SalesDataTable(
-                columns: const ['م', 'الصنف', 'الكمية', 'السعر', 'الإجمالي'],
+                columns: const ['رقم الصنف', 'الصنف', 'الكمية', 'السعر', 'الإجمالي'],
                 rows: rows,
                 rightAlign: const [false, true, false, false, false],
+                // كل الأعمدة على الشاشة دائماً: الاسم أعرض والأرقام متقاربة.
+                // All columns on screen always: names wider, numbers close in size.
+                flexes: const [0.9, 3.8, 1.2, 1.4, 1.6],
               ),
             ),
             const SizedBox(height: 8),
             SalesSectionCard(
-              title: 'المجاميع',
+              title: 'الخلاصة',
               icon: Icons.payments_outlined,
-              child: Column(
-                children: [
-                  SalesInfoRow(label: 'الإجمالي', value: salesNumber(detail.total)),
-                  SalesInfoRow(label: 'الخصم', value: salesNumber(detail.discount)),
-                  SalesInfoRow(
-                      label: 'صافي المردود',
-                      value: salesNumber(detail.net),
-                      emphasize: true),
+              child: SalesTotalsGrid(
+                items: [
+                  SalesInfoItem('الإجمالي', salesNumber(detail.total)),
+                  SalesInfoItem('الخصم', salesNumber(detail.discount)),
                 ],
+                highlight: SalesInfoItem('صافي المردود', salesNumber(detail.net)),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// ترويسة المردود: التدرّج الأحمر مع شارات النوع والتاريخ والفاتورة الأصلية.
+  /// The return header: the red gradient with type, date and origin-bill tags.
+  Widget _letterheadHeader(SalesReturnDetail detail) {
+    final typeLabel = detail.billTypeLabel;
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [AppColors.error, AppColors.primary],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(_letterhead().companyName,
+              maxLines: 2,
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold)),
+          const SizedBox(height: 4),
+          Text('مردود مبيعات رقم ${detail.referenceLabel}',
+              style: const TextStyle(color: Colors.white70, fontSize: 12)),
+          if (typeLabel != null ||
+              detail.date != null ||
+              detail.billNo != null) ...[
+            const SizedBox(height: 7),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                if (typeLabel != null) _headerTag(typeLabel, Icons.assignment_return_outlined),
+                if (detail.date != null)
+                  _headerTag('التاريخ: ${detail.date}', Icons.event_outlined),
+                if (detail.billNo != null)
+                  _headerTag('من فاتورة ${detail.originLabel}', Icons.receipt_outlined),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// شارة صغيرة على الترويسة الملوّنة — حدود بيضاء شفافة فوق التدرّج.
+  /// A small tag on the colored header — translucent white borders over the gradient.
+  Widget _headerTag(String label, IconData icon) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 11, color: Colors.white),
+          const SizedBox(width: 4),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -146,6 +146,18 @@ class SalesInvoiceSummary {
   String get netLabel => salesNumber(net);
 
   String get remainingLabel => salesNumber(remaining);
+
+  /// «الإجمالي» — TOTAL الخام من الخادم قبل الخصم.
+  /// The gross TOTAL straight from the server, before any discount.
+  String get totalLabel => salesNumber(total);
+
+  /// نوع الفاتورة بلغة المُدخل: «نقدية» للنوع 1 و«آجلة» للنوع 2.
+  /// The bill type in the clerk's vocabulary: 'نقدية' for 1, 'آجلة' for 2.
+  String? get billTypeLabel => switch (billType) {
+    1 => 'نقدية',
+    2 => 'آجلة',
+    _ => null,
+  };
 }
 
 /// صفحة من قائمة الفواتير: الصفوف مع بيانات التصفح.

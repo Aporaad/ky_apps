@@ -319,6 +319,7 @@ class ReportSectionHeader {
 
 class StoreReportNotifier extends Notifier<StoreReportState> {
   CancelToken? _cancelToken;
+  int _requestVersion = 0;
 
   @override
   StoreReportState build() {
@@ -333,6 +334,12 @@ class StoreReportNotifier extends Notifier<StoreReportState> {
   /// تشغيل التقرير بمعطيات النافذة المنبثقة
   /// Run the report with the filter sheet's parameters.
   Future<void> run(StoreReportFilter filter) async {
+    // Cancellation can resolve as an empty response; only this run owns state.
+    // Invalidate the previous run even if the replacement has invalid dates.
+    final version = ++_requestVersion;
+    _cancelToken?.cancel();
+    _cancelToken = null;
+
     if (!filter.isValid) {
       state = state.copyWith(
         filter: filter,
@@ -343,7 +350,6 @@ class StoreReportNotifier extends Notifier<StoreReportState> {
       return;
     }
 
-    _cancelToken?.cancel();
     _cancelToken = CancelToken();
 
     state = state.copyWith(
@@ -361,7 +367,7 @@ class StoreReportNotifier extends Notifier<StoreReportState> {
           cancelToken: _cancelToken,
         );
 
-        if (!ref.mounted) return;
+        if (!ref.mounted || version != _requestVersion) return;
 
         state = StoreReportState(
           filter: filter,
@@ -391,7 +397,7 @@ class StoreReportNotifier extends Notifier<StoreReportState> {
         cancelToken: _cancelToken,
       );
 
-      if (!ref.mounted) return;
+      if (!ref.mounted || version != _requestVersion) return;
 
       state = StoreReportState(
         filter: filter,
@@ -406,7 +412,7 @@ class StoreReportNotifier extends Notifier<StoreReportState> {
       );
     } catch (error) {
       if (error is DioException && CancelToken.isCancel(error)) return;
-      if (!ref.mounted) return;
+      if (!ref.mounted || version != _requestVersion) return;
 
       state = state.copyWith(
         isLoading: false,
@@ -449,7 +455,9 @@ class StoreReportNotifier extends Notifier<StoreReportState> {
     // لا معنى له أصلاً فلا يُعاد جلبه.
     // `reload` is kept only to align the signature with every other notifier;
     // an unparameterised report has nothing to refetch.
+    _requestVersion++;
     _cancelToken?.cancel('screen-exited');
+    _cancelToken = null;
     state = const StoreReportState();
   }
 }

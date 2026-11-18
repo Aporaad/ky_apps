@@ -624,15 +624,33 @@ class _ReportFilterSheetState extends ConsumerState<ReportFilterSheet> {
   ];
 
   void _submit() {
-    if (_from.isAfter(_to)) {
+    final filter = StoreReportFilter(
+      kind: _kind,
+      scope: _scope,
+      from: _from,
+      to: _to,
+      storeNos: _storeNos,
+      groupNos: _groupNos,
+      itemTypeNos: _itemTypeNos,
+      catNo: _catNo,
+      sanfNo: _sanfNo,
+      sanfName: _sanfName,
+      sanfDno: _sanfDno,
+      sanfDnoLabel: _sanfDnoLabel,
+      movementTypeNos: _kind == StoreReportKind.movement
+          ? _movementTypeNos
+          : const [],
+      groupBy: _groupBy,
+      customPeriod: _customPeriod,
+    );
+
+    if (!filter.isValid) {
       setState(() => _error = 'تاريخ البداية بعد تاريخ النهاية');
 
       return;
     }
 
-    final days = _to.difference(_from).inDays;
-
-    if (days > widget.reference.maxRangeDays) {
+    if (filter.rangeDays > widget.reference.maxRangeDays) {
       setState(
         () => _error =
             'المدى أكبر من الحد المسموح (${widget.reference.maxRangeDays} يوماً)',
@@ -641,28 +659,7 @@ class _ReportFilterSheetState extends ConsumerState<ReportFilterSheet> {
       return;
     }
 
-    Navigator.pop(
-      context,
-      StoreReportFilter(
-        kind: _kind,
-        scope: _scope,
-        from: _from,
-        to: _to,
-        storeNos: _storeNos,
-        groupNos: _groupNos,
-        itemTypeNos: _itemTypeNos,
-        catNo: _catNo,
-        sanfNo: _sanfNo,
-        sanfName: _sanfName,
-        sanfDno: _sanfDno,
-        sanfDnoLabel: _sanfDnoLabel,
-        movementTypeNos: _kind == StoreReportKind.movement
-            ? _movementTypeNos
-            : const [],
-        groupBy: _groupBy,
-        customPeriod: _customPeriod,
-      ),
-    );
+    Navigator.pop(context, filter);
   }
 }
 

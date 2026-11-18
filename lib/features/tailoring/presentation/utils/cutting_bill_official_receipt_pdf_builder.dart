@@ -67,7 +67,7 @@ double sz(double raw) => raw * _k;
 const PdfColor _red = PdfColor.fromInt(0xFFFF1A1A);
 const PdfColor _rail = PdfColor.fromInt(0xFFE10600);
 const PdfColor _yellow = PdfColor.fromInt(0xFFF7DF8E);
-const PdfColor _blue = PdfColor.fromInt(0xFF1D4ED8);
+const PdfColor _blue = PdfColor.fromInt(0xFFA27E4E);
 const PdfColor _pink = PdfColor.fromInt(0xFFF6C8F3);
 const PdfColor _ink = PdfColor.fromInt(0xFF000000);
 
@@ -215,8 +215,8 @@ pw.Widget _card(
 
       // ── عمود المواصفات الأوسط: خمس خانات لخصائص القطعة، بالترتيب الذي تصل به ──
       // الخانات بلا تسميات في الأصل، فتُملأ من مواصفات الموديل نفسها لا من تقدير حر.
-      _cell(context, 533.9, 110.9, 653.9, 131.2, _clean(specs.neckType) ?? ''),
-      _cell(context, 533.9, 137.3, 653.9, 155.2, _clean(specs.hegaziType) ?? ''),
+      _cell(context, 533.9, 110.9, 653.9, 131.2, _clean(model?.typeName) ?? ''),
+      _cell(context, 533.9, 137.3, 653.9, 155.2, _clean(specs.neckType) ?? ''),
       _cell(context, 533.9, 161.3, 653.9, 179.2, _clean(specs.comCabakType) ?? ''),
       _cell(context, 533.9, 185.3, 653.9, 203.2, _clean(specs.gabzorType) ?? ''),
       _cell(context, 533.9, 209.3, 653.9, 227.2, _clean(specs.pocketOrWithout) ?? ''),

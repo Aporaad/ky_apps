@@ -4,12 +4,16 @@ import '../../../../core/theme/app_colors.dart';
 import '../../data/models/sales_invoice_summary_model.dart';
 import 'sales_section_card.dart';
 
-/// بطاقة فاتورة مبيعات في القائمة. / one sales-invoice card in the list.
+/// بطاقة فاتورة مبيعات في القائمة — مضغوطة بصفوف قليلة تختصر المعلومات.
+/// A sales-invoice list card — compact rows that compress the information.
 ///
-/// النقر يفتح الاستعراض؛ وصف الإجراءات (تعديل/مردود/حذف) يُمرَّر عبر [actions] ويُفعَّل
-/// في مرحلة الكتابة خلف `PermissionGate`. في مرحلة القراءة تبقى البطاقة بلا إجراءات كتابة.
-/// Tapping opens the view; the action row (edit/return/delete) is supplied via [actions] and
-/// enabled in the write phase behind PermissionGate. In read-only mode the card has no write row.
+/// ── الشارة تُظهر نوع الفاتورة (نقدية/آجلة) لا حالة السداد، والقيم المالية تُختصر
+///    في «الإجمالي» فقط مع عدد الأصناف — كما يقرأ المُدخل القائمة فعلياً.
+/// ── The badge shows the bill type (cash/credit) rather than the payment state, and the
+///    money reads as a single «الإجمالي» plus the items count — how a clerk scans the list.
+///
+/// النقر يفتح الاستعراض؛ وإجراءات الكتابة (تعديل/مردود/حذف) تُمرَّر عبر [actions] خلف
+/// صلاحيتها. / Tapping opens the view; write actions come via [actions] behind their grants.
 class SalesInvoiceCard extends StatelessWidget {
   final SalesInvoiceSummary invoice;
   final VoidCallback onTap;
@@ -24,107 +28,109 @@ class SalesInvoiceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = invoice.paymentStatus;
+    final typeLabel = invoice.billTypeLabel;
 
     return Material(
       color: AppColors.surface,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+          padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // السطر الأول: رقم الفاتورة + نوعها + التاريخ في سطر واحد مضغوط.
+              // Line one: the bill number, its type and the date in one compact row.
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.receipt_long_rounded,
-                    size: 18,
-                    color: AppColors.warning,
+                    size: 16,
+                    color: AppColors.primary,
                   ),
                   const SizedBox(width: 6),
                   Text(
                     invoice.referenceLabel,
                     style: TextStyle(
-                      fontSize: 13.5,
+                      fontSize: 13,
                       fontWeight: FontWeight.bold,
                       color: AppColors.textPrimary,
                     ),
                   ),
+                  if (typeLabel != null) ...[
+                    const SizedBox(width: 6),
+                    SalesChip(
+                      label: typeLabel,
+                      color: salesBillTypeColor(invoice.billType),
+                      icon: invoice.billType == 2
+                          ? Icons.hourglass_bottom_rounded
+                          : Icons.payments_rounded,
+                    ),
+                  ],
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       invoice.date ?? '—',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textMuted,
-                      ),
+                      textAlign: TextAlign.left,
+                      maxLines: 1,
+                      style: const TextStyle(fontSize: 10.5, color: AppColors.textMuted),
                     ),
                   ),
-                  if (status != null)
-                    SalesChip(
-                      label: status.label,
-                      color: salesStatusColor(status),
-                    ),
                 ],
               ),
-              const SizedBox(height: 8),
-              // اسم العميل يأخذ عرضه كاملاً مهما طال — بلا إخفاء ولا قص
-              // The customer name takes the full width however long it is — never hidden or cut.
-              Text(
-                invoice.custName.isEmpty ? 'عميل غير مسمّى' : invoice.custName,
-                maxLines: 2,
-                softWrap: true,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+              const SizedBox(height: 5),
+              // اسم العميل يظهر كاملاً بتقلّص متدرّج — لا قص ولا سطر ثانٍ يرفع البطاقة.
+              // The customer name scales down in full — never clipped, never a second line.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  invoice.custName.isEmpty ? 'عميل غير مسمّى' : invoice.custName,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 14,
-                runSpacing: 4,
+              const SizedBox(height: 5),
+              // السطر المالي: الإجمالي وحده مع عدد الأصناف — بلا صافٍ ولا متبقي.
+              // The money line: only the gross plus the items count — no net, no remaining.
+              Row(
                 children: [
-                  _metric('الصافي', invoice.netLabel, AppColors.primary),
-                  _metric('المتبقي', invoice.remainingLabel, salesStatusColor(status)),
+                  _metric('الإجمالي', invoice.totalLabel, AppColors.primary),
+                  const SizedBox(width: 14),
                   _metric('الأصناف', '${invoice.itemsCount ?? 0}', AppColors.textSecondary),
+                  const Spacer(),
                 ],
               ),
               if (invoice.paymentMethod != null) ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Row(
                   children: [
-                    const Icon(Icons.payments_outlined,
-                        size: 13, color: AppColors.textMuted),
+                    const Icon(Icons.payments_outlined, size: 12, color: AppColors.textMuted),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
                         invoice.paymentMethod!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textSecondary,
-                        ),
+                        style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary),
                       ),
                     ),
                   ],
                 ),
               ],
               if (actions.isNotEmpty) ...[
-                const Divider(height: 18, thickness: 1),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: actions,
-                ),
+                const Divider(height: 12, thickness: 1),
+                Row(mainAxisAlignment: MainAxisAlignment.end, children: actions),
               ],
             ],
           ),
@@ -133,22 +139,22 @@ class SalesInvoiceCard extends StatelessWidget {
     );
   }
 
+  /// قيمة مضغوطة: تسمية صغيرة فوق قيمة عريضة في مساحة أفقية واحدة.
+  /// A compact metric: a small caption beside a bold value in one horizontal slot.
   Widget _metric(String label, String value, Color color) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
       children: [
-        Text(
-          label,
-          style: const TextStyle(fontSize: 10, color: AppColors.textMuted),
-        ),
+        Text(label, style: const TextStyle(fontSize: 10, color: AppColors.textMuted)),
+        const SizedBox(width: 4),
         FittedBox(
           fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
           child: Text(
             value,
             maxLines: 1,
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: color),
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: color),
           ),
         ),
       ],

@@ -181,6 +181,14 @@ class SalesInvoiceDetail {
 
   String get referenceLabel => '$billNo / $year';
 
+  /// نوع الفاتورة بلغة المُدخل: «نقدية» للنوع 1 و«آجلة» للنوع 2.
+  /// The bill type in the clerk's vocabulary: 'نقدية' for 1, 'آجلة' for 2.
+  String? get billTypeLabel => switch (billType) {
+    1 => 'نقدية',
+    2 => 'آجلة',
+    _ => null,
+  };
+
   String get currencyLabel => curName ?? 'ر.ي';
 
   /// ملخّص قابل للتلخيص في سطر واحد تحت العنوان.

@@ -96,6 +96,10 @@ class SalesReturnSummary {
   final int? branchNo;
   final int? storeNo;
 
+  /// عدد سطور المردود كما يحسبه الخادم في القائمة.
+  /// The return's line count, computed by the server for the list.
+  final int? itemsCount;
+
   const SalesReturnSummary({
     required this.returnNo,
     required this.year,
@@ -111,6 +115,7 @@ class SalesReturnSummary {
     this.net,
     this.branchNo,
     this.storeNo,
+    this.itemsCount,
   });
 
   factory SalesReturnSummary.fromJson(Map<String, dynamic> json) {
@@ -129,6 +134,7 @@ class SalesReturnSummary {
       net: salesDouble(json, 'net'),
       branchNo: salesInt(json, 'branch_no'),
       storeNo: salesInt(json, 'store_no'),
+      itemsCount: salesInt(json, 'items_count'),
     );
   }
 
@@ -139,6 +145,18 @@ class SalesReturnSummary {
   String get manualLabel => manualReturnNo == null ? '—' : '$manualReturnNo';
 
   String get netLabel => salesNumber(net);
+
+  /// «الإجمالي» — RETURN_TOTAL الخام من الخادم قبل الخصم.
+  /// The gross RETURN_TOTAL straight from the server, before any discount.
+  String get totalLabel => salesNumber(total);
+
+  /// نوع المردود بلغة المُدخل: «نقدية» للنوع 1 و«آجلة» للنوع 2.
+  /// The return type in the clerk's vocabulary: 'نقدية' for 1, 'آجلة' for 2.
+  String? get billTypeLabel => switch (billType) {
+    1 => 'نقدية',
+    2 => 'آجلة',
+    _ => null,
+  };
 
   /// «21382 / 2026» للفاتورة الأصلية، أو شرطة عند غيابها.
   /// The origin bill's "21382 / 2026", or a dash when absent.
@@ -227,6 +245,14 @@ class SalesReturnDetail {
   SalesReturnKey get key => SalesReturnKey(returnNo: returnNo, year: year);
 
   String get referenceLabel => '$returnNo / $year';
+
+  /// نوع المردود بلغة المُدخل: «نقدية» للنوع 1 و«آجلة» للنوع 2.
+  /// The return type in the clerk's vocabulary: 'نقدية' for 1, 'آجلة' for 2.
+  String? get billTypeLabel => switch (billType) {
+    1 => 'نقدية',
+    2 => 'آجلة',
+    _ => null,
+  };
 
   String get currencyLabel => curName ?? 'ر.ي';
 

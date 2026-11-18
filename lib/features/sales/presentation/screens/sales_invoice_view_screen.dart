@@ -168,9 +168,10 @@ class _SalesInvoiceViewScreenState extends ConsumerState<SalesInvoiceViewScreen>
           line.totalLabel,
         ],
     ];
-
+  
     final status = detail.paymentStatus;
-
+    final typeLabel = detail.billTypeLabel;
+  
     return ReportZoomView(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(10, 10, 10, 16),
@@ -182,22 +183,19 @@ class _SalesInvoiceViewScreenState extends ConsumerState<SalesInvoiceViewScreen>
             SalesSectionCard(
               title: 'بيانات الفاتورة',
               icon: Icons.description_outlined,
-              child: Column(
-                children: [
-                  SalesInfoRow(label: 'رقم الفاتورة', value: detail.referenceLabel),
-                  SalesInfoRow(
-                      label: 'الرقم اليدوي',
-                      value: detail.manualBillNo?.toString() ?? '—'),
-                  SalesInfoRow(label: 'التاريخ', value: detail.date ?? '—'),
+              child: SalesInfoGrid(
+                items: [
+                  SalesInfoItem('رقم الفاتورة', detail.referenceLabel, emphasize: true),
+                  SalesInfoItem('الرقم اليدوي', detail.manualBillNo?.toString() ?? '—'),
+                  SalesInfoItem('التاريخ', detail.date ?? '—'),
+                  SalesInfoItem('نوع الفاتورة', typeLabel ?? '—'),
                   if (detail.paymentMethod != null)
-                    SalesInfoRow(label: 'نوع السداد', value: detail.paymentMethod!),
+                    SalesInfoItem('نوع السداد', detail.paymentMethod!),
+                  SalesInfoItem('العملة', detail.currencyLabel),
                   if (detail.branchNo != null)
-                    SalesInfoRow(label: 'الفرع', value: '${detail.branchNo}'),
-                  if (detail.storeNo != null)
-                    SalesInfoRow(label: 'المخزن', value: '${detail.storeNo}'),
-                  SalesInfoRow(label: 'العملة', value: detail.currencyLabel),
+                    SalesInfoItem('الفرع', '${detail.branchNo}'),
                   if (detail.note != null)
-                    SalesInfoRow(label: 'البيان', value: detail.note!),
+                    SalesInfoItem('البيان', detail.note!, span: true),
                 ],
               ),
             ),
@@ -205,23 +203,22 @@ class _SalesInvoiceViewScreenState extends ConsumerState<SalesInvoiceViewScreen>
             SalesSectionCard(
               title: 'بيانات العميل',
               icon: Icons.person_outline_rounded,
-              child: Column(
-                children: [
-                  SalesInfoRow(
-                      label: 'العميل',
-                      value: detail.custName.isEmpty ? '—' : detail.custName),
-                  SalesInfoRow(
-                      label: 'رقم العميل', value: detail.custNo?.toString() ?? '—'),
-                  if (detail.telNo1 != null)
-                    SalesInfoRow(label: 'الهاتف', value: detail.telNo1!),
+              child: SalesInfoGrid(
+                items: [
+                  SalesInfoItem(
+                    'العميل',
+                    detail.custName.isEmpty ? '—' : detail.custName,
+                    emphasize: true,
+                    span: true,
+                  ),
+                  SalesInfoItem('رقم العميل', detail.custNo?.toString() ?? '—'),
+                  SalesInfoItem('الهاتف', detail.telNo1 ?? '—'),
                   if (detail.address != null)
-                    SalesInfoRow(label: 'العنوان', value: detail.address!),
+                    SalesInfoItem('العنوان', detail.address!, span: true),
                   if (detail.beneficiaryName != null)
-                    SalesInfoRow(
-                        label: 'المستفيد', value: detail.beneficiaryName!),
+                    SalesInfoItem('المستفيد', detail.beneficiaryName!),
                   if (detail.createdByName != null)
-                    SalesInfoRow(
-                        label: 'أنشأها', value: detail.createdByName!),
+                    SalesInfoItem('أنشأها', detail.createdByName!),
                 ],
               ),
             ),
@@ -230,14 +227,17 @@ class _SalesInvoiceViewScreenState extends ConsumerState<SalesInvoiceViewScreen>
               title: 'الأصناف (${detail.lines.length})',
               icon: Icons.list_alt_rounded,
               child: SalesDataTable(
-                columns: const ['م', 'الصنف', 'الكمية', 'السعر', 'الخصم', 'الإجمالي'],
+                columns: const ['رقم الصنف', 'الصنف', 'الكمية', 'السعر', 'الخصم', 'الإجمالي'],
                 rows: rows,
                 rightAlign: const [false, true, false, false, false, false],
+                // كل الأعمدة على الشاشة دائماً: الاسم أعرض والأرقام متقاربة.
+                // All columns on screen always: names wider, numbers close in size.
+                flexes: const [0.9, 3.6, 1.1, 1.3, 1.1, 1.4],
               ),
             ),
             const SizedBox(height: 8),
             SalesSectionCard(
-              title: 'المجاميع',
+              title: 'الخلاصة',
               icon: Icons.payments_outlined,
               trailing: status != null
                   ? SalesChip(
@@ -245,21 +245,14 @@ class _SalesInvoiceViewScreenState extends ConsumerState<SalesInvoiceViewScreen>
                       color: salesStatusColor(status),
                     )
                   : null,
-              child: Column(
-                children: [
-                  SalesInfoRow(label: 'الإجمالي', value: salesNumber(detail.total)),
-                  SalesInfoRow(label: 'الخصم', value: salesNumber(detail.discount)),
-                  SalesInfoRow(
-                      label: 'الصافي',
-                      value: salesNumber(detail.net),
-                      emphasize: true),
-                  SalesInfoRow(
-                      label: 'المدفوع', value: salesNumber(detail.amountPaid)),
-                  SalesInfoRow(
-                      label: 'المتبقي',
-                      value: salesNumber(detail.remaining),
-                      emphasize: true),
+              child: SalesTotalsGrid(
+                items: [
+                  SalesInfoItem('الإجمالي', salesNumber(detail.total)),
+                  SalesInfoItem('الخصم', salesNumber(detail.discount)),
+                  SalesInfoItem('المدفوع', salesNumber(detail.amountPaid)),
+                  SalesInfoItem('المتبقي', salesNumber(detail.remaining), emphasize: true),
                 ],
+                highlight: SalesInfoItem('الصافي', salesNumber(detail.net)),
               ),
             ),
           ],
@@ -269,6 +262,10 @@ class _SalesInvoiceViewScreenState extends ConsumerState<SalesInvoiceViewScreen>
   }
 
   Widget _letterheadHeader(SalesInvoiceDetail detail) {
+    // شريط تعريف المستند: نوعه وتاريخه وفرعه تحت العنوان مباشرة.
+    // The document identity strip: type, date and branch right under the title.
+    final typeLabel = detail.billTypeLabel;
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -294,6 +291,54 @@ class _SalesInvoiceViewScreenState extends ConsumerState<SalesInvoiceViewScreen>
           Text(
             'فاتورة مبيعات رقم ${detail.referenceLabel}',
             style: const TextStyle(color: Colors.white70, fontSize: 12),
+          ),
+          if (typeLabel != null || detail.date != null || detail.branchNo != null) ...[
+            const SizedBox(height: 7),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                if (typeLabel != null) _headerTag(typeLabel, Icons.receipt_outlined),
+                if (detail.date != null)
+                  _headerTag('التاريخ: ${detail.date}', Icons.event_outlined),
+                if (detail.branchNo != null)
+                  _headerTag('فرع ${detail.branchNo}', Icons.store_outlined),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// شارة صغيرة على الترويسة الملوّنة — حدود بيضاء شفافة فوق التدرّج.
+  /// A small tag on the colored header — translucent white borders over the gradient.
+  Widget _headerTag(String label, IconData icon) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 11, color: Colors.white),
+          const SizedBox(width: 4),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+            ),
           ),
         ],
       ),
