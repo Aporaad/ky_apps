@@ -3789,3 +3789,125 @@ the root scope, and the portal's `IndexedStack` keeps sections mounted across ta
       البوابات: `flutter analyze` = No issues found · اختبارات المبيعات = 34 ناجحًا ·
       Pest `SalesTest` = 15 ناجح/127 توكيد · Pint نظيف.
 النموذج: Qoder · الوقت: 2026-11-16 08:53 · عميل + خادم · لا DDL · لا DML يدوي · لا commit.
+
+
+## [2026-11-16 20:50:00] - إعداد الخطة الشاملة لإنشاء وتطوير قسم «القيود والسندات»
+- [x] دراسة وفحص مجلد القوالب والمراجع `REPORTS\القيود والسندات` واستخراج الحقول والهياكل.
+- [x] فحص جداول أوراكل واستكشاف تمثيل القيود العامة المرحلة (`ENTRY_MAIN/SUB`) والمؤقتة (`ENTRY_MAIN2/3`).
+- [x] فحص جداول سندات القبض والصرف البنكية والنقدية والمتعددة ومناظر احتساب الأجور.
+- [x] إعداد وتوثيق خطة التنفيذ المفصلة `entries_vouchers_plan.md` التي تشمل:
+  - [x] القيود العامة (المرحلة والمؤقتة) مع خيارات البحث والفرز والفلترة والإضافة وإجراءات التعديل والترحيل والحذف.
+  - [x] القيود المؤقتة كواجهة مستقلة وقائمة مطابقة.
+  - [x] سندات القبض بتبويباتها الأربعة (الكل، النقدية، البنكية، المتعدد) وواجهة استعراض بقالبين (سند وقيد).
+  - [x] سندات الصرف بتبويباتها الأربعة (الكل، النقدية، البنكية، المتعدد) وواجهة استعراض بقالبين.
+  - [x] البحث عن عملية مالية عبر نافذة منبثقة ذكية وشاملة.
+  - [x] احتساب الأجور للقصاصين والخياطين مع واجهة اختيار الفترة والمجموعة وعرض الكشف وتعطيل زر الاحتساب بدون تلميح.
+  - [x] الصلاحيات المعتمدة (IBAC) لـ 26 كوداً دقيقاً مع سجلات النشاط واختصارات الرئيسية.
+  - [x] استعراض القيود والسندات مع التجاوب التام والتكبير/التصغير بالأصابع (InteractiveViewer) وعدم اقتصاص النصوص.
+- [ ] انتظار موافقة المستخدم الكريمة للبدء في التنفيذ.
+- **النموذج:** Gemini 3.8 Flash (Medium) • **الوقت:** 2026-11-16 20:50.
+
+
+## [2026-11-16 21:48:00] - تحديث وتصحيح خطة قسم القيود والسندات وفق ملاحظات المستخدم
+- [x] استبعاد جداول `PAYABLE_DOC / PAYABLED_DOC / RECEIVEM_DOC / RECEIVED_DOC` بالكامل من الخطة.
+- [x] تحليل واعتماد آلية الاستنتاج التلقائي لسندات القبض والصرف المتعددة من جداول `ENTRY_MAIN / ENTRY_SUB` وجداول السندات.
+- [x] تحديث مصفوفة الصلاحيات (IBAC) بتفصيل دقيق مع التفريق الواضح بين القيود المرحلة (`entries.*`) والمؤقتة (`entries_temp.*`).
+- [x] تفصيل سجلات النشاط والتدقيق لكل العمليات والأقسام الجديدة.
+- [x] إعادة كتابة وتحديث وثيقة الخطة `entries_vouchers_plan.md` بالكامل بالمعلومات المصححة والمؤكدة.
+- [ ] انتظار اعتماد وموافقة المستخدم للبدء في التنفيذ الفعلي.
+- **النموذج:** Gemini 3.8 Flash (Medium) • **الوقت:** 2026-11-16 21:48.
+
+
+## [2026-11-17 03:01:00] - حل مشكلة تقارير كشف حركة صنف رئيسي/فرعي وكشف حركة مجموعة رئيسية/فرعية
+- [ ] البحث عن رسالة الخطأ وشروط التحقق من المعطيات في كود Flutter و Laravel API.
+- [ ] فحص واجهات طلب واستعراض تقارير كشف حركة صنف ومجموعة (الأصناف والتقارير) والمعاملات المرسلة للـ API.
+- [ ] فحص الـ API Controller وطرق التحقق والبارامترات.
+- [ ] تصحيح المعاملات وشروط التحقق على جهتي Flutter و Laravel API.
+- [ ] التحقق والتأكد من نجاح عمل التقارير واجتياز الفحوصات وتوثيق التغييرات.
+- **النموذج:** Gemini 3.8 Flash (Medium) • **الوقت:** 2026-11-17 03:01.
+
+## [2026-11-17 03:55:12 +03:00] — Movement report investigation: focused implementation plan
+- [x] Trace item/branch shortcuts and all four scopes through the shared filter, notifier, repository, and API. Local direct-controller and HTTP-kernel probes returned data for all four scopes; the original reported rejection is not reproduced.
+- [ ] Add deterministic regression tests for same-calendar-day filters with different hidden times, date-range limits, late canceled responses/errors, and server field-validation messages.
+- [ ] Make date validation use calendar days consistently with the API's YYYY-MM-DD query; retain the server's maximum-range rule.
+- [ ] Ensure only the latest report request can update its parameters, result, or error, including reset and invalid-input paths.
+- [ ] Surface explicit HTTP 422 field errors without altering authentication/permission errors or exposing debug SQL.
+- [ ] Run focused Flutter tests and analysis; append results to history and record prior diagnostic SQL without changing Oracle data/schema.
+- [ ] Obtain the exact failing message/parameters if the user's original scenario remains unconfirmed.
+
+## [2026-11-17 04:10:51 +03:00] — Movement report verification results
+- [x] Added 17 regression cases; reproduced 15 failures before implementation and passed all 29 filter/request tests afterward.
+- [x] Fixed same-day date rejection and calendar-range counting for the shared report filter.
+- [x] Prevented older responses/errors from replacing new movement/summary reports, including reset and invalid replacement paths.
+- [x] Preserved explicit 422 field reasons and unchanged permission-denial messages.
+- [x] `flutter analyze --no-pub`: no issues. Sequential stores suite: 209 passed. Initial parallel suite exhausted memory; sequential retry succeeded.
+- [x] Appended development history and diagnostic-command records; previous entries and unrelated changes preserved.
+- [ ] Original reported runtime scenario still needs the exact message, selected item/group, and dates. Local API probes succeeded for all scopes; no server/schema change or deployment was made.
+
+## [2026-11-17 15:34:00] - حل مشكلة فتح واجهة استعراض فواتير المبيعات / مردود المبيعات
+- [x] البحث عن واجهات فواتير المبيعات ومردود المبيعات (`sales_invoice_view_screen` و `sales_return_view_screen`) في Flutter.
+- [x] تحليل أسباب الخطأ عند فتح الواجهة: اكتشاف انهيار `BoxConstraints forces an infinite height` الناتج عن `Row(crossAxisAlignment: CrossAxisAlignment.stretch)` داخل `sales_items_table.dart` في بيئة التمرير الرأسي، بالإضافة إلى خطأ `height (Infinity)` في باني PDF للفاتورة والمردود.
+- [x] تطبيق الإصلاحات اللازمة: تغليف `Row` بـ `IntrinsicHeight` في `sales_items_table.dart` لضبط القيود الرأسية، وتصحيح `crossAxisAlignment` في `sales_invoice_pdf_builder.dart` و `sales_return_pdf_builder.dart`.
+- [x] اختبار وتشغيل الفحوصات والتأكد من فتح الواجهات واجتياز كل الاختبارات (34/34 ناجح في حزمة المبيعات) واجتياز `flutter analyze` بنجاح تام (No issues found).
+- [x] توثيق التغييرات في `devloping_history.md` و`todo.md`.
+- **النموذج:** Gemini 3.8 Flash (Medium) • **الوقت:** 2026-11-17 15:58.
+
+## [2026-11-17 16:37:00] - فحص وحل المشاكل وتطوير واجهات استعراض الفواتير/المردود وقوالب التقارير
+- [ ] فحص وتشخيص أي مشاكل قائمة في المشروع أو المبيعات (اختبارات، قوالب، تحذيرات، أخطاء).
+- [ ] تطوير واجهة استعراض فاتورة المبيعات ومردود المبيعات:
+  - [ ] دمج بيانات العميل داخل قسم بيانات الفاتورة وإلغاء القسم المنفصل، واقتصار بيانات العميل على (اسم العميل - حسابه المالي).
+  - [ ] تحسين عرض الحقول في صفوف بحيث يحتوي كل صف على 3 حقول على الأقل لتقليل الارتفاع لأقصى حد.
+  - [ ] إعادة تصميم قسم الخلاصة لتعرض جميع حقول الخلاصة في صف وسطر واحد.
+- [ ] تطوير وتحسين قوالب تقارير واستعراض وطباعة المبيعات ومردود المبيعات (PDF / Preview / Templates) لتعكس التصميم المضغوط والأنيق.
+- [ ] تشغيل الاختبارات والفحوصات للتأكد من اجتيازها بالكامل بدون أخطاء.
+- [ ] توثيق التغييرات في `devloping_history.md` و`todo.md`.
+- **النموذج:** Gemini 3.8 Flash (Medium) • **الوقت:** 2026-11-17 16:37.
+
+
+## [2026-11-17 19:40] - قسم المشتريات: مراجعة الخطة ثم تنفيذ الخادم والعميل
+- [x] مراجعة خطة قسم المشتريات والتحقق من كل ادعاء على القاعدة الحية (663 فاتورة · 3,699 سطراً · 113 مردوداً · 203 أسطر · 48 مورداً).
+- [x] تصحيح خمسة عيوب قبل التنفيذ: مفتاح سطور المردود الخماسي · SANF_NUMS = 1 في كل الصفوف · ACC_NO ليس دائماً حساب المخزون · 596 فاتورة على مخازن مستثناة (11/12) · MANUAL_BILL_NO ليس عدّاد دفتر.
+- [x] طبقة Support: `PurchasePolicy` · `JournalWriter` · `PurchasePosting` · `PurchaseDocumentWriter` · `ChartAccountNumbering` مع تفويض `AccountController`.
+- [x] الكتالوج: 22 كوداً لوحدة `purchases` وبذرها (المجموع 240 صفاً في APP_PERMISSIONS).
+- [x] 30 مساراً محمياً تحت `/purchases/*` بطبقتَي `auth:sanctum` و`permission:`.
+- [x] الموردون: السجل والرصيد وكشف الحساب والإنشاء بحساب في الجزء 251.
+- [x] الفواتير: قراءة وإنشاء وتعديل يحافظ على `SEQ` وحذف، مع الترحيل المحاسبي.
+- [x] المردودات: تجميع بالمفتاح الخماسي والمتبقي والترحيل المعكوس.
+- [x] تقارير المشتريات بمعادل الريال.
+- [x] العميل: الأكواد والمسارات وقسم البوابة والاختصارات والنماذج والمستودعات والمزوّدات والشاشات.
+- [x] البوابات: `flutter analyze` نظيف · `flutter test` 906 ناجح · Pest 295 ناجح · Pint.
+- [ ] اختبارات تخطيط شاشات المشتريات (360/1280) — لم تُضف بعد.
+- [ ] مخرجات PDF/Excel لمستندات المشتريات — لم تُنفّذ.
+- [ ] تحديث تثبيت العدد في `IbacCoreTest` (217 ← 240) — محجوب بحارس الأسرار (إيجابية كاذبة على سطر اختبار).
+- **النموذج:** zai_auto • **الوقت:** 2026-11-17 19:40.
+
+
+## [2026-11-18 10:20] - المشتريات: مخرجات الطباعة والتصدير وتحسين واجهات العرض
+- [x] قوالب PDF رسمية: فاتورة مشتريات · مردود مشتريات · كشف حساب مورد · تقرير المشتريات، على الترويسة والتذييل والتواقيع المشتركة.
+- [x] تصدير Excel (XLSX) لتقرير المشتريات: الملخص والشهري والموردون والأنواع والعملات والأصناف والمستندات في أوراق مستقلة.
+- [x] أزرار الطباعة والتصدير في شاشة الاستعراض وشاشة التقارير وشاشة كشف المورد، وكلها خلف `purchases.print` / `purchases.returns_print` / `purchases.reports_print` / `purchases.reports_export` / `purchases.suppliers_print`.
+- [x] حذف أزرار إنشاء فاتورة/مردود/مورد من لوحة المشتريات؛ صارت في شاشاتها فقط.
+- [x] بطاقة فاتورة وبطاقة مردود جديدتان: شريط لوني للنوع، رقم بارز، الصافي والمعادل، وإجراءات محمية.
+- [x] بطاقة مورد جديدة مع أيقونة كشف الحساب بجانب التعديل والحذف.
+- [x] استعراض الفاتورة/المردود: تكبير باللمس والأزرار عبر `ReportZoomView`، ترويسة وتذييل رسميان، حقول ثلاثة في السطر، وجدول يعرض كل الأعمدة على عرض الشاشة بلا تمرير جانبي.
+- [x] اختبارات: 5 اختبارات للمخرجات (PDF/XLSX) وفحص تخطيط على 360px.
+- [ ] إخفاقات الاختبارات الكلية (9) سببها وحدات `lib/features/finance/` غير المتتبعة (استخدام `valueOrNull` المحذوف في Riverpod 3) — خارج نطاق هذا القسم ولم تُلمس.
+- **النموذج:** zai_auto • **الوقت:** 2026-11-18 10:20.
+
+## [2026-11-18 04:42] - قسم القيود والسندات: مراجعة الخطة وإكمال التنفيذ من اللوحة إلى PDF
+- [x] مراجعة خطة القسم (`docs/Entries_and_Vouchers_Section_5c8d2544.md`) ومطابقتها مع ما نُفّذ فعلاً في الشجرة.
+- [x] تشخيص الفجوة: الخادم (30 مساراً) والكتالوج (240 كوداً / 32 وحدة) والنماذج والمستودع والمزوّدات وقوائم القيود والسندات كانت مكتملة، لكن `lib/features/finance/` لم يكن يستورده أي ملف في التطبيق ولا قسم في البوابة — فالقسم غير قابل للوصول إطلاقاً.
+- [x] لوحة القسم: ست بطاقات قراءة وخمسة أزرار إدخال، كلٌّ خلف صلاحيته، مع شاشة «لا تملك أي صلاحية» عند غياب المنح.
+- [x] شاشة عرض القيد على ورقة A4: ترويسة الشركة، بطاقة بيانات، جدول سطور، شريط مجاميع، تفقيط، سطر تدقيق، توقيعات — مع تكبير وتخصيص وطباعة وتصدير.
+- [x] شاشة عرض السند بقالبين «سند» و«قيد» قابلين للتبديل، مع بيانات الشيك والحوالة وتفقيط السند.
+- [x] نموذج القيد: مؤقت / مرحل / إقفال × إنشاء / تعديل، محرّر سطور بمجاميع حيّة، وموازنة تلقائية للسطر الأخير.
+- [x] نموذج السند: نقدي / بنكي، مفرد / متعدد، حقول الشيك ونوعه، وتفقيط حيّ يتغيّر مع كل مبلغ.
+- [x] المخرجات: PDF القيد، PDF السند بقالبيه، Excel للقيد والسند، وطباعة/تصدير القوائم من كل الصفحات بنفس الفلاتر المجمّدة (لا من البطاقات الظاهرة).
+- [x] البحث عن عملية مالية (نافذة من اللوحة وشاشة لاختصار الرئيسية) واحتساب الأجور (نافذة تفتح كشف المجموعة بالمرحل/الغير مرحل بنفس الفترة).
+- [x] وصل القسم بالبوابة (`finance` بعد الحسابات، بلا دخول للشريط السفلي) وبالرئيسية (10 اختصارات، منها بطاقتان افتراضيتان: القسم والبحث).
+- [x] إصلاح عيب حقيقي: `financeMutationsProvider` (autoDispose) كان يُغلق فور قراءته داخل النموذج فيعود الحفظ بلا نتيجة ولا رسالة؛ صار النموذجان يراقبانه ما دام مفتوحين.
+- [x] إصلاح تخطيط PDF: `pw.Row` لا يعرف اتجاه الصفحة، فشريط المجاميع صار يعكس خلاياه ليقع «إجمالي المدين» في أقصى اليمين كالشاشة.
+- [x] الاختبارات: 22 اختباراً جديداً (`finance_documents_test` 16 · `finance_screens_test` 6) — حزمة المالية 75 ناجحاً، والملف الكامل 933 ناجحاً.
+- [x] البوابات: `flutter analyze` بلا ملاحظات · `flutter test` 933 ناجحاً (10 متخطاة سابقة) · Pint 11 ملفاً · Pest للمالية 12 ناجحاً و3 متخطاة (فحص الكتابة محجوب).
+- [ ] فحص الكتابة الحيّ `FINANCE_WRITE_SMOKE=1` — يحتاج موافقة صريحة لأنه ينشئ ويحذف في مخطط Oracle الحيّ.
+- **النموذج:** zai_auto • **الوقت:** 2026-11-18 04:42.

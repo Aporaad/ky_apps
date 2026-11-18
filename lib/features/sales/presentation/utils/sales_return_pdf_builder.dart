@@ -74,26 +74,24 @@ pw.Widget _infoBlock(SalesReturnDetail detail) {
     child: pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
-        _fieldRow(
+        _tripletRow(
           _field('رقم المردود', detail.referenceLabel, bold: true),
-          _field('الرقم اليدوي', detail.manualReturnNo?.toString() ?? '—'),
-        ),
-        _rule(),
-        _fieldRow(
           _field('التاريخ', detail.date ?? '—'),
           _field('نوع المردود', detail.billTypeLabel ?? '—'),
         ),
         _rule(),
-        _fieldRow(
+        _tripletRow(
+          _field('اسم العميل', detail.custName.isEmpty ? 'عميل نقدي' : detail.custName, bold: true),
+          _field('الحساب المالي', detail.custNo?.toString() ?? '—'),
           _field('الفاتورة الأصلية', detail.originLabel),
-          _field('أنشأه', detail.createdByName ?? '—'),
         ),
         _rule(),
-        _fieldRow(
-          _field('العميل', detail.custName.isEmpty ? '—' : detail.custName, bold: true),
-          _field('رقم العميل', detail.custNo?.toString() ?? '—'),
+        _tripletRow(
+          _field('الرقم اليدوي', detail.manualReturnNo?.toString() ?? '—'),
+          _field('العملة', detail.currencyLabel),
+          _field('الفرع / المخزن', detail.branchNo != null ? 'فرع ${detail.branchNo}' : (detail.storeNo != null ? 'مخزن ${detail.storeNo}' : '—')),
         ),
-        if (detail.note != null) ...[
+        if (detail.note != null && detail.note!.trim().isNotEmpty) ...[
           _rule(),
           _field('البيان', detail.note!, span: true),
         ],
@@ -108,16 +106,18 @@ pw.Widget _rule() => pw.Padding(
       child: pw.Divider(height: 0.4, thickness: 0.3, color: ReportPdfColors.border),
     );
 
-/// زوج حقول في سطر واحد / one line holding two fields.
-pw.Widget _fieldRow(pw.Widget right, pw.Widget left) {
+/// ثلاثة حقول في سطر واحد / three fields in one line.
+pw.Widget _tripletRow(pw.Widget c1, pw.Widget c2, pw.Widget c3) {
   return pw.Padding(
     padding: const pw.EdgeInsets.symmetric(vertical: 1),
     child: pw.Row(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
-        pw.Expanded(child: right),
-        pw.SizedBox(width: 10),
-        pw.Expanded(child: left),
+        pw.Expanded(child: c1),
+        pw.SizedBox(width: 8),
+        pw.Expanded(child: c2),
+        pw.SizedBox(width: 8),
+        pw.Expanded(child: c3),
       ],
     ),
   );
@@ -156,7 +156,7 @@ pw.Widget _itemsTable(SalesReturnDetail detail) {
     pw.TableRow(
       decoration: const pw.BoxDecoration(color: ReportPdfColors.headerBg),
       children: reversedCells([
-        pdfTh('م'),
+        pdfTh('رقم الصنف'),
         pdfTh('الصنف'),
         pdfTh('الكمية'),
         pdfTh('السعر'),
@@ -173,7 +173,7 @@ pw.Widget _itemsTable(SalesReturnDetail detail) {
           color: i.isOdd ? ReportPdfColors.rowStripe : null,
         ),
         children: reversedCells([
-          pdfTd('${line.seq ?? ''}'),
+          pdfTd('${line.sanfNo ?? line.seq ?? ''}'),
           pdfTd(line.name, align: pw.TextAlign.right),
           pdfTd(line.qtyLabel),
           pdfTd(salesNumber(line.price)),
@@ -186,8 +186,8 @@ pw.Widget _itemsTable(SalesReturnDetail detail) {
   return pw.Table(
     border: pw.TableBorder.all(color: ReportPdfColors.border, width: 0.4),
     columnWidths: const {
-      0: pw.FlexColumnWidth(0.6),
-      1: pw.FlexColumnWidth(4.8),
+      0: pw.FlexColumnWidth(0.9),
+      1: pw.FlexColumnWidth(4.5),
       2: pw.FlexColumnWidth(1.4),
       3: pw.FlexColumnWidth(1.8),
       4: pw.FlexColumnWidth(2.0),
@@ -196,87 +196,61 @@ pw.Widget _itemsTable(SalesReturnDetail detail) {
   );
 }
 
-/// الخلاصة المالية: صفوف مرتبة يميناً وصندوق مميز لصافي المردود يساراً.
-/// The financial summary: tidy rows on the right and a highlighted net box on the left.
+/// الخلاصة المالية: جميع حقول الخلاصة في صف وسطر واحد مع إبراز الصافي.
+/// The financial totals: all summary fields in a single horizontal row with the net highlighted.
 pw.Widget _totalsBlock(SalesReturnDetail detail) {
+  pw.Widget item(String label, double? value, {bool highlight = false}) {
+    return pw.Container(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      decoration: highlight
+          ? pw.BoxDecoration(
+              border: pw.Border.all(color: ReportPdfColors.accentBlue, width: 0.8),
+              borderRadius: pw.BorderRadius.circular(3),
+              color: PdfColors.white,
+            )
+          : null,
+      child: pw.Column(
+        mainAxisSize: pw.MainAxisSize.min,
+        crossAxisAlignment: pw.CrossAxisAlignment.center,
+        children: [
+          pw.Text(
+            pdfArabic(label),
+            style: pw.TextStyle(
+              fontSize: 7,
+              fontWeight: highlight ? pw.FontWeight.bold : pw.FontWeight.normal,
+              color: highlight ? ReportPdfColors.accentBlue : ReportPdfColors.subtleText,
+            ),
+            textDirection: kPdfShapedTextDirection,
+          ),
+          pw.SizedBox(height: 2),
+          pw.Text(
+            pdfArabic(value == null ? '—' : salesNumber(value)),
+            style: pw.TextStyle(
+              fontSize: highlight ? 10 : 8.5,
+              fontWeight: pw.FontWeight.bold,
+              color: highlight ? ReportPdfColors.accentBlue : PdfColors.black,
+            ),
+            textDirection: kPdfShapedTextDirection,
+          ),
+        ],
+      ),
+    );
+  }
+
   return pw.Container(
-    padding: const pw.EdgeInsets.all(8),
+    padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
     decoration: pw.BoxDecoration(
       border: pw.Border.all(color: ReportPdfColors.border, width: 0.5),
       borderRadius: pw.BorderRadius.circular(3),
       color: ReportPdfColors.rowStripe,
     ),
     child: pw.Row(
-      crossAxisAlignment: pw.CrossAxisAlignment.center,
       children: [
-        pw.Expanded(
-          child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-            children: [
-              _totalRow('الإجمالي', detail.total),
-              _rule(),
-              _totalRow('الخصم', detail.discount),
-            ],
-          ),
-        ),
-        pw.SizedBox(width: 10),
-        pw.Container(
-          width: 130,
-          padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          decoration: pw.BoxDecoration(
-            border: pw.Border.all(color: ReportPdfColors.accentBlue, width: 0.8),
-            borderRadius: pw.BorderRadius.circular(3),
-            color: PdfColors.white,
-          ),
-          child: pw.Column(
-            mainAxisAlignment: pw.MainAxisAlignment.center,
-            crossAxisAlignment: pw.CrossAxisAlignment.center,
-            children: [
-              pw.Text(
-                pdfArabic('صافي المردود'),
-                style: const pw.TextStyle(
-                  fontSize: 7.5,
-                  color: ReportPdfColors.subtleText,
-                ),
-                textDirection: kPdfShapedTextDirection,
-              ),
-              pw.SizedBox(height: 2),
-              pw.Text(
-                pdfArabic(detail.net == null ? '—' : salesNumber(detail.net)),
-                style: pw.TextStyle(
-                  fontSize: 12,
-                  fontWeight: pw.FontWeight.bold,
-                  color: ReportPdfColors.accentBlue,
-                ),
-                textDirection: kPdfShapedTextDirection,
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-/// صف قيمة مالية: التسمية يميناً والقيمة عريضة يساراً.
-/// A money row: the label on the right, a bold value on the left.
-pw.Widget _totalRow(String label, double? value) {
-  return pw.Padding(
-    padding: const pw.EdgeInsets.symmetric(vertical: 1),
-    child: pw.Row(
-      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-      children: [
-        pw.Text(
-          pdfArabic(label),
-          style: const pw.TextStyle(fontSize: 7.5, color: ReportPdfColors.subtleText),
-          textDirection: kPdfShapedTextDirection,
-        ),
-        pw.Text(
-          pdfArabic(value == null ? '—' : salesNumber(value)),
-          style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold),
-          textDirection: kPdfShapedTextDirection,
-        ),
+        pw.Expanded(child: item('الإجمالي', detail.total)),
+        pw.Container(width: 0.5, height: 22, color: ReportPdfColors.border),
+        pw.Expanded(child: item('الخصم', detail.discount)),
+        pw.Container(width: 0.5, height: 22, color: ReportPdfColors.border),
+        pw.Expanded(child: item('صافي المردود', detail.net, highlight: true)),
       ],
     ),
   );

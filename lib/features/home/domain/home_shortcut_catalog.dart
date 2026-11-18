@@ -22,6 +22,16 @@ import '../../sales/presentation/screens/sales_invoices_list_screen.dart';
 import '../../sales/presentation/screens/sales_reports_screen.dart';
 import '../../sales/presentation/screens/sales_return_form_screen.dart';
 import '../../sales/presentation/screens/sales_returns_list_screen.dart';
+import '../../purchases/presentation/screens/purchase_invoice_form_screen.dart';
+import '../../purchases/presentation/screens/purchase_invoices_list_screen.dart';
+import '../../purchases/presentation/screens/purchase_reports_screen.dart';
+import '../../purchases/presentation/screens/purchase_return_form_screen.dart';
+import '../../purchases/presentation/screens/purchase_returns_list_screen.dart';
+import '../../purchases/presentation/screens/supplier_form_screen.dart';
+import '../../purchases/presentation/screens/suppliers_list_screen.dart';
+import '../../finance/presentation/screens/finance_links.dart';
+import '../../finance/data/models/finance_document_key.dart';
+import '../../finance/data/models/finance_form_models.dart';
 import '../../tailoring/presentation/screens/cutting_bill_add_screen.dart';
 import '../../workers/presentation/screens/cutters_list_screen.dart';
 import '../../workers/presentation/screens/employees_list_screen.dart';
@@ -211,7 +221,180 @@ const List<HomeShortcut> homeShortcutCatalog = [
     target: ScreenTarget(SalesReturnFormScreen.new),
     codes: [Perm.salesReturnsCreate],
   ),
+
+  // ── المشتريات / purchases ─────────────────────────
+  // مرآة المبيعات: قسم + فواتير ومردودات وموردون وتقارير + اختصارات إدخال.
+  // The sales mirror: a section plus invoices, returns, suppliers, reports and entry shortcuts.
+  HomeShortcut(
+    id: 'purchases.section',
+    title: 'المشتريات',
+    icon: Icons.shopping_cart_rounded,
+    sectionId: 'purchases',
+    target: SectionTarget('purchases'),
+    // تُطابق `viewCodes` سجل البوابة حرفيًا
+    // Mirrors the portal registry viewCodes verbatim.
+    codes: [
+      Perm.purchasesView,
+      Perm.purchasesReturnsView,
+      Perm.purchasesReportsView,
+      Perm.purchasesSuppliersView,
+    ],
+  ),
+  HomeShortcut(
+    id: 'purchases.bills',
+    title: 'فواتير المشتريات',
+    icon: Icons.receipt_long_rounded,
+    sectionId: 'purchases',
+    target: ScreenTarget(PurchaseInvoicesListScreen.new),
+    codes: [Perm.purchasesView],
+    defaultOn: true,
+  ),
+  HomeShortcut(
+    id: 'purchases.returns',
+    title: 'مردودات المشتريات',
+    icon: Icons.assignment_return_rounded,
+    sectionId: 'purchases',
+    target: ScreenTarget(PurchaseReturnsListScreen.new),
+    codes: [Perm.purchasesReturnsView],
+    defaultOn: true,
+  ),
+  HomeShortcut(
+    id: 'purchases.suppliers',
+    title: 'الموردون',
+    icon: Icons.local_shipping_rounded,
+    sectionId: 'purchases',
+    target: ScreenTarget(SuppliersListScreen.new),
+    codes: [Perm.purchasesSuppliersView],
+    defaultOn: true,
+  ),
+  HomeShortcut(
+    id: 'purchases.reports',
+    title: 'تقارير المشتريات',
+    icon: Icons.insights_rounded,
+    sectionId: 'purchases',
+    target: ScreenTarget(PurchaseReportsScreen.new),
+    codes: [Perm.purchasesReportsView],
+  ),
+  HomeShortcut(
+    id: 'purchases.add',
+    title: 'فاتورة مشتريات جديدة',
+    icon: Icons.add_shopping_cart_rounded,
+    sectionId: 'purchases',
+    target: ScreenTarget(PurchaseInvoiceFormScreen.new),
+    codes: [Perm.purchasesCreate],
+  ),
+  HomeShortcut(
+    id: 'purchases.add_return',
+    title: 'مردود مشتريات جديد',
+    icon: Icons.keyboard_return_rounded,
+    sectionId: 'purchases',
+    target: ScreenTarget(PurchaseReturnFormScreen.new),
+    codes: [Perm.purchasesReturnsCreate],
+  ),
+  HomeShortcut(
+    id: 'purchases.add_supplier',
+    title: 'مورد جديد',
+    icon: Icons.person_add_alt_1_rounded,
+    sectionId: 'purchases',
+    target: ScreenTarget(SupplierFormScreen.new),
+    codes: [Perm.purchasesSuppliersCreate],
+  ),
   
+  // ── القيود والسندات / finance ───────────────────────
+  // عشر بطاقات: القسم، ثلاث واجهات قراءة، ثم الإدخال والبحث والأجور. الافتراضي منها
+  // بطاقتان فقط (القسم والبحث) كي لا يتضخم التشكيل الأول للشاشة الرئيسية.
+  // Ten cards: the section, three read destinations, then entry, search and wages. Only two are
+  // on by default (the section and search) so the first home layout does not bloat.
+  HomeShortcut(
+    id: 'finance.section',
+    title: 'القيود والسندات',
+    icon: Icons.account_balance_wallet_rounded,
+    sectionId: 'finance',
+    target: SectionTarget('finance'),
+    codes: [
+      Perm.journalView,
+      Perm.journalTempView,
+      Perm.receiptsView,
+      Perm.paymentsView,
+      Perm.finSearchView,
+      Perm.wagesView,
+    ],
+    defaultOn: true,
+  ),
+  HomeShortcut(
+    id: 'finance.entries',
+    title: 'القيود العامة',
+    icon: Icons.menu_book_rounded,
+    sectionId: 'finance',
+    target: ScreenTarget(buildPostedEntriesScreen),
+    codes: [Perm.journalView],
+  ),
+  HomeShortcut(
+    id: 'finance.temp_entries',
+    title: 'القيود المؤقتة',
+    icon: Icons.edit_note_rounded,
+    sectionId: 'finance',
+    target: ScreenTarget(buildTempEntriesScreen),
+    codes: [Perm.journalTempView],
+  ),
+  HomeShortcut(
+    id: 'finance.receipts',
+    title: 'سندات القبض',
+    icon: Icons.call_received_rounded,
+    sectionId: 'finance',
+    target: ScreenTarget(buildReceiptsScreen),
+    codes: [Perm.receiptsView],
+  ),
+  HomeShortcut(
+    id: 'finance.payments',
+    title: 'سندات الصرف',
+    icon: Icons.call_made_rounded,
+    sectionId: 'finance',
+    target: ScreenTarget(buildPaymentsScreen),
+    codes: [Perm.paymentsView],
+  ),
+  HomeShortcut(
+    id: 'finance.search',
+    title: 'البحث عن عملية مالية',
+    icon: Icons.search_rounded,
+    sectionId: 'finance',
+    target: FlowTarget(openFinanceSearch),
+    codes: [Perm.finSearchView],
+    defaultOn: true,
+  ),
+  HomeShortcut(
+    id: 'finance.wages',
+    title: 'احتساب الأجور',
+    icon: Icons.payments_rounded,
+    sectionId: 'finance',
+    target: FlowTarget(openWagesDialog),
+    codes: [Perm.wagesView],
+  ),
+  HomeShortcut(
+    id: 'finance.new_entry',
+    title: 'قيد مؤقت جديد',
+    icon: Icons.post_add_rounded,
+    sectionId: 'finance',
+    target: FlowTarget(_openNewTempEntry),
+    codes: [Perm.journalTempCreate],
+  ),
+  HomeShortcut(
+    id: 'finance.new_receipt',
+    title: 'سند قبض جديد',
+    icon: Icons.south_west_rounded,
+    sectionId: 'finance',
+    target: FlowTarget(_openNewReceipt),
+    codes: [Perm.receiptsCreate],
+  ),
+  HomeShortcut(
+    id: 'finance.new_payment',
+    title: 'سند صرف جديد',
+    icon: Icons.north_east_rounded,
+    sectionId: 'finance',
+    target: FlowTarget(_openNewPayment),
+    codes: [Perm.paymentsCreate],
+  ),
+
   // ── العملاء / customers ──────────────────────────────────
   HomeShortcut(
     id: 'customers.section',
@@ -677,7 +860,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     target: ScreenTarget(HomeCustomizeScreen.new),
     // `pinned` وحدها تكفي: البطاقة ظاهرة دائمًا، و`defaultOn` هنا كانت ستُحصى مرتين
     // `pinned` alone is enough: the card is always visible, and `defaultOn` would double-count it.
-    pinned: false,
+    pinned: true,
   ),
 ];
 
@@ -715,3 +898,21 @@ Widget _buildStoreIssue() => const OrdersListScreen(kind: StoreOrderKind.issue);
 
 Widget _buildStoreTransfer() =>
     const OrdersListScreen(kind: StoreOrderKind.transfer);
+
+// ── بوابات الإدخال الثلاثة لقسم القيود والسندات ───────────────────
+// `FlowTarget` يطلب `Future<void> Function(BuildContext)` بينما دوال الفتح تعيد `bool?`
+// (هل حُفظ المستند) — هذه الأغلفة تُسقط النتيجة وتُبقي الكتالوج `const`.
+// The three entry gates of the finance section: `FlowTarget` wants a `Future<void>` callback while
+// the openers answer whether the document was saved — these wrappers drop that answer and keep
+// the catalog `const`.
+Future<void> _openNewTempEntry(BuildContext context) async {
+  await openEntryForm(context, EntryFormMode.temp);
+}
+
+Future<void> _openNewReceipt(BuildContext context) async {
+  await openVoucherForm(context, VoucherDirection.receipt);
+}
+
+Future<void> _openNewPayment(BuildContext context) async {
+  await openVoucherForm(context, VoucherDirection.payment);
+}

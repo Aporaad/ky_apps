@@ -26,7 +26,25 @@ import '../widgets/worker_group_work_report_table.dart';
 /// aggregated per (worker + style) into a five-column table.
 /// Default period = last 7 days from today.
 class WorkerGroupWorkReportScreen extends ConsumerStatefulWidget {
-  const WorkerGroupWorkReportScreen({super.key});
+  const WorkerGroupWorkReportScreen({
+    super.key,
+    this.initialGroup,
+    this.initialType,
+    this.initialFrom,
+    this.initialTo,
+  });
+
+  /// مجموعة البداية ونوع الكشف وفترته — تفتح الشاشة على ما اختاره المستخدم في نافذة الأجور
+  /// The opening group, report kind and period — the screen lands on what the wages dialog
+  /// chose.
+  ///
+  /// ── كلها اختيارية: بلا معاملات يبقى السلوك القديم حرفياً (قصاصون، المرحل، آخر 7 أيام).
+  /// ── All optional: without arguments the previous behaviour stands exactly (cutters,
+  ///    posted, last seven days).
+  final WorkerType? initialGroup;
+  final WorkReportType? initialType;
+  final DateTime? initialFrom;
+  final DateTime? initialTo;
 
   @override
   ConsumerState<WorkerGroupWorkReportScreen> createState() =>
@@ -51,10 +69,14 @@ class _WorkerGroupWorkReportScreenState
   @override
   void initState() {
     super.initState();
+    // ما جاء من نافذة الأجور يغلب الافتراضي، والغياب يُبقي السلوك القديم
+    // What the wages dialog passed overrides the default; absence keeps the old behaviour.
+    _selectedGroup = widget.initialGroup ?? _selectedGroup;
+    _reportType = widget.initialType ?? _reportType;
     // الفترة الافتراضية: آخر 7 أيام من اليوم الحالي
     final now = DateTime.now();
-    _fromDate = now.subtract(const Duration(days: 6));
-    _toDate = now;
+    _fromDate = widget.initialFrom ?? now.subtract(const Duration(days: 6));
+    _toDate = widget.initialTo ?? now;
     // كشف المجموعة السابق (قصاصين مقابل خياطين) ونطاقه الزمني كانا يبقيان
     // في المزود غير `autoDispose`، فظهر تقرير مجموعة أخرى لحظة عند كل فتح.
     // The last group's report (cutters vs tailors) and its date range stayed in

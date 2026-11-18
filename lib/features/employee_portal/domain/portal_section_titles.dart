@@ -12,10 +12,12 @@ class PortalSectionTitles {
 
   static const String home = 'الرئيسية';
   static const String sales = 'المبيعات';
+  static const String purchases = 'المشتريات';
   static const String tailoring = 'التفصيل';
   static const String customers = 'العملاء';
   static const String workers = 'جاري العاملين';
   static const String accounts = 'الحسابات';
+  static const String finance = 'القيود والسندات';
   static const String stores = 'المخازن';
   static const String management = 'الإدارة';
   static const String services = 'الخدمات والمزودين';
@@ -29,6 +31,8 @@ class PortalSectionTitles {
         return home;
       case 'sales':
         return sales;
+      case 'purchases':
+        return purchases;
       case 'tailoring':
         return tailoring;
       case 'customers':
@@ -37,6 +41,8 @@ class PortalSectionTitles {
         return workers;
       case 'accounts':
         return accounts;
+      case 'finance':
+        return finance;
       case 'stores':
         return stores;
       case 'management':

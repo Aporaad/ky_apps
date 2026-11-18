@@ -1,0 +1,49 @@
+﻿Analyzing ky_apps...                                            
+
+  error - Invalid constant value - lib\features\finance\presentation\screens\entry_form_screen.dart:94:49 - invalid_constant
+  error - Invalid constant value - lib\features\finance\presentation\screens\entry_form_screen.dart:254:34 - invalid_constant
+warning - A value for optional parameter 'key' isn't ever given - lib\features\finance\presentation\screens\entry_form_screen.dart:565:11 - unused_element_parameter
+warning - Unused import: '../../data/models/finance_parse.dart' - lib\features\finance\presentation\screens\entry_view_screen.dart:18:8 - unused_import
+   info - Field overrides a field inherited from 'Widget' - lib\features\finance\presentation\screens\entry_view_screen.dart:39:18 - overridden_fields
+   info - The member 'key' overrides an inherited member but isn't annotated with '@override' - lib\features\finance\presentation\screens\entry_view_screen.dart:39:18 - annotate_overrides
+  error - 'EntryViewScreen.key' ('({int entryNo, EntryStatus status}) Function()') isn't a valid override of 'Widget.key' ('Key? Function()') - lib\features\finance\presentation\screens\entry_view_screen.dart:39:18 - invalid_override
+  error - The name 'key' is already defined - lib\features\finance\presentation\screens\entry_view_screen.dart:40:51 - duplicate_definition
+   info - Don't return 'null' from a function with a return type of 'void' - lib\features\finance\presentation\screens\entry_view_screen.dart:94:36 - avoid_returning_null_for_void
+   info - Don't return 'null' from a function with a return type of 'void' - lib\features\finance\presentation\screens\entry_view_screen.dart:112:32 - avoid_returning_null_for_void
+  error - The named parameter 'fields' is required, but there's no corresponding argument - lib\features\finance\presentation\screens\entry_view_screen.dart:182:31 - missing_required_argument
+  error - Too many positional arguments: 0 expected, but 1 found - lib\features\finance\presentation\screens\entry_view_screen.dart:182:47 - extra_positional_arguments_could_be_named
+  error - Invalid constant value - lib\features\finance\presentation\screens\finance_search_dialog.dart:192:37 - invalid_constant
+  error - Invalid constant value - lib\features\finance\presentation\screens\voucher_form_screen.dart:115:49 - invalid_constant
+  error - Invalid constant value - lib\features\finance\presentation\screens\voucher_form_screen.dart:646:28 - invalid_constant
+warning - A value for optional parameter 'key' isn't ever given - lib\features\finance\presentation\screens\voucher_form_screen.dart:860:11 - unused_element_parameter
+warning - Unused import: '../../../../core/constants/permission_codes.dart' - lib\features\finance\presentation\screens\voucher_view_screen.dart:7:8 - unused_import
+   info - Field overrides a field inherited from 'Widget' - lib\features\finance\presentation\screens\voucher_view_screen.dart:39:20 - overridden_fields
+   info - The member 'key' overrides an inherited member but isn't annotated with '@override' - lib\features\finance\presentation\screens\voucher_view_screen.dart:39:20 - annotate_overrides
+  error - 'VoucherViewScreen.key' ('({VoucherDirection direction, int no, VoucherSource source, int year}) Function()') isn't a valid override of 'Widget.key' ('Key? Function()') - lib\features\finance\presentation\screens\voucher_view_screen.dart:39:20 - invalid_override
+  error - The name 'key' is already defined - lib\features\finance\presentation\screens\voucher_view_screen.dart:43:19 - duplicate_definition
+   info - Don't return 'null' from a function with a return type of 'void' - lib\features\finance\presentation\screens\voucher_view_screen.dart:97:36 - avoid_returning_null_for_void
+   info - Don't return 'null' from a function with a return type of 'void' - lib\features\finance\presentation\screens\voucher_view_screen.dart:115:32 - avoid_returning_null_for_void
+  error - The named parameter 'fields' is required, but there's no corresponding argument - lib\features\finance\presentation\screens\voucher_view_screen.dart:208:31 - missing_required_argument
+  error - Too many positional arguments: 0 expected, but 1 found - lib\features\finance\presentation\screens\voucher_view_screen.dart:208:47 - extra_positional_arguments_could_be_named
+  error - Invalid constant value - lib\features\finance\presentation\screens\voucher_view_screen.dart:340:30 - invalid_constant
+  error - The named parameter 'fields' is required, but there's no corresponding argument - lib\features\finance\presentation\screens\voucher_view_screen.dart:359:11 - missing_required_argument
+  error - Too many positional arguments: 0 expected, but 1 found - lib\features\finance\presentation\screens\voucher_view_screen.dart:359:27 - extra_positional_arguments_could_be_named
+warning - Unused import: 'package:pdf/pdf.dart' - lib\features\finance\presentation\utils\entry_pdf_builder.dart:3:8 - unused_import
+warning - The value of the local variable 'cellFont' isn't used - lib\features\finance\presentation\utils\finance_document_layout.dart:153:9 - unused_local_variable
+  error - The named parameter 'textDirection' isn't defined - lib\features\finance\presentation\utils\finance_document_layout.dart:284:5 - undefined_named_parameter
+warning - Unused import: 'package:pdf/pdf.dart' - lib\features\finance\presentation\utils\finance_list_pdf_builder.dart:3:8 - unused_import
+   info - Unnecessary use of string interpolation - lib\features\finance\presentation\utils\finance_list_pdf_builder.dart:102:39 - unnecessary_string_interpolations
+   info - Unnecessary use of string interpolation - lib\features\finance\presentation\utils\finance_list_pdf_builder.dart:110:39 - unnecessary_string_interpolations
+warning - Unused import: 'package:pdf/pdf.dart' - lib\features\finance\presentation\utils\voucher_pdf_builder.dart:3:8 - unused_import
+  error - Invalid constant value - lib\features\finance\presentation\widgets\finance_document_view_parts.dart:62:32 - invalid_constant
+  error - Invalid constant value - lib\features\finance\presentation\widgets\finance_document_view_parts.dart:132:53 - invalid_constant
+  error - Invalid constant value - lib\features\finance\presentation\widgets\finance_document_view_parts.dart:186:20 - invalid_constant
+  error - Invalid constant value - lib\features\finance\presentation\widgets\finance_document_view_parts.dart:237:18 - invalid_constant
+
+flutter : 39 issues found. (ran in 15.5s)
+At line:1 char:123
++ ... Join-Path $env:LOCALAPPDATA 'Pub\Cache'; flutter analyze 2>&1 | Out-F ...
++                                              ~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (39 issues found. (ran in 15.5s):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 

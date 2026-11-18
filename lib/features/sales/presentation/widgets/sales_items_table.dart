@@ -19,6 +19,10 @@ class SalesDataTable extends StatelessWidget {
   /// صفوف نصية بأعداد تطابق [columns]. / text rows matching [columns].
   final List<List<String>> rows;
 
+  /// سطر الخلاصة السفلي (اختياري) — يُعرض بخط عريض وتمييز خفيف.
+  /// Optional footer summary row — displayed bold with subtle emphasis.
+  final List<String>? footer;
+
   /// محاذاة كل عمود: true لليمين (نصوص)، false للوسط (أرقام). null = تلقائي.
   /// Per-column alignment: true = right (text), false = center (numbers).
   final List<bool>? rightAlign;
@@ -31,6 +35,7 @@ class SalesDataTable extends StatelessWidget {
     super.key,
     required this.columns,
     required this.rows,
+    this.footer,
     this.rightAlign,
     this.flexes,
   });
@@ -66,6 +71,8 @@ class SalesDataTable extends StatelessWidget {
                 else
                   for (var i = 0; i < rows.length; i++)
                     _row(cells: rows[i], header: false, striped: i.isOdd),
+                if (footer != null && footer!.isNotEmpty)
+                  _row(cells: footer!, header: false, isFooter: true),
               ],
             ),
           );
@@ -87,13 +94,27 @@ class SalesDataTable extends StatelessWidget {
     required bool header,
     bool striped = false,
     bool single = false,
+    bool isFooter = false,
   }) {
+    // دمج لون الخلفية والحواف في decoration واحدة لتفادي تعارض color + decoration.
+    // Merge background color and borders in a single decoration to avoid color+decoration clash.
+    final Color bg = header
+        ? AppColors.primary.withValues(alpha: 0.08)
+        : isFooter
+            ? AppColors.primary.withValues(alpha: 0.06)
+            : striped
+                ? AppColors.surfaceSubtle
+                : AppColors.surface;
+
+    final decoration = isFooter
+        ? BoxDecoration(
+            color: bg,
+            border: const Border(top: BorderSide(color: AppColors.border, width: 1.2)),
+          )
+        : BoxDecoration(color: bg);
+
     return Container(
-      color: header
-          ? AppColors.primary.withValues(alpha: 0.08)
-          : striped
-          ? AppColors.surfaceSubtle
-          : AppColors.surface,
+      decoration: decoration,
       child: IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -108,6 +129,7 @@ class SalesDataTable extends StatelessWidget {
                     : _cell(
                         cells[c],
                         header: header,
+                        isFooter: isFooter,
                         right: rightAlign == null ? c == 1 : rightAlign![c],
                       ),
               ),
@@ -117,7 +139,13 @@ class SalesDataTable extends StatelessWidget {
     );
   }
 
-  Widget _cell(String text, {required bool header, bool right = false, bool center = false}) {
+  Widget _cell(
+    String text, {
+    required bool header,
+    bool isFooter = false,
+    bool right = false,
+    bool center = false,
+  }) {
     return Container(
       constraints: const BoxConstraints(minHeight: 32),
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
@@ -129,16 +157,20 @@ class SalesDataTable extends StatelessWidget {
         alignment: right
             ? Alignment.centerRight
             : center
-            ? Alignment.center
-            : Alignment.center,
+                ? Alignment.center
+                : Alignment.center,
         child: Text(
           text.isEmpty ? '—' : text,
           maxLines: 1,
           textAlign: right ? TextAlign.right : TextAlign.center,
           style: TextStyle(
-            fontSize: header ? 10.5 : 11,
-            fontWeight: header ? FontWeight.bold : FontWeight.w600,
-            color: header ? AppColors.textPrimary : AppColors.textSecondary,
+            fontSize: header ? 10.5 : (isFooter ? 11 : 11),
+            fontWeight: (header || isFooter) ? FontWeight.bold : FontWeight.w600,
+            color: header
+                ? AppColors.textPrimary
+                : isFooter
+                    ? AppColors.primary
+                    : AppColors.textSecondary,
           ),
         ),
       ),

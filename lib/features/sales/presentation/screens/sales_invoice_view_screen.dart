@@ -160,7 +160,7 @@ class _SalesInvoiceViewScreenState extends ConsumerState<SalesInvoiceViewScreen>
     final rows = [
       for (final line in detail.lines)
         [
-          '${line.seq ?? ''}',
+          '${line.sanfNo ?? line.seq ?? ''}',
           line.name,
           line.qtyLabel,
           line.priceLabel,
@@ -174,55 +174,33 @@ class _SalesInvoiceViewScreenState extends ConsumerState<SalesInvoiceViewScreen>
   
     return ReportZoomView(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(10, 10, 10, 16),
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _letterheadHeader(detail),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             SalesSectionCard(
               title: 'بيانات الفاتورة',
               icon: Icons.description_outlined,
               child: SalesInfoGrid(
+                columns: 3,
                 items: [
                   SalesInfoItem('رقم الفاتورة', detail.referenceLabel, emphasize: true),
-                  SalesInfoItem('الرقم اليدوي', detail.manualBillNo?.toString() ?? '—'),
                   SalesInfoItem('التاريخ', detail.date ?? '—'),
                   SalesInfoItem('نوع الفاتورة', typeLabel ?? '—'),
-                  if (detail.paymentMethod != null)
-                    SalesInfoItem('نوع السداد', detail.paymentMethod!),
+                  SalesInfoItem('اسم العميل', detail.custName.isEmpty ? 'عميل نقدي' : detail.custName, emphasize: true),
+                  SalesInfoItem('الحساب المالي', detail.custNo?.toString() ?? '—'),
+                  SalesInfoItem('نوع السداد', detail.paymentMethod ?? '—'),
+                  SalesInfoItem('الرقم اليدوي', detail.manualBillNo?.toString() ?? '—'),
                   SalesInfoItem('العملة', detail.currencyLabel),
-                  if (detail.branchNo != null)
-                    SalesInfoItem('الفرع', '${detail.branchNo}'),
-                  if (detail.note != null)
+                  SalesInfoItem('الفرع', detail.branchNo != null ? '${detail.branchNo}' : '—'),
+                  if (detail.note != null && detail.note!.trim().isNotEmpty)
                     SalesInfoItem('البيان', detail.note!, span: true),
                 ],
               ),
             ),
-            const SizedBox(height: 8),
-            SalesSectionCard(
-              title: 'بيانات العميل',
-              icon: Icons.person_outline_rounded,
-              child: SalesInfoGrid(
-                items: [
-                  SalesInfoItem(
-                    'العميل',
-                    detail.custName.isEmpty ? '—' : detail.custName,
-                    emphasize: true,
-                    span: true,
-                  ),
-                  SalesInfoItem('رقم العميل', detail.custNo?.toString() ?? '—'),
-                  SalesInfoItem('الهاتف', detail.telNo1 ?? '—'),
-                  if (detail.address != null)
-                    SalesInfoItem('العنوان', detail.address!, span: true),
-                  if (detail.beneficiaryName != null)
-                    SalesInfoItem('المستفيد', detail.beneficiaryName!),
-                  if (detail.createdByName != null)
-                    SalesInfoItem('أنشأها', detail.createdByName!),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             SalesSectionCard(
               title: 'الأصناف (${detail.lines.length})',
               icon: Icons.list_alt_rounded,
@@ -235,7 +213,7 @@ class _SalesInvoiceViewScreenState extends ConsumerState<SalesInvoiceViewScreen>
                 flexes: const [0.9, 3.6, 1.1, 1.3, 1.1, 1.4],
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             SalesSectionCard(
               title: 'الخلاصة',
               icon: Icons.payments_outlined,
@@ -249,10 +227,10 @@ class _SalesInvoiceViewScreenState extends ConsumerState<SalesInvoiceViewScreen>
                 items: [
                   SalesInfoItem('الإجمالي', salesNumber(detail.total)),
                   SalesInfoItem('الخصم', salesNumber(detail.discount)),
+                  SalesInfoItem('الصافي', salesNumber(detail.net), emphasize: true),
                   SalesInfoItem('المدفوع', salesNumber(detail.amountPaid)),
                   SalesInfoItem('المتبقي', salesNumber(detail.remaining), emphasize: true),
                 ],
-                highlight: SalesInfoItem('الصافي', salesNumber(detail.net)),
               ),
             ),
           ],
@@ -262,38 +240,47 @@ class _SalesInvoiceViewScreenState extends ConsumerState<SalesInvoiceViewScreen>
   }
 
   Widget _letterheadHeader(SalesInvoiceDetail detail) {
-    // شريط تعريف المستند: نوعه وتاريخه وفرعه تحت العنوان مباشرة.
+    // شريط تعريف المستند: نوعه وتاريخه وفرعه تحت العنوان مباشرة بشكل مضغوط وأنيق.
     // The document identity strip: type, date and branch right under the title.
     final typeLabel = detail.billTypeLabel;
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [AppColors.primary, AppColors.accent],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            _letterhead().companyName,
-            maxLines: 2,
-            style: const TextStyle(
-                color: Colors.white,
-                fontSize: 15,
-                fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'فاتورة مبيعات رقم ${detail.referenceLabel}',
-            style: const TextStyle(color: Colors.white70, fontSize: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _letterhead().companyName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold),
+                ),
+              ),
+              Text(
+                'فاتورة مبيعات ${detail.referenceLabel}',
+                style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600),
+              ),
+            ],
           ),
           if (typeLabel != null || detail.date != null || detail.branchNo != null) ...[
-            const SizedBox(height: 7),
+            const SizedBox(height: 5),
             Wrap(
               spacing: 6,
               runSpacing: 4,

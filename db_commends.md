@@ -4095,3 +4095,257 @@ Pest `SalesTest` = 15 ناجح/127 توكيد — قراءة فقط + مسارا
 عمدًا حفاظًا على البيانات المالية الحقيقية.
 
 **النموذج:** Qoder · **الوقت:** 2026-11-16 08:53 · **DDL:** لا · **DML:** لا تنفيذ يدوي — قراءات مخطط فقط أثناء التطوير، وكتابات البيع عبر مسار التطبيق داخل معاملات.
+
+
+## [2026-11-16 20:37:05]
+- **النموذج المنفذ / AI Model:** Gemini 3.8 Flash (Medium)
+- **الغرض / Purpose:** فحص وتحليل جداول القيود والسندات في أوراكل لإعداد الخطة المعمارية الشاملة
+- **الأوامر / SQL Queries:**
+```sql
+-- 1. استعلام بنية جداول القيود والسندات والحسابات النقدية
+SELECT COLUMN_NAME, DATA_TYPE, DATA_LENGTH, NULLABLE, DATA_DEFAULT 
+  FROM ALL_TAB_COLUMNS WHERE TABLE_NAME = 'ENTRY_MAIN' AND OWNER = 'ACCOUNTS' ORDER BY COLUMN_ID;
+
+SELECT COLUMN_NAME, DATA_TYPE, DATA_LENGTH, NULLABLE, DATA_DEFAULT 
+  FROM ALL_TAB_COLUMNS WHERE TABLE_NAME = 'ENTRY_SUB' AND OWNER = 'ACCOUNTS' ORDER BY COLUMN_ID;
+
+SELECT COLUMN_NAME, DATA_TYPE, DATA_LENGTH, NULLABLE, DATA_DEFAULT 
+  FROM ALL_TAB_COLUMNS WHERE TABLE_NAME = 'BANK_RECEIVE' AND OWNER = 'ACCOUNTS' ORDER BY COLUMN_ID;
+
+SELECT COLUMN_NAME, DATA_TYPE, DATA_LENGTH, NULLABLE, DATA_DEFAULT 
+  FROM ALL_TAB_COLUMNS WHERE TABLE_NAME = 'BANK_SARF' AND OWNER = 'ACCOUNTS' ORDER BY COLUMN_ID;
+
+SELECT COLUMN_NAME, DATA_TYPE, DATA_LENGTH, NULLABLE, DATA_DEFAULT 
+  FROM ALL_TAB_COLUMNS WHERE TABLE_NAME = 'PAYABLE_DOC' AND OWNER = 'ACCOUNTS' ORDER BY COLUMN_ID;
+
+SELECT COLUMN_NAME, DATA_TYPE, DATA_LENGTH, NULLABLE, DATA_DEFAULT 
+  FROM ALL_TAB_COLUMNS WHERE TABLE_NAME = 'PAYABLED_DOC' AND OWNER = 'ACCOUNTS' ORDER BY COLUMN_ID;
+
+-- 2. التحقق من تمثيل القيود المؤقتة في أوراكل
+SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE 
+  FROM ALL_TAB_COLUMNS WHERE TABLE_NAME IN ('ENTRY_MAIN2', 'ENTRY_MAIN3') AND OWNER = 'ACCOUNTS';
+
+-- 3. قراءة أنواع القيود ومصادرها
+SELECT * FROM ACCOUNTS.ENTRY_TYPE ORDER BY 1;
+
+-- 4. فحص إحصائيات وأعداد سجلات الجداول
+SELECT 
+  (SELECT COUNT(*) FROM ACCOUNTS.ENTRY_MAIN) AS ENTRY_MAIN_CNT,
+  (SELECT COUNT(*) FROM ACCOUNTS.ENTRY_SUB) AS ENTRY_SUB_CNT,
+  (SELECT COUNT(*) FROM ACCOUNTS.BANK_RECEIVE) AS BANK_RECEIVE_CNT,
+  (SELECT COUNT(*) FROM ACCOUNTS.BANK_SARF) AS BANK_SARF_CNT,
+  (SELECT COUNT(*) FROM ACCOUNTS.PAYABLE_DOC) AS PAYABLE_DOC_CNT,
+  (SELECT COUNT(*) FROM ACCOUNTS.PAYABLED_DOC) AS PAYABLED_DOC_CNT
+FROM DUAL;
+
+-- 5. فحص مناظر احتساب أجور القصاصين والخياطين
+SELECT COLUMN_NAME, DATA_TYPE, DATA_LENGTH 
+  FROM ALL_TAB_COLUMNS WHERE TABLE_NAME IN ('CUTTER_FROM_CALC', 'TAILOR_FROM_CALC') AND OWNER = 'ACCOUNTS' ORDER BY TABLE_NAME, COLUMN_ID;
+
+SELECT TEXT FROM ALL_VIEWS WHERE VIEW_NAME = 'CUTTER_FROM_CALC' AND OWNER = 'ACCOUNTS';
+SELECT TEXT FROM ALL_VIEWS WHERE VIEW_NAME = 'TAILOR_FROM_CALC' AND OWNER = 'ACCOUNTS';
+```
+
+
+## [2026-11-16 21:42:03]
+- **النموذج المنفذ / AI Model:** Gemini 3.8 Flash (Medium)
+- **الغرض / Purpose:** استنتاج وفحص السندات المتعددة (القبض والصرف) داخل جداول القيود والسندات في أوراكل
+- **الأوامر / SQL Queries:**
+```sql
+-- 1. فحص متوسط عدد البنود للقيود والسندات بأنواعها في ENTRY_MAIN و ENTRY_SUB
+SELECT m.ENTRY_TYPE_NO, COUNT(DISTINCT m.ENTRY_NO) AS ENTRIES_COUNT, COUNT(s.SEQ) AS LINES_COUNT, 
+       ROUND(COUNT(s.SEQ)/COUNT(DISTINCT m.ENTRY_NO), 2) AS AVG_LINES_PER_ENTRY 
+  FROM ACCOUNTS.ENTRY_MAIN m JOIN ACCOUNTS.ENTRY_SUB s ON m.ENTRY_NO = s.ENTRY_NO 
+ WHERE m.ENTRY_TYPE_NO IN (1, 2, 3, 4, 5, 100, 102) 
+ GROUP BY m.ENTRY_TYPE_NO ORDER BY m.ENTRY_TYPE_NO;
+
+-- 2. تحليل توزيع عدد البنود لسندات الصرف والقبض (اكتشاف القيود متعددة البنود)
+SELECT ENTRY_TYPE_NO, line_count, COUNT(*) AS ENTRY_COUNT 
+  FROM (SELECT m.ENTRY_NO, m.ENTRY_TYPE_NO, COUNT(s.SEQ) as line_count 
+          FROM ACCOUNTS.ENTRY_MAIN m JOIN ACCOUNTS.ENTRY_SUB s ON m.ENTRY_NO = s.ENTRY_NO 
+         WHERE m.ENTRY_TYPE_NO IN (2, 3, 4, 5) 
+         GROUP BY m.ENTRY_NO, m.ENTRY_TYPE_NO) t 
+ GROUP BY ENTRY_TYPE_NO, line_count ORDER BY ENTRY_TYPE_NO, line_count;
+
+-- 3. استعراض نماذج حقيقية لسندات الصرف المتعددة (سلف، نثريات، مصاريف)
+SELECT * FROM (
+  SELECT m.ENTRY_NO, m.DETAILS, m.ENTRY_DATE, COUNT(s.SEQ) AS LINE_COUNT, 
+         SUM(CASE WHEN s.ENTRY_MNT > 0 THEN s.ENTRY_MNT ELSE 0 END) AS TOTAL_DEBIT, 
+         SUM(CASE WHEN s.ENTRY_MNT < 0 THEN ABS(s.ENTRY_MNT) ELSE 0 END) AS TOTAL_CREDIT 
+    FROM ACCOUNTS.ENTRY_MAIN m JOIN ACCOUNTS.ENTRY_SUB s ON m.ENTRY_NO = s.ENTRY_NO 
+   WHERE m.ENTRY_TYPE_NO = 3 
+   GROUP BY m.ENTRY_NO, m.DETAILS, m.ENTRY_DATE 
+  HAVING COUNT(s.SEQ) >= 5 
+   ORDER BY m.ENTRY_NO DESC
+) WHERE ROWNUM <= 5;
+
+-- 4. فحص تركيبة بنود سند صرف متعدد فعلي (طرف دائن واحد نقدية وعدة أطراف مدينة عمال/مصاريف)
+SELECT s.SEQ, s.ACC_NO, c.ACC_NAME, s.ENTRY_MNT, s.BALANCE_S, s.SUB_DETAILS 
+  FROM ACCOUNTS.ENTRY_SUB s JOIN ACCOUNTS.CHART_ACC c ON s.ACC_NO = c.ACC_NO 
+ WHERE s.ENTRY_NO = 2260002947 ORDER BY s.SEQ;
+
+-- 5. فحص حسابات الصناديق والخزائن (121%) والبنوك والمحافظ (122%) في دليل الحسابات
+SELECT ACC_NO, ACC_NAME FROM ACCOUNTS.CHART_ACC 
+ WHERE SUBSTR(TO_CHAR(ACC_NO), 1, 3) IN ('121', '122') ORDER BY ACC_NO;
+```
+
+
+## [2026-11-17 03:32:00]
+- **النموذج المنفذ / AI Model:** Gemini 3.8 Flash (Medium)
+- **أوامر SQL المنفذة / SQL Executed:**
+`sql
+SELECT 1 AS OK FROM DUAL;
+`
+
+
+## [2026-11-17 03:43:30]
+- **النموذج المنفذ / AI Model:** Gemini 3.8 Flash (Medium)
+- **أوامر SQL المنفذة / SQL Executed:**
+`sql
+SELECT COLUMN_NAME, DATA_TYPE FROM ALL_TAB_COLUMNS WHERE TABLE_NAME = 'ITEM_MOVEMENT_D' AND OWNER = 'ACCOUNTS' ORDER BY COLUMN_ID;
+`
+
+
+## [2026-11-17 03:45:30]
+- **النموذج المنفذ / AI Model:** Gemini 3.8 Flash (Medium)
+- **أوامر SQL المنفذة / SQL Executed:**
+`sql
+SELECT * FROM (SELECT I_DATE, INVOIC_ID, I_CODE, P_CODE, IT_NAME, GROUPNO, GROUP_NAME, TYPE_NO, TYPE_NAME FROM ACCOUNTS.ITEM_MOVEMENT_D WHERE ROWNUM <= 5);
+`
+
+
+## [2026-11-17 03:46:15]
+- **النموذج المنفذ / AI Model:** Gemini 3.8 Flash (Medium)
+- **أوامر SQL المنفذة / SQL Executed:**
+`sql
+SELECT COLUMN_NAME, DATA_TYPE FROM ALL_TAB_COLUMNS WHERE TABLE_NAME = 'SANFS_D' AND OWNER = 'ACCOUNTS';
+`
+
+
+## [2026-11-17 03:47:58]
+- **النموذج المنفذ / AI Model:** Gemini 3.8 Flash (Medium)
+- **أوامر SQL المنفذة / SQL Executed:**
+`sql
+SELECT SYSDATE, TO_CHAR(SYSDATE, 'YYYY-MM-DD HH24:MI:SS') AS NOW_STR FROM DUAL;
+`
+
+## [2026-11-17 04:10:51 +03:00] — Retrospective movement-report diagnostic SQL record
+This entry records the earlier probes from this task; queries were not rerun while writing this log. No DDL or business-data mutation was requested or issued by these probes. Exact execution times were not captured.
+
+### Completed sample probes
+`.zwork/mv_probe.php` called the movement controller directly; `.zwork/mv_probe2.php` called the full HTTP kernel with an existing administrator in the diagnostic process. Both sampled using:
+```sql
+SELECT * FROM (
+    SELECT I_CODE, P_CODE, TYPE_NO, GROUPNO
+    FROM ACCOUNTS.ITEM_MOVEMENT_D
+    WHERE I_DATE > SYSDATE - 30
+) WHERE ROWNUM = 1;
+```
+The HTTP probe also loaded the first existing `APP_USERS` row matching `IS_ADMIN = 1` through the existing User model. No user/token was created; no credentials were printed or copied here.
+
+The sample identifiers were `I_CODE=1642`, `P_CODE=20301001043`, `TYPE_NO=203`, `GROUPNO=2`. The date bounds were computed by PHP as `date('Y-m-d', strtotime('-30 days'))` and `date('Y-m-d')`. Both probes returned 200, with 8 item rows, 1 branch row, 12 subgroup rows, and 1396 group rows.
+
+The existing `StoreReportController::movement` and `openingBySection` generated the bound queries. Their query bodies are recorded below; `<scope predicate>` / `<section column>` / `<order>` denote the fixed variants in the following table, not literal SQL sent to Oracle:
+
+| Scope | Scope predicate | Section column | Order |
+|---|---|---|---|
+| item | `m.I_CODE = :sanf_no` | `m.P_CODE` | `m.P_CODE, m.I_DATE, m.INVOIC_ID, m.I_CODE` |
+| branch | `m.I_CODE = :sanf_no AND m.P_CODE = :sanf_dno` | constant `'__all__'`, no GROUP BY | `m.I_DATE, m.INVOIC_ID, m.I_CODE` |
+| subgroup | `m.TYPE_NO IN (:it0)` | `m.I_CODE` | `m.I_CODE, m.I_DATE, m.INVOIC_ID, m.I_CODE` |
+| group | `m.GROUPNO IN (:gr0)` | `m.TYPE_NO` | `m.TYPE_NO, m.I_DATE, m.INVOIC_ID, m.I_CODE` |
+
+```sql
+SELECT * FROM (
+    SELECT m.I_DATE, m.INVOIC_ID AS DOC_NO, m.DOC_NO AS MANUAL_BILL_NO,
+           m.DOC_TYPE, m.BILL_DOC_TYPE AS TYPE_NO, m.TR_INV_TYPE_NAME,
+           m.INV_ID, m.INV_NAME, m.I_CODE, m.P_CODE, m.IT_NAME,
+           m.PART_NO, m.UOM_CODE, m.GROUPNO, m.GROUP_NAME,
+           m.TYPE_NO AS ITEM_TYPE_NO, m.TYPE_NAME, m.CAT_NAME,
+           (SELECT MAX(sd.SANF_DNAME) FROM ACCOUNTS.SANFS_D sd
+             WHERE sd.SANF_DNO = m.P_CODE) AS SUB_NAME,
+           (SELECT MAX(sc.COLOR_NAME) FROM ACCOUNTS.SANFS_COLOR sc
+             WHERE sc.COLOR_NO = m.COLOR_NO) AS COLOR_NAME,
+           CASE WHEN m.P_QTY > 0 THEN m.P_QTY END AS QTY_IN,
+           CASE WHEN m.P_QTY < 0 THEN -m.P_QTY END AS QTY_OUT,
+           m.P_QTY, m.STK_COST, ROUND(m.P_QTY * m.STK_COST, 2) AS LINE_VALUE
+      FROM ACCOUNTS.ITEM_MOVEMENT_D m
+     WHERE m.I_DATE >= TO_DATE(:from_date, 'YYYY-MM-DD')
+       AND m.I_DATE < TO_DATE(:to_date, 'YYYY-MM-DD') + 1
+       AND <scope predicate>
+     ORDER BY <order>
+) WHERE ROWNUM <= :limit;
+
+SELECT <section column> AS SK,
+       NVL(SUM(m.P_QTY), 0) AS OPEN_QTY,
+       NVL(SUM(m.P_QTY * m.STK_COST), 0) AS OPEN_VALUE
+  FROM ACCOUNTS.ITEM_MOVEMENT_D m
+ WHERE (<scope predicate>)
+   AND m.I_DATE < TO_DATE(:open_from, 'YYYY-MM-DD')
+ GROUP BY <section column>;
+```
+Bindings: `limit=2000`, `sanf_no=1642`, `sanf_dno=20301001043`, `it0=203`, `gr0=2`, as applicable; `open_from` equals `from_date`. The branch opening query omits GROUP BY.
+
+### Incomplete no-recent-movement probe
+`.zwork/mv_probe3.php` stalled and its identified diagnostic process was stopped. The following is the script's ordered SQL inventory, not a claim that every query completed or was reached. No reliable result was obtained and no conclusion was drawn from it:
+```sql
+SELECT COUNT(DISTINCT I_CODE) AS N
+FROM ACCOUNTS.AVVG WHERE SUM_TP <> 0;
+
+SELECT COUNT(DISTINCT a.I_CODE) AS N FROM ACCOUNTS.AVVG a
+WHERE a.SUM_TP <> 0 AND NOT EXISTS (
+    SELECT 1 FROM ACCOUNTS.ITEM_MOVEMENT_D m
+    WHERE m.I_CODE = a.I_CODE AND m.I_DATE >= SYSDATE - 30
+);
+
+SELECT COUNT(DISTINCT a.TYPE_NO) AS N FROM ACCOUNTS.AVVG a
+WHERE a.SUM_TP <> 0 AND NOT EXISTS (
+    SELECT 1 FROM ACCOUNTS.ITEM_MOVEMENT_D m
+    WHERE m.TYPE_NO = a.TYPE_NO AND m.I_DATE >= SYSDATE - 30
+);
+
+SELECT COUNT(DISTINCT a.GROUPNO) AS N FROM ACCOUNTS.AVVG a
+WHERE a.SUM_TP <> 0 AND NOT EXISTS (
+    SELECT 1 FROM ACCOUNTS.ITEM_MOVEMENT_D m
+    WHERE m.GROUPNO = a.GROUPNO AND m.I_DATE >= SYSDATE - 30
+);
+
+SELECT TO_CHAR(MAX(I_DATE),'YYYY-MM-DD') AS D,
+       TO_CHAR(SYSDATE,'YYYY-MM-DD') AS NOW
+FROM ACCOUNTS.ITEM_MOVEMENT_D;
+
+SELECT * FROM (
+    SELECT a.I_CODE, a.TYPE_NO, a.GROUPNO, a.SUM_TP
+    FROM ACCOUNTS.AVVG a
+    WHERE a.SUM_TP > 0 AND NOT EXISTS (
+        SELECT 1 FROM ACCOUNTS.ITEM_MOVEMENT_D m
+        WHERE m.I_CODE = a.I_CODE AND m.I_DATE >= SYSDATE - 30
+    )
+) WHERE ROWNUM = 1;
+```
+The fixes made after these probes are Flutter-only; no report SQL, schema, or business records were changed.
+
+
+## [2026-11-17 19:40] - قسم المشتريات: استعلامات الفحص المنفذة (قراءة فقط) والبذر
+- فحص وجود الجداول وأحجامها:
+  `SELECT TABLE_NAME FROM USER_TABLES WHERE TABLE_NAME IN ('BUY_BILL','BUY_DETAILES','RETURN_BUY','RETURN_BUY_DETAILES','PROV',...)`
+  `SELECT (SELECT COUNT(*) FROM BUY_BILL) BILLS,(SELECT COUNT(*) FROM BUY_DETAILES) LINES,(SELECT COUNT(*) FROM RETURN_BUY) RETURNS,(SELECT COUNT(*) FROM RETURN_BUY_DETAILES) RETLINES,(SELECT COUNT(*) FROM PROV) SUPPLIERS FROM DUAL`
+- فحص الأعمدة والقيود: `USER_TAB_COLUMNS` و`USER_CONSTRAINTS` و`USER_CONS_COLUMNS` للجداول الأربعة و`PROV`.
+- فحص غياب الزنادات والتسلسلات: `USER_TRIGGERS` (صفر) و`USER_SEQUENCES`.
+- توزيع الأرقام والسنوات: `SELECT YEAR, COUNT(*), MIN(BILL_NO), MAX(BILL_NO), MIN(MANUAL_BILL_NO), MAX(MANUAL_BILL_NO) FROM BUY_BILL GROUP BY YEAR`.
+- فحص الترحيل: `SELECT SEQ, ACC_NO, ENTRY_MNT, SEQ_PRICE FROM ENTRY_SUB WHERE ENTRY_NO IN (4260017170, 5260006393, 5260006414) ORDER BY ENTRY_NO, SEQ`.
+- فحص التكرار في سطور الفواتير: `SELECT COUNT(*) FROM (SELECT BILL_NO,YEAR,SANF_NO,CAP,SANF_DNO,COUNT(*) C FROM BUY_DETAILES GROUP BY BILL_NO,YEAR,SANF_NO,CAP,SANF_DNO HAVING COUNT(*)>1)` = 48 مجموعة.
+- فحص المخازن: `SELECT STORE_NO, COUNT(*) FROM BUY_BILL GROUP BY STORE_NO` = 1/57 · 2/2 · 3/8 · 11/412 · 12/184.
+- فحص المستخدمين: `SELECT COUNT(*) FROM APP_USERS u WHERE NOT EXISTS (SELECT 1 FROM NEW_USERS n WHERE n.USER_ID=u.USER_ID)` = 14.
+- **البذر:** `php artisan tinker database/oracle/02_ibac_seed.php` ⇒ `PERMISSIONS catalog=240 inserted=23 updated=217 total=240`.
+- **الحدود:** لا DDL · لا DML على جداول الإرث · لا commit (ما عدا البذر المقصود).
+- **النموذج:** zai_auto • **الوقت:** 2026-11-17 19:40.
+
+
+## [2026-11-18 04:42] - تحقق قراءة فقط لقسم القيود والسندات (لا DDL ولا DML)
+- `php artisan route:list --path=api --json` ⇒ **267** مساراً، منها **30** تحت `/finance/*` و**6** عامة.
+- `php artisan tinker --execute="App\Support\PermissionCatalog::count()"` ⇒ `CATALOG=240 MODULES=32`.
+- `php artisan tinker tools/finance_perms_probe.php` ⇒ `FINANCE_PERMS=35` (29 كوداً + 6 بدائل وحدة في `APP_PERMISSIONS`).
+- `php artisan tinker tools/finance_counts_probe.php` ⇒ `ENTRY_MAIN=160275` · `ENTRY_SUB=451411` · `ENTRY_MAIN2=0` · `ENTRY_MAIN3=0` · `ENTRY_MAIN_PRIVILAGE=3853` · `CASH_RECEIVE=22421` · `CASH_SARF=8962` · `BANK_RECEIVE=9618` · `BANK_SARF=242` · `MULTI_ENTRIES=35728`.
+- `php artisan test --filter=Finance` ⇒ 12 ناجحاً و3 متخطاة (الكتابة محجوبة).
+- **الحدود:** لا DDL · لا DML · لا commit في المخطط الحيّ. السكربتان في `kyApp_API/tools/` للقراءة فقط ويُعاد تشغيلهما بأمان.
+- **النموذج:** zai_auto • **الوقت:** 2026-11-18 04:42.

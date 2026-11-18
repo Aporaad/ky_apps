@@ -2871,3 +2871,72 @@ SUM(CASE WHEN m.P_QTY < 0 AND NVL(m.BILL_DOC_TYPE, -1) <> 2
   (عدّ `SALES_BILL` قبل/بعد) أن مسارات الرفض لا تكتب شيئًا.
 
 **النموذج:** Qoder · **الوقت:** 2026-11-16 08:53 · **DDL:** لا · **DML:** كتابات البيع عبر مسار التطبيق فقط (إدخال/تعديل/حذف فواتير ومردودات وقيدودها) — لا تنفيذ يدوي على القاعدة.
+
+
+## [2026-11-16 20:45:00] - التحليل والتوثيق الميداني الشامل لجداول قسم القيود والسندات في Oracle
+
+- **الهدف:** تحليل واستكشاف جداول القيود العامة، القيود المؤقتة، سندات القبض والصرف، ومناظر احتساب الأجور تمهيداً لبناء قسم «القيود والسندات».
+- **الجداول المعتمدة:**
+  1. **القيود العامة المرحلة:**
+     - `ACCOUNTS.ENTRY_MAIN`: رأس القيد (`ENTRY_NO`, `DETAILS`, `ENTRY_DATE`, `ENTRY_TYPE_NO`).
+     - `ACCOUNTS.ENTRY_SUB`: بنود القيد (`ENTRY_NO`, `SEQ`, `ACC_NO`, `ENTRY_MNT`, `BALANCE_S`, `SUB_DETAILS`, `INVOICE_NO`, `GIVING`).
+  2. **القيود المؤقتة (Temporary Entries):**
+     - تم اكتشاف والتأكد من تمثيل القيود المؤقتة عبر جدولي `ACCOUNTS.ENTRY_MAIN2` (الرأس: `ENTRY_NO, DETAILS, ENTRY_DATE, PERIODIC_ENTRY`) و `ACCOUNTS.ENTRY_MAIN3` (البنود: `ENTRY_NO, ACC, ENTRY_MNT1, ENTRY_MNT2, ACC_NO, FORGN_MNT, SEQ_PRICE, SEQ, SUB_DETAILS, CUST_NO`).
+  3. **سندات القبض والصرف البنكية:**
+     - `ACCOUNTS.BANK_RECEIVE`: سندات القبض البنكية وترتبط بـ `ENTRY_MAIN.ENTRY_NO`.
+     - `ACCOUNTS.BANK_SARF`: سندات الصرف البنكية وترتبط بـ `ENTRY_MAIN.ENTRY_NO`.
+  4. **سندات الصرف والقبض المتعددة والعهد:**
+     - `ACCOUNTS.PAYABLE_DOC` و `ACCOUNTS.PAYABLED_DOC`: سندات الصرف المتعددة والعهد النقدية.
+     - `ACCOUNTS.RECEIVEM_DOC` و `ACCOUNTS.RECEIVED_DOC`: سندات القبض المتعددة.
+  5. **كشف واحتساب أجور القصاصين والخياطين:**
+     - المنظر `ACCOUNTS.CUTTER_FROM_CALC`: يعرض كميات ومستحقات القصاصين مع تمييز المرحل `POST` وغير المرحل `UN`.
+     - المنظر `ACCOUNTS.TAILOR_FROM_CALC`: يعرض كميات ومستحقات الخياطين مع التكاليف الإضافية `ADDCOST2 / ADDCOST3`.
+- **الحدود:** DDL = لا يوجد (القاعدة ثابتة) • DML = قراءات استكشافية فقط • لا commit.
+- **النموذج:** Gemini 3.8 Flash (Medium) • **الوقت:** 2026-11-16 20:45.
+
+
+## [2026-11-16 21:45:00] - تصحيح مسار جداول السندات واستنتاج السندات المتعددة تلقائياً
+
+- **تصحيح استبعاد الجداول:** تم استبعاد جداول `PAYABLE_DOC` و `PAYABLED_DOC` و `RECEIVEM_DOC` و `RECEIVED_DOC` نهائياً بناءً على توجيه المستخدم، وتأكيد عدم ارتباطها بالقيود المحاسبية للمؤسسة.
+- **الآلية المعتمدة لاستنتاج وتصنيف السندات (قبض وصرف ونقدي وبنكي ومتعدد):**
+  1. كل السندات مدمجة ومبنية مباشرة على جداول القيود الأساسية:
+     - القيود المرحلة: `ACCOUNTS.ENTRY_MAIN` و `ACCOUNTS.ENTRY_SUB`.
+     - القيود المؤقتة: `ACCOUNTS.ENTRY_MAIN2` و `ACCOUNTS.ENTRY_MAIN3`.
+     - السندات البنكية: `ACCOUNTS.BANK_RECEIVE` و `ACCOUNTS.BANK_SARF` وترتبط بـ `ENTRY_NO`.
+     - السندات النقدية: `ACCOUNTS.CASH_RECEIVE` و `ACCOUNTS.CASH_SARF` أو القيود ذات `ENTRY_TYPE_NO = 2` (قبض) و `ENTRY_TYPE_NO = 3` (صرف).
+     - الصناديق والبنوك: حسابات `121%` (صناديق نقدية وخزائن) وحسابات `122%` (بنوك ومحافظ وصرافة) من `CHART_ACC` و `CASH_ACC`.
+  2. **استنتاج السندات المتعددة (Compound / Multi Vouchers):**
+     - يتم استنتاجها برمجياً من بنية أطراف القيد في `ENTRY_SUB`:
+       - **سند صرف متعدد:** وجود حساب نقدية أو بنك في الطرف الدائن (`ENTRY_MNT < 0`) يقابله عدة أطراف مدينة في نفس القيد (`DEBIT_LINES > 1` مثل سلف العمال والمصاريف والنثريات).
+       - **سند قبض متعدد:** وجود حساب نقدية أو بنك في الطرف المدين (`ENTRY_MNT > 0`) يقابله عدة أطراف دائنة في نفس القيد (`CREDIT_LINES > 1` مثل تحصيلات عملاء متعددين).
+- **الحدود:** DDL = لا يوجد • DML = قراءات تحليلية فقط • لا commit.
+- **النموذج:** Gemini 3.8 Flash (Medium) • **الوقت:** 2026-11-16 21:45.
+
+
+## [2026-11-17 19:40] - مخطط المشتريات كما قيس على القاعدة الحية
+- **الجداول:** `BUY_BILL` (663) · `BUY_DETAILES` (3,699) · `RETURN_BUY` (113) · `RETURN_BUY_DETAILES` (203) · `PROV` (48). لا زنادات ولا تسلسلات على الأربعة المالية.
+- **المفاتيح:** `BUY_BILL_BRW_U1 (BILL_NO, YEAR)` · `RETURN_BUY_BRW_U1 (RETURN_NO, YEAR)` · `BUY_DETAILES_BRW_U2` فريد بعشرة أعمدة `(BILL_NO, YEAR, SEQ, SANF_NO, QTY, CAP, PCS, BOUNS, SANF_PRICE, TOTAL)` · **`RETURN_BUY_DETAILES_BRW_P2` مفتاح أساسي خماسي `(RETURN_NO, YEAR, SANF_NO, CAP, SANF_DNO)`**.
+- **المفاتيح الأجنبية:** `ENTRY_NO → ENTRY_MAIN` · `ACC_NO/ACC_NO1 → CHART_ACC` · `PROV_NO → PROV` · `SANF_DNO → SANFS_D` · `CREATED_BY/LAST_UPDATED_BY → NEW_USERS` (14 من 15 مستخدماً في APP_USERS غير موجودين فيه).
+- **السعات:** `BUY_BILL.DETAILES` 100 · `PROV_NAME` 80 · `CREATED_BY_NAME` 30 (50 في المردود) · `PROV_BILL` 15. `SANF_NUMS` إلزامي وقيمته 1 في كل الصفوف.
+- **الترقيم:** `BILL_NO` و`RETURN_NO` عدّادان سنويان كثيفان (MAX+1 داخل السنة). `BUY_DETAILES.SEQ` عدّاد سنوي أيضاً (2026: 1..849). `MANUAL_BILL_NO = PROV_BILL` إن كان رقماً وإلا رقم الفاتورة (وصل 101010).
+- **العملة:** الخانة الرابعة من `ACC_NO1` هي `CUR_NO1` (2513→3 · 2512→2 · 2511→1). مبالغ المستند بعملة الحساب الدائن، والرأس `CUR_NO=1` و`CUR_PRICE=1`.
+- **الترحيل:** الفاتورة `ENTRY_TYPE 22` وبادئة 4: مدين المخزون بـ`NET×CUR_PRICE1`، دائن الطرف بـ`−NET` مع `SEQ_PRICE`. المردود `ENTRY_TYPE 13` وبادئة 5: مدين الطرف بـ`+NET`، دائن المخزون بـ`−NET×CUR_PRICE`.
+- **المخزون:** `ITEM_MOVE_D` يقرأ `BUY_BILL` بنوع حركة 0 و`RETURN_BUY` بنوع 3، ويستثني المخازن 2/11/12. و596 من 663 فاتورة على 11/12 ⇒ أثرها المخزني غير محتسب.
+- **الموردون:** كلهم في الجزء 251، و47 من 48 اسم حسابهم يطابق اسم المورد، واثنان يتشاركان حساباً واحداً.
+- **الحدود:** DDL = لا يوجد • الكتابة الوحيدة في هذه الجلسة = بذر 23 صف صلاحية عبر `02_ibac_seed.php`.
+- **النموذج:** zai_auto • **الوقت:** 2026-11-17 19:40.
+
+## [2026-11-18 04:42] - جداول القيود والسندات كما يكتبها هذا القسم (بلا أي تغيير في البنية)
+- **أعداد مقيسة الآن (2026-11-18، قراءة فقط):** `ENTRY_MAIN` 160,275 · `ENTRY_SUB` 451,411 · `ENTRY_MAIN2` 0 · `ENTRY_MAIN3` 0 · `ENTRY_MAIN_PRIVILAGE` 3,853 · `CASH_RECEIVE` 22,421 · `CASH_SARF` 8,962 · `BANK_RECEIVE` 9,618 · `BANK_SARF` 242. الأعداد تزيد مع عمل النظام المكتبي، فلا تُثبَّت في كود.
+- **القيود المرحلة:** `ENTRY_MAIN (ENTRY_NO, DETAILS V250, ENTRY_DATE, ENTRY_TYPE_NO)` و`ENTRY_SUB (SEQ, ENTRY_NO, ACC_NO, ENTRY_MNT, BALANCE_S, SEQ_PRICE, SUB_DETAILS, INVOICE_NO, GIVING)`.
+- **قاعدة الإشارة:** `ENTRY_MNT` موجب مدين وسالب دائن، بعملة الحساب (الخانة الرابعة من `ACC_NO`). الأجنبي يحمل `SEQ_PRICE` إلى `CUR_PRICE`، والمحلي بلا سعر؛ فالتوازن يُقاس بالمعادل المحلي Σ(ENTRY_MNT × السعر).
+- **`GIVING` = رقم العميل** على سطر حسابه، و`BALANCE_S` لقطة رصيد جارية تُحدَّث كالنظام القديم (`MAX(BALANCE_S) KEEP` + المبلغ).
+- **لا فهرس على `ENTRY_SUB(ENTRY_NO)`** — لذلك كل قوائم القسم تجمع السطور باستعلام واحد (`IN (...)` + `GROUP BY`) لا باستعلام مترابط لكل صف.
+- **القيود المؤقتة:** `ENTRY_MAIN2 (ENTRY_NO, DETAILS CHAR200 ⇒ RTRIM, ENTRY_DATE, PERIODIC_ENTRY)` بلا عمود نوع، و`ENTRY_MAIN3 (ENTRY_NO, ACC NO?, ACC اسم الحساب, ENTRY_MNT1 مدين, ENTRY_MNT2 دائن, FORGN_MNT, SEQ_PRICE, SEQ 1..n, SUB_DETAILS, CUST_NO)`. المؤقت والمرحل يتشاركان سلسلة الأرقام (`ENTRY_MAIN_ALL`) ⇒ الترقيم يقرأ الأكبر من الجدولين.
+- **التدقيق القديم:** `ENTRY_MAIN_PRIVILAGE (SEQ_NO MAX+1, ENTRY_NO FK → ENTRY_MAIN, CREATED_ON/BY/BY_NAME, LAST_UPDATED_*)` — صف واحد لكل قيد، ولا صف للمؤقت لأن `ENTRY_NO` مفتاح أجنبي.
+- **السندات:** لكل سند `ENTRY_NO` واحد وفريد في جدوله. التفقيط في `TYPE` لسندات الصندوق و`TAFKEET` لسندات البنك. سندات البنك تشترط `CHEQ_NO` و`BANK_NAME` و`CHEQ_DATE` و`CHEQ_TYPE`، و`BANK_SARF` تشترط `NAME_IN_CHEQ` كذلك.
+- **السند المتعدد ليس جدولاً:** هو سند لقيده أكثر من سطرين في `ENTRY_SUB` (35,728 قيداً بكل الأنواع حالياً). رأسه يحمل أول حساب مقابل و`AMOUNT` = المجموع، ولكل سطر بيانه.
+- **الترقيم:** بادئة + سنة(Y Y) + عدّاد 7 أرقام بـ`MAX+1` — 1 قبض نقدي · 2 صرف نقدي · 3 صرف بنكي · 1 (أو 3 حسب الإعداد `finance.bank_receive_prefix`) قبض بنكي · 4 يومية/مؤقت/إقفال. الـsequences الموجودة لا تطابق الأرقام الفعلية فلا تُستخدم.
+- **الأنواع:** 1 يومية · 2 قبض · 3 صرف · 4 قبض بنكي · 5 صرف بنكي · 100 إقفال (كان موجوداً وغير مستخدم، ويُخصَّص لقيد الإقفال).
+- **الحدود:** لا DDL ولا DML في هذه الجلسة؛ القراءة وحدها (عدّ الجداول، عدّ أكواد الصلاحيات، `route:list`).
+- **النموذج:** zai_auto • **الوقت:** 2026-11-18 04:42.

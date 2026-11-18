@@ -125,7 +125,7 @@ void main() {
       await pumpScreen(tester);
 
       expect(find.text('معلومات البرنامج والدعم'), findsOneWidget);
-      expect(find.text('معلومات الشركة'), findsOneWidget);
+      expect(find.text('عن المؤسسة'), findsOneWidget);
       expect(find.text('معلومات المطور'), findsOneWidget);
       expect(find.text('الاستفسار والحصول على مساعدة'), findsOneWidget);
 

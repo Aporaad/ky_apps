@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/permission_codes.dart';
 import '../../../core/utils/permission_check.dart';
 import '../../sales/presentation/screens/sales_dashboard_screen.dart';
+import '../../purchases/presentation/screens/purchases_dashboard_screen.dart';
+import '../../finance/presentation/screens/finance_dashboard_screen.dart';
 import '../presentation/screens/sections/accounts_section.dart';
 import '../presentation/screens/sections/customers_section.dart';
 import '../presentation/screens/sections/home_dashboard_section.dart';
@@ -98,9 +100,26 @@ const List<PortalSection> portalSections = [
     ],
     showInBottomBar: false,
   ),
+  // المشتريات مرآة المبيعات: يظهر القسم لأي من أكواد العرض الأربعة (فواتير/مردودات/تقارير/موردون)،
+  // ولا يدخل الشريط السفلي كي يبقى خمسة كما هو مقصود.
+  // Purchases mirror sales: the section appears for any of its four view codes and stays out of
+  // the five-slot bottom bar.
   PortalSection(
-    id: 'tailoring',
-    title: PortalSectionTitles.tailoring,
+    id: 'purchases',
+    title: PortalSectionTitles.purchases,
+    icon: Icons.shopping_cart_outlined,
+    selectedIcon: Icons.shopping_cart_rounded,
+    builder: _buildPurchases,
+    viewCodes: [
+      Perm.purchasesView,
+      Perm.purchasesReturnsView,
+      Perm.purchasesReportsView,
+      Perm.purchasesSuppliersView,
+    ],
+    showInBottomBar: false,
+  ),
+  PortalSection(
+    id: 'tailoring',    title: PortalSectionTitles.tailoring,
     icon: Icons.content_cut_outlined,
     selectedIcon: Icons.content_cut_rounded,
     builder: _buildTailoring,
@@ -138,6 +157,26 @@ const List<PortalSection> portalSections = [
     viewCodes: [Perm.accountsView],
     showInBottomBar: true,
   ),  
+  // القيود والسندات: ست وحدات صلاحيات، والقسم يظهر لمن يملك أي كود عرض منها.
+  // موضعه بعد الحسابات لأن القيد امتداد طبيعي للدليل والكشوف، ولا يدخل الشريط السفلي (يبقى خمسة).
+  // Entries & vouchers: six permission modules, and the section shows for any of their view
+  // codes. It sits after accounts because an entry is the natural extension of the chart and the
+  // statements, and it stays out of the five-slot bottom bar.
+  PortalSection(
+    id: 'finance',
+    title: PortalSectionTitles.finance,
+    icon: Icons.account_balance_wallet_outlined,
+    selectedIcon: Icons.account_balance_wallet_rounded,
+    builder: _buildFinance,
+    viewCodes: [
+      Perm.journalView,
+      Perm.journalTempView,
+      Perm.receiptsView,
+      Perm.paymentsView,
+      Perm.finSearchView,
+      Perm.wagesView,
+    ],
+  ),
   PortalSection(
     id: 'management',
     title: PortalSectionTitles.management,
@@ -209,10 +248,12 @@ List<PortalSection> visiblePortalSections({
 // can be a constant expression. Each screen has a const constructor, so nothing rebuilds per frame.
 Widget _buildHome(BuildContext _) => const HomeDashboardSection();
 Widget _buildSales(BuildContext _) => const SalesDashboardScreen();
+Widget _buildPurchases(BuildContext _) => const PurchasesDashboardScreen();
 Widget _buildTailoring(BuildContext _) => const TailoringSection();
 Widget _buildCustomers(BuildContext _) => const CustomersSection();
 Widget _buildWorkers(BuildContext _) => const WorkersSection();
 Widget _buildAccounts(BuildContext _) => const AccountsSection();
+Widget _buildFinance(BuildContext _) => const FinanceDashboardScreen();
 Widget _buildStores(BuildContext _) => const StoresSection();
 Widget _buildManagement(BuildContext _) => const ManagementSection();
 Widget _buildServices(BuildContext _) => const ServicesSection();

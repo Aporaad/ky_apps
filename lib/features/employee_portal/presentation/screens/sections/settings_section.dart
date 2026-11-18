@@ -314,59 +314,59 @@ class _GeneralSettingsCard extends StatelessWidget {
       headerColor: AppColors.accent.withValues(alpha: 0.05),
       children: [
         // اللغة
-        _SettingsTile(
-          icon: Icons.language_rounded,
-          iconColor: AppColors.accent,
-          title: 'اللغة واتجاه الواجهة',
-          subtitle: 'اللغة العربية (RTL) - مفعلة افتراضياً',
-          trailing: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: AppColors.success.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(
-                color: AppColors.success.withValues(alpha: 0.3),
-              ),
-            ),
-            child: const Text(
-              'عربي',
-              style: TextStyle(
-                fontSize: 11,
-                color: AppColors.success,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          onTap: null,
-          textScaler: textScaler,
-          isNarrow: isNarrow,
-        ),
-        const _SettingsDivider(),
+        // _SettingsTile(
+        //   icon: Icons.language_rounded,
+        //   iconColor: AppColors.accent,
+        //   title: 'اللغة واتجاه الواجهة',
+        //   subtitle: 'اللغة العربية (RTL) - مفعلة افتراضياً',
+        //   trailing: Container(
+        //     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        //     decoration: BoxDecoration(
+        //       color: AppColors.success.withValues(alpha: 0.1),
+        //       borderRadius: BorderRadius.circular(6),
+        //       border: Border.all(
+        //         color: AppColors.success.withValues(alpha: 0.3),
+        //       ),
+        //     ),
+        //     child: const Text(
+        //       'عربي',
+        //       style: TextStyle(
+        //         fontSize: 11,
+        //         color: AppColors.success,
+        //         fontWeight: FontWeight.bold,
+        //       ),
+        //     ),
+        //   ),
+        //   onTap: null,
+        //   textScaler: textScaler,
+        //   isNarrow: isNarrow,
+        // ),
+        // const _SettingsDivider(),
 
-        // الثيم / الوضع الليلي
-        _SettingsTile(
-          icon: Icons.dark_mode_outlined,
-          iconColor: const Color(0xFF0EA5E9),
-          title: 'الوضع الليلي',
-          subtitle: 'التبديل بين المظهر الفاتح والداكن',
-          trailing: Switch.adaptive(
-            value: false,
-            activeColor: AppColors.primary,
-            onChanged: (v) {},
-          ),
-          onTap: null,
-          textScaler: textScaler,
-          isNarrow: isNarrow,
-        ),
-        const _SettingsDivider(),
+        // // الثيم / الوضع الليلي
+        // _SettingsTile(
+        //   icon: Icons.dark_mode_outlined,
+        //   iconColor: const Color(0xFF0EA5E9),
+        //   title: 'الوضع الليلي',
+        //   subtitle: 'التبديل بين المظهر الفاتح والداكن',
+        //   trailing: Switch.adaptive(
+        //     value: false,
+        //     activeColor: AppColors.primary,
+        //     onChanged: (v) {},
+        //   ),
+        //   onTap: null,
+        //   textScaler: textScaler,
+        //   isNarrow: isNarrow,
+        // ),
+        // const _SettingsDivider(),
 
-        // حجم الخط
-        _FontSizeTile(textScaler: textScaler, isNarrow: isNarrow),
+        // // حجم الخط
+        // _FontSizeTile(textScaler: textScaler, isNarrow: isNarrow),
 
-        const _SettingsDivider(),
+        // const _SettingsDivider(),
 
-        // معلومات التطبيق — نفس الشاشة الموحّدة، لكن بلا بوابة إعدادات الـ API
-        // App info — the same unified screen, but without the API-settings gate.
+        // // معلومات التطبيق — نفس الشاشة الموحّدة، لكن بلا بوابة إعدادات الـ API
+        // // App info — the same unified screen, but without the API-settings gate.
         _SettingsTile(
           icon: Icons.info_outline_rounded,
           iconColor: AppColors.textMuted,

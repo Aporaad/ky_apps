@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf/widgets.dart' as pw;
 import 'package:ky_apps/core/utils/report_letterhead_info.dart';
 import 'package:ky_apps/features/stores/data/models/order_model.dart';
 import 'package:ky_apps/features/stores/data/models/report_model.dart';
@@ -22,6 +23,22 @@ import 'package:ky_apps/features/stores/presentation/utils/store_export.dart';
 ///    اختبار هو ما أبقى أعطال الطباعة حية حتى بلاغ المستخدم.
 /// ── It really builds the documents (fonts from assets, letterhead, grid, footer): an untested
 ///    PDF builder is exactly what kept print defects alive until a user reported them.
+/// نص أول `pw.Text` داخل خانة الجدول — الخانة تُغلَّف بـ`Container` ثم `FittedBox`
+/// The first `pw.Text` inside a grid cell — wrapped in a Container and a FittedBox.
+String? _cellText(pw.Widget? widget) {
+  if (widget is pw.Text) {
+    final span = widget.text;
+
+    return span is pw.TextSpan ? span.text : null;
+  }
+  if (widget is pw.Container) return _cellText(widget.child);
+  if (widget is pw.FittedBox) return _cellText(widget.child);
+  if (widget is pw.Padding) return _cellText(widget.child);
+  if (widget is pw.Center) return _cellText(widget.child);
+
+  return null;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -110,6 +127,49 @@ void main() {
       // Head + opening + three movements + totals, in a single table.
       expect(table.children, hasLength(1 + 1 + 3 + 1));
       expect(table.children.every((row) => !row.repeat), isTrue);
+    });
+
+    test('an item name with a glued figure prints its digits unreversed', () {
+      // ── عطل المستخدم: اسم الصنف «الاتحاد ع58-1» يظهر في المطبوع «الاتحاد ع85-1».
+      //    الأرقام في المطبوع تُقلَب محارفها مع الكلمة، فصار 58 هو 85.
+      // ── The reported defect: «الاتحاد ع58-1» printed as «الاتحاد ع85-1» — the Arabic
+      //    shaping mirrored the digits along with the letters, so 58 became 85.
+      final table = buildStoreReportGrid<StockMovementRow>(
+        columns: ReportColumns.ordered(
+          ReportColumns.movement(),
+          const <String>['item'],
+        ),
+        rows: <StockMovementRow>[
+          StockMovementRow(
+            date: DateTime(2026, 10, 12),
+            docNo: 637,
+            typeName: 'منصرف للقص',
+            storeNo: 1,
+            storeName: 'المحل الرئيسي',
+            itemName: 'الاتحاد ع58-1',
+            subName: 'ازرق فافي',
+            uomCode: 'ثوب',
+            qtyIn: 0,
+            qtyOut: 1,
+            netQty: -1,
+            cost: 320,
+            lineValue: -320,
+            balanceQty: 10,
+            balanceValue: 3200,
+            sectionKey: '',
+            sectionLabel: '',
+          ),
+        ],
+        width: width,
+      );
+
+      // آخر صف هو سطر الحركة (فوقه الرأس)، وخانته الوحيدة هي اسم الصنف
+      // The last row is the movement line (the head sits above it); its only cell is the name.
+      final cell = _cellText(table.children.last.children.single);
+
+      expect(cell, isNotNull, reason: 'خانة الصنف بلا نص');
+      expect(cell, contains('58'), reason: 'الأرقام انقلبت: $cell');
+      expect(cell, isNot(contains('85')), reason: 'الأرقام انقلبت: $cell');
     });
 
     test('a hundred movements do not buy a hundred heads', () {

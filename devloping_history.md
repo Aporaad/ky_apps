@@ -7538,3 +7538,127 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
 
 النموذج: Qoder · الوقت: 2026-11-16 08:53 · تغيير عميل + خادم · لا DDL · لا DML يدوي
 (كتابات البيع عبر مسار التطبيق فقط) · لا commit (لم يُطلب).
+
+
+## [2026-11-16 20:55:00] - إنجاز مرحلة التحليل والخطة الشاملة لقسم «القيود والسندات»
+
+- **الهدف:** إعداد وثيقة التصميم المعماري والتنفيذي الشامل لإنشاء وتطوير قسم جديد باسم «القيود والسندات».
+- **التفاصيل:**
+  1. دراسة ملفات القوالب المرجعية في `REPORTS\القيود والسندات\` ومطابقتها مع شاشات استعراض القيود والسندات الرسمية.
+  2. اكتشاف البنية المحاسبية الحقيقية في أوراكل للفصل بين القيود المرحلة (`ENTRY_MAIN / ENTRY_SUB`) والقيود المؤقتة (`ENTRY_MAIN2 / ENTRY_MAIN3`) وآلية الترحيل.
+  3. تحليل سندات القبض والصرف بأنواعها (النقدية، البنكية، المتعدد والعهد) وربطها برقم القيد وحسابات الصناديق والبنوك.
+  4. تحليل مناظر كشف واحتساب أجور القصاصين والخياطين (`CUTTER_FROM_CALC` و `TAILOR_FROM_CALC`) وتفريق كميات المرحل `POST` وغير المرحل `UN`.
+  5. تصميم بنية الصلاحيات الدقيقة (IBAC) عبر 26 كوداً مستقلاً.
+  6. تصميم وتوثيق وثيقة الخطة التنفيذية في ملف `entries_vouchers_plan.md` داخل مجلد المستندات.
+- **البوابات:** التحليل مكتمل وموثق • جاهز للتنفيذ فور اعتماد الخطة.
+- **النموذج:** Gemini 3.8 Flash (Medium) • **الوقت:** 2026-11-16 20:55 • لا DDL • لا تغيير في شفرة التطبيق حتى اعتماد الخطة.
+
+
+## [2026-11-16 21:50:00] - تصحيح الخطة المعمارية لقسم القيود والسندات وفق توجيهات المستخدم
+
+- **التصحيحات المنفذة:**
+  1. إلغاء الاعتماد على جداول `PAYABLE_DOC / PAYABLED_DOC / RECEIVEM_DOC / RECEIVED_DOC` وحذفها نهائياً من بنية المشروع لعدم ارتباطها بالقيود.
+  2. اعتماد استنتاج وتصنيف السندات المتعددة (Multi-Vouchers) تلقائياً من واقع أطراف القيود وبنودها (`ENTRY_SUB`) حيث تم رصد قيود صرف وقبض تحوي طرف نقدية/بنك يقابله من 3 إلى 85 طرفاً متعدداً (مثل حركة النثريات وسلف العاملين).
+  3. تعزيز وتفصيل مصفوفة صلاحيات IBAC مع التفريق الصارم والواضح بين القيود المرحلة (`entries.*`) والقيود المؤقتة (`entries_temp.*`) بجميع الأفعال بما فيها ترحيل المؤقتة (`entries_temp.post`).
+  4. تفصيل سجلات النشاط والتدقيق (`ActivityLogger`) المرتبطة بإنشاء وتعديل وحذف وترحيل القيود والسندات والبحث واستعراض الكشوفات.
+  5. تحديث ملف الخطة `entries_vouchers_plan.md` بالكامل.
+- **النموذج:** Gemini 3.8 Flash (Medium) • **الوقت:** 2026-11-16 21:50.
+
+## [2026-11-17 04:10:51 +03:00] — Movement report date validation and request ownership
+- Investigated all four movement scopes (main item, sub-item, main group, sub-group), including item shortcuts and the shared reports screen. Prior local Oracle probes returned HTTP 200 with 8/1/12/1396 rows for item/branch/subgroup/group respectively. The user's exact runtime rejection was not reproduced; its message and failing parameters have been requested.
+- Reproduced a client validation defect: the filter sends calendar dates but compared full timestamps. A preset start at 14:30 and a date-picker end at midnight on the same day incorrectly failed. Elapsed-hour range counting also admitted 732 calendar days as 731.
+- `lib/features/stores/data/models/report_model.dart`: added calendar-component `rangeDays`, using UTC only to avoid hidden hours/DST in the day count; `isValid` now agrees with YYYY-MM-DD serialization. No time-zone conversion or date-format contract change.
+- `lib/features/stores/presentation/widgets/report_filter_sheet.dart`: validates the exact filter returned to the caller using the shared calendar-day rules and the existing server-supplied maximum range.
+- `lib/features/stores/presentation/providers/reports_providers.dart`: versions each run and reset, cancels before validating replacement input, and ignores stale responses/errors for both movement and summary. This prevents a canceled empty response or older validation failure from overwriting a newer report.
+- `lib/features/stores/data/repositories/store_reports_repository.dart`: HTTP 422 failures show the explicit field reason when supplied. Permission messages and other failures remain unchanged; no debug SQL is exposed.
+- Extended `test/features/stores/report_filter_test.dart` with 17 tests. Before the fix, 15 of the new regression tests failed; afterward all 29 tests in that file passed.
+- Verification: `flutter analyze --no-pub` — no issues; `flutter test test/features/stores --concurrency=1 --reporter expanded --no-pub` — all 209 tests passed, including navigation, report templates, and PDF tests. The initial default-concurrency stores run exhausted local memory; the sequential rerun passed.
+- Existing unrelated finance/sales changes were preserved. No production PHP, Oracle schema, report SQL, permissions, dependencies, or global cancellation interceptor changes. No commit or deployment. Temporary diagnostic PHP probes remain under the ignored `.zwork/` directory.
+- Remaining validation: confirm the user's exact failing selection against their running app/API. These fixes address reproduced shared-client defects, not a proven explanation for every reported occurrence.
+
+
+## [2026-11-17 15:58:00] - إصلاح انهيار وتجمّد واجهات استعراض فواتير المبيعات ومردود المبيعات
+
+- **المشكلة:**
+  عند فتح واجهة استعراض فاتورة مبيعات (`SalesInvoiceViewScreen`) أو واجهة استعراض مردود مبيعات (`SalesReturnViewScreen`) أو تقارير المبيعات، كان التطبيق ينهار أو يتجمد برمي استثناء في التخطيط:
+  `BoxConstraints forces an infinite height` و `CrossAxisAlignment.stretch was used with a parent whose height constraint is unbounded` من خلال الـ `Row` الخاص بجدول الأصناف في `sales_items_table.dart`.
+  كما تبيّن وجود انهيار مماثل في طباعة وتصدير PDF (`sales_invoice_pdf_builder.dart` و `sales_return_pdf_builder.dart`) باستثناء `Widget won't fit into the page as its height (Infinity) exceed a page height`.
+
+- **السبب الجذري:**
+  1. في `lib/features/sales/presentation/widgets/sales_items_table.dart`: استخدام `Row(crossAxisAlignment: CrossAxisAlignment.stretch)` داخل `Column` بداخل تمرير رأسي `SingleChildScrollView` بدون قيود ارتفاع محددة، مما يمرر ارتفاعاً لانهائياً (`h=Infinity`) إلى خلايا الصف التي تملك `minHeight: 32` فينهار إطار Flutter.
+  2. في `lib/features/sales/presentation/utils/sales_invoice_pdf_builder.dart` و `sales_return_pdf_builder.dart`: استخدام `pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.stretch)` داخل `pw.MultiPage` مما يؤدي إلى طلب ارتفاع لانهائي داخل مستند الـ PDF.
+
+- **الإصلاحات المنفذة:**
+  1. في `lib/features/sales/presentation/widgets/sales_items_table.dart`: تغليف `Row` بـ `IntrinsicHeight` لحساب الارتفاع الطبيعي المتناسق لجميع خلايا السطر الواحد وتمرير قيد ارتفاع محدد ومغلق لـ `CrossAxisAlignment.stretch`، مما يمنع تمرير `Infinity` نهائياً ويحافظ على محاذاة واستقامة ارتفاع الخلايا.
+  2. في `lib/features/sales/presentation/utils/sales_invoice_pdf_builder.dart` و `sales_return_pdf_builder.dart`: تعديل `crossAxisAlignment` في كتلة الخلاصة المالية `_totalsBlock` من `pw.CrossAxisAlignment.stretch` إلى `pw.CrossAxisAlignment.center` لمنع تجاوز صفحة الـ PDF وضمان سلامة الطباعة والتصدير.
+
+- **التحقق والبوابات:**
+  - تم تشغيل كافة اختبارات المبيعات (`test/features/sales/`) بنجاح تام: 34 اختباراً ناجحاً (0 إخفاق).
+  - اجتياز اختبارات التخطيط (`sales_screens_layout_test.dart`) واختبارات جدول الأصناف (`sales_items_table_test.dart`) واختبارات ملفات الـ PDF (`sales_pdf_test.dart`).
+  - تشغيل `flutter analyze` بنتيجة نظيفة تماماً: `No issues found!`.
+- **النموذج:** Gemini 3.8 Flash (Medium) • **الوقت:** 2026-11-17 15:58 • لا تعديل في قاعدة البيانات أو الـ API.
+
+
+## [2026-11-17 19:40] - قسم المشتريات: الخادم والعميل
+- **المرجع:** مراجعة خطة `خطة_قسم_المشتريات_الكامل.md` وتطبيعها مع المخطط الحيّ قبل الكتابة.
+- **الخادم (kyApp_API):**
+  - `app/Support/PurchasePolicy.php` · `JournalWriter.php` · `PurchasePosting.php` · `PurchaseDocumentWriter.php` · `ChartAccountNumbering.php`.
+  - `app/Http/Controllers/Purchases/`: `PurchaseBaseController` · `PurchaseInvoiceController` (+ `Concerns/WritesPurchaseInvoices`) · `PurchaseReturnController` · `PurchaseReportController` · `SupplierController`.
+  - `routes/api.php`: 30 مساراً تحت `/purchases/*`.
+  - `app/Support/PermissionCatalog.php`: وحدة `purchases` بـ22 كوداً بعد `sales`.
+  - `tests/Feature/PurchasesTest.php` (7 اختبارات · 116 تأكيداً) وإضافة مسارات المشتريات إلى `BusinessRoutesSealedTest`.
+- **قرارات مثبتة من البيانات:**
+  1. سطور المردود مفتاحها الخماسي `(RETURN_NO, YEAR, SANF_NO, CAP, SANF_DNO)` ⇒ الرد يُجمَّع بالمفتاح نفسه و`SEQ_SALES = MIN(SEQ)`.
+  2. `SANF_NUMS` يُكتب 1 حرفياً.
+  3. `ACC_NO` القديم يُحفظ كما هو ما لم يتغيّر المخزن؛ والجديد يأخذ `STORES.INV_ACC_NO`.
+  4. الإنشاء على مخزن مخزوني فقط، والتعديل يُبقي المخزن القديم.
+  5. `STK_COST = السعر × CUR_PRICE1` و`STK_TOT = الإجمالي × CUR_PRICE1` تُكتب دائماً وإلا قُيّم المخزون بالعملة الأجنبية.
+  6. `SEQBIL = YY||'10'||BILL_NO` و`TR_TYPE_ID = 0` و`THE_TIME` من ساعة أوراكل.
+- **العميل (lib/features/purchases/):** 8 نماذج · مستودعان · مزوّدان · 11 شاشة + `purchase_ui.dart`.
+  - الربط المركزي: `perm.purchases*` · `ApiConstants.purchases*` · قسم البوابة `purchases` · 8 اختصارات في الرئيسية.
+- **البوابات:** `flutter analyze` = No issues found · `flutter test` = 906 ناجح / 10 متجاوز · `php artisan test` = 295 ناجح / 5 متجاوز / 8 إخفاقات (7 منها سابقة في الشجرة، وواحدة هي تثبيت عدد الكتالوج في `IbacCoreTest` المحجوب).
+- **النموذج:** zai_auto • **الوقت:** 2026-11-17 19:40.
+
+
+## [2026-11-18 10:20] - المشتريات: PDF/XLSX وتحسين العرض
+- **ملفات جديدة (العميل):**
+  - `presentation/utils/`: `purchase_invoice_pdf_builder.dart` · `purchase_return_pdf_builder.dart` · `supplier_statement_pdf_builder.dart` · `purchase_report_pdf_builder.dart` · `purchase_excel_builder.dart`.
+  - `presentation/widgets/`: `purchase_document_sheet.dart` (ورقة + شبكة حقول + جدول ثابت + شريط مجاميع) · `purchase_invoice_card.dart` · `purchase_return_card.dart` · `supplier_card.dart`.
+  - `test/features/purchases/purchase_pdf_test.dart` (5 اختبارات: PDF فاتورة/مردود/كشف/تقرير + XLSX + تخطيط 360px).
+- **تعديلات:**
+  - `purchases_dashboard_screen.dart`: حذف أزرار الإنشاء (بقيت البطاقات القرائية).
+  - `purchase_invoice_view_screen.dart` و`purchase_return_view_screen.dart`: أُعيد بناؤهما على `PurchaseDocumentSheet` داخل `ReportZoomView` مع طباعة/تصدير.
+  - `purchase_reports_screen.dart`: قائمة طباعة/مشاركة PDF وتصدير XLSX.
+  - `supplier_view_screen.dart`: كشف المورد صار `ConsumerStatefulWidget` مع طباعة/تصدير.
+  - قائمتا الفواتير والمردودات والموردون: استُبدلت البطاقات الخاصة ببطاقات مشتركة، ونُظّفت الاستيرادات غير المستخدمة.
+- **قرارات:**
+  1. جدول المستند يعرض كل الأعمدة بنِسَب `Expanded` وبلا تمرير جانبي؛ الأرقام تتقلّص بـ`FittedBox` بدل القص.
+  2. حقول المستند ثلاثة في السطر دائماً (لا تبديل حسب العرض) لتقليل ارتفاع الورقة على الجوال.
+  3. معادل الريال عمود/خانة مستقلة دائماً في المستند والتقرير.
+  4. خانة التوقيع الوسطى في مستندات المشتريات: أمين المخزن.
+- **البوابات:** `flutter analyze` نظيف لملفات المشتريات (39 ملاحظة كلها في `lib/features/finance/` غير المتتبعة) · اختبارات المشتريات والـIBAC والرئيسية: 60 ناجحاً · اختبارات المخرجات الخمسة ناجحة.
+- **النموذج:** zai_auto • **الوقت:** 2026-11-18 10:20.
+
+## [2026-11-18 04:42] - القيود والسندات: إكمال العميل (لوحة، عرض، نماذج، PDF/Excel، بحث، أجور) ووصل القسم بالبوابة
+- **الحالة قبل الجلسة:** الخادم مكتمل (`app/Http/Controllers/Finance/*` خمسة متحكمات · `app/Support/Finance/*` أربعة أصناف · 30 مساراً · كتالوج 240 كوداً/32 وحدة)، ونماذج Flutter والمستودع والمزوّدات وقوائم القيود/المؤقتة/السندات موجودة، لكن **لا ملف واحد خارج `lib/features/finance/` يستوردها** — لا لوحة ولا شاشة عرض ولا نموذج ولا PDF/Excel ولا قسم في السجل ولا اختصار.
+- **ملفات جديدة (العميل):**
+  - `data/…` لم تتغيّر (كانت مكتملة).
+  - `presentation/screens/`: `finance_dashboard_screen.dart` (ست بطاقات + خمسة أزرار إدخال) · `finance_links.dart` (تنقّل واحد + أهداف الكتالوج + مشغّل طباعة/تصدير القوائم) · `entry_view_screen.dart` · `voucher_view_screen.dart` · `entry_form_screen.dart` · `voucher_form_screen.dart` · `finance_search_dialog.dart` (لوحة + نافذة + شاشة) · `wages_dialog.dart`.
+  - `presentation/utils/`: `finance_document_layout.dart` (ترويسة/شبكة بيانات/جدول/مجاميع/تفقيط/تدقيق/توقيع في PDF) · `entry_pdf_builder.dart` · `voucher_pdf_builder.dart` (قالبان) · `finance_list_pdf_builder.dart` (كشفا القوائم) · `finance_excel_builder.dart` (أربعة مصنّفات) · `finance_export.dart` (مشاركة PDF/XLSX وطابع اسم الملف) · `finance_format.dart` (سطر التدقيق، مصدر واحد للشاشة والطباعة).
+  - `presentation/widgets/finance_document_view_parts.dart` (شبكة بيانات، شريط مجاميع، صندوق تفقيط، سطر تدقيق، خانات توقيع، سطر إصدار).
+  - `test/features/finance/finance_documents_test.dart` (16) و`finance_screens_test.dart` (6).
+- **تعديلات:**
+  - `lib/features/employee_portal/domain/portal_sections.dart` + `portal_section_titles.dart`: قسم `finance` بعنوان «القيود والسندات» بعد الحسابات، وأكواد ظهوره الستة.
+  - `lib/features/home/domain/home_shortcut_catalog.dart`: عشر بطاقات، منها `finance.section` و`finance.search` مفعّلتان افتراضياً (25 ← 27)، وبقية بطاقات المالية اختيارية.
+  - `lib/features/workers/presentation/screens/worker_group_work_report_screen.dart`: معاملات اختيارية `initialGroup/initialType/initialFrom/initialTo` — بلا معاملات يبقى السلوك القديم حرفياً.
+  - `test/home_catalog_test.dart`: تثبيت العدد الجديد (27) وتوضيح مصدره.
+  - `test/features/purchases/purchase_pdf_test.dart`: حذف `const` زائد على `recentDocuments` كان يمنع «No issues found» في التحليل.
+- **قرارات:**
+  1. عرض المستند يقرأ نفس نموذج الطباعة (سطور/مجاميع/تفقيط/تدقيق)، فلا يفترق المستندان.
+  2. الطباعة والتصدير يعيدان جلب كل الصفحات بنفس الاستعلام المجمّد؛ البطاقات الظاهرة ليست مصدر الكشف.
+  3. جدول PDF يُبنى بترتيب منطقي ثم تُعكس خلاياه: `pw.Table`/`pw.Row` يرسمان يسار→يمين دائماً.
+  4. السند المتعدد ليس نوعاً جديداً: مفتاحه يفتح جدول الحسابات ويسمح بالإضافة، والتصنيف الحقيقي من عدد سطور القيد.
+  5. عملة السند هي عملة الصندوق/البنك لا اختياراً مستقلاً؛ والسطر الأجنبي يرفض عملة ثالثة.
+  6. قيد الإقفال يحتاج منحته الخاصة في الإنشاء والتعديل، والنموذج يقرأ نوعه من القيد المحمَّل لا من حالة التبويب.
+- **بوابات الجودة:** `flutter analyze --no-pub` ⇒ **No issues found** · `flutter test --no-pub` ⇒ **933 ناجحاً / 10 متخطاة** (الزيادة 24 اختباراً عن 909) · `vendor/bin/pint --test app/Support/Finance app/Http/Controllers/Finance config/finance.php` ⇒ 11 ملفاً PASS · `php artisan test --filter=Finance` ⇒ 12 ناجحاً و3 متخطاة (فحص الكتابة خلف `FINANCE_WRITE_SMOKE=1`، لم يُشغَّل لأنه يكتب في المخطط الحيّ).
+- **النموذج:** zai_auto • **الوقت:** 2026-11-18 04:42.

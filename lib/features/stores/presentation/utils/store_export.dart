@@ -1361,10 +1361,16 @@ Future<Uint8List> buildStockSheetPdf({
           children: [
             pw.Text(
               pdfArabic('تاريخ العدّ: ${StoreFormat.date(date)} · المخازن: $storesLabel'),
+              // النص مُشكَّل مسبقاً بترتيب مرئي → ltr، وإلا أعاده المحرك بعكس ثانٍ فتُقلب حروفه
+              // Pre-shaped visual text → ltr, else the engine re-orders it and mirrors the letters.
+              textDirection: kPdfShapedTextDirection,
               style: const pw.TextStyle(fontSize: 10),
             ),
             pw.Text(
               pdfArabic('كشف للمعاينة والطباعة فقط — لا يُرحَّل ولا يغيّر الأرصدة'),
+              // نفس قاعدة السطر السابق: نص مُشكَّل يُرسم ltr
+              // The same rule as the line above: shaped text paints ltr.
+              textDirection: kPdfShapedTextDirection,
               style: pw.TextStyle(
                 fontSize: 9,
                 color: ReportPdfColors.dangerRed,
@@ -1412,7 +1418,11 @@ Future<Uint8List> buildStockSheetPdf({
             for (final label in ['أمين المخزن', 'المراجع', 'المدير'])
               pw.Column(
                 children: [
-                  pw.Text(pdfArabic(label), style: const pw.TextStyle(fontSize: 9)),
+                  pw.Text(
+                    pdfArabic(label),
+                    textDirection: kPdfShapedTextDirection,
+                    style: const pw.TextStyle(fontSize: 9),
+                  ),
                   pw.SizedBox(height: 20),
                   pw.Container(
                     width: 110,

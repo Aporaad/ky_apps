@@ -1,5 +1,15 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ky_apps/features/stores/data/models/report_model.dart';
+import 'package:ky_apps/features/stores/data/models/store_reference.dart';
+import 'package:ky_apps/features/stores/data/repositories/store_reports_repository.dart';
+import 'package:ky_apps/features/stores/presentation/providers/reports_providers.dart';
+import 'package:ky_apps/features/stores/presentation/widgets/report_filter_sheet.dart';
 
 /// اختبارات معطيات تقرير المخازن — نافذة التحديد قبل أي استعلام
 /// Store report parameter tests — the filter sheet in front of any query.
@@ -82,18 +92,22 @@ void main() {
       // An empty list means "all stores", never "no stores" — which is exactly what the UI's
       // "None" choice means.
       expect(
-        StoreReportFilter(from: from, to: to).toQuery().containsKey('store_nos'),
+        StoreReportFilter(
+          from: from,
+          to: to,
+        ).toQuery().containsKey('store_nos'),
         isFalse,
       );
     });
 
     test('sends groups and sub groups as lists, never as a single pick', () {
-      final query = StoreReportFilter(
-        from: from,
-        to: to,
-        groupNos: const [2, 5],
-        itemTypeNos: const [101, 102, 103],
-      ).toQuery();
+      final query =
+          StoreReportFilter(
+            from: from,
+            to: to,
+            groupNos: const [2, 5],
+            itemTypeNos: const [101, 102, 103],
+          ).toQuery();
 
       expect(query['group_nos'], '2,5');
       expect(query['item_type_nos'], '101,102,103');
@@ -106,15 +120,16 @@ void main() {
     });
 
     test('carries every dimension the sheet offers', () {
-      final query = StoreReportFilter(
-        from: from,
-        to: to,
-        groupNos: const [1],
-        itemTypeNos: const [101],
-        catNo: 4,
-        sanfNo: 656,
-        sanfDno: 2010602208,
-      ).toQuery();
+      final query =
+          StoreReportFilter(
+            from: from,
+            to: to,
+            groupNos: const [1],
+            itemTypeNos: const [101],
+            catNo: 4,
+            sanfNo: 656,
+            sanfDno: 2010602208,
+          ).toQuery();
 
       expect(query['group_nos'], '1');
       expect(query['item_type_nos'], '101');
@@ -169,6 +184,186 @@ void main() {
     });
   });
 
+  group('calendar-day validation', () {
+    for (final scope in StoreReportScope.values) {
+      test('${scope.code} accepts the same day despite hidden times', () {
+        final filter = StoreReportFilter(
+          scope: scope,
+          from: DateTime(2026, 11, 17, 14, 30),
+          to: DateTime(2026, 11, 17),
+        );
+
+        expect(filter.fromText, filter.toText);
+        expect(filter.isValid, isTrue);
+      });
+
+      testWidgets('${scope.code} submits a same-day sheet', (tester) async {
+        final result = await _submitSheet(
+          tester,
+          StoreReportFilter(
+            scope: scope,
+            from: DateTime(2026, 11, 17, 14, 30),
+            to: DateTime(2026, 11, 17),
+          ),
+        );
+
+        expect(result, isNotNull);
+        expect(result?.scope, scope);
+        expect(result?.fromText, result?.toText);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('range limit counts calendar days, not elapsed hours', (
+      tester,
+    ) async {
+      final end = DateTime(2024, 1, 1).add(const Duration(days: 732));
+      final result = await _submitSheet(
+        tester,
+        StoreReportFilter(from: DateTime(2024, 1, 1, 23), to: end),
+      );
+
+      expect(result, isNull);
+      expect(find.textContaining('731'), findsOneWidget);
+    });
+
+    testWidgets('exact maximum calendar range remains valid', (tester) async {
+      final end = DateTime(2024, 1, 1).add(const Duration(days: 731));
+      final result = await _submitSheet(
+        tester,
+        StoreReportFilter(from: DateTime(2024, 1, 1, 23), to: end),
+      );
+
+      expect(result, isNotNull);
+    });
+  });
+
+  group('report request ownership', () {
+    late _PendingReports repository;
+    late ProviderContainer container;
+    late StoreReportNotifier notifier;
+
+    setUp(() {
+      repository = _PendingReports();
+      container = ProviderContainer(
+        overrides: [
+          storeReportsRepositoryProvider.overrideWithValue(repository),
+        ],
+      );
+      notifier = container.read(storeReportProvider.notifier);
+    });
+    tearDown(() => container.dispose());
+
+    test('late canceled response cannot replace the new scope or rows', () async {
+      final first = StoreReportFilter(from: from, to: to, sanfNo: 1);
+      final second = first.copyWith(
+        scope: StoreReportScope.mainGroup,
+        sanfNo: 2,
+      );
+      final oldRun = notifier.run(first);
+      final newRun = notifier.run(second);
+      expect(repository.tokens.first?.isCancelled, isTrue);
+
+      repository.movements[1].complete(
+        const StoreReportResult(rows: [StockMovementRow(sanfNo: 2)]),
+      );
+      await newRun;
+      // Mirrors the synthetic empty 200 returned by the cancellation interceptor.
+      repository.movements[0].complete(const StoreReportResult());
+      await oldRun;
+
+      final state = container.read(storeReportProvider);
+      expect(state.filter, same(second));
+      expect(state.movementRows.single.sanfNo, 2);
+      expect(state.isEmpty, isFalse);
+    });
+
+    test(
+      'late validation failure cannot reject a newer valid report',
+      () async {
+        final first = StoreReportFilter(from: from, to: to, sanfNo: 1);
+        final second = first.copyWith(sanfNo: 2);
+        final oldRun = notifier.run(first);
+        final newRun = notifier.run(second);
+        repository.movements[1].complete(
+          const StoreReportResult(rows: [StockMovementRow(sanfNo: 2)]),
+        );
+        await newRun;
+        repository.movements[0].completeError(_validationError());
+        await oldRun;
+
+        final state = container.read(storeReportProvider);
+        expect(state.error, isNull);
+        expect(state.filter, same(second));
+        expect(state.movementRows.single.sanfNo, 2);
+      },
+    );
+
+    test('reset remains empty after an outstanding report completes', () async {
+      final run = notifier.run(StoreReportFilter(from: from, to: to));
+      notifier.resetTransient();
+      repository.movements.single.complete(const StoreReportResult());
+      await run;
+
+      expect(container.read(storeReportProvider).filter, isNull);
+      expect(container.read(storeReportProvider).hasRun, isFalse);
+    });
+
+    test('invalid replacement cancels the old report as well', () async {
+      final run = notifier.run(StoreReportFilter(from: from, to: to));
+      final invalid = StoreReportFilter(from: to, to: from);
+      await notifier.run(invalid);
+      repository.movements.single.complete(const StoreReportResult());
+      await run;
+
+      expect(repository.tokens.single?.isCancelled, isTrue);
+      expect(container.read(storeReportProvider).filter, same(invalid));
+      expect(container.read(storeReportProvider).error, isNotNull);
+    });
+
+    test('switching summary to movement ignores the old summary', () async {
+      final filter = StoreReportFilter(from: from, to: to);
+      final oldRun = notifier.run(
+        filter.copyWith(kind: StoreReportKind.summary),
+      );
+      final newRun = notifier.run(filter);
+      repository.movements.single.complete(
+        const StoreReportResult(rows: [StockMovementRow(sanfNo: 2)]),
+      );
+      await newRun;
+      repository.summaries.single.complete(const StoreReportResult());
+      await oldRun;
+
+      expect(container.read(storeReportProvider).filter, same(filter));
+      expect(container.read(storeReportProvider).movementRows, hasLength(1));
+    });
+  });
+
+  test('422 displays the field reason instead of a generic rejection', () {
+    expect(
+      storeErrorMessage(_validationError()),
+      'The date range is too wide.',
+    );
+  });
+
+  test('permission failure keeps the server message, not the code', () {
+    final options = RequestOptions(path: '/stores/reports/movement');
+    final error = DioException(
+      requestOptions: options,
+      response: Response(
+        requestOptions: options,
+        statusCode: 403,
+        data: {
+          'message': 'Permission denied',
+          'errors': {
+            'permission': ['stores.reports_view'],
+          },
+        },
+      ),
+    );
+    expect(storeErrorMessage(error), 'Permission denied');
+  });
+
   group('copyWith', () {
     test('keeps the existing values when only the kind changes', () {
       final base = StoreReportFilter(
@@ -210,4 +405,94 @@ void main() {
       expect(cleared.sanfDnoLabel, isNull);
     });
   });
+}
+
+Future<StoreReportFilter?> _submitSheet(
+  WidgetTester tester,
+  StoreReportFilter initial,
+) async {
+  await tester.binding.setSurfaceSize(const Size(1000, 1300));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  StoreReportFilter? result;
+  await tester.pumpWidget(
+    ProviderScope(
+      child: MaterialApp(
+        locale: const Locale('ar', 'SA'),
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: const [Locale('ar', 'SA')],
+        home: Scaffold(
+          body: Builder(
+            builder:
+                (context) => TextButton(
+                  onPressed: () async {
+                    result = await ReportFilterSheet.show(
+                      context,
+                      initial: initial,
+                      reference: const StoreReference(),
+                    );
+                  },
+                  child: const Text('Open'),
+                ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('Open'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('عرض التقرير'));
+  await tester.pumpAndSettle();
+  return result;
+}
+
+DioException _validationError() {
+  final options = RequestOptions(path: '/stores/reports/movement');
+  return DioException(
+    requestOptions: options,
+    type: DioExceptionType.badResponse,
+    response: Response(
+      requestOptions: options,
+      statusCode: 422,
+      data: {
+        'success': false,
+        'message': 'Invalid report parameters',
+        'errors': {
+          'to': ['The date range is too wide.'],
+        },
+      },
+    ),
+  );
+}
+
+class _PendingReports implements StoreReportsRepository {
+  final movements = <Completer<StoreReportResult<StockMovementRow>>>[];
+  final summaries = <Completer<StoreReportResult<StockSummaryRow>>>[];
+  final tokens = <CancelToken?>[];
+
+  @override
+  Future<StoreReportResult<StockMovementRow>> fetchMovement(
+    StoreReportFilter filter, {
+    int limit = 2000,
+    CancelToken? cancelToken,
+  }) {
+    tokens.add(cancelToken);
+    final result = Completer<StoreReportResult<StockMovementRow>>();
+    movements.add(result);
+    return result.future;
+  }
+
+  @override
+  Future<StoreReportResult<StockSummaryRow>> fetchSummary(
+    StoreReportFilter filter, {
+    int limit = 2000,
+    CancelToken? cancelToken,
+  }) {
+    tokens.add(cancelToken);
+    final result = Completer<StoreReportResult<StockSummaryRow>>();
+    summaries.add(result);
+    return result.future;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

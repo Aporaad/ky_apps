@@ -38,6 +38,33 @@ class Perm {
   static const String salesReportsPrint = 'sales.reports_print';
   static const String salesReportsExport = 'sales.reports_export';
 
+  // ── المشتريات / purchases ────────────────────────────────
+  // مرآة المبيعات بثلاث عمليات مستقلة: الفواتير والمردودات والموردون، وفوقها التقارير.
+  // The sales mirror with three independent operations plus reports.
+  static const String purchasesWildcard = 'purchases.*';
+  static const String purchasesView = 'purchases.view';
+  static const String purchasesCreate = 'purchases.create';
+  static const String purchasesUpdate = 'purchases.update';
+  static const String purchasesDelete = 'purchases.delete';
+  static const String purchasesPrint = 'purchases.print';
+  static const String purchasesExport = 'purchases.export';
+  static const String purchasesReturnsView = 'purchases.returns_view';
+  static const String purchasesReturnsCreate = 'purchases.returns_create';
+  static const String purchasesReturnsUpdate = 'purchases.returns_update';
+  static const String purchasesReturnsDelete = 'purchases.returns_delete';
+  static const String purchasesReturnsPrint = 'purchases.returns_print';
+  static const String purchasesReturnsExport = 'purchases.returns_export';
+  static const String purchasesReportsView = 'purchases.reports_view';
+  static const String purchasesReportsPrint = 'purchases.reports_print';
+  static const String purchasesReportsExport = 'purchases.reports_export';
+  static const String purchasesSuppliersView = 'purchases.suppliers_view';
+  static const String purchasesSuppliersCreate = 'purchases.suppliers_create';
+  static const String purchasesSuppliersUpdate = 'purchases.suppliers_update';
+  static const String purchasesSuppliersDelete = 'purchases.suppliers_delete';
+  static const String purchasesSuppliersPrint = 'purchases.suppliers_print';
+  static const String purchasesSuppliersExport = 'purchases.suppliers_export';
+  static const String purchasesSuppliersStatement = 'purchases.suppliers_statement';
+
   // ── كروت التفصيل / tailoring ─────────────────────────────
   static const String tailoringWildcard = 'tailoring.*';
   static const String tailoringView = 'tailoring.view';
@@ -352,6 +379,29 @@ const List<String> allPermissionCodes = [
   Perm.salesReportsView,
   Perm.salesReportsPrint,
   Perm.salesReportsExport,
+  Perm.purchasesWildcard,
+  Perm.purchasesView,
+  Perm.purchasesCreate,
+  Perm.purchasesUpdate,
+  Perm.purchasesDelete,
+  Perm.purchasesPrint,
+  Perm.purchasesExport,
+  Perm.purchasesReturnsView,
+  Perm.purchasesReturnsCreate,
+  Perm.purchasesReturnsUpdate,
+  Perm.purchasesReturnsDelete,
+  Perm.purchasesReturnsPrint,
+  Perm.purchasesReturnsExport,
+  Perm.purchasesReportsView,
+  Perm.purchasesReportsPrint,
+  Perm.purchasesReportsExport,
+  Perm.purchasesSuppliersView,
+  Perm.purchasesSuppliersCreate,
+  Perm.purchasesSuppliersUpdate,
+  Perm.purchasesSuppliersDelete,
+  Perm.purchasesSuppliersPrint,
+  Perm.purchasesSuppliersExport,
+  Perm.purchasesSuppliersStatement,
   Perm.tailoringWildcard,
   Perm.tailoringView,
   Perm.tailoringCreate,
@@ -558,6 +608,7 @@ const List<String> allPermissionCodes = [
 const List<String> permModuleOrder = [
   'dashboard',
   'sales',
+  'purchases',
   'tailoring',
   'customers',
   'employees',
@@ -594,6 +645,7 @@ const List<String> permModuleOrder = [
 const Map<String, String> permModuleLabels = {
   'dashboard': 'الرئيسية',
   'sales': 'المبيعات',
+  'purchases': 'المشتريات',
   'tailoring': 'كروت التفصيل',
   'customers': 'العملاء',
   'employees': 'الموظفين',

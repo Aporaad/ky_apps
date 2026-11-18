@@ -47,10 +47,11 @@ Three facts shape almost every decision in this codebase:
 |---|---|
 | Auth (password + biometric), employee portal shell | **Working** |
 | Customers, workers (employees/cutters/tailors), accounts & chart of accounts, currencies | **Working** |
-| Sales, tailoring cards (كروت التفصيل), stores/inventory, home dashboard | **Placeholders** — `DataListScaffold`/`PortalSectionScaffold` empty states |
+| Sales, tailoring cards (كروت التفصيل), stores/inventory, purchases, home dashboard | **Working** — dashboards, lists, forms and official PDF/Excel for each (see §15) |
+| Entries & vouchers (القيود والسندات) | **Working** — dashboard, posted/temporary entries, receipts/payments (single & multi), financial search, wages report, PDF/Excel (see §15) |
 | الإدارة (admin: users, grants, sessions, security settings, activity) | **Working** — `lib/features/admin/`, gated by `permission:` on both sides |
 | Customer portal (`user_type = customer`) | **Stub** — login shows "بوابة العميل قيد التطوير حالياً" |
-| Permissions & sessions (**IBAC**, not RBAC) | **Implemented** — 147-code catalog (25 modules), direct per-user grants, `permission:` route guard, admin UI under الإدارة |
+| Permissions & sessions (**IBAC**, not RBAC) | **Implemented** — 240-code catalog (32 modules), direct per-user grants, `permission:` route guard, admin UI under الإدارة |
 
 > **There is no RBAC and none is planned.** Permissions are attached directly to a user row
 > (Identity-Based Access Control, `APP_USERS_PERMISSIONS`), with an `IS_ADMIN = 1` full bypass.
@@ -66,13 +67,13 @@ This is a **two-repo monorepo joined by a git submodule**. Treat the boundary wi
 
 ```
 ky_apps/                          ← Flutter client (repo: github.com/Aporaad/ky_apps)
-├── lib/                          ← ALL Dart application code (244 files)
+├── lib/                          ← ALL Dart application code (454 files)
 │   ├── main.dart                 ← entry point: ProviderScope → KyApp (MaterialApp.router)
 │   ├── routing/app_router.dart   ← GoRouter, 5 flat routes
 │   ├── core/                     ← shared infrastructure
 │   │   ├── constants/api_constants.dart   ← base URL, endpoint paths, timeouts
 │   │   ├── constants/app_info.dart        ← app version/build + developer name/phone/WhatsApp
-│   │   ├── constants/permission_codes.dart ← the 147 IBAC codes + Arabic section titles
+│   │   ├── constants/permission_codes.dart ← the 240 IBAC codes + Arabic section titles
 │   │   ├── network/              ← dio_client.dart, auth_interceptor.dart, error_interceptor.dart
 │   │   ├── storage/secure_storage_service.dart
 │   │   ├── theme/                ← app_theme.dart, app_colors.dart
@@ -87,7 +88,7 @@ ky_apps/                          ← Flutter client (repo: github.com/Aporaad/k
 │       ├── support/              ← inquiry model/repository/provider/form (public POST, works pre-login)
 │       └── admin/                ← IBAC administration + support inbox (39 files) — users, grants,
 │                                   sessions, security, activity, support inquiries
-├── test/                         ← flutter_test (38 files, 354 tests)
+├── test/                         ← flutter_test (92 files, 933 tests)
 ├── android/ ios/ web/ windows/   ← platform runners
 ├── kyApp_API/                    ← GIT SUBMODULE → github.com/Aporaad/kyApp_API (Laravel 12)
 ├── appsroles.md                  ← Flutter/Dart coding standards
@@ -185,7 +186,7 @@ composer dev              # or: server + queue + pail logs + vite concurrently
 
 ```bash
 curl http://<lan-ip>:8000/api/hello     # API alive (the Flutter "test connection" probe)
-php artisan route:list --path=api       # 138 registered API endpoints
+php artisan route:list --path=api       # 267 registered API endpoints
 flutter analyze && flutter test         # client healthy
 ```
 
@@ -333,7 +334,7 @@ Android needs `USE_BIOMETRIC` + `USE_FINGERPRINT` (present in the main manifest)
 
 The client mirrors the server rules **for display only**; the server decides every request again.
 
-- `lib/core/constants/permission_codes.dart` — `Perm.*` constants for all 147 catalog codes
+- `lib/core/constants/permission_codes.dart` — `Perm.*` constants for all 240 catalog codes
   (`module.action`), `permModuleOrder`, and the Arabic section titles. **Codes are ASCII — never put
   Arabic through them**, and never invent a code that is not in `APP_PERMISSIONS`.
 - `lib/core/utils/permission_check.dart` — `canCode` / `canAnyCode` / `canAllCode`, the pure mirror of
@@ -453,7 +454,7 @@ Full details live in [`kyApp_API/AGENTS.md`](kyApp_API/AGENTS.md). The essential
   tools — prefer `search-docs`, `database-query`, `database-schema`, `record-rule` over manual
   equivalents. Skills live in `kyApp_API/.agents/skills/`.
 
-### Endpoint surface (138 API routes)
+### Endpoint surface (267 API routes)
 
 Every route carries **two** layers where relevant: `auth:sanctum` for the session, then
 `permission:<code>` for the grant. Deny-by-default: no grant ⇒ **403** with the missing permission's
@@ -463,7 +464,7 @@ Arabic name. `IS_ADMIN = 1` bypasses the grant table entirely.
 |---|---|---|
 | **Public (6)** | 6 | `POST /auth/login`, `POST /auth/biometric/login`, `GET /hello` (the client's connectivity probe), `GET /app-config` (branding/settings before login), `POST /app-config/verify-api-password` (`throttle:5,1`), `POST /support/inquiries` (`throttle:5,1` — the inquiry form works before login) |
 | **`auth:sanctum` only (6)** | 6 | `logout`, `me`, `user`, `auth/permissions`, `biometric/register`, `biometric/revoke` — these are the session's *own* property: gating `me` behind a grant would lock out a user who has none and could never learn why |
-| **`auth:sanctum` + `permission:*`** | 126 | all business + admin routes |
+| **`auth:sanctum` + `permission:*`** | 255 | all business + admin routes |
 
 Business guards (counts re-read from `route:list`): customers (10 — 6 record routes plus 4
 `customers.measurements_*` archives) · workers as three independent modules
@@ -503,7 +504,7 @@ The real schema is legacy Oracle 11g, owner `ACCOUNTS`, `prefix_schema => 'accou
 | Table | Purpose |
 |---|---|
 | `APP_USERS` | staff/customer logins. PK is **`USER_ID`** (`USER_NO` is gone — it was the legacy ERP number). Biometric columns: `DEVICE_TOKEN`, `DEVICE_NAME`, `PLATFORM`, `BIOMETRIC_ENABLED`, `BIOMETRIC_REGISTERED_AT`, `BIOMETRIC_LAST_USED`. IBAC adds **`IS_ADMIN`** (1 = full bypass, grant-free) |
-| `APP_PERMISSIONS` | the catalog: 147 rows, 25 modules, ASCII `PERMISSION_CODE` (`module.action`) + Arabic `NAME_AR`/`DESCRIPTION_AR`. Seeded, not edited from the UI |
+| `APP_PERMISSIONS` | the catalog: 240 rows, 32 modules, ASCII `PERMISSION_CODE` (`module.action`) + Arabic `NAME_AR`/`DESCRIPTION_AR`. Seeded, not edited from the UI |
 | `APP_USERS_PERMISSIONS` | **the IBAC core** — direct user→permission grants (`USER_ID`, `PERMISSION_ID`, `GRANTED_BY`, `IS_ACTIVE`, `EXPIRES_ON`) |
 | `APP_SETTINGS` | security/session settings plus the runtime branding keys (company name/address/website/phone/services, app name, theme colors, font) with `VALUE_TYPE` (`int` / `bool` / `string`) and bounds, read through `SettingsStore` / `AppConfig` |
 | `APP_USER_ACTIVITY` | audit trail (`ACTION_TYPE`, `DESCRIPTION_AR`, `STATUS`, `IP_ADDRESS`, `CREATED_ON`), written by `ActivityLogger` |
@@ -632,7 +633,7 @@ production Oracle schema without explicit user approval.
 
 ## 8. Testing
 
-### Flutter — `test/` (4 files, 51 tests, `flutter_test`)
+### Flutter — `test/` (92 files, 933 tests, `flutter_test`)
 
 | File | Covers |
 |---|---|
@@ -847,8 +848,8 @@ Backend         Laravel 12.69, PHP ^8.2.12, Sanctum 4, yajra/laravel-oci8 12.0, 
 Database        Oracle 11g, schema ACCOUNTS, charset WE8MSWIN1252 (Arabic = CP1256 bytes)
 Default API     http://192.168.0.11:8000/api   (runtime-configurable, key ky_api_base_url)
 Health probe    GET /api/hello
-Routes          138 in routes/api.php — 6 public, 6 auth-only, the rest auth:sanctum + permission:<code>
-Access          IBAC: APP_PERMISSIONS (147 codes / 25 modules) + APP_USERS_PERMISSIONS, IS_ADMIN bypass
+Routes          267 in routes/api.php — 6 public, 6 auth-only, 255 auth:sanctum + permission:<code>
+Access          IBAC: APP_PERMISSIONS (240 codes / 32 modules) + APP_USERS_PERMISSIONS, IS_ADMIN bypass
 Sessions        SessionPolicy on PERSONAL_ACCESS_TOKENS.EXPIRES_AT (idle 240′ sliding, absolute 14d) —
                 all time via SessionPolicy::dbNow() (Oracle clock), dead tokens deleted on rejection,
                 purgeExpired() on login + sessions screen, X-Session-Expires-At header + 30 s client watchdog
@@ -861,3 +862,29 @@ Special acct    12310000 — عملاء الكبودي للخياطة (customer 
 Android         applicationId com.example.ky_apps · minSdk 23 · compileSdk 36 · debug-signed release
 Quality gates   flutter analyze → flutter test → pint --dirty → pest
 ```
+
+## 15. Entries & vouchers module (2026-11-18)
+
+`lib/features/finance/` is the sixth full business module, built from the plan in
+`docs/Entries_and_Vouchers_Section_5c8d2544.md`.
+
+| Layer | Where |
+|---|---|
+| Client | `lib/features/finance/` — dashboard, entry/voucher views (two templates), forms, list tools, PDF/Excel, search, wages |
+| Server | `app/Http/Controllers/Finance/` (5 controllers, 30 routes) + `app/Support/Finance/` (4 classes) + `config/finance.php` |
+| Permissions | 6 modules / 29 codes + 6 wildcards: `journal`, `journal_temp`, `receipts`, `payments`, `fin_search`, `wages` |
+| Database | `ENTRY_MAIN`/`ENTRY_SUB`, `ENTRY_MAIN2`/`ENTRY_MAIN3`, `ENTRY_MAIN_PRIVILAGE`, `CASH_RECEIVE`, `CASH_SARF`, `BANK_RECEIVE`, `BANK_SARF` — no DDL, no migrations |
+| Tests | `test/features/finance/` (6 files) · `kyApp_API/tests/Feature/FinanceTest.php` · `FinanceWriteSmokeTest.php` (gated by `FINANCE_WRITE_SMOKE=1`, writes to live Oracle — needs explicit approval) |
+
+Rules that are easy to break:
+
+- **One column contract.** `FinanceDocumentTable` feeds the screen, the PDF and Excel. The PDF
+  builders reverse their cells because `pw.Table` and `pw.Row` ignore the page direction — without
+  the reversal the first logical column lands at the far left.
+- **Writes are manual-only.** Scalar types 1 (`journal`) and 100 (`closing`) are editable; a
+  voucher's entry is edited through the voucher; every other type is view-only with its source badge.
+- **Shared number series.** A temporary entry keeps its number when posted, so numbering reads the
+  max across `ENTRY_MAIN` **and** `ENTRY_MAIN2`.
+- **The forms must `watch` `financeMutationsProvider`.** It is `autoDispose`; reading it alone lets
+  it dispose before the save completes, and the save returns with neither a result nor a message.
+- **Exports reload every page** under the frozen query — never the visible cards.

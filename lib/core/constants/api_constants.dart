@@ -89,6 +89,46 @@ class ApiConstants {
   static String salesReturnActivity(int returnNo, int year) =>
       '$salesReturns/$returnNo/$year/activity';
 
+  // قسم المشتريات — الهوية مركّبة (رقم، سنة)، والمورد بمفتاح مفرد.
+  // Purchases — composite (number, year) identity; the supplier key is single.
+  static const String purchasesInvoices = '/purchases/invoices';
+  static const String purchasesInvoiceFilters = '/purchases/invoices/filters';
+  static const String purchasesReturns = '/purchases/returns';
+  static const String purchasesReturnFilters = '/purchases/returns/filters';
+  static const String purchasesReports = '/purchases/reports';
+  static const String purchasesReportActivity = '/purchases/reports/activity';
+  static const String purchasesReference = '/purchases/reference';
+  static const String purchasesItems = '/purchases/items';
+  static const String purchasesCashAccounts = '/purchases/cash-accounts';
+  static const String purchasesSuppliers = '/purchases/suppliers';
+  static const String purchasesSupplierFilters = '/purchases/suppliers/filters';
+  static const String purchasesSupplierOptions = '/purchases/suppliers/options';
+  static const String purchasesSupplierNextNumber =
+      '/purchases/suppliers/next-number';
+
+  static String purchasesInvoice(int billNo, int year) =>
+      '$purchasesInvoices/$billNo/$year';
+
+  static String purchasesInvoiceActivity(int billNo, int year) =>
+      '$purchasesInvoices/$billNo/$year/activity';
+
+  static String purchasesInvoiceReturnable(int billNo, int year) =>
+      '$purchasesInvoices/$billNo/$year/returnable';
+
+  static String purchasesReturn(int returnNo, int year) =>
+      '$purchasesReturns/$returnNo/$year';
+
+  static String purchasesReturnActivity(int returnNo, int year) =>
+      '$purchasesReturns/$returnNo/$year/activity';
+
+  static String purchasesSupplier(int provNo) => '$purchasesSuppliers/$provNo';
+
+  static String purchasesSupplierStatement(int provNo) =>
+      '$purchasesSuppliers/$provNo/statement';
+
+  static String purchasesSupplierActivity(int provNo) =>
+      '$purchasesSuppliers/$provNo/activity';
+
   // مقاسات العملاء — داخل قسم العملاء، تُقرأ من واجهة فواتير التفصيل نفسها.
   // Customer measurements — inside the customers section, read from the same cutting-bill view.
   // المفتاح رباعي (عميل، فاتورة، سنة، موديل): رقم الفاتورة وحده غير فريد، والموديل يُعرَّف

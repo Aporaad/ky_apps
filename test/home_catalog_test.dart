@@ -57,15 +57,16 @@ void main() {
       );
     });
 
-    test('twenty-five shortcuts are on by default, and exactly one is pinned', () {
+    test('twenty-seven shortcuts are on by default, and exactly one is pinned', () {
       final defaults = homeShortcutCatalog.where(
         (shortcut) => shortcut.defaultOn,
       );
 
-      // 16 قبل المخازن + 9 بطاقات مخازن (القسم · التوريد · الصرف · التحويل · الأصناف ·
-      // المرجعيات · الأرصدة · التقارير · الجرد).
-      // 16 before stores + 9 stores cards.
-      expect(defaults, hasLength(25));
+      // 27 = 25 بعد إضافة المشتريات + 2 أضافتهما وحدة القيود والسندات (القسم والبحث)، وبقية
+      // بطاقاتها اختيارية؛ والبطاقة المثبّتة واحدة دائماً.
+      // 27 = 25 after purchases plus two from the entries & vouchers module (section and
+      // search); its other cards stay opt-in, and exactly one card is pinned.
+      expect(defaults, hasLength(27));
       expect(homeShortcutCatalog.where((s) => s.pinned), hasLength(1));
       expect(
         homeShortcutCatalog.firstWhere((s) => s.pinned).id,

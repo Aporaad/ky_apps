@@ -8,6 +8,7 @@ import '../../../../core/utils/report_pdf_arabic.dart';
 import '../../../../core/utils/report_pdf_fonts.dart';
 import '../../../../core/utils/report_pdf_letterhead.dart';
 import '../../../../core/utils/report_pdf_page.dart';
+import '../../data/models/sales_invoice_summary_model.dart';
 import '../../data/models/sales_parse.dart';
 import '../../data/models/sales_report_model.dart';
 import '../providers/sales_providers.dart';
@@ -23,8 +24,6 @@ Future<Uint8List> buildSalesReportPdf({
   final theme = await ReportPdfFonts.theme();
   final doc = pw.Document(theme: theme);
   final logo = await loadPdfLetterheadLogo(height: 46);
-  final from = params.fromDate == null ? null : _d(params.fromDate!);
-  final to = params.toDate == null ? null : _d(params.toDate!);
 
   doc.addPage(
     pw.MultiPage(
@@ -36,7 +35,7 @@ Future<Uint8List> buildSalesReportPdf({
         letterhead: letterhead,
         title: 'تقرير المبيعات',
         logo: logo,
-        metaSection: pdfDateRangeRow(fromDate: from, toDate: to),
+        metaSection: _metaSection(params),
       ),
       footer: (context) => buildReportPdfFooter(context),
       build: (context) => [
@@ -45,14 +44,35 @@ Future<Uint8List> buildSalesReportPdf({
         _sectionTitle('التوزيع حسب حالة السداد'),
         _sliceTable(report.byStatus, 'الحالة'),
         pw.SizedBox(height: 10),
-        _sectionTitle('أعلى الأصناف مبيعاً'),
-        _rankTable(report.topItems, 'الصنف'),
-        pw.SizedBox(height: 10),
-        _sectionTitle('أعلى العملاء'),
-        _rankTable(report.topCustomers, 'العميل'),
-        pw.SizedBox(height: 10),
+        if (report.topItems.isNotEmpty || report.topCustomers.isNotEmpty) ...[
+          pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Expanded(
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    _sectionTitle('أعلى الأصناف مبيعاً'),
+                    _rankTable(report.topItems, 'الصنف'),
+                  ],
+                ),
+              ),
+              pw.SizedBox(width: 10),
+              pw.Expanded(
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    _sectionTitle('أعلى العملاء'),
+                    _rankTable(report.topCustomers, 'العميل'),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          pw.SizedBox(height: 10),
+        ],
         _sectionTitle('تفاصيل الفواتير (${report.rows.length})'),
-        _detailTable(report.rows),
+        _detailTable(report.rows, report.summary),
         pw.SizedBox(height: 12),
         pdfSignatures(),
       ],
@@ -60,6 +80,35 @@ Future<Uint8List> buildSalesReportPdf({
   );
 
   return doc.save();
+}
+
+pw.Widget _metaSection(SalesReportParams params) {
+  final filters = <String>[
+    if (params.fromDate != null || params.toDate != null)
+      'الفترة: ${params.fromDate == null ? '' : 'من ${_d(params.fromDate!)}'} ${params.toDate == null ? '' : 'إلى ${_d(params.toDate!)}'}'.trim(),
+    if (params.year != null) 'السنة: ${params.year}',
+    if (params.branch != null) 'فرع ${params.branch}',
+    if (params.billType != null) 'نوع الفاتورة: ${params.billType}',
+    if (params.paymentStatus != null)
+      'حالة السداد: ${SalesPaymentStatus.fromKey(params.paymentStatus)?.label ?? params.paymentStatus}',
+    if (params.paymentMethod != null) 'نوع السداد: ${params.paymentMethod}',
+  ];
+
+  return pw.Row(
+    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+    children: [
+      pw.Text(
+        pdfArabic(filters.isEmpty ? 'جميع الفترات والبيانات' : filters.join('   |   ')),
+        style: const pw.TextStyle(fontSize: 8.5),
+        textDirection: kPdfShapedTextDirection,
+      ),
+      pw.Text(
+        pdfArabic('تاريخ التقرير: ${_d(DateTime.now())}'),
+        style: const pw.TextStyle(fontSize: 8, color: ReportPdfColors.subtleText),
+        textDirection: kPdfShapedTextDirection,
+      ),
+    ],
+  );
 }
 
 String _d(DateTime d) =>
@@ -197,8 +246,22 @@ pw.Widget _rankTable(List<SalesReportRank> ranks, String firstCol) {
   );
 }
 
-pw.Widget _detailTable(List<SalesReportRow> rows) {
+pw.Widget _detailTable(List<SalesReportRow> rows, SalesReportSummary summary) {
   if (rows.isEmpty) return _empty();
+
+  // صف الإجمالي الختامي / the footer totals row.
+  final footerRow = pw.TableRow(
+    decoration: const pw.BoxDecoration(color: ReportPdfColors.rowStripe),
+    children: reversedCells([
+      pdfTd('المجموع', fontSize: 7, bold: true),
+      pdfTd('${rows.length} ف', fontSize: 7, bold: true),
+      pdfTd('—', fontSize: 7),
+      pdfTd(salesNumber(summary.total), fontSize: 7, bold: true),
+      pdfTd(salesNumber(summary.net), fontSize: 7, bold: true),
+      pdfTd(salesNumber(summary.paid), fontSize: 7, bold: true),
+      pdfTd(salesNumber(summary.remaining), fontSize: 7, bold: true),
+    ]),
+  );
 
   return pw.Table(
     border: pw.TableBorder.all(color: ReportPdfColors.border, width: 0.4),
@@ -224,19 +287,27 @@ pw.Widget _detailTable(List<SalesReportRow> rows) {
           pdfTh('المتبقي', fontSize: 7.5),
         ]),
       ),
-      ...rows.map(
-        (r) => pw.TableRow(
+      ...rows.indexed.map(
+        (entry) => pw.TableRow(
+          decoration: pw.BoxDecoration(
+            color: entry.$1.isOdd ? ReportPdfColors.rowStripe : null,
+          ),
           children: reversedCells([
-            pdfTd(r.referenceLabel, fontSize: 7),
-            pdfTd(r.date ?? '—', fontSize: 7),
-            pdfTd(r.custName.isEmpty ? '—' : r.custName, fontSize: 7, align: pw.TextAlign.right),
-            pdfTd(salesNumber(r.total), fontSize: 7),
-            pdfTd(salesNumber(r.net), fontSize: 7),
-            pdfTd(salesNumber(r.amountPaid), fontSize: 7),
-            pdfTd(salesNumber(r.remaining), fontSize: 7),
+            pdfTd(entry.$2.referenceLabel, fontSize: 7),
+            pdfTd(entry.$2.date ?? '—', fontSize: 7),
+            pdfTd(
+              entry.$2.custName.isEmpty ? '—' : entry.$2.custName,
+              fontSize: 7,
+              align: pw.TextAlign.right,
+            ),
+            pdfTd(salesNumber(entry.$2.total), fontSize: 7),
+            pdfTd(salesNumber(entry.$2.net), fontSize: 7),
+            pdfTd(salesNumber(entry.$2.amountPaid), fontSize: 7),
+            pdfTd(salesNumber(entry.$2.remaining), fontSize: 7),
           ]),
         ),
       ),
+      footerRow,
     ],
   );
 }

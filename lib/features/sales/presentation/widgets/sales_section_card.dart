@@ -155,18 +155,16 @@ class SalesInfoItem {
   const SalesInfoItem(this.label, this.value, {this.emphasize = false, this.span = false});
 }
 
-/// شبكة حقول مرتبة: حقلان في السطر على الشاشات العريضة وحقل واحد على الضيقة،
-/// مع فواصل خفيفة بين السطور — العرض يبقى جميلاً ومنظماً مهما اختلف المحتوى.
-/// An organized field grid: two fields per line on wide screens, one on narrow ones,
-/// with light separators — tidy however the content varies.
+/// شبكة حقول مرتبة: 3 حقول على الأقل في السطر لتقليل الارتفاع لأقصى حد.
+/// An organized field grid: at least 3 fields per line to minimize vertical height.
 class SalesInfoGrid extends StatelessWidget {
   final List<SalesInfoItem> items;
 
-  /// عدد الأعمدة: 2 افتراضياً، و1 للشاشات الضيقة أو القوائم القصيرة.
-  /// Column count: 2 by default; 1 for narrow screens or short lists.
+  /// عدد الأعمدة: 3 على الأقل افتراضياً لتقليل مساحة الارتفاع.
+  /// Column count: at least 3 by default to save vertical space.
   final int columns;
 
-  const SalesInfoGrid({super.key, required this.items, this.columns = 2});
+  const SalesInfoGrid({super.key, required this.items, this.columns = 3});
 
   @override
   Widget build(BuildContext context) {
@@ -194,14 +192,14 @@ class SalesInfoGrid extends StatelessWidget {
 
     final children = <Widget>[];
     for (var i = 0; i < lines.length; i++) {
-      if (i > 0) children.add(const Divider(height: 12, thickness: 0.7, color: AppColors.divider));
+      if (i > 0) children.add(const Divider(height: 8, thickness: 0.6, color: AppColors.divider));
       final line = lines[i];
       children.add(
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (var c = 0; c < line.length; c++) ...[
-              if (c > 0) const SizedBox(width: 14),
+              if (c > 0) const SizedBox(width: 10),
               Expanded(child: _field(line[c])),
             ],
           ],
@@ -228,110 +226,6 @@ class SalesInfoGrid extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 2),
-        Text(
-          item.value.isEmpty ? '—' : item.value,
-          style: TextStyle(
-            fontSize: 12.5,
-            height: 1.25,
-            fontWeight: item.emphasize ? FontWeight.bold : FontWeight.w700,
-            color: item.emphasize ? AppColors.primary : AppColors.textPrimary,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// كتلة الخلاصة المالية: صفوف مرتبة للقيم ثم صافٍ مميز داخل صندوق ملون.
-/// The financial summary: tidy value rows, then an emphasized net inside a tinted box.
-class SalesTotalsGrid extends StatelessWidget {
-  /// القيم العادية: الإجمالي/الخصم/المدفوع/المتبقي…
-  /// The regular values: gross/discount/paid/remaining…
-  final List<SalesInfoItem> items;
-
-  /// القيمة المميزة (الصافي) التي تُعرض داخل الصندوق.
-  /// The highlighted value (the net) rendered inside the box.
-  final SalesInfoItem highlight;
-
-  const SalesTotalsGrid({super.key, required this.items, required this.highlight});
-
-  @override
-  Widget build(BuildContext context) {
-    final rows = <Widget>[];
-    for (var i = 0; i < items.length; i += 2) {
-      final line = items.sublist(i, (i + 2).clamp(0, items.length));
-      if (i > 0) rows.add(const Divider(height: 10, thickness: 0.7, color: AppColors.divider));
-      rows.add(
-        Row(
-          children: [
-            for (var c = 0; c < line.length; c++) ...[
-              if (c > 0) const SizedBox(width: 14),
-              Expanded(child: _money(line[c])),
-            ],
-          ],
-        ),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ...rows,
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          decoration: BoxDecoration(
-            color: AppColors.primary.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(9),
-            border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.savings_outlined, size: 16, color: AppColors.primary),
-              const SizedBox(width: 7),
-              Text(
-                highlight.label,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const Spacer(),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  highlight.value.isEmpty ? '—' : highlight.value,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.primary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _money(SalesInfoItem item) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          item.label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 10,
-            color: AppColors.textMuted,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 2),
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerRight,
@@ -339,13 +233,101 @@ class SalesTotalsGrid extends StatelessWidget {
             item.value.isEmpty ? '—' : item.value,
             maxLines: 1,
             style: TextStyle(
-              fontSize: 12.5,
+              fontSize: 12,
+              height: 1.2,
               fontWeight: item.emphasize ? FontWeight.bold : FontWeight.w700,
               color: item.emphasize ? AppColors.primary : AppColors.textPrimary,
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// كتلة الخلاصة المالية: تعرض جميع الحقول في صف وسطر واحد مضغوط مع إبراز الصافي.
+/// The financial totals: displays all fields in a single compact row with the net highlighted.
+class SalesTotalsGrid extends StatelessWidget {
+  /// القيم: الإجمالي / الخصم / الصافي / المدفوع / المتبقي…
+  final List<SalesInfoItem> items;
+
+  /// القيمة المميزة (الصافي) في حال تم تمريرها منفصلة.
+  final SalesInfoItem? highlight;
+
+  const SalesTotalsGrid({super.key, required this.items, this.highlight});
+
+  @override
+  Widget build(BuildContext context) {
+    final all = <SalesInfoItem>[
+      ...items,
+      if (highlight != null) highlight!,
+    ];
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.6)),
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < all.length; i++) ...[
+            if (i > 0)
+              Container(
+                width: 1,
+                height: 26,
+                margin: const EdgeInsets.symmetric(horizontal: 2),
+                color: AppColors.divider,
+              ),
+            Expanded(child: _cell(all[i], isHighlight: all[i] == highlight)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _cell(SalesInfoItem item, {bool isHighlight = false}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+      decoration: isHighlight
+          ? BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.09),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+            )
+          : null,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              item.label,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 9.5,
+                fontWeight: isHighlight ? FontWeight.bold : FontWeight.w600,
+                color: isHighlight ? AppColors.primary : AppColors.textMuted,
+              ),
+            ),
+          ),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              item.value.isEmpty ? '—' : item.value,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: isHighlight ? 13.5 : 12,
+                fontWeight: FontWeight.bold,
+                color: (item.emphasize || isHighlight) ? AppColors.primary : AppColors.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
