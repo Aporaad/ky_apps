@@ -55,17 +55,30 @@ class _HomeCustomizeScreenState extends ConsumerState<HomeCustomizeScreen> {
         if (!layoutState.layout.isVisible(shortcut)) shortcut,
     ];
     final query = _query.trim();
+    // على الهاتف الضيّق (أو بتكبير خط 1.25) لا يتّسع شريط العنوان لنصّ «استعادة الافتراضي»
+    // كاملًا، فيتجاوز الصفّ الجانبي. الأيقونة بنفس الوظيفة والتلميح يشرحها.
+    // On a narrow phone (or at 1.25 text scale) the title bar cannot hold the full
+    // «استعادة الافتراضي» label and the trailing row overflows. The icon does the same job,
+    // with a tooltip that names it.
+    final compactBar = MediaQuery.sizeOf(context).width < 400;
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('تخصيص الاختصارات'),
         actions: [
-          TextButton.icon(
-            onPressed: _confirmReset,
-            icon: const Icon(Icons.restart_alt_rounded, size: 18),
-            label: const Text('استعادة الافتراضي'),
-          ),
+          if (compactBar)
+            IconButton(
+              onPressed: _confirmReset,
+              tooltip: 'استعادة الافتراضي',
+              icon: const Icon(Icons.restart_alt_rounded, size: 20),
+            )
+          else
+            TextButton.icon(
+              onPressed: _confirmReset,
+              icon: const Icon(Icons.restart_alt_rounded, size: 18),
+              label: const Text('استعادة الافتراضي'),
+            ),
           const SizedBox(width: 8),
         ],
       ),
@@ -336,7 +349,16 @@ class _DisplaySettings extends ConsumerWidget {
         SegmentedButton<HomeCardSize>(
           segments: [
             for (final size in HomeCardSize.values)
-              ButtonSegment<HomeCardSize>(value: size, label: Text(size.label)),
+              ButtonSegment<HomeCardSize>(
+                value: size,
+                // FittedBox يحمي التسمية من التجاوز حين يضيق المقطع بتكبير الخط
+                // FittedBox keeps the label from overflowing when large text narrows
+                // the segment.
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(size.label),
+                ),
+              ),
           ],
           selected: {layout.size},
           showSelectedIcon: false,

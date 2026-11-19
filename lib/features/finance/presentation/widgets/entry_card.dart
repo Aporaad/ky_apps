@@ -6,6 +6,14 @@ import '../../../../core/widgets/permission_gate.dart';
 import '../../data/models/journal_entry_model.dart';
 import 'finance_card_parts.dart';
 
+/// بطاقة القيد في القائمة — ثلاثة أسطر: الهوية والمبلغ، البيان، ثم سطر التفاصيل والإجراءات
+/// The entry card in a list: three lines — identity and amount, the description, then the short
+/// facts sharing one row with the actions.
+///
+/// ── البطاقة لا تعرض «المصدر» ولا شارة «قيد صادر من نظام آخر»: كلاهما في شاشة الاستعراض،
+///    وما تحتاجه القائمة هو التمييز السريع لا التبرير.
+/// ── The card shows neither the source nor a "came from another system" badge: that belongs to
+///    the view screen. A list needs a fast scan, not an explanation.
 class EntryCard extends StatelessWidget {
   final JournalEntrySummary entry;
   final VoidCallback onTap;
@@ -29,57 +37,68 @@ class EntryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final module = entry.status.module;
     final voucher = entry.voucher;
+    final facts = <String>[
+      'السطور: ${entry.linesCount}',
+      if (entry.createdByName?.isNotEmpty ?? false)
+        'المستخدم: ${entry.createdByName}',
+    ];
+
     return FinanceCardFrame(
       onTap: onTap,
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        // 1) الهوية يميناً والمبلغ يساراً في السطر نفسه / identity and money share one row
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.menu_book_outlined, color: AppColors.primary, size: 20),
-            Text(
-              '#${entry.entryNo}',
-              style: Theme.of(context).textTheme.titleSmall,
+            Expanded(flex: 3, child: _identity(context)),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 2,
+              child: FinanceAmount(amount: entry.total, currency: 'محلي'),
             ),
-            Text(financeDisplayDate(entry.date)),
-            FinanceBadge(entry.typeName.isEmpty ? entry.title : entry.typeName),
-            if (entry.periodic) const FinanceBadge('دوري'),
           ],
         ),
-        if (entry.sourceName.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Text('المصدر: ${entry.sourceName}', softWrap: true),
-        ],
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
+        // 2) البيان يلتف إلى سطرين كحد أقصى / the description, at most two lines
         Text(
           entry.details.isEmpty ? 'بلا بيان' : entry.details,
           softWrap: true,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 12.5, height: 1.35),
         ),
-        const SizedBox(height: 8),
-        FinanceAmount(amount: entry.total, currency: 'محلي'),
-        Text('عدد السطور: ${entry.linesCount}'),
-        if (entry.createdByName?.isNotEmpty ?? false)
-          Text('المستخدم: ${entry.createdByName}', softWrap: true),
-        if (!entry.isEditable && voucher == null) ...[
-          const SizedBox(height: 6),
-          FinanceBadge(
-            'قيد صادر من نظام آخر — للعرض فقط',
-            color: AppColors.textMuted,
-          ),
-        ],
-        Wrap(
-          spacing: 4,
-          alignment: WrapAlignment.end,
+        const SizedBox(height: 2),
+        // 3) الحقائق المختصرة مع أزرار الإجراء في سطر واحد / facts and actions in one row
+        Row(
           children: [
+            Expanded(
+              child: Text(
+                facts.join('  •  '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 10.5, color: AppColors.textMuted),
+              ),
+            ),
             if (voucher != null && onOpenVoucher != null)
-              PermissionGate(
-                code: voucher.key.direction.viewCode,
-                child: TextButton.icon(
-                  onPressed: busy ? null : onOpenVoucher,
-                  icon: const Icon(Icons.open_in_new),
-                  label: Text(
-                    'فتح ${voucher.key.direction.label} ${voucher.key.no}/${voucher.key.year}',
+              Flexible(
+                child: PermissionGate(
+                  code: voucher.key.direction.viewCode,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: TextButton(
+                      onPressed: busy ? null : onOpenVoucher,
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        minimumSize: const Size(0, 30),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(
+                        'فتح ${voucher.key.direction.label} ${voucher.key.no}/${voucher.key.year}',
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -89,17 +108,17 @@ class EntryCard extends StatelessWidget {
                   code: '$module.update',
                   child: PermissionGate(
                     code: entry.isClosing ? Perm.journalClosingCreate : null,
-                    child: IconButton(
+                    child: FinanceActionIcon(
                       tooltip: 'تعديل القيد',
                       onPressed: busy ? null : onEdit,
-                      icon: const Icon(Icons.edit_outlined),
+                      icon: Icons.edit_outlined,
                     ),
                   ),
                 ),
               if (!entry.isPosted && onPost != null)
                 PermissionGate(
                   code: Perm.journalTempPost,
-                  child: IconButton(
+                  child: FinanceActionIcon(
                     tooltip: 'ترحيل القيد',
                     color: AppColors.success,
                     onPressed:
@@ -117,7 +136,7 @@ class EntryCard extends StatelessWidget {
                                 onPost?.call();
                               }
                             },
-                    icon: const Icon(Icons.publish_outlined),
+                    icon: Icons.publish_outlined,
                   ),
                 ),
               if (onDelete != null)
@@ -125,7 +144,7 @@ class EntryCard extends StatelessWidget {
                   code: '$module.delete',
                   child: PermissionGate(
                     code: entry.isClosing ? Perm.journalClosingCreate : null,
-                    child: IconButton(
+                    child: FinanceActionIcon(
                       tooltip: 'حذف القيد',
                       color: AppColors.error,
                       onPressed:
@@ -144,7 +163,7 @@ class EntryCard extends StatelessWidget {
                                   onDelete?.call();
                                 }
                               },
-                      icon: const Icon(Icons.delete_outline),
+                      icon: Icons.delete_outline,
                     ),
                   ),
                 ),
@@ -154,4 +173,31 @@ class EntryCard extends StatelessWidget {
       ],
     );
   }
+
+  /// الرقم والتاريخ والشارة — تتلف للأسفل عند النص الكبير بدل أن تتقطع
+  /// Number, date and the kind badge — wrapping downward on large text instead of clipping.
+  Widget _identity(BuildContext context) => Wrap(
+    spacing: 6,
+    runSpacing: 2,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      Icon(
+        entry.isClosing ? Icons.lock_clock : Icons.menu_book_outlined,
+        color: AppColors.primary,
+        size: 17,
+      ),
+      Text(
+        '#${entry.entryNo}',
+        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      Text(
+        financeDisplayDate(entry.date),
+        style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+      ),
+      FinanceBadge(entry.typeName.isEmpty ? entry.title : entry.typeName),
+      if (entry.periodic) const FinanceBadge('دوري'),
+    ],
+  );
 }

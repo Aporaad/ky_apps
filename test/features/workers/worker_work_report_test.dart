@@ -129,6 +129,30 @@ void main() {
       expect(unposted.reportType.apiValue, 'uncalc');
     });
 
+    test('parses undone as the not-done report (الغير منجز)', () {
+      // النوع الثالث: كمية متبقية (UN <> 0) في جداول UNCALC، وتاريخها DDATE.
+      final report = WorkerWorkReport.fromJson({
+        'worker': {'name': 'x'},
+        'data': <Object>[],
+        'summary': {'report_type': 'undone'},
+      });
+
+      expect(report.reportType, WorkReportType.undone);
+      expect(report.reportType.label, 'الغير منجز');
+      expect(report.reportType.apiValue, 'undone');
+      expect(report.reportType.showsRemainingQuantity, isTrue);
+    });
+
+    test('each kind states its own filter basis', () {
+      // غير المرحَّل على تاريخ العمل، وغير المنجز على تاريخ المستند DDATE.
+      expect(WorkReportType.posted.filterHint, contains('تاريخ العمل'));
+      expect(WorkReportType.unposted.filterHint, contains('تاريخ العمل'));
+      expect(WorkReportType.undone.filterHint, contains('DDATE'));
+      expect(WorkReportType.undone.dateBasisLabel, contains('DDATE'));
+      expect(WorkReportType.posted.showsRemainingQuantity, isFalse);
+      expect(WorkReportType.unposted.showsRemainingQuantity, isFalse);
+    });
+
     test('unknown or uppercase values fall back to posted', () {
       // القائمة البيضاء على الخادم تعيد أي قيمة غريبة إلى calc؛ الموديل يحاكي ذلك
       final garbage = WorkerWorkReport.fromJson({

@@ -55,9 +55,9 @@ class WorkerWorkReportNotifier extends Notifier<WorkerWorkReportState> {
   WorkerRepository get _repo => ref.read(workerRepositoryProvider);
 
   /// تحميل كشف العمل بفترة محددة. التواريخ بصيغة dd/mm/yyyy. فارغة ⇒ افتراضي الخادم (آخر يوم سجل عمل).
-  /// [reportType]: المرحل (الافتراضي) أو الغير مرحل — يحدد جدول المصدر على الخادم.
+  /// [reportType]: المرحَّل (الافتراضي)، أو الغير مرحَّل، أو الغير منجز — يحدد الجدول وشرط الصفوف وعمود التاريخ على الخادم.
   /// Load the work report for a date window. Dates use dd/mm/yyyy; empty ⇒ server default (last work-record day).
-  /// [reportType]: posted (default) or unposted — picks the server-side source table.
+  /// [reportType]: posted (default), unposted or not-done — picks the server-side table, row condition and date column.
   Future<void> loadReport(
     WorkerType type,
     int workerId, {

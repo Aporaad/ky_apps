@@ -132,11 +132,14 @@ class _HomeShortcutCardState extends State<HomeShortcutCard> {
                     /// ما تبقّى للأيقونة بعد الحشو وسطرَي العنوان (واختياريًا سطر القسم)
                     /// What is left for the icon after padding, two title lines, and optionally
                     /// the caption line.
-                    double iconRoom({required bool withCaption}) =>
+                    ///
+                    /// [lines] يُمرَّر حين يُعاد الحساب بعد إسقاط سطر أو عنوان
+                    /// [lines] is passed when the budget is recomputed after dropping a line.
+                    double iconRoom({required bool withCaption, int? lines}) =>
                         constraints.maxHeight -
                         padding * 2 -
                         gap -
-                        lineHeight * titleLines -
+                        lineHeight * (lines ?? titleLines) -
                         safety -
                         (withCaption ? 3 + captionSize : 0);
 
@@ -163,15 +166,47 @@ class _HomeShortcutCardState extends State<HomeShortcutCard> {
                     // visible content off the card's centre — visual balance beats exact equality.
                     var reserveCaption =
                         !micro && size.showCaption && captionText != null;
-                    var iconBox = baseIcon
-                        .clamp(16.0, iconRoom(withCaption: reserveCaption))
-                        .clamp(16.0, 76.0);
-                    if (reserveCaption && iconBox < 22) {
+
+                    // سطر القسم يُسقط قبل حساب الأيقونة لا بعده: حين يضيق الارتفاع
+                    // تُصبح المساحة المتاحة أقل من 16dp، و`clamp(16, <16)` مدى مقلوب
+                    // يرمي ArgumentError بدل أن يُصغّر شيئًا. الإسقاط هنا يجعل الطلب
+                    // دائمًا صحيحًا، ويُبقي النص أولى من الأيقونة كما هو المقصود.
+                    // The caption is dropped *before* the icon is sized, not after: on a
+                    // short tile the remaining room falls below 16dp, and `clamp(16, <16)`
+                    // is an inverted range that throws ArgumentError instead of shrinking
+                    // anything. Dropping it here keeps the request valid and keeps text
+                    // ahead of the icon, as intended.
+                    if (reserveCaption && iconRoom(withCaption: true) < 22) {
                       reserveCaption = false;
-                      iconBox = baseIcon
-                          .clamp(16.0, iconRoom(withCaption: false))
-                          .clamp(16.0, 76.0);
                     }
+
+                    // احتياط أخير: بطاقة أقصر من أيقونة 16 وسطرَي عنوان تقرأ بسطر واحد
+                    // Last resort: a tile too short for a 16dp icon and two title lines
+                    // falls back to a single line rather than overflowing.
+                    var effectiveTitleLines = titleLines;
+                    final twoLineRoom = iconRoom(
+                      withCaption: reserveCaption,
+                      lines: effectiveTitleLines,
+                    );
+                    if (twoLineRoom < 16 && effectiveTitleLines > 1) {
+                      effectiveTitleLines = 1;
+                    }
+
+                    final availableIconRoom = iconRoom(
+                      withCaption: reserveCaption,
+                      lines: effectiveTitleLines,
+                    );
+                    // إن بقي مدى صالح (≥16) نُطبّق الحدّ المقروء؛ وإلا نُصغّر الأيقونة
+                    // إلى ما تتّسع له البطاقة بدل تمرير مدى مقلوب إلى clamp
+                    // If a valid range remains (≥16) the readable floor applies; otherwise
+                    // the icon shrinks to whatever the tile affords instead of handing an
+                    // inverted range to clamp.
+                    final iconBox =
+                        availableIconRoom <= 16
+                            ? availableIconRoom.clamp(0.0, 76.0)
+                            : baseIcon
+                                .clamp(16.0, availableIconRoom)
+                                .clamp(16.0, 76.0);
                     final displayCaption =
                         reserveCaption && captionText != null;
 
@@ -205,13 +240,13 @@ class _HomeShortcutCardState extends State<HomeShortcutCard> {
                             // يئنّ السطر الثاني فيُقصّ العنوان إلى سطر واحد بثلاث نقاط
                             // +2: real font metrics exceed the arithmetic, and without it the
                             // second line is squeezed and the title collapses to one line.
-                            height: lineHeight * titleLines + 2,
+                            height: lineHeight * effectiveTitleLines + 2,
                             child: Align(
                               alignment: Alignment.center,
                               child: Text(
                                 shortcut.title,
                                 textAlign: TextAlign.center,
-                                maxLines: titleLines,
+                                maxLines: effectiveTitleLines,
                                 // الحجم محسوب يدويًا ومقيّد أعلاه؛ تمرير المقياس المحيط مرّة
                                 // ثانية يكبّر الخط إلى 1.56 على 1.25 ويتجاوز البطاقة
                                 // The size is computed and clamped above; letting the ambient

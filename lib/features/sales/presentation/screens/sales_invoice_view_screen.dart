@@ -186,17 +186,20 @@ class _SalesInvoiceViewScreenState extends ConsumerState<SalesInvoiceViewScreen>
               child: SalesInfoGrid(
                 columns: 3,
                 items: [
-                  SalesInfoItem('رقم الفاتورة', detail.referenceLabel, emphasize: true),
+                  // نفس توزيع مولّد PDF: الفاتورة، العميل، السداد والعملة
+                  // The very grouping the PDF builder applies: invoice, customer, payment.
+                  SalesInfoItem('رقم الفاتورة', detail.referenceLabel, emphasize: true, section: 'بيانات الفاتورة'),
+                  SalesInfoItem('الرقم اليدوي', detail.manualBillNo?.toString() ?? '—'),
                   SalesInfoItem('التاريخ', detail.date ?? '—'),
                   SalesInfoItem('نوع الفاتورة', typeLabel ?? '—'),
-                  SalesInfoItem('اسم العميل', detail.custName.isEmpty ? 'عميل نقدي' : detail.custName, emphasize: true),
+                  SalesInfoItem('اسم العميل', detail.custName.isEmpty ? 'عميل نقدي' : detail.custName, emphasize: true, section: 'بيانات العميل'),
                   SalesInfoItem('الحساب المالي', detail.custNo?.toString() ?? '—'),
-                  SalesInfoItem('نوع السداد', detail.paymentMethod ?? '—'),
-                  SalesInfoItem('الرقم اليدوي', detail.manualBillNo?.toString() ?? '—'),
-                  SalesInfoItem('العملة', detail.currencyLabel),
                   SalesInfoItem('الفرع', detail.branchNo != null ? '${detail.branchNo}' : '—'),
+                  SalesInfoItem('نوع السداد', detail.paymentMethod ?? '—', section: 'السداد والعملة'),
+                  SalesInfoItem('العملة', detail.currencyLabel),
+                  if (status != null) SalesInfoItem('حالة السداد', status.label),
                   if (detail.note != null && detail.note!.trim().isNotEmpty)
-                    SalesInfoItem('البيان', detail.note!, span: true),
+                    SalesInfoItem('ملاحظات الفاتورة', detail.note!, span: true, section: 'البيان'),
                 ],
               ),
             ),

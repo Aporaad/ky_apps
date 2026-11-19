@@ -55,14 +55,9 @@ Future<Uint8List> buildFinanceEntryPdf({
       build:
           (context) => [
             pw.SizedBox(height: 6),
-            financePdfInfoGrid([
-              ('رقم القيد', '${detail.summary.entryNo}'),
-              ('التاريخ', financeDisplayDate(detail.summary.date)),
-              ('النوع', detail.summary.typeName.isEmpty ? title : detail.summary.typeName),
-              ('الحالة', detail.summary.isPosted ? 'مرحل' : 'مؤقت'),
-              ('المصدر', detail.summary.sourceName.isEmpty ? '—' : detail.summary.sourceName),
-              ('عدد السطور', '${detail.lines.length}'),
-            ]),
+            // نفس قائمة الشاشة حرفياً: ما يُرى هو ما يُطبع، بلا نسخة ثانية من الحقول
+            // The screen's own field list, verbatim: what is seen is what prints.
+            financePdfInfoGrid(meta),
             pw.SizedBox(height: 10),
             financePdfLinesTable(
               table: FinanceDocumentTable.entry(
@@ -135,15 +130,20 @@ String _entryTitle(JournalEntrySummary summary) {
   return 'قيد يومية';
 }
 
-/// سطور بطاقة القيد التي يشترك فيها كل مخرجات القيد (PDF، Excel).
-/// The entry identity fields every entry output shares (PDF, Excel).
+/// سطور بطاقة القيد التي يشترك فيها كل مخرجات القيد (الشاشة، PDF، ترويسة الطباعة).
+/// The entry identity fields every entry output shares (screen, PDF, print header).
+///
+/// ── ثلاثة حقول في الصف تكتفي بثلاثة أسطر لهذا السبعة؛ الترتيب هو الترتيب الذي
+///    يقرؤه المحاسب: تعريف المستند أولاً ثم محتواه.
+/// ── Ordered the way an accountant reads a document: what it is first, then what it says.
 List<(String, String)> financeEntryMeta(JournalEntryDetail detail) => [
   ('رقم القيد', '${detail.summary.entryNo}'),
   ('التاريخ', financeDisplayDate(detail.summary.date)),
   ('النوع', detail.summary.typeName.isEmpty ? _entryTitle(detail.summary) : detail.summary.typeName),
   ('الحالة', detail.summary.isPosted ? 'مرحل' : 'مؤقت'),
-  ('المصدر', detail.summary.sourceName.isEmpty ? '—' : detail.summary.sourceName),
   ('عدد السطور', '${detail.lines.length}'),
+  ('المصدر', detail.summary.sourceName.isEmpty ? '—' : detail.summary.sourceName),
+  ('البيان', detail.summary.details),
 ];
 
 /// عنوان القيد للعرض في القوائم والتبويبات.

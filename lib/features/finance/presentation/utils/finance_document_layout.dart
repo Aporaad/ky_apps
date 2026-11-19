@@ -75,56 +75,61 @@ pw.Widget financePdfPlainHeader({
   );
 }
 
-/// شبكة بيانات المستند: ثلاثة حقول في الصف، كلٌّ في خانة مؤطَّرة بعنوان صغير وقيمة
-/// The document's identity grid: three fields per row, each a bordered cell with a caption.
-pw.Widget financePdfInfoGrid(List<(String, String)> fields) {
-  const perRow = 3;
-  final rows = <List<(String, String)>>[];
+/// شبكة بيانات المستند: ثلاثة حقول في الصف، كلٌّ «عنوان: قيمة» في سطر واحد بلا مربعات
+/// The document's identity grid: three fields per row, each a single «label: value» line and
+/// no boxes between them.
+///
+/// ── المربعات حُذفت بالكامل: سطر واحد لكل حقل، وخط شعرّي وحيد يغلق الكتلة قبل الجدول —
+///    نفس لغة قوالب فواتير المبيعات والمشتريات.
+/// ── The boxes are gone entirely: one line per field and a single hairline closing the block
+///    before the table — the same language the sales and purchase invoice templates now use.
+pw.Widget financePdfInfoGrid(
+  List<(String, String)> fields, {
+  int perRow = 3,
+  double fontSize = 8,
+}) {
+  pw.Widget cell(int index) {
+    if (index >= fields.length) return pw.SizedBox();
+    final (label, value) = fields[index];
 
-  for (var i = 0; i < fields.length; i += perRow) {
-    rows.add(fields.sublist(i, (i + perRow).clamp(0, fields.length)));
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 1.5),
+      child: pw.Text(
+        pdfArabic('$label: ${value.trim().isEmpty ? '—' : value}'),
+        style: pw.TextStyle(fontSize: fontSize),
+        textDirection: kPdfShapedTextDirection,
+        textAlign: pw.TextAlign.right,
+      ),
+    );
   }
 
-  return pw.Table(
-    border: pw.TableBorder.all(color: ReportPdfColors.border, width: 0.4),
+  final rows = <pw.Widget>[];
+  for (var start = 0; start < fields.length; start += perRow) {
+    final cells = <pw.Widget>[
+      // خانات فارغة تُبقي الصف الأخير على نفس تقسيم ما قبله
+      // Empty slots keep a short last row on the same column breaks as the others.
+      for (var column = 0; column < perRow; column++)
+        pw.Expanded(child: cell(start + column)),
+    ];
+    rows.add(
+      pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: reversedCells(cells),
+      ),
+    );
+  }
+  if (rows.isEmpty) return pw.SizedBox();
+
+  return pw.Column(
+    crossAxisAlignment: pw.CrossAxisAlignment.stretch,
     children: [
-      for (final row in rows)
-        pw.TableRow(
-          children: reversedCells([
-            for (final (label, value) in row)
-              pw.Container(
-                padding: const pw.EdgeInsets.symmetric(
-                  horizontal: 5,
-                  vertical: 4,
-                ),
-                child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    pw.Text(
-                      pdfArabic(label),
-                      style: const pw.TextStyle(
-                        fontSize: 6.5,
-                        color: ReportPdfColors.subtleText,
-                      ),
-                      textDirection: kPdfShapedTextDirection,
-                    ),
-                    pw.Text(
-                      pdfArabic(value),
-                      style: pw.TextStyle(
-                        fontSize: 8.5,
-                        fontWeight: pw.FontWeight.bold,
-                      ),
-                      textDirection: kPdfShapedTextDirection,
-                    ),
-                  ],
-                ),
-              ),
-            // خانة فارغة تُبقي عرض الصف الأخير مساوياً لغيره
-            // Padding cells keep a short last row the same width as the others.
-            for (var i = row.length; i < perRow; i++)
-              pw.SizedBox(width: 1),
-          ]),
-        ),
+      ...rows,
+      pw.SizedBox(height: 4),
+      pw.Divider(
+        height: 0.5,
+        thickness: 0.3,
+        color: ReportPdfColors.border,
+      ),
     ],
   );
 }

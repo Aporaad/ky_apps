@@ -173,10 +173,6 @@ class _EntryViewScreenState extends ConsumerState<EntryViewScreen> {
                                 : null,
                         title: FinanceDocumentTitle(
                           financeEntryTitle(entry.summary),
-                          subtitle:
-                              entry.summary.sourceName.isEmpty
-                                  ? null
-                                  : 'المصدر: ${entry.summary.sourceName}',
                         ),
                         meta: FinanceInfoGrid(fields: financeEntryMeta(entry)),
                         body: Column(
@@ -211,13 +207,14 @@ class _EntryViewScreenState extends ConsumerState<EntryViewScreen> {
     );
   }
 
-  /// شارة «للقراءة فقط» مع سببها الحقيقي — لا يُعرض زر تعديل ثم يرفضه الخادم
-  /// A read-only banner carrying the real reason — never show an edit button the server refuses.
+  /// شارة «للعرض فقط»: تُقال بلا تبرير — سبب المنع في تفاصيل المستند لا فوقه
+  /// The read-only banner says only that much. Why editing is refused lives in the document's
+  /// own fields; a full-width warning strip above the paper is not where it belongs.
   Widget _readOnlyBanner(JournalEntryDetail entry) {
     final reason =
         entry.summary.voucher != null
             ? 'هذا القيد تابع لسند — يُعدَّل من السند نفسه'
-            : 'قيد صادر من نظام آخر — للعرض فقط';
+            : 'للعرض فقط';
 
     return Container(
       width: double.infinity,

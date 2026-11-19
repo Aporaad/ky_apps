@@ -58,30 +58,4 @@ class FinanceDocumentTable {
       [if (line.custNo != null) '${line.custNo}', if (line.custName != null) line.custName!].join(' — '),
     ]],
   );
-
-  factory FinanceDocumentTable.entries(List<JournalEntrySummary> entries) => FinanceDocumentTable(
-    columns: const [
-      FinanceColumn('رقم القيد'), FinanceColumn('التاريخ'), FinanceColumn('النوع'),
-      FinanceColumn('المصدر'), FinanceColumn('البيان', weight: 2),
-      FinanceColumn('الإجمالي المحلي', numeric: true), FinanceColumn('المستخدم'),
-    ],
-    rows: [for (final entry in entries) [
-      '${entry.entryNo}', financeDisplayDate(entry.date), entry.typeName.isEmpty ? entry.title : entry.typeName,
-      entry.sourceName, entry.details, entry.total, entry.createdByName ?? '',
-    ]],
-  );
-
-  factory FinanceDocumentTable.vouchers(List<VoucherSummary> vouchers) => FinanceDocumentTable(
-    columns: const [
-      FinanceColumn('رقم السند/السنة'), FinanceColumn('التاريخ'), FinanceColumn('النوع'),
-      FinanceColumn('الحساب', weight: 2), FinanceColumn('العملة'), FinanceColumn('المبلغ', numeric: true),
-      FinanceColumn('البيان', weight: 2), FinanceColumn('رقم القيد'),
-    ],
-    rows: [for (final voucher in vouchers) [
-      '${voucher.key.no}/${voucher.key.year}', financeDisplayDate(voucher.date),
-      '${voucher.title}${voucher.isMulti ? ' متعدد' : ''}',
-      '${voucher.accNo ?? ''} ${voucher.accName}', voucher.curName, voucher.amount,
-      voucher.details, '${voucher.entryNo}',
-    ]],
-  );
 }

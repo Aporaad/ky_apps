@@ -1,35 +1,23 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/widgets/permission_gate.dart';
 import '../../data/models/finance_document_key.dart';
-import '../../data/models/finance_list_query.dart';
 import '../providers/finance_providers.dart';
-import 'finance_filter_sheet.dart';
-import 'finance_sort_sheet.dart';
 
-enum FinanceOutput { print, pdf, excel }
-
-typedef FinanceListOutput =
-    void Function(FinanceListQuery query, FinanceOutput output);
-
-/// Shared paging UI: the toolbar scrolls too, so large text and landscape stay usable.
+/// Shared paging UI. The filter/sort/refresh controls live in the screen's app bar
+/// (`FinanceListActions`), so the strip above the cards carries search only.
 class FinanceListPanel<T> extends StatefulWidget {
   final FinanceListState<T> state;
   final FinancePagedNotifier<T> notifier;
-  final String module;
   final EntryStatus? status;
   final VoucherDirection? direction;
   final Widget Function(T) cardBuilder;
   final List<Widget> createActions;
-  final FinanceListOutput onOutput;
   const FinanceListPanel({
     super.key,
     required this.state,
     required this.notifier,
-    required this.module,
     required this.cardBuilder,
-    required this.onOutput,
     this.createActions = const [],
     this.status,
     this.direction,
@@ -71,37 +59,10 @@ class _FinanceListPanelState<T> extends State<FinanceListPanel<T>> {
     super.dispose();
   }
 
-  Future<void> _filter() async {
-    final value = await showModalBottomSheet<FinanceFilters>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: AppColors.surface,
-      builder:
-          (_) => FinanceFilterSheet(
-            initial: widget.state.query.filters,
-            status: widget.status,
-            direction: widget.direction,
-          ),
-    );
-    if (mounted && value != null) await widget.notifier.applyFilters(value);
-  }
-
-  Future<void> _sort() async {
-    final value = await showModalBottomSheet<FinanceSortResult>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: AppColors.surface,
-      builder:
-          (_) => FinanceSortSheet(
-            query: widget.state.query,
-            allowName: widget.direction != null,
-          ),
-    );
-    if (mounted && value != null) {
-      await widget.notifier.setSort(value.field, value.descending);
-    }
+  void _reset() {
+    _search.clear();
+    widget.notifier.search('');
+    widget.notifier.clearFilters();
   }
 
   @override
@@ -113,7 +74,7 @@ class _FinanceListPanelState<T> extends State<FinanceListPanel<T>> {
         controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          SliverToBoxAdapter(child: _toolbar()),
+          SliverToBoxAdapter(child: _searchBar()),
           if (state.isLoading)
             const SliverFillRemaining(
               hasScrollBody: false,
@@ -129,7 +90,9 @@ class _FinanceListPanelState<T> extends State<FinanceListPanel<T>> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        state.error != null ? Icons.wifi_off : Icons.search_off,
+                        state.error != null
+                            ? Icons.wifi_off
+                            : Icons.search_off,
                         size: 44,
                         color: AppColors.textMuted,
                       ),
@@ -142,7 +105,9 @@ class _FinanceListPanelState<T> extends State<FinanceListPanel<T>> {
                         onPressed: widget.notifier.load,
                         child: const Text('إعادة المحاولة'),
                       ),
-                      if (state.query.filters.isActive ||
+                      if (state.query.filters.differsFrom(
+                            widget.notifier.defaultFilters,
+                          ) ||
                           state.query.search.isNotEmpty)
                         TextButton(
                           onPressed: _reset,
@@ -160,7 +125,7 @@ class _FinanceListPanelState<T> extends State<FinanceListPanel<T>> {
                 itemCount: state.items.length,
                 itemBuilder:
                     (_, index) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.only(bottom: 8),
                       child: widget.cardBuilder(state.items[index]),
                     ),
               ),
@@ -202,16 +167,13 @@ class _FinanceListPanelState<T> extends State<FinanceListPanel<T>> {
     );
   }
 
-  void _reset() {
-    _search.clear();
-    widget.notifier.search('');
-    widget.notifier.clearFilters();
-  }
-
-  Widget _toolbar() {
+  /// البحث وزرّا الإنشاء وعدد النتائج — الفلترة والترتيب والتحديث صارت في الشريط العلوي
+  /// Search, the create buttons and the result count. Filtering, sorting and refreshing moved
+  /// to the app bar, so this strip is a single field plus one compact row.
+  Widget _searchBar() {
     final state = widget.state;
     return Padding(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -220,85 +182,36 @@ class _FinanceListPanelState<T> extends State<FinanceListPanel<T>> {
             onChanged: widget.notifier.search,
             decoration: InputDecoration(
               labelText: 'البحث بالرقم أو البيان',
+              isDense: true,
               prefixIcon: const Icon(Icons.search),
-              suffixIcon:
-                  state.query.search.isEmpty
-                      ? null
-                      : IconButton(
-                        tooltip: 'مسح البحث',
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          _search.clear();
-                          widget.notifier.search('');
-                        },
-                      ),
+              suffixIcon: state.query.search.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'مسح البحث',
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _search.clear();
+                        widget.notifier.search('');
+                      },
+                    ),
               border: const OutlineInputBorder(),
             ),
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              OutlinedButton.icon(
-                onPressed: _filter,
-                icon: const Icon(Icons.filter_alt_outlined),
-                label: Text(
-                  state.query.filters.isActive ? 'الفلاتر مفعّلة' : 'فلترة',
+          if (widget.createActions.isNotEmpty || state.total > 0) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                ...widget.createActions,
+                Text(
+                  'النتائج: ${state.total}',
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
-              ),
-              OutlinedButton.icon(
-                onPressed: _sort,
-                icon: Icon(state.query.descending ? Icons.south : Icons.north),
-                label: Text('ترتيب: ${state.query.sort.label}'),
-              ),
-              IconButton(
-                tooltip: 'تحديث',
-                onPressed: widget.notifier.load,
-                icon: const Icon(Icons.refresh),
-              ),
-              Text('النتائج: ${state.total}'),
-              if (state.query.filters.isActive)
-                TextButton(
-                  onPressed: widget.notifier.clearFilters,
-                  child: const Text('مسح الفلاتر'),
-                ),
-              ...widget.createActions,
-              PermissionGate(
-                code: '${widget.module}.print',
-                child: IconButton(
-                  tooltip: 'طباعة القائمة',
-                  icon: const Icon(Icons.print_outlined),
-                  onPressed:
-                      state.isLoading || state.items.isEmpty
-                          ? null
-                          : () =>
-                              widget.onOutput(state.query, FinanceOutput.print),
-                ),
-              ),
-              PermissionGate(
-                code: '${widget.module}.export',
-                child: PopupMenuButton<FinanceOutput>(
-                  tooltip: 'تصدير القائمة',
-                  icon: const Icon(Icons.file_download_outlined),
-                  enabled: !state.isLoading && state.items.isNotEmpty,
-                  onSelected: (output) => widget.onOutput(state.query, output),
-                  itemBuilder:
-                      (_) => const [
-                        PopupMenuItem(
-                          value: FinanceOutput.pdf,
-                          child: Text('PDF'),
-                        ),
-                        PopupMenuItem(
-                          value: FinanceOutput.excel,
-                          child: Text('Excel'),
-                        ),
-                      ],
-                ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ],
       ),
     );

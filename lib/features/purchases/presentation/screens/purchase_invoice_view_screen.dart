@@ -141,13 +141,18 @@ class _PurchaseInvoiceViewScreenState
             PurchaseInfoGrid(
               compact: compact,
               items: [
-                PurchaseInfoItem('رقم الفاتورة', '${invoice.billNo} / ${invoice.year}', emphasize: true),
+                // نفس توزيع مولّد PDF: الفاتورة، المورد والمخزن، المحاسبة، القيد — بلا مربعات
+                // The very grouping the PDF builder applies: invoice, supplier/store,
+                // accounting, entry — with no separator boxes.
+                PurchaseInfoItem('رقم الفاتورة', '${invoice.billNo} / ${invoice.year}', emphasize: true, section: 'بيانات الفاتورة'),
                 PurchaseInfoItem('الرقم اليدوي', invoice.manualBillNo?.toString() ?? '—'),
                 PurchaseInfoItem('فاتورة المورد', invoice.provBill ?? '—'),
-                PurchaseInfoItem('المورد', invoice.provName ?? '—', emphasize: true),
+                PurchaseInfoItem('تاريخ الفاتورة', purchaseFormatDate(invoice.date)),
+                PurchaseInfoItem('المورد', invoice.provName ?? '—', emphasize: true, section: 'المورد والمخزن'),
                 PurchaseInfoItem('المخزن', invoice.storeName ?? '—'),
-                PurchaseInfoItem('نوع السداد', invoice.typeLabel),
-                PurchaseInfoItem('الحساب المدين', invoice.accName ?? invoice.accNo?.toString() ?? '—'),
+                PurchaseInfoItem('رقم المخزن', invoice.storeNo?.toString() ?? '—'),
+                PurchaseInfoItem('نوع الفاتورة', invoice.typeLabel),
+                PurchaseInfoItem('الحساب المدين', invoice.accName ?? invoice.accNo?.toString() ?? '—', section: 'المحاسبة والعملة'),
                 PurchaseInfoItem('الحساب الدائن', invoice.accName1 ?? invoice.accNo1?.toString() ?? '—'),
                 PurchaseInfoItem(
                   'العملة',
@@ -155,34 +160,38 @@ class _PurchaseInvoiceViewScreenState
                       ? 'ريال يمني'
                       : 'عملة ${invoice.curNo1} · سعر ${purchaseNumber(invoice.curPrice1)}',
                 ),
-                PurchaseInfoItem('رقم القيد', invoice.entryNo?.toString() ?? 'غير مرحّلة'),
+                PurchaseInfoItem('رقم القيد', invoice.entryNo?.toString() ?? 'غير مرحّلة', section: 'القيد المحاسبي'),
+                PurchaseInfoItem('الحالة', invoice.posted ? 'مرحّلة' : 'غير مرحّلة'),
                 PurchaseInfoItem('عدد السطور', invoice.lines.length.toString()),
                 PurchaseInfoItem('أدخلها', invoice.createdByName ?? '—'),
-                if (invoice.details != null && invoice.details!.trim().isNotEmpty)
-                  PurchaseInfoItem('البيان', invoice.details!, span: true),
                 if (!invoice.storeIsStock)
                   const PurchaseInfoItem(
-                    'تنبيه',
+                    'أثر مخزني',
                     'مخزن مستثنى من أرصدة المخزون (مخزن قديم) — القيد المحاسبي قائم دون أثر مخزني.',
                     span: true,
+                    section: 'تنبيه',
                   ),
+                if (invoice.details != null && invoice.details!.trim().isNotEmpty)
+                  PurchaseInfoItem('ملاحظات الفاتورة', invoice.details!, span: true, section: 'البيان'),
               ],
             ),
             const SizedBox(height: 8),
             PurchaseFixedTable(
               compact: compact,
               columns: const [
-                PurchaseSheetColumn('الصنف', 30),
-                PurchaseSheetColumn('الصنف الفرعي', 26),
-                PurchaseSheetColumn('الكمية', 11, numeric: true),
-                PurchaseSheetColumn('السعر', 12, numeric: true),
+                PurchaseSheetColumn('رقم الصنف', 8),
+                PurchaseSheetColumn('الصنف', 26),
+                PurchaseSheetColumn('الصنف الفرعي', 22),
+                PurchaseSheetColumn('الكمية', 10, numeric: true),
+                PurchaseSheetColumn('السعر', 11, numeric: true),
                 PurchaseSheetColumn('الخصم', 10, numeric: true),
-                PurchaseSheetColumn('الإجمالي', 15, numeric: true),
-                PurchaseSheetColumn('المعادل', 15, numeric: true),
+                PurchaseSheetColumn('الإجمالي', 13, numeric: true),
+                PurchaseSheetColumn('المعادل', 13, numeric: true),
               ],
               rows: [
                 for (final line in invoice.lines)
                   [
+                    '${line.sanfNo}',
                     line.sanfName ?? '—',
                     line.subName ?? '—',
                     purchaseNumber(line.qty),

@@ -2,15 +2,12 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ky_apps/core/utils/report_letterhead_info.dart';
-import 'package:ky_apps/features/finance/data/models/finance_list_query.dart';
 import 'package:ky_apps/features/finance/data/models/journal_entry_model.dart';
 import 'package:ky_apps/features/finance/data/models/voucher_model.dart';
 import 'package:ky_apps/features/finance/data/repositories/finance_repository.dart';
-import 'package:ky_apps/features/finance/presentation/screens/finance_links.dart';
 import 'package:ky_apps/features/finance/presentation/utils/entry_pdf_builder.dart';
 import 'package:ky_apps/features/finance/presentation/utils/finance_document_tables.dart';
 import 'package:ky_apps/features/finance/presentation/utils/finance_excel_builder.dart';
-import 'package:ky_apps/features/finance/presentation/utils/finance_list_pdf_builder.dart';
 import 'package:ky_apps/features/finance/presentation/utils/voucher_pdf_builder.dart';
 
 /// مخرجات قسم القيود والسندات: جداول المستند وملفات PDF/Excel
@@ -240,24 +237,6 @@ void main() {
         ),
       );
     });
-
-    test('both list registers build under the same envelope', () async {
-      expectPdf(
-        await buildFinanceEntriesListPdf(
-          letterhead: letterhead,
-          entries: [entry().summary],
-          title: 'القيود العامة',
-          caption: 'الفترة: 01/11/2026 — 18/11/2026',
-        ),
-      );
-      expectPdf(
-        await buildFinanceVouchersListPdf(
-          letterhead: letterhead,
-          vouchers: [voucher().summary],
-          title: 'سندات القبض',
-        ),
-      );
-    });
   });
 
   group('Excel output', () {
@@ -267,39 +246,6 @@ void main() {
 
     test('the voucher workbook carries both the voucher and its entry', () {
       expectXlsx(buildFinanceVoucherExcel(detail: voucher(lines: 3)));
-    });
-
-    test('both list workbooks build with numeric money cells', () {
-      expectXlsx(
-        buildFinanceEntriesExcel(entries: [entry().summary, entry().summary]),
-      );
-      expectXlsx(buildFinanceVouchersExcel(vouchers: [voucher().summary]));
-    });
-  });
-
-  group('list caption', () {
-    test('describes the frozen criteria', () {
-      final caption = financeQueryCaption(
-        FinanceListQuery(
-          search: 'قبض',
-          filters: FinanceFilters(
-            fromDate: DateTime(2026, 11, 1),
-            toDate: DateTime(2026, 11, 18),
-            types: const {1, 2},
-            mine: true,
-          ),
-        ),
-      );
-
-      expect(caption, contains('الفترة'));
-      expect(caption, contains('01/11/2026'));
-      expect(caption, contains('بحث: قبض'));
-      expect(caption, contains('أنواع: 1, 2'));
-      expect(caption, contains('عمليات المستخدم الحالي'));
-    });
-
-    test('an empty query says so instead of an empty line', () {
-      expect(financeQueryCaption(const FinanceListQuery()), 'كل السجلات');
     });
   });
 

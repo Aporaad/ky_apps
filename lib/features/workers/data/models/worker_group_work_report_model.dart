@@ -57,8 +57,8 @@ class WorkerGroupWorkRow {
 /// The full group work report — all rows with totals and worker count.
 class WorkerGroupWorkReport {
   final String group;
-  // نوع الكشف: المرحل (الافتراضي) أو الغير مرحل — يعكس جدول المصدر على الخادم
-  // Report type: posted (default) or unposted — mirrors the server's source table.
+  // نوع الكشف: المرحَّل (الافتراضي) أو الغير مرحَّل أو الغير منجز — يعكس مصدر الخادم
+  // Report type: posted (default), unposted or not-done — mirrors the server's source.
   final WorkReportType reportType;
   final String fromDate;
   final String toDate;

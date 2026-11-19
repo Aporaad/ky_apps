@@ -159,5 +159,17 @@ void main() {
       expect(unposted.reportType, WorkReportType.unposted);
       expect(unposted.reportType.label, 'الغير مرحل');
     });
+
+    test('parses undone for the group report too', () {
+      // نفس القيمة تصل من كشف المجموعة، فالموديل يقرأ summary.report_type كما هو.
+      final report = WorkerGroupWorkReport.fromJson({
+        'group': 'tailors',
+        'data': <Object>[],
+        'summary': {'report_type': 'UNDONE'},
+      });
+
+      expect(report.reportType, WorkReportType.undone);
+      expect(report.reportType.label, 'الغير منجز');
+    });
   });
 }

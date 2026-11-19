@@ -113,37 +113,43 @@ class _PurchaseReturnViewScreenState
             PurchaseInfoGrid(
               compact: compact,
               items: [
-                PurchaseInfoItem('رقم المردود', '${item.returnNo} / ${item.year}', emphasize: true),
-                PurchaseInfoItem(
-                  'الفاتورة الأصلية',
-                  '${item.billNo ?? '—'} / ${item.billYear ?? '—'}',
-                  emphasize: true,
-                ),
-                PurchaseInfoItem('نوع السداد', item.typeLabel),
-                PurchaseInfoItem('المورد', item.provName ?? '—'),
+                // نفس توزيع مولّد PDF: المردود، المورد والمخزن، المحاسبة والعملة
+                // The very grouping the PDF builder applies: return, supplier/store,
+                // accounting & currency.
+                PurchaseInfoItem('رقم المردود', '${item.returnNo} / ${item.year}', emphasize: true, section: 'بيانات المردود'),
+                PurchaseInfoItem('الفاتورة الأصلية', '${item.billNo ?? '—'} / ${item.billYear ?? '—'}'),
+                PurchaseInfoItem('تاريخ المردود', purchaseFormatDate(item.date)),
+                PurchaseInfoItem('نوع المردود', item.typeLabel),
+                PurchaseInfoItem('عدد السطور', item.lines.length.toString()),
+                PurchaseInfoItem('المورد', item.provName ?? '—', emphasize: true, section: 'المورد والمخزن'),
+                PurchaseInfoItem('رقم المخزن', item.storeNo?.toString() ?? '—'),
+                PurchaseInfoItem('أدخلها', item.createdByName ?? '—'),
+                PurchaseInfoItem('الحساب المدين', item.accNo?.toString() ?? '—', section: 'المحاسبة والعملة'),
+                PurchaseInfoItem('الحساب الدائن', item.accNo1?.toString() ?? '—'),
                 PurchaseInfoItem('رقم القيد', item.entryNo?.toString() ?? 'غير مرحّلة'),
                 PurchaseInfoItem('الحالة', item.posted ? 'مرحّلة' : 'غير مرحّلة'),
                 PurchaseInfoItem('العملة', item.curNo == 1 ? 'ريال يمني' : 'عملة ${item.curNo}'),
                 PurchaseInfoItem('سعر الصرف', purchaseNumber(item.curPrice)),
-                PurchaseInfoItem('عدد السطور', item.lines.length.toString()),
                 if (item.details != null && item.details!.trim().isNotEmpty)
-                  PurchaseInfoItem('البيان', item.details!, span: true),
+                  PurchaseInfoItem('ملاحظات المردود', item.details!, span: true, section: 'البيان'),
               ],
             ),
             const SizedBox(height: 8),
             PurchaseFixedTable(
               compact: compact,
               columns: const [
-                PurchaseSheetColumn('الصنف', 32),
-                PurchaseSheetColumn('الصنف الفرعي', 28),
-                PurchaseSheetColumn('الكمية', 12, numeric: true),
-                PurchaseSheetColumn('السعر', 13, numeric: true),
-                PurchaseSheetColumn('الإجمالي', 16, numeric: true),
-                PurchaseSheetColumn('سطر الفاتورة', 13, numeric: true),
+                PurchaseSheetColumn('رقم الصنف', 8),
+                PurchaseSheetColumn('الصنف', 28),
+                PurchaseSheetColumn('الصنف الفرعي', 24),
+                PurchaseSheetColumn('الكمية', 11, numeric: true),
+                PurchaseSheetColumn('السعر', 12, numeric: true),
+                PurchaseSheetColumn('الإجمالي', 14, numeric: true),
+                PurchaseSheetColumn('سطر الفاتورة', 12, numeric: true),
               ],
               rows: [
                 for (final line in item.lines)
                   [
+                    '${line.sanfNo}',
                     line.sanfName ?? '—',
                     line.subName ?? '—',
                     purchaseNumber(line.qty),

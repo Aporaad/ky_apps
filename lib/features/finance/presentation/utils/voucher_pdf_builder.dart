@@ -35,7 +35,7 @@ Future<Uint8List> buildFinanceVoucherPdf({
   final title = template == FinanceDocumentTemplate.entry
       ? 'قيد ${detail.summary.title}'
       : detail.summary.title;
-  final meta = _meta(detail);
+  final meta = financeVoucherMeta(detail, template);
 
   doc.addPage(
     pw.MultiPage(
@@ -57,42 +57,64 @@ Future<Uint8List> buildFinanceVoucherPdf({
       build:
           (context) =>
               template == FinanceDocumentTemplate.entry
-                  ? _entryBody(detail, prefs)
-                  : _voucherBody(detail, prefs),
+                  ? _entryBody(detail, prefs, meta)
+                  : _voucherBody(detail, prefs, meta),
     ),
   );
 
   return doc.save();
 }
 
-/// بيانات السند المشتركة بين القالبين
-/// The voucher identity fields shared by both templates.
-List<(String, String)> _meta(VoucherDetail detail) => [
-  ('رقم السند', '${detail.summary.key.no}/${detail.summary.key.year}'),
-  ('التاريخ', financeDisplayDate(detail.summary.date)),
-  ('رقم القيد', '${detail.summary.entryNo}'),
-  ('العملة', detail.summary.curName.isEmpty ? '—' : detail.summary.curName),
-  ('المصرف', detail.summary.key.source == VoucherSource.bank ? 'بنكي' : 'نقدي'),
-  ('عدد الحسابات', '${detail.lines.length}'),
-];
+/// حقول هوية السند المشتركة بين القالبين وبين الشاشة والطباعة
+/// The voucher identity fields shared by both templates, and by the screen and the printout.
+///
+/// ── كانت الشاشة تعرض ست حقول والطباعة تعرضها في مكانين مختلفين، فصار المصدر واحداً:
+///    ترتيب يقرأ المستند أولاً (رقمه وتاريخه ونوعه وقيده) ثم عملته وصندوقه، ثم تفاصيل
+///    الشيك إن كان بنكياً، ثم بيانه.
+/// ── One list now: number, date, kind and ledger entry first, then currency and cash box, the
+///    cheque details only on a bank voucher, and the description last.
+List<(String, String)> financeVoucherMeta(
+  VoucherDetail detail,
+  FinanceDocumentTemplate template,
+) {
+  final summary = detail.summary;
+  final entry = template == FinanceDocumentTemplate.entry;
+  final isBank = summary.key.source == VoucherSource.bank;
 
-/// متن قالب السند: المستلم، المبلغ، التفقيط، الحسابات المقابلة، الشيك، التوقيعات
-/// The voucher template body: payee, amount, words, counter accounts, cheque and signatures.
-List<pw.Widget> _voucherBody(VoucherDetail detail, FinanceDocPrefs prefs) {
+  return [
+    ('رقم السند', '${summary.key.no}/${summary.key.year}'),
+    ('التاريخ', financeDisplayDate(summary.date)),
+    ('النوع', summary.title),
+    ('رقم القيد', '${summary.entryNo}'),
+    ('العملة', summary.curName.isEmpty ? '—' : summary.curName),
+    ('سعر الصرف', financeNumber(detail.curPrice)),
+    if (!entry) ('الصندوق / البنك', detail.box?.accName ?? '—'),
+    ('عدد الحسابات', '${entry ? detail.entryLines.length : detail.lines.length}'),
+    if (summary.billNo != null) ('رقم الفاتورة', '${summary.billNo}'),
+    if (isBank) ...[
+      ('البنك', summary.bankName ?? '—'),
+      ('رقم الحوالة / الشيك', summary.cheqNo ?? '—'),
+      ('تاريخ الشيك', financeDisplayDate(detail.cheqDate)),
+      ('نوع الشيك', detail.cheqType == 2 ? 'شيك' : 'حوالة / إشعار'),
+      ('الاسم في الشيك', detail.nameInCheq ?? '—'),
+    ],
+    ('البيان', summary.details),
+  ];
+}
+
+/// متن قالب السند: المستلم، المبلغ، التفقيط، الحسابات المقابلة، التوقيعات
+/// The voucher template body: payee, amount, words, counter accounts and signatures.
+List<pw.Widget> _voucherBody(
+  VoucherDetail detail,
+  FinanceDocPrefs prefs,
+  List<(String, String)> meta,
+) {
   final receipt = detail.summary.key.direction == VoucherDirection.receipt;
   final payee = detail.summary.accName.isEmpty ? '—' : detail.summary.accName;
-  final box = detail.box?.accName ?? '—';
 
   return [
     pw.SizedBox(height: 6),
-    financePdfInfoGrid([
-      ('رقم السند', '${detail.summary.key.no}'),
-      ('السنة', '${detail.summary.key.year}'),
-      ('التاريخ', financeDisplayDate(detail.summary.date)),
-      ('العملة', detail.summary.curName.isEmpty ? '—' : detail.summary.curName),
-      ('سعر الصرف', financeNumber(detail.curPrice)),
-      ('الصندوق / البنك', box),
-    ]),
+    financePdfInfoGrid(meta),
     pw.SizedBox(height: 10),
     /* المستلم: صيغة القبض «استلمنا من» وصيغة الصرف «صُرف إلى» — مأخوذة من السند المطبوع */
     // The payee: receipts say «استلمنا من», payments say «صُرف إلى» — as the printed voucher does.
@@ -185,16 +207,6 @@ List<pw.Widget> _voucherBody(VoucherDetail detail, FinanceDocPrefs prefs) {
         fontSize: prefs.fontSize,
         totalsLabel: 'إجمالي المبلغ',
       ),
-    if (detail.summary.key.source == VoucherSource.bank) ...[
-      pw.SizedBox(height: 8),
-      financePdfInfoGrid([
-        ('البنك', detail.summary.bankName ?? '—'),
-        ('رقم الحوالة / الشيك', detail.summary.cheqNo ?? '—'),
-        ('تاريخ الشيك', financeDisplayDate(detail.cheqDate)),
-        ('نوع الشيك', detail.cheqType == 2 ? 'شيك' : 'حوالة / إشعار'),
-        ('الاسم في الشيك', detail.nameInCheq ?? '—'),
-      ]),
-    ],
     if (prefs.showSignatures) ...[
       pw.SizedBox(height: 14),
       pw.Row(
@@ -225,19 +237,16 @@ List<pw.Widget> _voucherBody(VoucherDetail detail, FinanceDocPrefs prefs) {
 /// متن قالب القيد: نفسه جدول القيد المرحل — مدين ودائن ومجاميع وتفقيط وتوقيعات
 /// The entry template body: the posted entry's own table — debit, credit, totals, words and
 /// signatures.
-List<pw.Widget> _entryBody(VoucherDetail detail, FinanceDocPrefs prefs) {
+List<pw.Widget> _entryBody(
+  VoucherDetail detail,
+  FinanceDocPrefs prefs,
+  List<(String, String)> meta,
+) {
   final lines = detail.entryLines;
 
   return [
     pw.SizedBox(height: 6),
-    financePdfInfoGrid([
-      ('رقم القيد', '${detail.summary.entryNo}'),
-      ('التاريخ', financeDisplayDate(detail.summary.date)),
-      ('النوع', detail.summary.title),
-      ('العملة', detail.summary.curName.isEmpty ? '—' : detail.summary.curName),
-      ('المصرف', detail.summary.key.source == VoucherSource.bank ? 'بنكي' : 'نقدي'),
-      ('عدد السطور', '${lines.length}'),
-    ]),
+    financePdfInfoGrid(meta),
     pw.SizedBox(height: 10),
     financePdfLinesTable(
       table: FinanceDocumentTable.entry(
@@ -265,6 +274,8 @@ List<pw.Widget> _entryBody(VoucherDetail detail, FinanceDocPrefs prefs) {
       detail.amountWords,
       label: 'مبلغ السند كتابةً',
     ),
+    pw.SizedBox(height: 8),
+    financePdfAuditLine(detail.audit),
     if (prefs.showSignatures) ...[
       pw.SizedBox(height: 14),
       pw.Row(

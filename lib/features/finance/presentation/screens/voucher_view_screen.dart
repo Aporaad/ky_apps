@@ -201,8 +201,6 @@ class _VoucherViewScreenState extends ConsumerState<VoucherViewScreen> {
                           _template == FinanceDocumentTemplate.entry
                               ? 'قيد $_title'
                               : _title,
-                          subtitle:
-                              'رقم ${widget.voucherKey.no} لسنة ${widget.voucherKey.year}',
                         ),
                         meta: FinanceInfoGrid(fields: _meta(voucher)),
                         body:
@@ -243,16 +241,10 @@ class _VoucherViewScreenState extends ConsumerState<VoucherViewScreen> {
     );
   }
 
-  /// بيانات السند المشتركة بين القالبين
-  /// The voucher identity fields shared by both templates.
-  List<(String, String)> _meta(VoucherDetail detail) => [
-    ('رقم السند', '${detail.summary.key.no}'),
-    ('السنة', '${detail.summary.key.year}'),
-    ('التاريخ', financeDisplayDate(detail.summary.date)),
-    ('رقم القيد', '${detail.summary.entryNo}'),
-    ('العملة', detail.summary.curName),
-    ('سعر الصرف', financeNumber(detail.curPrice)),
-  ];
+  /// بيانات السند — نفس القائمة التي يرسمها مولّد PDF للقالب نفسه
+  /// The voucher's identity fields: the very list the PDF builder draws for this template.
+  List<(String, String)> _meta(VoucherDetail detail) =>
+      financeVoucherMeta(detail, _template);
 
   /// متن قالب السند
   /// The voucher template body.
@@ -353,16 +345,6 @@ class _VoucherViewScreenState extends ConsumerState<VoucherViewScreen> {
             ),
             fontSize: prefs.fontSize,
           ),
-        if (detail.summary.key.source == VoucherSource.bank) ...[
-          const SizedBox(height: 10),
-          FinanceInfoGrid(fields: [
-            ('البنك', detail.summary.bankName ?? '—'),
-            ('رقم الحوالة / الشيك', detail.summary.cheqNo ?? '—'),
-            ('تاريخ الشيك', financeDisplayDate(detail.cheqDate)),
-            ('نوع الشيك', detail.cheqType == 2 ? 'شيك' : 'حوالة / إشعار'),
-            ('الاسم في الشيك', detail.nameInCheq ?? '—'),
-          ]),
-        ],
       ],
     );
   }

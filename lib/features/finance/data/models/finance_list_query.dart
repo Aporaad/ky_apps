@@ -12,6 +12,14 @@ enum FinanceSortField {
 
 /// Shared filter criteria; screens only expose fields supported by their endpoint.
 class FinanceFilters {
+  /// الفلتر الافتراضي لقائمتي القيود (العامة والمؤقتة): القيود اليدوية فقط
+  /// Default filter for both entry lists: manual entries only.
+  static const FinanceFilters manualEntries = FinanceFilters(editable: true);
+
+  /// الفلتر الافتراضي لسندات القبض: غير المرتبطة بفاتورة فقط
+  /// Default filter for receipt vouchers: the ones not tied to an invoice.
+  static const FinanceFilters unlinkedVouchers = FinanceFilters(linked: false);
+
   final DateTime? fromDate;
   final DateTime? toDate;
   final Set<int> types;
@@ -43,6 +51,20 @@ class FinanceFilters {
     this.periodic = false,
     this.linked,
   });
+
+  /// هل خرج المستخدم عن فلتر أساسي محدد؟ — تمييز الفلتر الفعلي عن الافتراضي
+  /// True when the user moved away from a given baseline. Lists show their default filters
+  /// silently, so the toolbar indicator only lights up on a real, deliberate change.
+  bool differsFrom(FinanceFilters baseline) {
+    final mine = toQuery();
+    final theirs = baseline.toQuery();
+    if (mine.length != theirs.length) return true;
+    for (final entry in mine.entries) {
+      if (!_sameValue(entry.value, theirs[entry.key])) return true;
+    }
+
+    return false;
+  }
 
   bool get isActive => toQuery().isNotEmpty;
   String? get validationError {
@@ -78,6 +100,21 @@ class FinanceFilters {
     if (periodic) 'periodic': 1,
     if (linked != null) 'linked': linked! ? 1 : 0,
   };
+}
+
+/// مقارنة قيمتين من استعلام الفلترة؛ `types[]` قائمة أرقام بينما الباقي قيم مفردة
+/// Compares two filter values: `types[]` is a list of numbers, everything else is scalar.
+bool _sameValue(Object? value, Object? other) {
+  if (value is List && other is List) {
+    if (value.length != other.length) return false;
+    for (var i = 0; i < value.length; i++) {
+      if (value[i] != other[i]) return false;
+    }
+
+    return true;
+  }
+
+  return value == other;
 }
 
 class FinanceListQuery {

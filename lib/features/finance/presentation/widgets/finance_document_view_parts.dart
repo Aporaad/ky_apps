@@ -6,70 +6,95 @@ import '../../data/models/finance_parse.dart';
 import '../../data/models/journal_entry_model.dart';
 import '../utils/finance_format.dart';
 
-/// أجزاء عرض المستند على الشاشة (قيد/سند) — نفس الترتيب الذي يرسمه مولّد PDF
-/// The on-screen document parts (entry/voucher), in the same order the PDF builder draws them.
+/// شبكة هوية المستند على الشاشة: ثلاثة حقول في الصف (أربعة على العريض)، كلٌّ
+/// «عنوان: قيمة» في سطر واحد وبلا مربعات فاصلة — نفس ما يطبعه ال PDF.
+/// The document's identity grid on screen: three fields per row (four when wide), each a single
+/// «label: value» line with no boxes between them — exactly what the PDF prints.
 ///
-/// ── الشاشة والمطبوع يفترقان في المحرّك لا في التصميم: كلٌّ يقرأ نفس البيانات من نفس
-///    النموذج، فإضافة حقل للعرض تُضاف للطباعة في المكان نفسه.
-/// ── Screen and printout differ in engine, not design: both read the same model fields, so a
-///    field added to the view is added to the print in the same place.
+/// ── الحد الأدنى ثلاثة حقول في الصف دائماً: الورقة قابلة للتكبير، والصف الواحد يقطع
+///    ارتفاع البطاقة إلى نصف ما كانت عليه حين كان كل حقل في مربع من سطرين، ويبقى
+///    تحت الكتلة خط شعرّي واحد بدل الإطار الذي كان يحيط بكل قيمة.
+/// ── Never fewer than three per row: the sheet is zoomable, and one line per field halves the
+///    height the boxed two-line cells used to cost. One hairline closes the block instead of a
+///    frame around every value.
 class FinanceInfoGrid extends StatelessWidget {
   final List<(String, String)> fields;
   const FinanceInfoGrid({super.key, required this.fields});
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      // ثلاثة في الصف على العريض، وواحد على الضيق: الحقول لا تُقصّ بل تنزل سطراً
-      // Three per row on wide layouts, one on narrow: fields move to the next row, never clip.
-      final width = constraints.maxWidth.isFinite ? constraints.maxWidth : 600.0;
-      final columns = width < 520 ? 1 : 3;
-      final cell = columns == 1 ? width : (width - 10 * (columns - 1)) / columns;
+  Widget build(BuildContext context) {
+    if (fields.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : 600.0;
+        final perRow = width >= 760 ? 4 : 3;
+        final label = TextStyle(
+          fontSize: 10,
+          color: AppColors.textMuted,
+        );
+        final value = TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textPrimary,
+        );
 
-      return Wrap(
-        spacing: 10,
-        runSpacing: 8,
-        children: [
-          for (final (label, value) in fields)
-            SizedBox(
-              width: cell,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                decoration: BoxDecoration(
-                  border: Border.all(color: AppColors.border),
-                  borderRadius: BorderRadius.circular(8),
-                  color: AppColors.surfaceSubtle,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Table(
+              defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+              columnWidths: {
+                for (var column = 0; column < perRow; column++)
+                  column: const FlexColumnWidth(1),
+              },
+              children: [
+                for (var start = 0; start < fields.length; start += perRow)
+                  TableRow(
+                    children: [
+                      // خانات فارغة تُبقي الصف الأخير على نفس تقسيم ما قبله
+                      // Empty slots keep a short last row on the same column breaks.
+                      for (var column = 0; column < perRow; column++)
+                        _cell(
+                          start + column < fields.length
+                              ? fields[start + column]
+                              : null,
+                          label,
+                          value,
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+            // الخط الشعري الوحيد يغلق الكتلة قبل الجدول — بلا مربعات حول الحقول
+            // One rule closes the block before the table; no boxes around the fields.
+            const Divider(height: 8, thickness: 0.4, color: AppColors.border),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _cell((String, String)? field, TextStyle label, TextStyle value) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+        child: field == null
+            ? const SizedBox.shrink()
+            : Text.rich(
+                TextSpan(
                   children: [
-                    Text(
-                      label,
-                      softWrap: true,
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      value.trim().isEmpty ? '—' : value,
-                      softWrap: true,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
+                    TextSpan(text: '${field.$1}: ', style: label),
+                    TextSpan(
+                      text: field.$2.trim().isEmpty ? '—' : field.$2,
+                      style: value,
                     ),
                   ],
                 ),
+                softWrap: true,
               ),
-            ),
-        ],
       );
-    },
-  );
 }
 
 /// شريط المجاميع: مدين ودائن والفرق — أخضر عند التوازن وأحمر عند الانحراف

@@ -112,6 +112,7 @@ class PurchaseInfoItem {
     this.value, {
     this.emphasize = false,
     this.span = false,
+    this.section,
   });
 
   final String label;
@@ -121,6 +122,11 @@ class PurchaseInfoItem {
   /// يمتد على السطر كاملاً (البيان مثلاً)
   /// Spans the whole line (the note, for instance).
   final bool span;
+
+  /// عنوان المجموعة التي يسبقها شريط عنوان ذهبي — نفس تقسيم مولّد PDF
+  /// The group this field starts, printed under a gold caption band — the very grouping
+  /// the PDF builder applies, so screen and sheet stay two faces of one document.
+  final String? section;
 }
 
 /// شبكة حقول المستند: ثلاثة حقول في السطر دائماً لتقليل الارتفاع
@@ -130,52 +136,80 @@ class PurchaseInfoItem {
 ///    الورقة على الجوال، وهو أول ما شكا منه المستخدم.
 /// ── Why fixed at three? Switching between one, two and three columns by width doubled the
 ///    sheet's height on phones — the very complaint this layout answers.
+///
+/// ── بلا مربعات فاصلة: لا إطار خارجي ولا خطوط بين الحقول. المجموعة تُعرَّف بشريط عنوان
+///    ذهبي فقط، تماماً كما في مطبوعة PDF.
+/// ── No separator boxes: no outer frame and no rules between fields. A group is defined only
+///    by its gold caption band — exactly as the PDF sheet does it.
 class PurchaseInfoGrid extends StatelessWidget {
   const PurchaseInfoGrid({super.key, required this.items, this.compact = false});
 
   final List<PurchaseInfoItem> items;
   final bool compact;
 
+  static const Color _bandColor = Color(0xFFD4A853);
+
   @override
   Widget build(BuildContext context) {
     final rows = <Widget>[];
     var pending = <PurchaseInfoItem>[];
+    String? lastSection;
+
+    void flushRow() {
+      if (pending.isEmpty) return;
+      rows.add(_buildRow(pending));
+      pending = <PurchaseInfoItem>[];
+    }
 
     for (final item in items) {
+      // بداية مجموعة جديدة: سطرها أولاً ثم شريط العنوان
+      // A new group: close the running line, then paint its caption band.
+      if (item.section != null && item.section != lastSection) {
+        flushRow();
+        lastSection = item.section;
+        rows.add(_buildBand(item.section!, isFirst: rows.isEmpty));
+      }
+
       if (item.span) {
-        if (pending.isNotEmpty) {
-          rows.add(_buildRow(pending));
-          pending = <PurchaseInfoItem>[];
-        }
+        flushRow();
         rows.add(_buildSpan(item));
         continue;
       }
 
       pending.add(item);
 
-      if (pending.length == 3) {
-        rows.add(_buildRow(pending));
-        pending = <PurchaseInfoItem>[];
-      }
+      if (pending.length == 3) flushRow();
     }
 
-    if (pending.isNotEmpty) rows.add(_buildRow(pending));
+    flushRow();
 
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
+  }
+
+  /// شريط عنوان المجموعة — الخلفية الذهبية نفسها المستخدمة في ترويسة الجدول
+  /// The group's caption band — the same gold the table header uses.
+  Widget _buildBand(String title, {required bool isFirst}) {
     return Container(
-      decoration: BoxDecoration(
-        border: Border.all(color: AppColors.border, width: 0.8),
-        borderRadius: BorderRadius.circular(4),
+      margin: EdgeInsets.only(top: isFirst ? 0 : 6),
+      color: _bandColor,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      child: Text(
+        title,
+        style: TextStyle(
+          fontSize: compact ? 8.5 : 9.5,
+          fontWeight: FontWeight.w800,
+          color: Colors.black,
+          height: 1.2,
+        ),
       ),
-      child: Column(children: rows),
     );
   }
 
   Widget _buildRow(List<PurchaseInfoItem> rowItems) {
-    return Container(
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.divider)),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+    return Padding(
+      // بلا حدود: التباعد الثابت هو الفاصل الوحيد بين الحقول
+      // No borders at all: fixed spacing is the only separator between fields.
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -195,11 +229,8 @@ class PurchaseInfoGrid extends StatelessWidget {
   }
 
   Widget _buildSpan(PurchaseInfoItem item) {
-    return Container(
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.divider)),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
       child: _field(item),
     );
   }
@@ -343,6 +374,12 @@ class PurchaseFixedTable extends StatelessWidget {
 
 /// شريط مجاميع المستند في صف واحد
 /// The document's totals bar in a single row.
+///
+/// ── بلا مربعات: لا إطار حول الشريط ولا فواصل صندوقية بين الأرقام. يُفتح الشريط ويُغلق
+///    بخط شعرّي فقط، والرقم المهم يتميّز بلونه وخط أساس تحته.
+/// ── No boxes: neither a frame around the bar nor boxed separators between the figures. The
+///    strip opens and closes with a hairline, and a key figure is marked by its colour and a
+///    baseline rule — the same language the PDF totals strip uses.
 class PurchaseTotalsBar extends StatelessWidget {
   const PurchaseTotalsBar({super.key, required this.items, this.compact = false});
 
@@ -351,51 +388,66 @@ class PurchaseTotalsBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF9FAFB),
-        border: Border.all(color: AppColors.border, width: 0.8),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Row(
-        children: [
-          for (var i = 0; i < items.length; i++) ...[
-            if (i > 0)
-              Container(width: 0.5, height: 24, color: AppColors.border),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    items[i].$1,
-                    textAlign: TextAlign.center,
-                    softWrap: true,
-                    style: TextStyle(
-                      fontSize: compact ? 8 : 9,
-                      color: items[i].$3 ? AppColors.info : AppColors.textSecondary,
-                      fontWeight: items[i].$3 ? FontWeight.w800 : FontWeight.w600,
-                      height: 1.15,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      items[i].$2,
-                      style: TextStyle(
-                        fontSize: items[i].$3 ? (compact ? 11 : 12.5) : (compact ? 9.5 : 10.5),
-                        fontWeight: FontWeight.w900,
-                        color: items[i].$3 ? AppColors.info : Colors.black,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Divider(height: 1, thickness: 0.6, color: AppColors.border),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < items.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(child: _cell(items[i])),
+              ],
+            ],
+          ),
+        ),
+        const Divider(height: 1, thickness: 0.6, color: AppColors.border),
+      ],
+    );
+  }
+
+  Widget _cell((String, String, bool) entry) {
+    final highlighted = entry.$3;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          entry.$1,
+          textAlign: TextAlign.center,
+          softWrap: true,
+          style: TextStyle(
+            fontSize: compact ? 8 : 9,
+            color: highlighted ? AppColors.info : AppColors.textSecondary,
+            fontWeight: highlighted ? FontWeight.w800 : FontWeight.w600,
+            height: 1.15,
+          ),
+        ),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            entry.$2,
+            style: TextStyle(
+              fontSize: highlighted ? (compact ? 11.5 : 13) : (compact ? 9.5 : 10.5),
+              fontWeight: FontWeight.w900,
+              color: highlighted ? AppColors.info : Colors.black,
             ),
-          ],
-        ],
-      ),
+          ),
+        ),
+        // خط الأساس يحلّ محلّ المربع القديم — يميز الرقم بلا إطار
+        // The baseline rule replaces the old box — emphasis without a frame.
+        if (highlighted)
+          Container(
+            width: 34,
+            height: 1,
+            margin: const EdgeInsets.only(top: 2),
+            color: AppColors.info,
+          ),
+      ],
     );
   }
 }

@@ -173,8 +173,10 @@ class WorkerRepository {
   /// كشف عمل العامل (القصاص/الخياط) - جدول كشف العمل فقط (تاريخ|موديل|عدد|سعر|إجمالي)
   /// Work report for a cutter/tailor — the work table only, never the financial statement.
   ///
-  /// [reportType]: المرحل (calc — الافتراضي) أو الغير مرحل (uncalc) — يحدد جدول المصدر على الخادم.
-  /// [reportType]: posted (calc — default) or unposted (uncalc) — picks the server-side source table.
+  /// [reportType]: المرحَّل (calc — الافتراضي)، أو الغير مرحَّل (uncalc)، أو الغير منجز (undone)
+  /// — يحدد الجدول وشرط الصفوف وعمود التاريخ على الخادم.
+  /// [reportType]: posted (calc — default), unposted (uncalc) or not-done (undone) — picks the
+  /// server-side table, row condition and date column.
   Future<WorkerWorkReport?> fetchWorkReport(
     WorkerType type,
     int id, {
@@ -207,8 +209,10 @@ class WorkerRepository {
   /// كشف عمل المجموعة — جميع العمال في مجموعة (قصاصين/خياطين) بفترة زمنية
   /// Group work report — all workers in a group (cutters/tailors) within a date range.
   ///
-  /// [reportType]: المرحل (calc — الافتراضي) أو الغير مرحل (uncalc) — يحدد جدول المصدر على الخادم.
-  /// [reportType]: posted (calc — default) or unposted (uncalc) — picks the server-side source table.
+  /// [reportType]: المرحَّل (calc — الافتراضي)، أو الغير مرحَّل (uncalc)، أو الغير منجز (undone)
+  /// — يحدد الجدول وشرط الصفوف وعمود التاريخ على الخادم.
+  /// [reportType]: posted (calc — default), unposted (uncalc) or not-done (undone) — picks the
+  /// server-side table, row condition and date column.
   Future<WorkerGroupWorkReport?> fetchGroupWorkReport(
     WorkerType type, {
     String? fromDate,

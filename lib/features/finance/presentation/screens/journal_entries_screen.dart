@@ -6,26 +6,23 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/permission_gate.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../data/models/finance_form_models.dart';
-import '../../data/models/finance_list_query.dart';
 import '../../data/models/journal_entry_model.dart';
 import '../providers/finance_providers.dart';
 import '../widgets/entry_card.dart';
+import '../widgets/finance_list_actions.dart';
 import '../widgets/finance_list_panel.dart';
 
-typedef EntryListOutput =
-    void Function(
-      EntryStatus status,
-      FinanceListQuery query,
-      FinanceOutput output,
-    );
-
 /// Navigation callbacks are shared by the portal and home shortcuts.
-class JournalEntriesScreen extends ConsumerWidget {
+///
+/// ── الفلترة والترتيب والتحديث أيقونات في الشريط العلوي، لا أزرار داخل القائمة؛ لذلك تحتاج
+///    الشاشة معرفة التبويب النشط وتبني أيقوناته من مزوّد ذلك التبويب مباشرة.
+/// ── Filter, sort and refresh are app-bar icons rather than buttons inside the list, so this
+///    screen owns the active tab and builds the icons from that tab's own notifier.
+class JournalEntriesScreen extends ConsumerStatefulWidget {
   final ValueChanged<EntryKey> onOpen;
   final ValueChanged<EntryKey> onEdit;
   final ValueChanged<VoucherKey> onOpenVoucher;
   final ValueChanged<EntryFormMode> onCreate;
-  final EntryListOutput onOutput;
   final EntryStatus initialStatus;
   const JournalEntriesScreen({
     super.key,
@@ -33,52 +30,93 @@ class JournalEntriesScreen extends ConsumerWidget {
     required this.onEdit,
     required this.onOpenVoucher,
     required this.onCreate,
-    required this.onOutput,
     this.initialStatus = EntryStatus.posted,
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<JournalEntriesScreen> createState() =>
+      _JournalEntriesScreenState();
+}
+
+class _JournalEntriesScreenState extends ConsumerState<JournalEntriesScreen>
+    with SingleTickerProviderStateMixin {
+  TabController? _tabs;
+
+  @override
+  void dispose() {
+    _tabs?.removeListener(_onTabChanged);
+    _tabs?.dispose();
+    super.dispose();
+  }
+
+  /// التبويبات تتبع صلاحيات المستخدم، فقد يتغير عددها دون إعادة إنشاء الشاشة
+  /// The tabs follow the user's grants and their count can change without a fresh screen.
+  TabController _tabsFor(int length, int initialIndex) {
+    final current = _tabs;
+    if (current != null && current.length == length) return current;
+    current?.dispose();
+    final created = TabController(
+      length: length,
+      initialIndex: initialIndex,
+      vsync: this,
+    )..addListener(_onTabChanged);
+    return _tabs = created;
+  }
+
+  // أيقونات الشريط العلوي تتبع التبويب النشط: إعادة بناء عند استقراره لا مع كل إطار حركة
+  // The app-bar icons follow the active tab: rebuild when it settles, not every animation frame.
+  void _onTabChanged() {
+    final tabs = _tabs;
+    if (tabs != null && !tabs.indexIsChanging) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final auth = ref.watch(authNotifierProvider);
     final statuses =
-        EntryStatus.values
-            .where((status) => auth.can(status.viewCode))
-            .toList();
+        EntryStatus.values.where((status) => auth.can(status.viewCode)).toList();
     if (statuses.isEmpty) {
       return Scaffold(
         appBar: AppBar(title: const Text('القيود العامة')),
         body: const Center(child: Text('لا توجد صلاحية لعرض القيود')),
       );
     }
-    return DefaultTabController(
-      key: ValueKey(statuses.map((status) => status.name).join(',')),
-      length: statuses.length,
-      initialIndex:
-          statuses.contains(initialStatus)
-              ? statuses.indexOf(initialStatus)
-              : 0,
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppBar(
-          title: const Text('القيود العامة'),
-          bottom: TabBar(
-            tabs: [for (final status in statuses) Tab(text: status.label)],
+
+    final wanted = statuses.indexOf(widget.initialStatus);
+    final tabs = _tabsFor(statuses.length, wanted < 0 ? 0 : wanted);
+    final active = statuses[tabs.index];
+    final provider = journalEntriesProvider(active);
+    final state = ref.watch(provider);
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: const Text('القيود العامة'),
+        actions: [
+          FinanceListActions(
+            state: state,
+            notifier: ref.read(provider.notifier),
+            status: active,
           ),
+        ],
+        bottom: TabBar(
+          controller: tabs,
+          tabs: [for (final status in statuses) Tab(text: status.label)],
         ),
-        body: TabBarView(
-          children: [
-            for (final status in statuses)
-              EntryListBody(
-                key: ValueKey(status),
-                status: status,
-                onOpen: onOpen,
-                onEdit: onEdit,
-                onOpenVoucher: onOpenVoucher,
-                onCreate: onCreate,
-                onOutput: (query, output) => onOutput(status, query, output),
-              ),
-          ],
-        ),
+      ),
+      body: TabBarView(
+        controller: tabs,
+        children: [
+          for (final status in statuses)
+            EntryListBody(
+              key: ValueKey(status),
+              status: status,
+              onOpen: widget.onOpen,
+              onEdit: widget.onEdit,
+              onOpenVoucher: widget.onOpenVoucher,
+              onCreate: widget.onCreate,
+            ),
+        ],
       ),
     );
   }
@@ -91,7 +129,6 @@ class EntryListBody extends ConsumerWidget {
   final ValueChanged<EntryKey> onEdit;
   final ValueChanged<VoucherKey> onOpenVoucher;
   final ValueChanged<EntryFormMode> onCreate;
-  final FinanceListOutput onOutput;
   const EntryListBody({
     super.key,
     required this.status,
@@ -99,7 +136,6 @@ class EntryListBody extends ConsumerWidget {
     required this.onEdit,
     required this.onOpenVoucher,
     required this.onCreate,
-    required this.onOutput,
   });
 
   @override
@@ -116,8 +152,6 @@ class EntryListBody extends ConsumerWidget {
       state: state,
       notifier: ref.read(provider.notifier),
       status: status,
-      module: status.module,
-      onOutput: onOutput,
       createActions: [
         PermissionGate(
           code: '${status.module}.create',

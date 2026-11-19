@@ -1,16 +1,21 @@
 import '../../../../core/utils/arabic_encoding_utils.dart';
 
 // ================================================================
-// نوع التقرير: المرحل (من جداول *_FROM_CALC) أو الغير مرحل (من جداول *_FROM_UNCALC)
-// Report type: posted (from *_FROM_CALC) or unposted (from *_FROM_UNCALC).
-// المرحل هو الوضع الحالي والافتراضي؛ «الغير مرحل» خيار الفلترة الجديد.
-// Posted is the current and default behaviour; unposted is the new filter option.
+// نوع التقرير: المرحَّل (من جداول *_FROM_CALC)، أو الغير مرحَّل، أو الغير منجز (من *_FROM_UNCALC)
+// Report type: posted (from *_FROM_CALC), or unposted / not-done (from *_FROM_UNCALC).
+// المرحَّل هو الوضع الحالي والافتراضي، وعمود UN في جدول UNCALC يقسم النوعين الآخرين:
+//   UN = 0   → غير مرحَّل: كمية أُنجزت ولم تُرحَّل — التاريخ على تاريخ العمل.
+//   UN <> 0  → غير منجز: كمية متبقية لم تُنجز — التاريخ على DDATE.
+// Posted is the current default; the UN column splits the UNCALC rows:
+//   UN = 0  → unposted: finished but not posted — dated by the work date.
+//   UN <> 0 → not done: remaining quantity — dated by DDATE.
 // ================================================================
 enum WorkReportType {
-  posted('calc', 'المرحل'),
-  unposted('uncalc', 'الغير مرحل');
+  posted('calc', 'المرحل', 'تاريخ العمل (الخياطة/القص)'),
+  unposted('uncalc', 'الغير مرحل', 'تاريخ العمل (الخياطة/القص)'),
+  undone('undone', 'الغير منجز', 'تاريخ المستند DDATE');
 
-  const WorkReportType(this.apiValue, this.label);
+  const WorkReportType(this.apiValue, this.label, this.dateBasisLabel);
 
   /// القيمة المرسلة للخادم في بارامتر report_type (قائمة بيضاء على الخادم)
   /// Value sent to the API as the report_type query parameter (whitelisted server-side).
@@ -20,12 +25,35 @@ enum WorkReportType {
   /// Arabic label shown in the filter, meta bar and PDF.
   final String label;
 
-  /// التحليل من قيمة الخادم (summary.report_type) مع الافتراضي المرحل
+  /// عمود التاريخ الذي تُفلتر به الفترة ويُعرض في عمود «التاريخ»:
+  /// تاريخ العمل للمرحَّل وغير المرحَّل، وتاريخ المستند DDATE للغير منجز
+  /// (سطوره لا تحمل تاريخ عمل إطلاقاً).
+  /// The date column driving the period filter and the date cell: the work date for
+  /// posted/unposted, DDATE for not-done (its rows carry no work date at all).
+  final String dateBasisLabel;
+
+  /// هل الكمية المعروضة هي المتبقي (UN) وليست المنجز (POST)؟
+  /// Whether the shown quantity is the remaining UN rather than the finished POST.
+  bool get showsRemainingQuantity => this == WorkReportType.undone;
+
+  /// سطر توضيحي تحت أزرار النوع يبيّن أساس الفلترة — مصدره هذا السجل وحده.
+  /// The hint under the type chips stating the filter basis — declared here only.
+  String get filterHint => showsRemainingQuantity
+      ? 'الفلترة على $dateBasisLabel — والعدد هو الكمية المتبقية (UN)'
+      : 'الفلترة على $dateBasisLabel';
+
+  /// التحليل من قيمة الخادم (summary.report_type) مع الافتراضي المرحَّل
   /// Parses the server value (summary.report_type); anything unknown → posted.
-  static WorkReportType fromApi(String? value) =>
-      value?.trim().toLowerCase() == 'uncalc'
-          ? WorkReportType.unposted
-          : WorkReportType.posted;
+  static WorkReportType fromApi(String? value) {
+    switch (value?.trim().toLowerCase()) {
+      case 'uncalc':
+        return WorkReportType.unposted;
+      case 'undone':
+        return WorkReportType.undone;
+      default:
+        return WorkReportType.posted;
+    }
+  }
 }
 
 /// سطر واحد في كشف العمل (تاريخ | موديل | عدد | سعر | إجمالي)
@@ -81,8 +109,8 @@ class WorkerWorkReport {
   final String workerName;
   final String accNo;
   final String? typeLabel; // نوع العمل (خياط/القصاص) — يوفّره endpoint الكشوفات الشخصية فقط
-  // نوع الكشف: المرحل (الافتراضي) أو الغير مرحل — يعكس جدول المصدر على الخادم
-  // Report type: posted (default) or unposted — mirrors the server's source table.
+  // نوع الكشف: المرحَّل (الافتراضي) أو الغير مرحَّل أو الغير منجز — يعكس مصدر الخادم
+  // Report type: posted (default), unposted, or not-done — mirrors the server source.
   final WorkReportType reportType;
   final String currency;
   final String fromDate;

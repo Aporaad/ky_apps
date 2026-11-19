@@ -38,6 +38,7 @@ class _Pending {
 class _Repository implements FinanceRepository {
   final requests = <_Pending>[];
   final voucherRequests = <VoucherListKey>[];
+  final voucherQueries = <FinanceListQuery>[];
   final searches =
       <
         ({CancelToken? token, Completer<List<FinanceSearchResult>> completer})
@@ -66,6 +67,7 @@ class _Repository implements FinanceRepository {
     CancelToken? cancelToken,
   }) async {
     voucherRequests.add(key);
+    voucherQueries.add(query);
     return FinancePage(items: [], total: 0, page: 1, pages: 0, limit: 20);
   }
 
@@ -201,6 +203,52 @@ void main() {
     await retry;
     expect(container.read(provider).isEmpty, isTrue);
     expect(container.read(provider).error, isNull);
+  });
+
+  test('each list opens on its own default filter and clears back to it', () async {
+    final repo = _Repository();
+    final container = _containerFor(repo);
+    final entries = journalEntriesProvider(EntryStatus.posted);
+    const receipts = (
+      direction: VoucherDirection.receipt,
+      kind: VoucherKind.all,
+    );
+    container.listen(entries, (_, _) {});
+    container.listen(vouchersProvider(receipts), (_, _) {});
+    await flush();
+
+    // القائمة لا تبدأ بعرض كل شيء: القيود يدوية والسندات غير مرتبطة بفاتورة
+    // Neither list opens on "everything": manual entries, unlinked receipts.
+    expect(repo.requests.single.query.filters.editable, isTrue);
+    expect(repo.voucherQueries.single.filters.linked, isFalse);
+
+    final notifier = container.read(entries.notifier);
+    final applied = notifier.applyFilters(const FinanceFilters(mine: true));
+    repo.requests.last.complete([1]);
+    await applied;
+    expect(repo.requests.last.query.filters.editable, isFalse);
+
+    // «مسح الفلاتر» يرجع إلى بداية القائمة، لا إلى كل قيود النظام الآخر
+    // "Clear filters" returns the list to its own starting point, not to every entry.
+    final cleared = notifier.clearFilters();
+    repo.requests.last.complete([1]);
+    await cleared;
+    expect(repo.requests.last.query.filters.editable, isTrue);
+
+    // الافتراضي لا يُحسب انحرافاً عن نفسه، وخلافه يُحسب
+    // A default filter is not a deviation from itself; anything else is.
+    expect(
+      FinanceFilters.manualEntries.differsFrom(FinanceFilters.manualEntries),
+      isFalse,
+    );
+    expect(
+      const FinanceFilters(types: {1, 2}).differsFrom(FinanceFilters.manualEntries),
+      isTrue,
+    );
+    expect(
+      FinanceFilters.manualEntries.differsFrom(const FinanceFilters()),
+      isTrue,
+    );
   });
 
   test('disposing or rebuilding a list cancels in-flight work', () async {

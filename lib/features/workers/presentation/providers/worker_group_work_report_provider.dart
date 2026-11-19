@@ -53,9 +53,9 @@ class WorkerGroupWorkReportNotifier extends Notifier<WorkerGroupWorkReportState>
   WorkerRepository get _repo => ref.read(workerRepositoryProvider);
 
   /// تحميل كشف عمل المجموعة بفترة محددة. التواريخ بصيغة dd/mm/yyyy.
-  /// [reportType]: المرحل (الافتراضي) أو الغير مرحل — يحدد جدول المصدر على الخادم.
+  /// [reportType]: المرحَّل (الافتراضي)، أو الغير مرحَّل، أو الغير منجز — يحدد الجدول وشرط الصفوف وعمود التاريخ على الخادم.
   /// Load the group work report for a date window. Dates use dd/mm/yyyy.
-  /// [reportType]: posted (default) or unposted — picks the server-side source table.
+  /// [reportType]: posted (default), unposted or not-done — picks the server-side table, row condition and date column.
   Future<void> loadReport(
     WorkerType type, {
     String? fromDate,

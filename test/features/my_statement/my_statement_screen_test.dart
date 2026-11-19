@@ -115,5 +115,40 @@ void main() {
       expect(find.text('كشف عملي'), findsOneWidget);
       expect(find.text('الموظف الحالي'), findsOneWidget);
     });
+
+    testWidgets('offers the three report kinds and switches the filter basis',
+        (WidgetTester tester) async {
+      _useTabletViewport(tester);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authNotifierProvider.overrideWith(() => _StubAuthNotifier()),
+            appConfigNotifierProvider
+                .overrideWith(() => _StubAppConfigNotifier()),
+          ],
+          child: const MaterialApp(
+            locale: Locale('ar'),
+            home: MyWorkStatementScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // الأنواع الثلاثة ظاهرة في شريط الفلترة.
+      expect(find.text('المرحل'), findsOneWidget);
+      expect(find.text('الغير مرحل'), findsOneWidget);
+      expect(find.text('الغير منجز'), findsOneWidget);
+
+      // الافتراضي: الفلترة على تاريخ العمل.
+      expect(find.textContaining('تاريخ العمل'), findsOneWidget);
+
+      // اختيار «الغير منجز» ينقل الفلترة إلى تاريخ المستند DDATE فوراً.
+      await tester.tap(find.text('الغير منجز'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('DDATE'), findsOneWidget);
+      expect(find.textContaining('تاريخ العمل'), findsNothing);
+    });
   });
 }

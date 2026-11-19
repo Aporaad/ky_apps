@@ -33,6 +33,7 @@ class _Repository implements FinanceRepository {
   final entryRequests =
       <({EntryStatus status, FinanceListQuery query, int page})>[];
   final voucherRequests = <VoucherListKey>[];
+  final voucherQueries = <FinanceListQuery>[];
   final accountQueries = <String>[];
   bool fail = false;
   bool empty = false;
@@ -81,6 +82,7 @@ class _Repository implements FinanceRepository {
     CancelToken? cancelToken,
   }) async {
     voucherRequests.add(key);
+    voucherQueries.add(query);
     return FinancePage(
       items: [
         VoucherSummary(
@@ -281,7 +283,9 @@ void main() {
       );
       expect(find.byIcon(Icons.edit_outlined), findsNothing);
       expect(find.byIcon(Icons.delete_outline), findsNothing);
-      expect(find.text('المصدر: المبيعات'), findsOneWidget);
+      // البطاقة لا تعرض المصدر ولا تشرح سبب المنع — ذلك شاشة الاستعراض
+      expect(find.textContaining('المصدر'), findsNothing);
+      expect(find.textContaining('صادر من نظام'), findsNothing);
       expect(find.text('مرتبط بفاتورة — للعرض فقط'), findsOneWidget);
     },
   );
@@ -414,7 +418,6 @@ void main() {
           onEdit: (_) {},
           onOpenVoucher: (_) {},
           onCreate: (mode) => created = mode,
-          onOutput: (_, _, _) {},
         ),
         repository: repo,
         codes: {Perm.journalTempView, Perm.journalTempCreate},
@@ -425,13 +428,82 @@ void main() {
         repo.entryRequests.map((r) => r.status),
         everyElement(EntryStatus.temp),
       );
+      // القائمة تفتح على القيود اليدوية وحدها — والقيود المؤقتة كلها يدوية
+      expect(repo.entryRequests.first.query.filters.editable, isTrue);
+      // الفلترة والترتيب والتحديث أيقونات في الشريط العلوي، لا أزرار داخل القائمة
+      expect(find.byTooltip('فلترة'), findsOneWidget);
+      expect(find.byTooltip('ترتيب: التاريخ'), findsOneWidget);
+      expect(find.byTooltip('تحديث'), findsOneWidget);
+      expect(find.text('فلترة'), findsNothing);
+      // طباعة القائمة وتصديرها خرجا من واجهة القائمة
       expect(find.byTooltip('طباعة القائمة'), findsNothing);
       expect(find.byTooltip('تصدير القائمة'), findsNothing);
+      expect(find.byIcon(Icons.print_outlined), findsNothing);
+      expect(find.byIcon(Icons.file_download_outlined), findsNothing);
       await tester.tap(find.text('قيد جديد'));
       expect(created, EntryFormMode.temp);
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('posted entries open filtered to manual ones only', (
+    tester,
+  ) async {
+    final repo = _Repository();
+    await _pump(
+      tester,
+      JournalEntriesScreen(
+        onOpen: (_) {},
+        onEdit: (_) {},
+        onOpenVoucher: (_) {},
+        onCreate: (_) {},
+      ),
+      repository: repo,
+      codes: {Perm.journalView, Perm.journalCreate},
+    );
+    expect(repo.entryRequests.first.query.filters.editable, isTrue);
+    expect(repo.entryRequests.first.query.toQuery()['editable'], 1);
+    expect(find.byTooltip('فلترة'), findsOneWidget);
+  });
+
+  testWidgets('receipt vouchers open filtered to the unlinked ones', (
+    tester,
+  ) async {
+    final repo = _Repository();
+    await _pump(
+      tester,
+      VouchersScreen(
+        direction: VoucherDirection.receipt,
+        onOpen: (_) {},
+        onEdit: (_) {},
+        onCreate: () {},
+      ),
+      repository: repo,
+      codes: {Perm.receiptsView},
+    );
+    expect(repo.voucherQueries.first.filters.linked, isFalse);
+    expect(repo.voucherQueries.first.toQuery()['linked'], 0);
+  });
+
+  testWidgets('payment vouchers carry no invoice-link filter', (
+    tester,
+  ) async {
+    final repo = _Repository();
+    await _pump(
+      tester,
+      VouchersScreen(
+        direction: VoucherDirection.payment,
+        onOpen: (_) {},
+        onEdit: (_) {},
+        onCreate: () {},
+      ),
+      repository: repo,
+      codes: {Perm.paymentsView},
+    );
+    // سندات الصرف لا تحمل رقم فاتورة أصلاً، فالفِلتر الافتراضي بلا معنى هنا
+    // A payment voucher never stores a bill number, so the link filter is meaningless here.
+    expect(repo.voucherQueries.first.filters.linked, isNull);
+  });
 
   testWidgets('no list grant means no HTTP request', (tester) async {
     final repo = _Repository();
@@ -442,7 +514,6 @@ void main() {
         onEdit: (_) {},
         onOpenVoucher: (_) {},
         onCreate: (_) {},
-        onOutput: (_, _, _) {},
       ),
       repository: repo,
     );
@@ -460,7 +531,6 @@ void main() {
           onEdit: (_) {},
           onOpenVoucher: (_) {},
           onCreate: (_) {},
-          onOutput: (_, _) {},
         ),
         repository: repo,
         codes: {Perm.journalTempView},
@@ -494,7 +564,6 @@ void main() {
           onOpen: (_) {},
           onEdit: (_) {},
           onCreate: () {},
-          onOutput: (_, _, _) {},
         ),
         repository: repo,
         codes: {direction.viewCode},

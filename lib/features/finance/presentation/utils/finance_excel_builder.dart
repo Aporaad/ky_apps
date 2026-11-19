@@ -5,10 +5,9 @@ import '../../data/models/journal_entry_model.dart';
 import '../../data/models/voucher_model.dart';
 import 'finance_document_tables.dart';
 
-/// مصنّفات Excel لقسم القيود والسندات: قيد واحد، سند واحد (بورقتَي السند والقيد)،
-/// وقائمتا القيود والسندات.
+/// مصنّفات Excel لقسم القيود والسندات: قيد واحد، سند واحد (بورقتَي السند والقيد).
 /// Excel workbooks for the entries & vouchers module: one entry, one voucher (voucher and entry
-/// sheets), and both list exports.
+/// sheets).
 ///
 /// ── الأرقام تُكتب كأرقام (`DoubleCellValue`) لا كنص، فيبقى الجمع في Excel ممكناً؛ والنص
 ///    العربي يُكتب كما هو، والترميز مسؤولية الحزمة.
@@ -98,44 +97,6 @@ List<int> buildFinanceVoucherExcel({required VoucherDetail detail}) {
       numericColumns: const {'مدين', 'دائن', 'مدين محلي', 'دائن محلي', 'سعر الصرف'},
     );
   }
-
-  return _finish(excel);
-}
-
-/// ورقة قائمة القيود — نفس أعمدة الشاشة
-/// The entries list sheet — the screen's own columns.
-List<int> buildFinanceEntriesExcel({
-  required List<JournalEntrySummary> entries,
-  String title = 'القيود العامة',
-}) {
-  final excel = Excel.createExcel();
-  final sheet = excel[title.length > 31 ? title.substring(0, 31) : title];
-
-  _appendTable(
-    sheet,
-    FinanceDocumentTable.entries(entries),
-    totals: ['المجموع', '${entries.length} قيد', '', '', '', ''],
-    numericColumns: const {'الإجمالي المحلي'},
-  );
-
-  return _finish(excel);
-}
-
-/// ورقة قائمة السندات — نفس أعمدة الشاشة
-/// The vouchers list sheet — the screen's own columns.
-List<int> buildFinanceVouchersExcel({
-  required List<VoucherSummary> vouchers,
-  String title = 'السندات',
-}) {
-  final excel = Excel.createExcel();
-  final sheet = excel[title.length > 31 ? title.substring(0, 31) : title];
-
-  _appendTable(
-    sheet,
-    FinanceDocumentTable.vouchers(vouchers),
-    totals: ['المجموع', '${vouchers.length} سند', '', '', '', ''],
-    numericColumns: const {'المبلغ'},
-  );
 
   return _finish(excel);
 }

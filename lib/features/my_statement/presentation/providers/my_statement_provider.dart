@@ -141,9 +141,9 @@ class MyWorkReportNotifier extends Notifier<MyWorkReportState> {
   }
 
   /// تحميل كشف العمل الشخصي.
-  /// [reportType]: المرحل (الافتراضي) أو الغير مرحل — يحدد جدول المصدر على الخادم.
+  /// [reportType]: المرحَّل (الافتراضي)، أو الغير مرحَّل، أو الغير منجز — يحدد الجدول وشرط الصفوف وعمود التاريخ على الخادم.
   /// Loads the personal work report.
-  /// [reportType]: posted (default) or unposted — picks the server-side source table.
+  /// [reportType]: posted (default), unposted or not-done — picks the server-side table, row condition and date column.
   Future<void> load({
     DateTime? from,
     DateTime? to,

@@ -43,7 +43,10 @@ const _cashBox = FinanceAccount(
   boxKind: 'cash',
 );
 
-final _detail = JournalEntryDetail.fromJson({
+/// قيد الشاشة الوهمي؛ `editable: false` يحاكي قيداً جاء من النظام الآخر
+/// The fake screen entry; `editable: false` stands in for an entry from the other system.
+JournalEntryDetail _detail({bool editable = true}) =>
+    JournalEntryDetail.fromJson({
   'entry_no': 4260000123,
   'status': 'posted',
   'date': '2026-11-18',
@@ -51,7 +54,7 @@ final _detail = JournalEntryDetail.fromJson({
   'type_no': 1,
   'type_name': 'قيد يومية',
   'source_name': 'الحسابات',
-  'editable': true,
+  'editable': editable,
   'lines': [
     {
       'acc_no': 12110001,
@@ -131,6 +134,8 @@ final _voucher = VoucherDetail.fromJson({
 
 class _Repository implements FinanceRepository {
   final saved = <EntryFormData>[];
+  final bool readOnly;
+  _Repository({this.readOnly = false});
 
   @override
   Future<FinanceReference> fetchReference({CancelToken? cancelToken}) async =>
@@ -159,7 +164,7 @@ class _Repository implements FinanceRepository {
   Future<JournalEntryDetail> fetchEntry(
     EntryKey key, {
     CancelToken? cancelToken,
-  }) async => _detail;
+  }) async => _detail(editable: !readOnly);
 
   @override
   Future<VoucherDetail> fetchVoucher(
@@ -251,10 +256,12 @@ void main() {
         codes: {Perm.journalView},
       );
 
-      expect(find.text('القيود المرحلة'), findsOneWidget);
+      // اللوحة بطاقات دخول لا أزرار إنشاء: كل بطاقة خلف صلاحية العرض الخاصة بها
+      // The dashboard is entry cards only: each one sits behind its own view grant.
+      expect(find.text('القيود العامة'), findsOneWidget);
       expect(find.text('سندات القبض'), findsNothing);
       expect(find.text('احتساب الأجور'), findsNothing);
-      expect(find.text('قيد مؤقت جديد'), findsNothing);
+      expect(find.text('البحث عن عملية مالية'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -265,7 +272,9 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the create buttons follow their write grants', (tester) async {
+    testWidgets('a write grant without its view grant opens no card', (
+      tester,
+    ) async {
       await _pump(
         tester,
         const FinanceDashboardScreen(),
@@ -276,9 +285,11 @@ void main() {
         },
       );
 
-      expect(find.text('قيد مؤقت جديد'), findsOneWidget);
-      expect(find.text('سند قبض'), findsOneWidget);
-      expect(find.text('سند صرف'), findsNothing);
+      // منح الإنشاء وحده لا يفتح بطاقة السند: كانت ستُرفض أول ضغطة على الخادم
+      // A create grant alone does not surface the voucher card: the server would refuse it.
+      expect(find.text('القيود المؤقتة'), findsOneWidget);
+      expect(find.text('سندات القبض'), findsNothing);
+      expect(find.text('سندات الصرف'), findsNothing);
     });
   });
 
@@ -429,6 +440,48 @@ void main() {
       expect(find.textContaining('مئتان وخمسون'), findsOneWidget);
       expect(find.textContaining('متوازن'), findsOneWidget);
       expect(find.textContaining('أُنشئ بواسطة'), findsOneWidget);
+      // جدول السطور يعرض كل أعمدته في عرض الشاشة نفسه، بلا شريط تمرير جانبي
+      // Every column of the lines table is on screen at 320px: no sideways scrollbar.
+      for (final column in [
+        'رقم الحساب',
+        'اسم الحساب',
+        'العملة',
+        'مدين',
+        'دائن',
+        'البيان الفرعي',
+        'العميل',
+      ]) {
+        expect(find.text(column), findsOneWidget);
+      }
+      final horizontal = tester
+          .widgetList<Scrollable>(find.byType(Scrollable))
+          .where((scrollable) => scrollable.axis == Axis.horizontal);
+      expect(horizontal, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('an entry from the other system says only that it is read-only', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        EntryViewScreen(
+          entryKey: (status: EntryStatus.posted, entryNo: 4260000123),
+        ),
+        codes: {Perm.journalView, Perm.journalUpdate},
+        repository: _Repository(readOnly: true),
+        width: 320,
+      );
+
+      // لا «قيد صادر من نظام آخر — للعرض فقط» ولا زر تعديل يرفضه الخادم
+      // No "came from another system" sentence, and no edit button the server would refuse.
+      expect(find.textContaining('صادر من نظام'), findsNothing);
+      expect(find.textContaining('لنظام آخر'), findsNothing);
+      expect(find.textContaining('للعرض فقط'), findsOneWidget);
+      expect(find.byIcon(Icons.edit_outlined), findsNothing);
+      // المصدر بقي حقلاً في شبكة البيانات، لا شريط تحذير فوق الورقة
+      // The source survives as one field of the grid, not as a warning strip over the paper.
+      expect(find.textContaining('المصدر'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

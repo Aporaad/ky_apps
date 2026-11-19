@@ -46,8 +46,10 @@ class MyStatementRepository {
   /// جلب كشف العمل الشخصي (خياط/قصاص)
   /// Fetch the personal work report (tailor/cutter).
   ///
-  /// [reportType]: المرحل (calc — الافتراضي) أو الغير مرحل (uncalc) — يحدد جدول المصدر على الخادم.
-  /// [reportType]: posted (calc — default) or unposted (uncalc) — picks the server-side source table.
+  /// [reportType]: المرحَّل (calc — الافتراضي)، أو الغير مرحَّل (uncalc)، أو الغير منجز (undone)
+  /// — يحدد الجدول وشرط الصفوف وعمود التاريخ على الخادم.
+  /// [reportType]: posted (calc — default), unposted (uncalc) or not-done (undone) — picks the
+  /// server-side table, row condition and date column.
   Future<WorkerWorkReport?> fetchMyWorkReport({
     String? fromDate,
     String? toDate,

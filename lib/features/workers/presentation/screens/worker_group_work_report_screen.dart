@@ -56,8 +56,8 @@ class _WorkerGroupWorkReportScreenState
   // المجموعة المختارة: قصاصين أو خياطين
   WorkerType _selectedGroup = WorkerType.cutter;
 
-  // نوع التقرير: المرحل (الافتراضي — الوضع الحالي) أو الغير مرحل (جداول UNCALC)
-  // Report type: posted (default — current behaviour) or unposted (UNCALC tables).
+  // نوع التقرير: المرحَّل (الافتراضي) / الغير مرحَّل (UN = 0) / الغير منجز (UN <> 0)
+  // Report type: posted (default) / unposted (UN = 0) / not-done (UN <> 0).
   WorkReportType _reportType = WorkReportType.posted;
 
   // الفترة الزمنية — الافتراضي آخر 7 أيام
@@ -340,8 +340,8 @@ class _WorkerGroupWorkReportScreenState
             ],
           ),
           const SizedBox(height: 8),
-          // ── فلتر نوع التقرير: المرحل (الافتراضي) / الغير مرحل ──
-          // Report-type filter: posted (default) / unposted.
+          // ── فلتر نوع التقرير: المرحَّل (الافتراضي) / الغير مرحَّل / الغير منجز ──
+          // Report-type filter: posted (default) / unposted / not-done.
           Row(
             children: [
               const Text(
@@ -367,7 +367,34 @@ class _WorkerGroupWorkReportScreenState
                       _reportType == WorkReportType.unposted,
                       () => _selectReportType(WorkReportType.unposted),
                     ),
+                    _chip(
+                      WorkReportType.undone.label,
+                      _reportType == WorkReportType.undone,
+                      () => _selectReportType(WorkReportType.undone),
+                    ),
                   ],
+                ),
+              ),
+            ],
+          ),
+          // أساس الفلترة يتغيّر مع النوع: تاريخ العمل للغير المرحَّل، وDDATE للغير منجز.
+          // The filter basis follows the kind: work date for unposted, DDATE for not-done.
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              const Icon(
+                Icons.info_outline_rounded,
+                size: 13,
+                color: AppColors.textMuted,
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  _reportType.filterHint,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    color: AppColors.textMuted,
+                  ),
                 ),
               ),
             ],
@@ -729,9 +756,13 @@ class _WorkerGroupWorkReportScreenState
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w900,
-                  color: report.reportType == WorkReportType.unposted
-                      ? const Color(0xFFB45309)
-                      : const Color(0xFF047857),
+                  // أخضر للمرحَّل، كهرماني لغير المرحَّل، أحمر لغير المنجز
+                  // Green posted, amber unposted, red not-done.
+                  color: switch (report.reportType) {
+                    WorkReportType.posted => const Color(0xFF047857),
+                    WorkReportType.unposted => const Color(0xFFB45309),
+                    WorkReportType.undone => const Color(0xFFB91C1C),
+                  },
                 ),
               ),
             ],

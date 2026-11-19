@@ -810,7 +810,9 @@ void main() {
       expect(find.byType(HomeShortcutCard), findsAtLeastNWidgets(12));
     });
 
-    testWidgets('a read-only user gets the ungated cards, not thirty', (tester) async {
+    testWidgets('a read-only user gets the ungated cards, not thirty', (
+      tester,
+    ) async {
       // سطح مرتفع عمدًا: الشبكة كسولة داخل `SingleChildScrollView`، فالبطاقة تحت
       // الطيّة لا تُبنى — والعدّ على سطح قصير كان سيقيس التمرير لا الصلاحيات.
       // A tall surface on purpose: the grid is lazy inside the scroll view, so cards
@@ -867,6 +869,32 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('medium cards with three pinned columns survive the maximum text scale', (
+      tester,
+    ) async {
+      // حالة الجهاز الفعلية: هاتف 360dp، تكبير خط 1.25، وثلاثة أعمدة مثبّتة. الحجم
+      // المتوسط أقصر من الكبير (1.12 مقابل 1.0)، فالبطاقة 100×89 لا تتّسع للأيقونة
+      // وسطر القسم معًا — وكان clamp يُستدعى بمدى مقلوب فيرمي استثناءً.
+      // The real device case: a 360dp phone at 1.25 text scale with three pinned
+      // columns. Medium is shorter than large (1.12 vs 1.0), so a 100×89 tile cannot
+      // hold both the icon and the caption — and clamp() was called with an inverted
+      // range, throwing.
+      await _pumpHome(
+        tester,
+        size: mobile,
+        auth: _stateWith(codes: const [], isAdmin: true),
+        layout: const HomeLayout(
+          userId: 1,
+          size: HomeCardSize.medium,
+          columns: 3,
+        ),
+        textScale: 1.25,
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(HomeShortcutCard), findsAtLeastNWidgets(6));
     });
 
     for (final entry in {'mobile': mobile, 'desktop': desktop}.entries) {

@@ -15,8 +15,9 @@ typedef WagesRequest = ({
   DateTime to,
 });
 
-/// نافذة احتساب الأجور: فترة ومجموعة، ثم كشف المرحل أو الغير مرحل
-/// The wages dialog: a period and a group, then the posted or unposted report.
+/// نافذة احتساب الأجور: فترة ومجموعة، ثم أحد الكشوف الثلاثة (المرحَّل/الغير مرحَّل/الغير منجز)
+/// The wages dialog: a period and a group, then one of the three reports
+/// (posted / unposted / not-done).
 ///
 /// ── الفترة الافتراضية اليوم: احتساب الأجور يبدأ من يوم العمل لا من أسبوع ماضٍ.
 /// ── The default period is today: wage calculation starts from the working day, not a past week.
@@ -159,6 +160,10 @@ class _WagesDialogState extends State<_WagesDialog> {
       OutlinedButton(
         onPressed: () => _open(WorkReportType.unposted),
         child: const Text('عرض الغير مرحل'),
+      ),
+      OutlinedButton(
+        onPressed: () => _open(WorkReportType.undone),
+        child: const Text('عرض الغير منجز'),
       ),
     ],
   );

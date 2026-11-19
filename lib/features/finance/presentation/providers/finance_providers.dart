@@ -80,6 +80,11 @@ abstract class FinancePagedNotifier<T> extends Notifier<FinanceListState<T>> {
   );
   Object identity(T item);
 
+  /// الفلاتر التي تُفتح بها القائمة لأول مرة، وهي التي يُعاد إليها عند «مسح الفلاتر»
+  /// The criteria a list opens with — and the ones "clear filters" returns to. A list may
+  /// legitimately start already narrowed, so clearing must not mean "show everything".
+  FinanceFilters get defaultFilters => const FinanceFilters();
+
   @override
   FinanceListState<T> build() {
     ref.watch(financeRepositoryProvider);
@@ -88,7 +93,10 @@ abstract class FinancePagedNotifier<T> extends Notifier<FinanceListState<T>> {
     Future.microtask(() {
       if (ref.mounted && version == _searchVersion) load();
     });
-    return FinanceListState<T>(isLoading: true);
+    return FinanceListState<T>(
+      query: FinanceListQuery(filters: defaultFilters),
+      isLoading: true,
+    );
   }
 
   void _cancelWork() {
@@ -131,7 +139,7 @@ abstract class FinancePagedNotifier<T> extends Notifier<FinanceListState<T>> {
     await load();
   }
 
-  Future<void> clearFilters() => applyFilters(const FinanceFilters());
+  Future<void> clearFilters() => applyFilters(defaultFilters);
   Future<void> load() async {
     _debounce?.cancel();
     await _fetch(1, append: false);
@@ -197,6 +205,11 @@ class JournalEntriesNotifier extends FinancePagedNotifier<JournalEntrySummary> {
   JournalEntriesNotifier(this.status);
   @override
   Object identity(JournalEntrySummary item) => item.key;
+
+  // القيود المرحّلة والمؤقتة معاً تبدأ يدوية: قيود النظام الآخر تُعرض فقط عند طلبها صراحة
+  // Both posted and temporary lists start manual-only; foreign-system entries appear on demand.
+  @override
+  FinanceFilters get defaultFilters => FinanceFilters.manualEntries;
   @override
   Future<FinancePage<JournalEntrySummary>> fetchPage(
     FinanceRepository repository,
@@ -223,6 +236,14 @@ class VouchersNotifier extends FinancePagedNotifier<VoucherSummary> {
   VouchersNotifier(this.key);
   @override
   Object identity(VoucherSummary item) => item.key;
+
+  // الارتباط بفاتورة يُسجَّل على القبض وحده؛ سندات الصرف لا تحمل رقم فاتورة أصلاً
+  // Only receipts can carry an invoice link — payment vouchers never store a bill number.
+  @override
+  FinanceFilters get defaultFilters =>
+      key.direction == VoucherDirection.receipt
+          ? FinanceFilters.unlinkedVouchers
+          : const FinanceFilters();
   @override
   Future<FinancePage<VoucherSummary>> fetchPage(
     FinanceRepository repository,

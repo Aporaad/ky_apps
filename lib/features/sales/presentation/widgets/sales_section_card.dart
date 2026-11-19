@@ -152,11 +152,27 @@ class SalesInfoItem {
   /// Span the whole row (for long free text such as the note).
   final bool span;
 
-  const SalesInfoItem(this.label, this.value, {this.emphasize = false, this.span = false});
+  /// عنوان المجموعة التي يسبقها شريط عنوان — نفس تقسيم مولّد PDF
+  /// The group this field starts, printed under a gold caption band — the very grouping
+  /// the PDF builder applies, so screen and print stay two faces of one document.
+  final String? section;
+
+  const SalesInfoItem(
+    this.label,
+    this.value, {
+    this.emphasize = false,
+    this.span = false,
+    this.section,
+  });
 }
 
 /// شبكة حقول مرتبة: 3 حقول على الأقل في السطر لتقليل الارتفاع لأقصى حد.
 /// An organized field grid: at least 3 fields per line to minimize vertical height.
+///
+/// ── بلا مربعات فاصلة: لا إطار حول الشبكة ولا خط حول أي حقل؛ التباعد الثابت هو الفاصل
+///    الوحيد، والمجموعة تُعرَّف بشريط عنوان ذهبي نحيل فقط.
+/// ── No separator boxes: no frame around the grid and no rule around any field. Fixed
+///    spacing is the only separator, and a group is marked only by its slim gold band.
 class SalesInfoGrid extends StatelessWidget {
   final List<SalesInfoItem> items;
 
@@ -171,20 +187,37 @@ class SalesInfoGrid extends StatelessWidget {
     // توزيع العناصر: العناصر الممتدة تأخذ سطراً كاملاً، والبقية تُجمع في أسطر بأعمدة.
     // Distribute: spanning items take a full line; the rest are grouped per line.
     final lines = <List<SalesInfoItem>>[];
+    final bands = <String?>[]; // عنوان المجموعة لصاحب كل سطر
     var pending = <SalesInfoItem>[];
+    String? pendingBand;
+    String? currentSection;
 
     void flush() {
       if (pending.isEmpty) return;
       lines.add(pending);
+      bands.add(pendingBand);
       pending = <SalesInfoItem>[];
+      pendingBand = null;
     }
 
     for (final item in items) {
+      // مجموعة جديدة: تقفل السطر الجاري وتحمل شريط عنوانها للسطر التالي
+      // A new group closes the running line and hands its caption to the next one.
+      if (item.section != null && item.section != currentSection) {
+        flush();
+        currentSection = item.section;
+        pendingBand = item.section;
+      }
+
       if (item.span) {
         flush();
-        lines.add([item]);
+        lines.add(<SalesInfoItem>[item]);
+        bands.add(item.section ?? pendingBand);
+        pendingBand = null;
+        currentSection = null;
         continue;
       }
+
       pending.add(item);
       if (pending.length >= columns) flush();
     }
@@ -192,7 +225,13 @@ class SalesInfoGrid extends StatelessWidget {
 
     final children = <Widget>[];
     for (var i = 0; i < lines.length; i++) {
-      if (i > 0) children.add(const Divider(height: 8, thickness: 0.6, color: AppColors.divider));
+      if (i > 0) children.add(const SizedBox(height: 6));
+      final band = bands[i];
+      if (band != null) {
+        if (i > 0) children.add(const SizedBox(height: 4));
+        children.add(_band(band));
+        children.add(const SizedBox(height: 3));
+      }
       final line = lines[i];
       children.add(
         Row(
@@ -208,6 +247,24 @@ class SalesInfoGrid extends StatelessWidget {
     }
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+  }
+
+  /// شريط عنوان المجموعة بلون ترويسة الجداول — بديل الإطارات
+  /// The group's caption band in the table-header gold — the replacement for frames.
+  Widget _band(String title) {
+    return Container(
+      color: const Color(0xFFD4A853),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      child: Text(
+        title,
+        style: const TextStyle(
+          fontSize: 9.5,
+          fontWeight: FontWeight.w800,
+          color: Colors.black,
+          height: 1.2,
+        ),
+      ),
+    );
   }
 
   Widget _field(SalesInfoItem item) {
@@ -246,7 +303,13 @@ class SalesInfoGrid extends StatelessWidget {
 }
 
 /// كتلة الخلاصة المالية: تعرض جميع الحقول في صف وسطر واحد مضغوط مع إبراز الصافي.
-/// The financial totals: displays all fields in a single compact row with the net highlighted.
+/// The financial totals: all figures in a single compact row.
+///
+/// ── بلا مربعات: لا إطار حول الكتلة ولا صندوق حول الرقم المميز؛ خطان شعرّيان يفتحان
+///    الشريط ويغلقانه، والرقم المهم يتميّز بلونه وخط أساس تحته.
+/// ── No boxes: neither a frame around the block nor a box around the highlighted figure.
+///    Two hairlines open and close the strip, and a key number is marked by its colour and
+///    a baseline rule — identical to the PDF totals strip.
 class SalesTotalsGrid extends StatelessWidget {
   /// القيم: الإجمالي / الخصم / الصافي / المدفوع / المتبقي…
   final List<SalesInfoItem> items;
@@ -263,71 +326,69 @@ class SalesTotalsGrid extends StatelessWidget {
       if (highlight != null) highlight!,
     ];
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceSubtle,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.6)),
-      ),
-      child: Row(
-        children: [
-          for (var i = 0; i < all.length; i++) ...[
-            if (i > 0)
-              Container(
-                width: 1,
-                height: 26,
-                margin: const EdgeInsets.symmetric(horizontal: 2),
-                color: AppColors.divider,
-              ),
-            Expanded(child: _cell(all[i], isHighlight: all[i] == highlight)),
-          ],
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Divider(height: 1, thickness: 0.6, color: AppColors.border),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < all.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(child: _cell(all[i], isHighlight: all[i] == highlight)),
+              ],
+            ],
+          ),
+        ),
+        const Divider(height: 1, thickness: 0.6, color: AppColors.border),
+      ],
     );
   }
 
   Widget _cell(SalesInfoItem item, {bool isHighlight = false}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-      decoration: isHighlight
-          ? BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.09),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
-            )
-          : null,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              item.label,
-              maxLines: 1,
-              style: TextStyle(
-                fontSize: 9.5,
-                fontWeight: isHighlight ? FontWeight.bold : FontWeight.w600,
-                color: isHighlight ? AppColors.primary : AppColors.textMuted,
-              ),
+    final emphasized = isHighlight || item.emphasize;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            item.label,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 9.5,
+              fontWeight: isHighlight ? FontWeight.bold : FontWeight.w600,
+              color: isHighlight ? AppColors.primary : AppColors.textMuted,
             ),
           ),
-          const SizedBox(height: 2),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              item.value.isEmpty ? '—' : item.value,
-              maxLines: 1,
-              style: TextStyle(
-                fontSize: isHighlight ? 13.5 : 12,
-                fontWeight: FontWeight.bold,
-                color: (item.emphasize || isHighlight) ? AppColors.primary : AppColors.textPrimary,
-              ),
+        ),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            item.value.isEmpty ? '—' : item.value,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: isHighlight ? 13.5 : 12,
+              fontWeight: FontWeight.bold,
+              color: emphasized ? AppColors.primary : AppColors.textPrimary,
             ),
           ),
-        ],
-      ),
+        ),
+        // خط الأساس بدل المربع القديم — تمييز بلا إطار
+        // The baseline rule replaces the old box — emphasis without a frame.
+        if (isHighlight)
+          Container(
+            width: 34,
+            height: 1,
+            margin: const EdgeInsets.only(top: 2),
+            color: AppColors.primary,
+          ),
+      ],
     );
   }
 }

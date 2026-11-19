@@ -4,78 +4,99 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/permission_gate.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
-import '../../data/models/finance_list_query.dart';
 import '../../data/models/voucher_model.dart';
 import '../providers/finance_providers.dart';
+import '../widgets/finance_list_actions.dart';
 import '../widgets/finance_list_panel.dart';
 import '../widgets/voucher_card.dart';
 
-typedef VoucherListOutput =
-    void Function(
-      VoucherListKey key,
-      FinanceListQuery query,
-      FinanceOutput output,
-    );
-
-class VouchersScreen extends ConsumerWidget {
+class VouchersScreen extends ConsumerStatefulWidget {
   final VoucherDirection direction;
   final ValueChanged<VoucherKey> onOpen;
   final ValueChanged<VoucherKey> onEdit;
   final VoidCallback onCreate;
-  final VoucherListOutput onOutput;
   const VouchersScreen({
     super.key,
     required this.direction,
     required this.onOpen,
     required this.onEdit,
     required this.onCreate,
-    required this.onOutput,
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<VouchersScreen> createState() => _VouchersScreenState();
+}
+
+class _VouchersScreenState extends ConsumerState<VouchersScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs = TabController(
+    length: VoucherKind.values.length,
+    vsync: this,
+  )..addListener(_onTabChanged);
+
+  @override
+  void dispose() {
+    _tabs.removeListener(_onTabChanged);
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  // أيقونات الشريط العلوي تتبع التبويب النشط: إعادة بناء عند استقراره لا مع كل إطار حركة
+  // The app-bar icons follow the active tab: rebuild when it settles, not every animation frame.
+  void _onTabChanged() {
+    if (!_tabs.indexIsChanging) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final allowed = ref.watch(
-      authNotifierProvider.select((auth) => auth.can(direction.viewCode)),
+      authNotifierProvider.select((auth) => auth.can(widget.direction.viewCode)),
     );
-    return DefaultTabController(
-      length: VoucherKind.values.length,
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppBar(
-          title: Text(direction.pluralLabel),
-          bottom:
-              allowed
-                  ? TabBar(
-                    isScrollable: true,
-                    tabAlignment: TabAlignment.start,
-                    tabs: [
-                      for (final kind in VoucherKind.values)
-                        Tab(text: kind.label),
-                    ],
-                  )
-                  : null,
-        ),
-        body:
-            !allowed
-                ? const Center(child: Text('لا توجد صلاحية لعرض السندات'))
-                : TabBarView(
-                  children: [
-                    for (final kind in VoucherKind.values)
-                      _VoucherListBody(
-                        listKey: (direction: direction, kind: kind),
-                        onOpen: onOpen,
-                        onEdit: onEdit,
-                        onCreate: onCreate,
-                        onOutput:
-                            (query, output) => onOutput(
-                              (direction: direction, kind: kind),
-                              query,
-                              output,
-                            ),
-                      ),
+    // كل تبويب قائمة مستقلة بحالتها: الأيقونات تُبنى من مزوّد التبويب المعروض الآن
+    // Every tab is a list with its own state, so the icons come from the visible tab's notifier.
+    final listKey = (direction: widget.direction, kind: VoucherKind.values[_tabs.index]);
+    final provider = vouchersProvider(listKey);
+    final state = ref.watch(provider);
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: Text(widget.direction.pluralLabel),
+        actions: [
+          if (allowed)
+            FinanceListActions(
+              state: state,
+              notifier: ref.read(provider.notifier),
+              direction: widget.direction,
+            ),
+        ],
+        bottom:
+            allowed
+                ? TabBar(
+                  controller: _tabs,
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  tabs: [
+                    for (final kind in VoucherKind.values) Tab(text: kind.label),
                   ],
-                ),
+                )
+                : null,
       ),
+      body:
+          !allowed
+              ? const Center(child: Text('لا توجد صلاحية لعرض السندات'))
+              : TabBarView(
+                controller: _tabs,
+                children: [
+                  for (final kind in VoucherKind.values)
+                    _VoucherListBody(
+                      listKey: (direction: widget.direction, kind: kind),
+                      onOpen: widget.onOpen,
+                      onEdit: widget.onEdit,
+                      onCreate: widget.onCreate,
+                    ),
+                ],
+              ),
     );
   }
 }
@@ -85,13 +106,11 @@ class _VoucherListBody extends ConsumerWidget {
   final ValueChanged<VoucherKey> onOpen;
   final ValueChanged<VoucherKey> onEdit;
   final VoidCallback onCreate;
-  final FinanceListOutput onOutput;
   const _VoucherListBody({
     required this.listKey,
     required this.onOpen,
     required this.onEdit,
     required this.onCreate,
-    required this.onOutput,
   });
 
   @override
@@ -103,8 +122,6 @@ class _VoucherListBody extends ConsumerWidget {
       state: state,
       notifier: ref.read(provider.notifier),
       direction: listKey.direction,
-      module: listKey.direction.module,
-      onOutput: onOutput,
       createActions: [
         PermissionGate(
           code: '${listKey.direction.module}.create',

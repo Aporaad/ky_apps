@@ -5,8 +5,8 @@ import '../../../../core/constants/permission_codes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
-import '../../data/models/finance_document_key.dart';
-import '../../data/models/finance_form_models.dart';
+// import '../../data/models/finance_document_key.dart';
+// import '../../data/models/finance_form_models.dart';
 import 'finance_links.dart';
 
 /// لوحة قسم «القيود والسندات»: ست بطاقات قراءة واختصارات الإدخال، كلٌّ خلف صلاحيته
@@ -27,48 +27,54 @@ class FinanceDashboardScreen extends ConsumerWidget {
     final cards = <Widget>[
       if (auth.can(Perm.journalView))
         _SectionCard(
-          title: 'القيود المرحلة',
-          subtitle: 'كل القيود: يومية، سندات، أنظمة أخرى — بالبحث والفلترة والطباعة',
+          title: 'القيود العامة',
+          subtitle:
+              'ادارة القيودالعامة',
           icon: Icons.menu_book_rounded,
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => buildPostedEntriesScreen()),
-          ),
+          onTap:
+              () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => buildPostedEntriesScreen()),
+              ),
         ),
       if (auth.can(Perm.journalTempView))
         _SectionCard(
           title: 'القيود المؤقتة',
-          subtitle: 'قيود لم تُرحَّل بعد — تُعدَّل وتُرحَّل بنفس الرقم',
+          subtitle: 'ادارة القيود التي  لم تُرحَّل بعد ',
           icon: Icons.edit_note_rounded,
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => buildTempEntriesScreen()),
-          ),
+          onTap:
+              () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => buildTempEntriesScreen()),
+              ),
         ),
       if (auth.can(Perm.receiptsView))
         _SectionCard(
           title: 'سندات القبض',
-          subtitle: 'النقدية والبنكية والمتعددة — بقيدها المحاسبي وتفقيطها',
+          subtitle: 'ادارة سندات القبض',
           icon: Icons.call_received_rounded,
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => buildReceiptsScreen()),
-          ),
+          onTap:
+              () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => buildReceiptsScreen()),
+              ),
         ),
       if (auth.can(Perm.paymentsView))
         _SectionCard(
           title: 'سندات الصرف',
-          subtitle: 'النقدية والبنكية والمتعددة — بالشيكات والحوالات',
+          subtitle: 'ادارة سندات الصرف',
           icon: Icons.call_made_rounded,
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => buildPaymentsScreen()),
-          ),
+          onTap:
+              () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => buildPaymentsScreen()),
+              ),
         ),
       if (auth.can(Perm.finSearchView))
         _SectionCard(
           title: 'البحث عن عملية مالية',
-          subtitle: 'رقم أو حساب أو عميل أو هاتف أو بيان أو مبلغ — عبر كل المستندات',
+          subtitle:
+              'رقم أو حساب أو عميل أو هاتف أو بيان أو مبلغ — عبر كل المستندات',
           icon: Icons.search_rounded,
           onTap: () => openFinanceSearch(context),
         ),
@@ -78,39 +84,6 @@ class FinanceDashboardScreen extends ConsumerWidget {
           subtitle: 'كشف عمل القصاصين والخياطين — المرحل والغير مرحل',
           icon: Icons.payments_rounded,
           onTap: () => openWagesDialog(context),
-        ),
-    ];
-
-    final entries = <Widget>[
-      if (auth.can(Perm.journalTempCreate))
-        _EntryButton(
-          label: 'قيد مؤقت جديد',
-          icon: Icons.post_add_rounded,
-          onTap: () => openEntryForm(context, EntryFormMode.temp),
-        ),
-      if (auth.can(Perm.journalCreate))
-        _EntryButton(
-          label: 'قيد يومية',
-          icon: Icons.add_circle_outline_rounded,
-          onTap: () => openEntryForm(context, EntryFormMode.posted),
-        ),
-      if (auth.can(Perm.journalClosingCreate))
-        _EntryButton(
-          label: 'قيد إقفال',
-          icon: Icons.event_available_rounded,
-          onTap: () => openEntryForm(context, EntryFormMode.closing),
-        ),
-      if (auth.can(Perm.receiptsCreate))
-        _EntryButton(
-          label: 'سند قبض',
-          icon: Icons.south_west_rounded,
-          onTap: () => openVoucherForm(context, VoucherDirection.receipt),
-        ),
-      if (auth.can(Perm.paymentsCreate))
-        _EntryButton(
-          label: 'سند صرف',
-          icon: Icons.north_east_rounded,
-          onTap: () => openVoucherForm(context, VoucherDirection.payment),
         ),
     ];
 
@@ -153,8 +126,8 @@ class FinanceDashboardScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        'القيود العامة والمؤقتة، سندات القبض والصرف، البحث في العمليات، '
-                        'واحتساب الأجور — بقيد محاسبي واحد لكل مستند',
+                        'ادارة القيود والسندات، '
+                        'واحتساب الأجور ',
                         softWrap: true,
                         style: TextStyle(
                           fontSize: 11.5,
@@ -169,7 +142,7 @@ class FinanceDashboardScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 16),
-          if (cards.isEmpty && entries.isEmpty)
+          if (cards.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 40),
               child: Center(
@@ -177,15 +150,14 @@ class FinanceDashboardScreen extends ConsumerWidget {
                   'لا تملك أي صلاحية في قسم القيود والسندات',
                   textAlign: TextAlign.center,
                   softWrap: true,
-                  style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ),
             )
           else ...[
-            if (entries.isNotEmpty) ...[
-              Wrap(spacing: 10, runSpacing: 10, children: entries),
-              const SizedBox(height: 16),
-            ],
             if (cards.isNotEmpty)
               LayoutBuilder(
                 builder: (context, constraints) {
@@ -284,37 +256,10 @@ class _SectionCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Icon(
-              Icons.chevron_left_rounded,
-              color: AppColors.textSecondary,
-            ),
+            Icon(Icons.chevron_left_rounded, color: AppColors.textSecondary),
           ],
         ),
       ),
-    ),
-  );
-}
-
-/// زر إدخال سريع في اللوحة
-/// A quick-entry button on the dashboard.
-class _EntryButton extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final VoidCallback onTap;
-  const _EntryButton({
-    required this.label,
-    required this.icon,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) => FilledButton.icon(
-    onPressed: onTap,
-    icon: Icon(icon, size: 18),
-    label: Text(label),
-    style: FilledButton.styleFrom(
-      backgroundColor: AppColors.primary,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
     ),
   );
 }
