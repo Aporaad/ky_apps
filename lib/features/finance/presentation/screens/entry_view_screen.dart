@@ -20,6 +20,7 @@ import '../../data/repositories/finance_repository.dart';
 import '../providers/finance_doc_prefs_provider.dart';
 import '../providers/finance_providers.dart';
 import '../utils/entry_pdf_builder.dart';
+import '../utils/finance_document_fields.dart';
 import '../utils/finance_export.dart';
 import '../utils/finance_excel_builder.dart';
 import '../widgets/doc_customize_sheet.dart';
@@ -27,13 +28,14 @@ import '../widgets/entry_lines_table.dart';
 import '../widgets/finance_document_view_parts.dart';
 import 'entry_form_screen.dart';
 
-/// شاشة عرض القيد: ورقة A4 على ترويسة الشركة، مع تكبير وتخصيص وطباعة وتصدير
-/// The entry view: an A4 sheet on the company letterhead, with zoom, customisation, print and
+/// شاشة عرض القيد: ورقة على ترويسة الشركة، مع تكبير وتخصيص وطباعة وتصدير
+/// The entry view: a sheet on the company letterhead, with zoom, customisation, print and
 /// export.
 ///
-/// ── العرض يقرأ نفس نموذج الطباعة (سطور + مجاميع + تفقيط + تدقيق)، فلا يفترق المستندان.
-/// ── The view reads the same model the printout does (lines, totals, words, audit), so the two
-///    documents never diverge.
+/// ── الشاشة لا تعرف تنسيقها الخاص: تقرأ أقسام وحقول `finance_document_fields` نفسها التي
+///    يقرأها مولّد PDF ومصنّف Excel، فلا يتأخر مخرج عن آخر.
+/// ── The view carries no layout of its own: it reads the same sections and fields the PDF and
+///    the Excel read, so no output can lag behind another.
 class EntryViewScreen extends ConsumerStatefulWidget {
   final EntryKey entryKey;
   const EntryViewScreen({super.key, required this.entryKey});
@@ -171,25 +173,34 @@ class _EntryViewScreenState extends ConsumerState<EntryViewScreen> {
                                   info: _letterhead(config),
                                 )
                                 : null,
-                        title: FinanceDocumentTitle(
-                          financeEntryTitle(entry.summary),
+                        title: Column(
+                          children: [
+                            FinanceDocumentTitle(
+                              financeEntryDocumentTitle(entry.summary),
+                            ),
+                            FinanceIdentityLine(
+                              identity: financeEntryIdentity(entry),
+                            ),
+                          ],
                         ),
-                        meta: FinanceInfoGrid(fields: financeEntryMeta(entry)),
                         body: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            // أقسام الحقول — بلا مربعات وبثلاثة حقول في الصف فأكثر
+                            FinanceSectionGrid(
+                              sections: financeEntrySections(entry),
+                            ),
+                            const SizedBox(height: 10),
                             EntryLinesTable(
                               lines: entry.lines,
                               prefs: prefs,
                             ),
                             const SizedBox(height: 10),
-                            FinanceTotalsStrip(
-                              debit: entry.totals.debit,
-                              credit: entry.totals.credit,
+                            // المبلغ والتفقيط في قسم واحد بعد الجدول
+                            FinanceSectionGrid(
+                              sections: [financeEntryAmountSection(entry)],
                             ),
-                            const SizedBox(height: 10),
-                            FinanceWordsBox(words: entry.amountWords),
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 8),
                             FinanceAuditLine(audit: entry.audit),
                           ],
                         ),

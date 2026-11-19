@@ -11,7 +11,6 @@ import '../../data/models/finance_reference_model.dart';
 import '../../data/models/journal_entry_model.dart';
 import '../providers/finance_providers.dart';
 import '../widgets/account_picker_sheet.dart';
-import '../widgets/finance_document_view_parts.dart';
 
 /// نموذج القيد: إنشاء (مؤقت / مرحل / إقفال) وتعديل، بمحرّر سطور ومجاميع حيّة
 /// The entry form: create (temporary / posted / closing) and edit, with a line editor and live
@@ -432,15 +431,29 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
     ),
   );
 
-  /// بطاقة المجاميع والمؤشر الحي للتوازن
-  /// The totals card with a live balance indicator.
+  /// بطاقة المجاميع أثناء التحرير: مدين ودائن ومؤشر توازن حيّ
+  /// The totals card while editing: debit, credit and a live balance chip.
+  ///
+  /// ── مؤشر التوازن خاص بالمحرّر لا بالمستند: المطبوعة لا تعرض «متوازن» (حقل محذوف)،
+  ///    أما هنا فهو قبل الإرسال ما يمنع قيداً يرفضه الخادم.
+  /// ── The balance readout belongs to the editor, not to the document: the printed sheet
+  ///    carries no «balanced» field (it was removed), while here it is what stops the user
+  ///    from sending an entry the server would refuse.
   Widget _totalsCard(EntryTotals totals) => _card(
     title: 'المجاميع',
     icon: Icons.calculate_outlined,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FinanceTotalsStrip(debit: totals.debit, credit: totals.credit),
+        Row(
+          children: [
+            Expanded(child: _totalCell('إجمالي المدين', totals.debit)),
+            const SizedBox(width: 10),
+            Expanded(child: _totalCell('إجمالي الدائن', totals.credit)),
+            const SizedBox(width: 10),
+            Expanded(child: _balanceCell(totals)),
+          ],
+        ),
         const SizedBox(height: 8),
         Text(
           'المعادل المحلي: مدين ${financeNumber(totals.debit)} — '
@@ -450,6 +463,58 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
         ),
       ],
     ),
+  );
+
+  /// خانة التوازن: أخضر عند التوازن وأحمر مع الفرق عند الاختلال
+  /// The balance slot: green when balanced, red with the difference when it is not.
+  Widget _balanceCell(EntryTotals totals) {
+    final balanced = totals.isBalanced;
+    final color = balanced ? AppColors.success : AppColors.error;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          balanced ? 'التوازن' : 'الفرق',
+          style: TextStyle(fontSize: 10, color: AppColors.textMuted),
+        ),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            balanced ? 'متوازن' : financeNumber(totals.difference),
+            textDirection: TextDirection.ltr,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// خانة مبلغ في بطاقة المجاميع: عنوان صغير فوق رقم لا يتجاوز مكانه
+  /// One money slot in the totals card: a small caption above a figure that never outgrows it.
+  Widget _totalCell(String label, double value) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label, style: TextStyle(fontSize: 10, color: AppColors.textMuted)),
+      const SizedBox(height: 2),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          financeNumber(value),
+          textDirection: TextDirection.ltr,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            color: AppColors.primary,
+          ),
+        ),
+      ),
+    ],
   );
 
   Future<void> _pickDate() async {

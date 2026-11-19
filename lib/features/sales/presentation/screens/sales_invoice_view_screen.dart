@@ -170,8 +170,9 @@ class _SalesInvoiceViewScreenState extends ConsumerState<SalesInvoiceViewScreen>
     ];
   
     final status = detail.paymentStatus;
-    final typeLabel = detail.billTypeLabel;
-  
+    final note = detail.note?.trim();
+    final hasNote = note != null && note.isNotEmpty;
+
     return ReportZoomView(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 14),
@@ -186,20 +187,23 @@ class _SalesInvoiceViewScreenState extends ConsumerState<SalesInvoiceViewScreen>
               child: SalesInfoGrid(
                 columns: 3,
                 items: [
-                  // نفس توزيع مولّد PDF: الفاتورة، العميل، السداد والعملة
-                  // The very grouping the PDF builder applies: invoice, customer, payment.
-                  SalesInfoItem('رقم الفاتورة', detail.referenceLabel, emphasize: true, section: 'بيانات الفاتورة'),
-                  SalesInfoItem('الرقم اليدوي', detail.manualBillNo?.toString() ?? '—'),
-                  SalesInfoItem('التاريخ', detail.date ?? '—'),
-                  SalesInfoItem('نوع الفاتورة', typeLabel ?? '—'),
-                  SalesInfoItem('اسم العميل', detail.custName.isEmpty ? 'عميل نقدي' : detail.custName, emphasize: true, section: 'بيانات العميل'),
-                  SalesInfoItem('الحساب المالي', detail.custNo?.toString() ?? '—'),
-                  SalesInfoItem('الفرع', detail.branchNo != null ? '${detail.branchNo}' : '—'),
-                  SalesInfoItem('نوع السداد', detail.paymentMethod ?? '—', section: 'السداد والعملة'),
+                  // «البيان» و«أدخلها» في سطر أخير مستقل داخل قسم التفاصيل — لا أول الحقول.
+                  // لا تكرار لرقم الفاتورة/التاريخ/النوع (في الترويسة)، ولا فرع ولا عدد سطور.
+                  // «البيان» and «أدخلها» occupy the section's LAST row, never its first.
+                  // No repeats of number/date/type, no branch, no line count.
+                  SalesInfoItem('الرقم اليدوي', detail.manualBillNo?.toString() ?? '—', section: 'تفاصيل الفاتورة'),
+                  SalesInfoItem('نوع السداد', detail.paymentMethod ?? '—'),
                   SalesInfoItem('العملة', detail.currencyLabel),
                   if (status != null) SalesInfoItem('حالة السداد', status.label),
-                  if (detail.note != null && detail.note!.trim().isNotEmpty)
-                    SalesInfoItem('ملاحظات الفاتورة', detail.note!, span: true, section: 'البيان'),
+                  if (hasNote) SalesInfoItem('البيان', note, startsRow: true, flex: 3, wrap: true),
+                  SalesInfoItem(
+                    'أدخلها',
+                    detail.createdByName ?? '—',
+                    startsRow: !hasNote,
+                    flex: hasNote ? 1 : 3,
+                  ),
+                  SalesInfoItem('اسم العميل', detail.custName.isEmpty ? 'عميل نقدي' : detail.custName, emphasize: true, section: 'بيانات العميل'),
+                  SalesInfoItem('الحساب المالي', detail.custNo?.toString() ?? '—'),
                 ],
               ),
             ),
@@ -282,7 +286,7 @@ class _SalesInvoiceViewScreenState extends ConsumerState<SalesInvoiceViewScreen>
               ),
             ],
           ),
-          if (typeLabel != null || detail.date != null || detail.branchNo != null) ...[
+          if (typeLabel != null || detail.date != null) ...[
             const SizedBox(height: 5),
             Wrap(
               spacing: 6,
@@ -291,8 +295,6 @@ class _SalesInvoiceViewScreenState extends ConsumerState<SalesInvoiceViewScreen>
                 if (typeLabel != null) _headerTag(typeLabel, Icons.receipt_outlined),
                 if (detail.date != null)
                   _headerTag('التاريخ: ${detail.date}', Icons.event_outlined),
-                if (detail.branchNo != null)
-                  _headerTag('فرع ${detail.branchNo}', Icons.store_outlined),
               ],
             ),
           ],

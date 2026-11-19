@@ -37,8 +37,8 @@ class EntryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final module = entry.status.module;
     final voucher = entry.voucher;
+    // «عدد السطور» حقل محذوف من القسم كله: البطاقة تعرض ما يُقرأ لا ما يُعَدّ
     final facts = <String>[
-      'السطور: ${entry.linesCount}',
       if (entry.createdByName?.isNotEmpty ?? false)
         'المستخدم: ${entry.createdByName}',
     ];

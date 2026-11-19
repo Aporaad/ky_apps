@@ -150,5 +150,32 @@ void main() {
       expect(find.textContaining('DDATE'), findsOneWidget);
       expect(find.textContaining('تاريخ العمل'), findsNothing);
     });
+
+    testWidgets('keeps the three-kind filter usable on a narrow phone',
+        (WidgetTester tester) async {
+      // شاشة 360×640: الأزرار الثلاثة تلتف، وسطر أساس الفلترة لا يفيض بالعمود.
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authNotifierProvider.overrideWith(() => _StubAuthNotifier()),
+            appConfigNotifierProvider
+                .overrideWith(() => _StubAppConfigNotifier()),
+          ],
+          child: const MaterialApp(
+            locale: Locale('ar'),
+            home: MyWorkStatementScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('الغير منجز'), findsOneWidget);
+    });
   });
 }

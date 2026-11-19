@@ -22,6 +22,12 @@ import 'report_print_identity.dart';
 // ─── ألوان التقارير الموحّدة / Unified report colors ───────────────────────────
 class ReportPdfColors {
   static const PdfColor headerBg = PdfColor.fromInt(0xFFD4A853);
+  // خلفية فاتحة لعناوين الأقسام ورؤوس جداول الفواتير — تعادل لون التطبيق الثانوي الفاتح
+  // (primary ≈ 10% على الأبيض) المستخدم حالياً في رأس جدول سطور فاتورة المبيعات على الشاشة.
+  // A light ground for invoice section titles & table headers — the on-screen sales items-table
+  // header tint (primary at ~10% over white). Kept separate from the gold `headerBg` so the
+  // account/finance reports retain their original gold header.
+  static const PdfColor headerBgSoft = PdfColor.fromInt(0xFFF2EBE7);
   static const PdfColor border = PdfColor.fromInt(0xFF4B5563);
   static const PdfColor subtleText = PdfColor.fromInt(0xFF6B7280);
   static const PdfColor rowStripe = PdfColor.fromInt(0xFFF9FAFB);
@@ -129,12 +135,35 @@ pw.Widget buildReportPdfFooter(pw.Context context, {String? currency}) {
 /// (السند) at the RIGHT edge.
 List<pw.Widget> reversedCells(List<pw.Widget> cells) => cells.reversed.toList();
 
+/// يعكس خرائط عروض الأعمدة بنفس عكس الخلايا: العمود المنطقي الأول (أقصى اليمين)
+/// يأخذ عرضه الصحيح، لا عرض العمود الأخير. بدون هذا كان عمود «#» يأخذ عرض
+/// «المعادل» فينضغط الأخير وتلتف كلمته.
+/// Reverses the column-width map together with the cell list, so the first logical
+/// column (the rightmost) keeps its own width instead of inheriting the last column's.
+/// Without it «#» took the wide «المعادل» slot and the latter wrapped mid-word.
+Map<int, pw.TableColumnWidth> reversedColumnWidths(
+  List<pw.TableColumnWidth> widths,
+) {
+  final count = widths.length;
+  return {
+    for (var i = 0; i < count; i++) count - 1 - i: widths[i],
+  };
+}
+
 // ─── مساعدات خلية الجدول المشتركة / Shared table cell helpers ───────────────────
 
 /// رأس عمود موحد / Unified table header cell
-pw.Widget pdfTh(String text, {double fontSize = 8.5}) {
+///
+/// `padding` اختياري: جداول القيود والسندات تحتاج خانة أوسع ليقرأ المحاسب الرقم بوضوح،
+/// وإبقاء القيم القديمة افتراضياً يعني أن أي تقرير قائم لا يتغيّر شكله.
+pw.Widget pdfTh(
+  String text, {
+  double fontSize = 9.2,
+  pw.EdgeInsets? padding,
+}) {
   return pw.Padding(
-    padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+    padding: padding ??
+        const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 2),
     child: pw.Center(
       child: pw.Text(
         pdfArabic(text),
@@ -149,19 +178,24 @@ pw.Widget pdfTh(String text, {double fontSize = 8.5}) {
 /// خلية بيانات موحّدة / Unified table data cell
 pw.Widget pdfTd(
   String text, {
-  double fontSize = 8,
+  double fontSize = 8.4,
   bool bold = false,
   PdfColor? color,
   pw.TextAlign align = pw.TextAlign.center,
+  pw.EdgeInsets? padding,
 }) {
   return pw.Padding(
-    padding: const pw.EdgeInsets.symmetric(vertical: 3, horizontal: 2),
+    padding: padding ??
+        const pw.EdgeInsets.symmetric(vertical: 3, horizontal: 2),
     child: text.isEmpty
         ? pw.SizedBox()
         : pw.Text(
             pdfArabic(text),
             style: pw.TextStyle(
               fontSize: fontSize,
+              // ارتفاع سطر أوسع: الحروف العربية ذات النقاط والذيل لا تُقصّ رأسياً.
+              // A roomier line height so Arabic dots and descenders are never clipped.
+              lineSpacing: 1.6,
               fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
               color: color ?? PdfColors.black,
             ),

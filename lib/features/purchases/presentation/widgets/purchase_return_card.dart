@@ -85,12 +85,12 @@ class PurchaseReturnCard extends ConsumerWidget {
                             const Spacer(),
                             _pill(item.typeLabel, accent),
                             const SizedBox(width: 4),
+                            // عدد الأصناف بدل حالة الترحيل: رقم صغير مباشر على البطاقة.
+                            // The line count replaces the posting state.
                             _pill(
-                              item.posted ? 'مرحّلة' : 'غير مرحّلة',
-                              item.posted ? AppColors.success : AppColors.warning,
-                              icon: item.posted
-                                  ? Icons.check_circle_outline
-                                  : Icons.schedule_rounded,
+                              '${item.itemsCount} صنف',
+                              AppColors.textSecondary,
+                              icon: Icons.inventory_2_outlined,
                             ),
                           ],
                         ),
@@ -119,7 +119,11 @@ class PurchaseReturnCard extends ConsumerWidget {
                                 [
                                   'من فاتورة ${item.billNo ?? '—'} / ${item.billYear ?? '—'}',
                                   purchaseFormatDate(item.date),
-                                  item.curNo == 1 ? 'ريال يمني' : 'عملة ${item.curNo}',
+                                  item.curName?.trim().isNotEmpty == true
+                                      ? item.curName!.trim()
+                                      : item.curNo == 1
+                                          ? 'ريال يمني'
+                                          : 'عملة ${item.curNo}',
                                 ].join('  ·  '),
                                 softWrap: true,
                                 style: TextStyle(

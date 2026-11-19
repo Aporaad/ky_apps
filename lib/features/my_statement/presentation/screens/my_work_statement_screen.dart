@@ -301,12 +301,18 @@ class _MyWorkStatementScreenState extends ConsumerState<MyWorkStatementScreen> {
                 Icon(Icons.work_outline_rounded,
                     size: 18, color: Color(0xFF6B2D1B)),
                 SizedBox(width: 8),
-                Text(
-                  'كشف عملي — الموظف الحالي',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF6B2D1B),
+                // Flexible + ellipsis: الشريط لا يفيض على الهواتف الضيّقة ولا عند تكبير الخط.
+                // Keeps the identity bar from overflowing on narrow phones or large text scales.
+                Flexible(
+                  child: Text(
+                    'كشف عملي — الموظف الحالي',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF6B2D1B),
+                    ),
                   ),
                 ),
               ],

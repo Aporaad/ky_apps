@@ -108,7 +108,7 @@ class SalesReturnCard extends StatelessWidget {
                 children: [
                   _metric('الإجمالي', returnItem.totalLabel, AppColors.error),
                   const SizedBox(width: 14),
-                  _metric('الأصناف', '${returnItem.itemsCount ?? 0}', AppColors.textSecondary),
+                  _metric('الأصناف', '${returnItem.itemsCount ?? 0} صنف', AppColors.textSecondary),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Text(

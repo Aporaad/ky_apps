@@ -3,108 +3,172 @@ import 'package:excel/excel.dart';
 import '../../data/models/finance_parse.dart';
 import '../../data/models/journal_entry_model.dart';
 import '../../data/models/voucher_model.dart';
+import '../../data/repositories/finance_repository.dart';
+import 'finance_document_fields.dart';
 import 'finance_document_tables.dart';
 
 /// مصنّفات Excel لقسم القيود والسندات: قيد واحد، سند واحد (بورقتَي السند والقيد).
 /// Excel workbooks for the entries & vouchers module: one entry, one voucher (voucher and entry
 /// sheets).
 ///
-/// ── الأرقام تُكتب كأرقام (`DoubleCellValue`) لا كنص، فيبقى الجمع في Excel ممكناً؛ والنص
-///    العربي يُكتب كما هو، والترميز مسؤولية الحزمة.
-/// ── Figures are written as numbers (`DoubleCellValue`), never as text, so Excel can still sum
-///    them; Arabic text is written as-is and encoding is the package's concern.
+/// ── الورقة لا تحمل قائمة حقول رابعة: تُكتب نفس أقسام `finance_document_fields` التي
+///    تعرضها الشاشة ويطبعها PDF، بحقولها الفارغة المحذوفة وترتيبها نفسه.
+/// ── The workbook carries no fourth copy of the fields: it writes the very sections the screen
+///    shows and the PDF prints — same order, same empty-field rules.
+///
+/// ── الأرقام في جدول السطور تُكتب أرقاماً حقيقية (`DoubleCellValue`) لا نصاً، فيبقى الجمع
+///    في Excel ممكناً؛ والنص العربي يُكتب كما هو والترميز مسؤولية الحزمة.
+/// ── Table figures are written as true numbers so Excel can still sum them; Arabic text is
+///    written as-is and encoding is the package's concern.
 
-/// ورقة القيد: بطاقة القيد ثم السطور ثم المجاميع
-/// The entry sheet: identity band, lines, totals.
+/// ورقة القيد: تعريفه وأقسامه ثم سطورُه ثم قسم المبلغ والتفقيط
+/// The entry sheet: identity and sections, then its lines, then the money section.
 List<int> buildFinanceEntryExcel({required JournalEntryDetail detail}) {
   final excel = Excel.createExcel();
   final sheet = excel['القيد'];
 
-  _identity(sheet, 'قيد رقم', '${detail.summary.entryNo}');
-  _identity(sheet, 'التاريخ', financeDisplayDate(detail.summary.date));
-  _identity(sheet, 'النوع', detail.summary.typeName.isEmpty ? 'قيد يومية' : detail.summary.typeName);
-  _identity(sheet, 'الحالة', detail.summary.isPosted ? 'مرحل' : 'مؤقت');
-  _identity(sheet, 'المصدر', detail.summary.sourceName);
-  _identity(sheet, 'البيان', detail.summary.details);
-  sheet.appendRow([]);
+  _title(sheet, financeEntryDocumentTitle(detail.summary));
+  _identity(sheet, financeEntryIdentity(detail));
+  _sections(sheet, financeEntrySections(detail));
 
+  final table = FinanceDocumentTable.entry(detail.lines, subDetails: true);
   _appendTable(
     sheet,
-    FinanceDocumentTable.entry(detail.lines, subDetails: true),
-    totals: [
-      'المجموع',
-      '${detail.lines.length} سطر',
-      '',
-      financeNumber(detail.totals.debit),
-      financeNumber(detail.totals.credit),
-    ],
-    numericColumns: const {'مدين', 'دائن', 'مدين محلي', 'دائن محلي', 'سعر الصرف'},
+    table,
+    totals: _entryTotalsRow(
+      table,
+      debit: detail.totals.debit,
+      credit: detail.totals.credit,
+      localDebit: detail.lines.fold<double>(
+        0,
+        (sum, line) => sum + line.localDebit,
+      ),
+      localCredit: detail.lines.fold<double>(
+        0,
+        (sum, line) => sum + line.localCredit,
+      ),
+    ),
   );
-  sheet.appendRow([]);
-  _identity(sheet, 'المبلغ كتابةً', detail.amountWords);
+
+  _sections(sheet, [financeEntryAmountSection(detail)]);
   if (detail.audit.createdByName != null) {
-    _identity(sheet, 'أُنشئ بواسطة', detail.audit.createdByName ?? '');
+    _identity(sheet, [('المستخدم', detail.audit.createdByName!)]);
   }
 
   return _finish(excel);
 }
 
-/// ورقة السند: بيانات السند وسطوره، ثم ورقة قيده للمحاسب
+/// ورقة السند: بياناته وسطوره، ثم ورقة قيده للمحاسب
 /// The voucher sheet: the voucher and its lines, then its entry sheet for the accountant.
 List<int> buildFinanceVoucherExcel({required VoucherDetail detail}) {
   final excel = Excel.createExcel();
   final sheet = excel['السند'];
 
-  _identity(sheet, 'نوع السند', detail.summary.title);
-  _identity(sheet, 'رقم السند', '${detail.summary.key.no}');
-  _identity(sheet, 'السنة', '${detail.summary.key.year}');
-  _identity(sheet, 'التاريخ', financeDisplayDate(detail.summary.date));
-  _identity(sheet, 'رقم القيد', '${detail.summary.entryNo}');
-  _identity(sheet, 'الحساب', '${detail.summary.accNo ?? ''} ${detail.summary.accName}');
-  _identity(sheet, 'العملة', detail.summary.curName);
-  _identity(sheet, 'المبلغ', financeNumber(detail.summary.amount));
-  _identity(sheet, 'البيان', detail.summary.details);
-  _identity(sheet, 'المبلغ كتابةً', detail.amountWords);
-  if (detail.summary.key.source == VoucherSource.bank) {
-    _identity(sheet, 'البنك', detail.summary.bankName ?? '');
-    _identity(sheet, 'رقم الحوالة / الشيك', detail.summary.cheqNo ?? '');
-    _identity(sheet, 'تاريخ الشيك', financeDisplayDate(detail.cheqDate));
-    _identity(sheet, 'نوع الشيك', detail.cheqType == 2 ? 'شيك' : 'حوالة / إشعار');
-    _identity(sheet, 'الاسم في الشيك', detail.nameInCheq ?? '');
-  }
-  _identity(sheet, 'الهاتف', detail.telNo ?? '');
-  sheet.appendRow([]);
+  _title(sheet, financeVoucherDocumentTitle(detail.summary));
+  _identity(sheet, financeVoucherIdentity(detail, FinanceDocumentTemplate.voucher));
+  _sections(sheet, financeVoucherSections(detail, FinanceDocumentTemplate.voucher));
 
+  final table = FinanceDocumentTable.voucher(detail.lines, subDetails: true);
   _appendTable(
     sheet,
-    FinanceDocumentTable.voucher(detail.lines, subDetails: true),
-    totals: ['إجمالي المبلغ', '', financeNumber(detail.summary.amount)],
-    numericColumns: const {'المبلغ'},
+    table,
+    totals: _voucherTotalsRow(table, detail.summary.amount),
   );
 
+  _sections(
+    sheet,
+    [financeVoucherAmountSection(detail, FinanceDocumentTemplate.voucher)],
+  );
+  if (detail.audit.createdByName != null) {
+    _identity(sheet, [('المستخدم', detail.audit.createdByName!)]);
+  }
+
   if (detail.entryLines.isNotEmpty) {
-    final entry = excel['القيد'];
+    final entryTable = FinanceDocumentTable.entry(
+      detail.entryLines,
+      subDetails: true,
+    );
     _appendTable(
-      entry,
-      FinanceDocumentTable.entry(detail.entryLines, subDetails: true),
-      totals: [
-        'المجموع',
-        '',
-        '',
-        financeNumber(detail.totals.debit),
-        financeNumber(detail.totals.credit),
-      ],
-      numericColumns: const {'مدين', 'دائن', 'مدين محلي', 'دائن محلي', 'سعر الصرف'},
+      excel['القيد'],
+      entryTable,
+      totals: _entryTotalsRow(
+        entryTable,
+        debit: detail.totals.debit,
+        credit: detail.totals.credit,
+        localDebit: detail.entryLines.fold<double>(
+          0,
+          (sum, line) => sum + line.localDebit,
+        ),
+        localCredit: detail.entryLines.fold<double>(
+          0,
+          (sum, line) => sum + line.localCredit,
+        ),
+      ),
     );
   }
 
   return _finish(excel);
 }
 
-/// سطر «عنوان / قيمة» في مقدمة الورقة
-/// A label/value line at the top of a sheet.
-void _identity(Sheet sheet, String label, String value) {
-  sheet.appendRow([TextCellValue(label), TextCellValue(value)]);
+/// صف المجاميع بعنوان كل عمود — لا بموضعه، لأن أعمدة الأجنبية تزيد وتنقص
+/// The totals row built from each column's caption, not its index: the foreign-currency
+/// columns come and go, and a fixed index would put a figure under the wrong heading.
+List<String> _entryTotalsRow(
+  FinanceDocumentTable table, {
+  required double debit,
+  required double credit,
+  required double localDebit,
+  required double localCredit,
+}) => [
+  for (final (index, column) in table.columns.indexed)
+    switch (column.label) {
+      'مدين' => _amount(debit),
+      'دائن' => _amount(credit),
+      'مدين محلي' => _amount(localDebit),
+      'دائن محلي' => _amount(localCredit),
+      _ => index == 0 ? 'المجموع' : '',
+    },
+];
+
+/// صف مجاميع جدول السند: عمود المبلغ الوحيد في القيد يستقبل المجموع
+/// The voucher table's totals row: its single amount column receives the total.
+List<String> _voucherTotalsRow(FinanceDocumentTable table, double amount) => [
+  for (final (index, column) in table.columns.indexed)
+    switch (column.label) {
+      'المبلغ' => _amount(amount),
+      _ => index == 0 ? 'إجمالي المبلغ' : '',
+    },
+];
+
+/// مبلغ كنص منسّق — القيم الرقمية الحقيقية يكتبها `_appendTable` في جدول السطور
+/// A figure as display text; true numeric cells are written only inside the lines table.
+String _amount(double value) => financeNumber(value);
+
+/// عنوان الورقة في سطر وحده / the sheet's own title line
+void _title(Sheet sheet, String title) {
+  sheet.appendRow([TextCellValue(title)]);
+  sheet.appendRow([]);
+}
+
+/// سطور «عنوان / قيمة» لشريط التعريف
+/// Label/value lines for the identity strip.
+void _identity(Sheet sheet, List<(String, String)> rows) {
+  for (final (label, value) in rows) {
+    sheet.appendRow([TextCellValue(label), TextCellValue(value)]);
+  }
+}
+
+/// أقسام المستند: عنوان القسم ثم حقوله المرئية، بنفس ترتيب الشاشة والطباعة
+/// The document's sections: a title line then its visible fields — the screen's order.
+void _sections(Sheet sheet, List<FinanceDocSection> sections) {
+  for (final section in sections.where((item) => item.isVisible)) {
+    sheet.appendRow([]);
+    sheet.appendRow([TextCellValue(section.title)]);
+    for (final field in section.visibleFields) {
+      sheet.appendRow([TextCellValue(field.label), TextCellValue(field.value)]);
+    }
+  }
+  sheet.appendRow([]);
 }
 
 /// كتابة جدول مستند كامل: الرأس ثم الصفوف ثم صف المجاميع
@@ -113,14 +177,20 @@ void _appendTable(
   Sheet sheet,
   FinanceDocumentTable data, {
   List<String>? totals,
-  Set<String> numericColumns = const {},
 }) {
+  // الأعمدة الرقمية وحدها تُكتب أرقاماً — والباقي نص كما هو
+  // Only the numeric columns are written as numbers; everything else stays text.
+  final numericColumns = {
+    for (final (index, column) in data.columns.indexed)
+      if (column.numeric) index,
+  };
+
   sheet.appendRow([for (final column in data.columns) TextCellValue(column.label)]);
 
   for (final row in data.rows) {
     sheet.appendRow([
       for (var i = 0; i < data.columns.length; i++)
-        _cell(i < row.length ? row[i] : '', numericColumns.contains(data.columns[i].label)),
+        _cell(i < row.length ? row[i] : '', numericColumns.contains(i)),
     ]);
   }
 
@@ -128,8 +198,9 @@ void _appendTable(
     final cells = <CellValue?>[];
     for (var i = 0; i < data.columns.length; i++) {
       final value = i < totals.length ? totals[i] : '';
-      final numeric = numericColumns.contains(data.columns[i].label);
-      final number = numeric ? double.tryParse(value.replaceAll(',', '')) : null;
+      final number = numericColumns.contains(i)
+          ? double.tryParse(value.replaceAll(',', ''))
+          : null;
       cells.add(number == null ? TextCellValue(value) : DoubleCellValue(number));
     }
     sheet.appendRow(cells);

@@ -60,7 +60,7 @@ class _HomeCustomizeScreenState extends ConsumerState<HomeCustomizeScreen> {
     // On a narrow phone (or at 1.25 text scale) the title bar cannot hold the full
     // «استعادة الافتراضي» label and the trailing row overflows. The icon does the same job,
     // with a tooltip that names it.
-    final compactBar = MediaQuery.sizeOf(context).width < 400;
+    final compactBar = MediaQuery.sizeOf(context).width < 340;
 
     return Scaffold(
       backgroundColor: AppColors.background,

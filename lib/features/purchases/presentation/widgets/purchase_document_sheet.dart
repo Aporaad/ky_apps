@@ -113,6 +113,8 @@ class PurchaseInfoItem {
     this.emphasize = false,
     this.span = false,
     this.section,
+    this.startsRow = false,
+    this.flex = 1,
   });
 
   final String label;
@@ -127,6 +129,15 @@ class PurchaseInfoItem {
   /// The group this field starts, printed under a gold caption band — the very grouping
   /// the PDF builder applies, so screen and sheet stay two faces of one document.
   final String? section;
+
+  /// يبدأ سطراً جديداً — يعزل زوج «البيان / أدخلها» في آخر قسم التفاصيل.
+  /// Starts a fresh row — isolates the «البيان / أدخلها» pair at the end of the
+  /// details section.
+  final bool startsRow;
+
+  /// الوزن النسبي داخل السطر (البيان 3 وأدخلها 1).
+  /// Relative width inside its row (the note 3, «أدخلها» 1).
+  final int flex;
 }
 
 /// شبكة حقول المستند: ثلاثة حقول في السطر دائماً لتقليل الارتفاع
@@ -146,8 +157,6 @@ class PurchaseInfoGrid extends StatelessWidget {
 
   final List<PurchaseInfoItem> items;
   final bool compact;
-
-  static const Color _bandColor = Color(0xFFD4A853);
 
   @override
   Widget build(BuildContext context) {
@@ -176,6 +185,10 @@ class PurchaseInfoGrid extends StatelessWidget {
         continue;
       }
 
+      // سطر جديد مفروض: يقفل السطر الجاري قبل إضافة الحقل
+      // A forced new row: close the running row before adding the field.
+      if (item.startsRow) flushRow();
+
       pending.add(item);
 
       if (pending.length == 3) flushRow();
@@ -186,20 +199,26 @@ class PurchaseInfoGrid extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
   }
 
-  /// شريط عنوان المجموعة — الخلفية الذهبية نفسها المستخدمة في ترويسة الجدول
-  /// The group's caption band — the same gold the table header uses.
+  /// بطاقة عنوان المجموعة — خلفية فاتحة (الثانوي الفاتح للتطبيق) خلف النص فقط، بمحاذاة البداية.
+  /// The group's title chip — a LIGHT ground (the app's soft secondary tint) behind the text
+  /// only (never the whole row), aligned to the leading (right under RTL) edge.
   Widget _buildBand(String title, {required bool isFirst}) {
-    return Container(
-      margin: EdgeInsets.only(top: isFirst ? 0 : 6),
-      color: _bandColor,
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: compact ? 8.5 : 9.5,
-          fontWeight: FontWeight.w800,
-          color: Colors.black,
-          height: 1.2,
+    return Padding(
+      padding: EdgeInsets.only(top: isFirst ? 0 : 5),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Container(
+          color: AppColors.primary.withValues(alpha: 0.08),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.6),
+          child: Text(
+            title,
+            style: TextStyle(
+              fontSize: compact ? 8.5 : 9.5,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+              height: 1.2,
+            ),
+          ),
         ),
       ),
     );
@@ -207,22 +226,25 @@ class PurchaseInfoGrid extends StatelessWidget {
 
   Widget _buildRow(List<PurchaseInfoItem> rowItems) {
     return Padding(
-      // بلا حدود: التباعد الثابت هو الفاصل الوحيد بين الحقول
-      // No borders at all: fixed spacing is the only separator between fields.
-      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+      // بلا حدود: التباعد الثابت الضيّق هو الفاصل الوحيد بين الحقول
+      // No borders at all: tight fixed spacing is the only separator between fields.
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2.5),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (var i = 0; i < rowItems.length; i++) ...[
             if (i > 0) const SizedBox(width: 8),
-            Expanded(child: _field(rowItems[i])),
+            Expanded(flex: rowItems[i].flex, child: _field(rowItems[i])),
           ],
-          // الخانتان الفارغتان تحفظان محاذاة الأعمدة في السطر الناقص
-          // Empty slots keep the columns aligned on a short row.
-          for (var i = rowItems.length; i < 3; i++) ...[
-            const SizedBox(width: 8),
-            const Expanded(child: SizedBox.shrink()),
-          ],
+          // الخانات الفارغة تحفظ محاذاة الأعمدة في السطر العادي فقط.
+          // السطر المخصّص (البيان 3 + أدخلها 1) لا يُحشى بخانة فارغة تأكل من عرضه.
+          // Empty slots keep a normal row's columns aligned; a custom-weight row (the note 3
+          // + «أدخلها» 1) is never padded, so the pair owns the full width.
+          if (!rowItems.any((item) => item.flex != 1))
+            for (var i = rowItems.length; i < 3; i++) ...[
+              const SizedBox(width: 8),
+              const Expanded(child: SizedBox.shrink()),
+            ],
         ],
       ),
     );
@@ -230,7 +252,7 @@ class PurchaseInfoGrid extends StatelessWidget {
 
   Widget _buildSpan(PurchaseInfoItem item) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2.5),
       child: _field(item),
     );
   }
@@ -262,11 +284,20 @@ class PurchaseInfoGrid extends StatelessWidget {
 /// عمود في جدول المستند الثابت
 /// One column in the document's fixed table.
 class PurchaseSheetColumn {
-  const PurchaseSheetColumn(this.label, this.flex, {this.numeric = false});
+  const PurchaseSheetColumn(
+    this.label,
+    this.flex, {
+    this.numeric = false,
+    this.wrap = false,
+  });
 
   final String label;
   final int flex;
   final bool numeric;
+
+  /// يلتف نص الخلية على سطرين بدل تصغيره — لعمود اسم الصنف العربي.
+  /// Wraps the cell on two lines instead of shrinking it — for the Arabic item name.
+  final bool wrap;
 }
 
 /// جدول سطور المستند: كل الأعمدة ظاهرة دائماً بلا تمرير جانبي
@@ -300,7 +331,10 @@ class PurchaseFixedTable extends StatelessWidget {
       child: Column(
         children: [
           Container(
-            color: const Color(0xFFD4A853),
+            // رأس الجدول بلون فاتح (ثانوي التطبيق الفاتح) بدل الذهبي — مطابق لعناوين الأقسام
+            // Light table header (the app's soft secondary tint) instead of gold — matches the
+            // section title chips and the sales items-table header.
+            color: AppColors.primary.withValues(alpha: 0.08),
             padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 3),
             child: _row(
               [for (final column in columns) column.label],
@@ -309,10 +343,14 @@ class PurchaseFixedTable extends StatelessWidget {
           ),
           for (var i = 0; i < rows.length; i++)
             Container(
-              color: i.isOdd ? const Color(0xFFF9FAFB) : null,
               padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 3),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: AppColors.divider)),
+              // الخلفية والحد في decoration واحدة: تمرير color مع decoration
+              // يُسقط الصفحة بخطأ Container (color == null || decoration == null).
+              // Background and border share one decoration: passing color alongside
+              // decoration asserts in Container and blanks the whole sheet.
+              decoration: BoxDecoration(
+                color: i.isOdd ? const Color(0xFFF9FAFB) : null,
+                border: const Border(bottom: BorderSide(color: AppColors.divider)),
               ),
               child: _row(rows[i]),
             ),
@@ -336,35 +374,53 @@ class PurchaseFixedTable extends StatelessWidget {
                       textAlign: TextAlign.center,
                       softWrap: true,
                       style: TextStyle(
-                        fontSize: compact ? 8 : 9,
+                        fontSize: compact ? 9 : 9.5,
                         fontWeight: FontWeight.w900,
                         color: Colors.black,
-                        height: 1.15,
+                        height: 1.25,
                       ),
                     )
-                  : Align(
-                      alignment: columns[i].numeric
-                          ? Alignment.centerLeft
-                          : Alignment.centerRight,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: columns[i].numeric
-                            ? Alignment.centerLeft
-                            : Alignment.centerRight,
-                        child: Text(
+                  : columns[i].wrap
+                      // عمود الاسم يلتف على سطرين بحجم مقروء بدل التصغير إلى نقطة.
+                      // The name column wraps on two lines at a readable size instead of
+                      // shrinking to a dot.
+                      ? Text(
                           cells.length > i && cells[i].trim().isNotEmpty
                               ? cells[i]
                               : '—',
-                          maxLines: 1,
+                          softWrap: true,
+                          maxLines: 2,
+                          textAlign: TextAlign.right,
                           style: TextStyle(
-                            fontSize: compact ? 9 : 10,
-                            height: 1.2,
+                            fontSize: compact ? 9.5 : 10.5,
+                            height: 1.4,
                             color: Colors.black,
                             fontWeight: FontWeight.w600,
                           ),
+                        )
+                      : Align(
+                          alignment: columns[i].numeric
+                              ? Alignment.centerLeft
+                              : Alignment.centerRight,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: columns[i].numeric
+                                ? Alignment.centerLeft
+                                : Alignment.centerRight,
+                            child: Text(
+                              cells.length > i && cells[i].trim().isNotEmpty
+                                  ? cells[i]
+                                  : '—',
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: compact ? 9.5 : 10.5,
+                                height: 1.35,
+                                color: Colors.black,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
             ),
           ),
       ],

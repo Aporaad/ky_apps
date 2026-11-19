@@ -18,8 +18,11 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/employee',
-      builder:
-          (context, state) => const AppExitGuard(child: EmployeeMainLayout()),
+      // بوابة الموظف تحمل حارسها بنفسها: الحارس يحتاج ScaffoldState لإغلاق
+      // القائمة الجانبية قبل السؤال، ولا يملك ذلك من خارج الشجرة.
+      // The portal carries its own guard: the guard needs ScaffoldState to close the
+      // side drawer before asking, which it cannot reach from outside the tree.
+      builder: (context, state) => const EmployeeMainLayout(),
     ),
     // إعدادات الـ API فقط (تُفتح من شاشة تسجيل الدخول وقسم الإعدادات)
     GoRoute(

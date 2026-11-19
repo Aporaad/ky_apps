@@ -11,16 +11,18 @@ import '../../../../core/utils/report_pdf_page.dart';
 import '../../data/models/sales_parse.dart';
 import '../../data/models/sales_return_model.dart';
 
-/// يبني PDF مردود مبيعات رسمي: ترويسة موحّدة + كتلة حقول مقسّمة بلا مربعات
-/// (المردود / العميل / السداد) + جدول أصناف مخطط + شريط خلاصة + التواقيع.
-/// Builds a formal sales-return PDF: the unified letterhead, a box-free field block grouped
-/// into return / customer / payment sections, a striped items table, a hairline totals
-/// strip and the signatures — the same shared template as the sales invoice.
+/// يبني PDF مردود مبيعات رسمي: ترويسة موحّدة + كتلة حقول بلا مربعات + جدول أصناف +
+/// شريط خلاصة + التواقيع — نفس قالب فاتورة المبيعات.
+/// Builds a formal sales-return PDF: the unified letterhead, a box-free field block, a
+/// striped items table, a hairline totals strip and the signatures — the sales-invoice
+/// template exactly.
 ///
-/// ── رقم الفاتورة الأصلية حقل أساسي: مردود بلا مرجعه لا يُدقَّق، لذا يُطبع في شريط
-///    التعريف وأسفل شبكة الحقول معاً.
-/// ── The source invoice is a primary field: a return without its reference cannot be
-///    audited, so it prints both in the identity strip and in the field block.
+/// ── رقم المردود في العنوان، والتاريخ والنوع والفاتورة الأصلية في شريط التعريف أعلى
+///    الصفحة — فلا تُعاد داخل الشبكة. الفرع ورقم المخزن وعدد السطور محذوفة، والبيان داخل
+///    «تفاصيل المردود».
+/// ── The return number is in the title and the date/type/origin-bill in the top strip, so the
+///    grid never repeats them. Branch, store number and line-count are dropped; the note lives
+///    inside the return-details section.
 Future<Uint8List> buildSalesReturnPdf({
   required ReportLetterheadInfo letterhead,
   required SalesReturnDetail detail,
@@ -28,7 +30,7 @@ Future<Uint8List> buildSalesReturnPdf({
 }) async {
   final theme = await ReportPdfFonts.theme();
   final doc = pw.Document(theme: theme);
-  final logo = await loadPdfLetterheadLogo(height: 46);
+  final logo = await loadPdfLetterheadLogo(height: 64);
   final title = 'مردود مبيعات رقم ${detail.referenceLabel}';
 
   doc.addPage(
@@ -46,22 +48,18 @@ Future<Uint8List> buildSalesReturnPdf({
             'التاريخ: ${_dateText(detail.date)}',
             if (detail.billTypeLabel != null) 'النوع: ${detail.billTypeLabel}',
             if (detail.billNo != null) 'الفاتورة الأصلية: ${detail.originLabel}',
-            if (detail.branchNo != null) 'فرع ${detail.branchNo}',
           ], separator: '   |   '),
-          leftText: printedBy == null ? null : 'طُبعت بواسطة: $printedBy',
+          // «طُبعت بواسطة» في التذييل الرسمي وحده — لا تكرار في الشريط العلوي.
+          // «Printed by» lives in the official footer only — never duplicated in the top strip.
         ),
       ),
-      footer: (context) => buildReportPdfFooter(context, currency: detail.currencyLabel),
+      // العملة مذكورة في قسم التفاصيل، فلا تتكرر في تذييل الورقة.
+      // The currency is already in the details section — never repeated in the page footer.
+      footer: (context) => buildReportPdfFooter(context),
       build: (context) => [
         _infoBlock(detail),
         pw.SizedBox(height: 8),
         _itemsTable(detail),
-        if (_noteText(detail) != null) ...[
-          pw.SizedBox(height: 6),
-          invoiceInfoBlock([
-            InvoiceSection('البيان', [InvoiceField.note('ملاحظات المردود', _noteText(detail)!)]),
-          ]),
-        ],
         pw.SizedBox(height: 6),
         _totalsStrip(detail),
         pw.SizedBox(height: 12),
@@ -88,18 +86,18 @@ String _dateText(String? raw) {
   return parsed == null ? value : salesFormatDate(parsed);
 }
 
-/// كتلة الحقول: بيانات المردود (مع أصله)، العميل، ثم السداد والعملة.
-/// The field block: return data (with its origin), the customer, then payment and currency.
+/// كتلة الحقول: بقية التفاصيل أولاً، ثم «البيان» و«أدخلها» في سطر أخير واحد.
+/// The field block: the remaining details first, then «البيان» and «أدخلها» in one final row.
 pw.Widget _infoBlock(SalesReturnDetail detail) {
+  final note = _noteText(detail);
   return invoiceInfoBlock([
-    InvoiceSection('بيانات المردود', [
-      InvoiceField.key('رقم المردود', detail.referenceLabel),
+    InvoiceSection('تفاصيل المردود', [
       InvoiceField('الرقم اليدوي', detail.manualReturnNo?.toString() ?? '—'),
-      InvoiceField('تاريخ المردود', _dateText(detail.date)),
-      InvoiceField.last('نوع المردود', detail.billTypeLabel ?? '—'),
-      InvoiceField('الفاتورة الأصلية', detail.originLabel),
       InvoiceField('العملة', detail.currencyLabel),
-      InvoiceField.last('عدد السطور', '${detail.itemsCount}'),
+      // السطر الأخير: «البيان» عرضاً و«أدخلها» بعده في السطر نفسه.
+      // Last row: the note wide, the entering user beside it on the very same line.
+      if (note != null) InvoiceField('البيان', note, flex: 3, startLine: true),
+      InvoiceField.last('أدخلها', detail.createdByName ?? '—', flex: note != null ? 1 : 4),
     ]),
     InvoiceSection('بيانات العميل', [
       InvoiceField.key(
@@ -107,8 +105,6 @@ pw.Widget _infoBlock(SalesReturnDetail detail) {
         detail.custName.isEmpty ? 'عميل نقدي' : detail.custName,
       ),
       InvoiceField('الحساب المالي', detail.custNo?.toString() ?? '—'),
-      InvoiceField('الفرع', detail.branchNo?.toString() ?? '—'),
-      InvoiceField.last('المخزن', detail.storeNo?.toString() ?? '—'),
     ]),
   ]);
 }
@@ -118,7 +114,7 @@ pw.Widget _infoBlock(SalesReturnDetail detail) {
 pw.Widget _itemsTable(SalesReturnDetail detail) {
   final rows = <pw.TableRow>[
     pw.TableRow(
-      decoration: const pw.BoxDecoration(color: ReportPdfColors.headerBg),
+      decoration: const pw.BoxDecoration(color: ReportPdfColors.headerBgSoft),
       children: reversedCells([
         pdfTh('#'),
         pdfTh('الصنف'),
@@ -149,13 +145,13 @@ pw.Widget _itemsTable(SalesReturnDetail detail) {
 
   return pw.Table(
     border: pw.TableBorder.all(color: ReportPdfColors.border, width: 0.4),
-    columnWidths: const {
-      0: pw.FlexColumnWidth(0.8),
-      1: pw.FlexColumnWidth(4.6),
-      2: pw.FlexColumnWidth(1.4),
-      3: pw.FlexColumnWidth(1.8),
-      4: pw.FlexColumnWidth(2.0),
-    },
+    columnWidths: reversedColumnWidths(const [
+      pw.FlexColumnWidth(0.8),
+      pw.FlexColumnWidth(4.6),
+      pw.FlexColumnWidth(1.4),
+      pw.FlexColumnWidth(1.8),
+      pw.FlexColumnWidth(2.0),
+    ]),
     children: rows,
   );
 }

@@ -122,10 +122,12 @@ class PurchaseInvoiceCard extends ConsumerWidget {
         const Spacer(),
         _pill(invoice.typeLabel, accent),
         const SizedBox(width: 4),
+        // عدد الأصناف بدل حالة الترحيل: رقم صغير مباشر على البطاقة.
+        // The line count replaces the posting state: one small, direct number.
         _pill(
-          invoice.posted ? 'مرحّلة' : 'غير مرحّلة',
-          invoice.posted ? AppColors.success : AppColors.warning,
-          icon: invoice.posted ? Icons.check_circle_outline : Icons.schedule_rounded,
+          '${invoice.itemsCount} صنف',
+          AppColors.textSecondary,
+          icon: Icons.inventory_2_outlined,
         ),
       ],
     );
@@ -145,13 +147,19 @@ class PurchaseInvoiceCard extends ConsumerWidget {
   }
 
   Widget _metaLine() {
+    // المخزن ورقم فاتورة المورد حُذفا من البطاقة بطلب المستخدم؛
+    // واسم العملة يأتي من جدول CURRENCY لا من رقمها.
+    // The store and the supplier's bill number are removed from the card by request;
+    // the currency name comes from the CURRENCY table, never from its number.
+    final currency = invoice.curName?.trim();
     final parts = [
       purchaseFormatDate(invoice.date),
-      if (invoice.storeName != null && invoice.storeName!.trim().isNotEmpty)
-        invoice.storeName!,
-      invoice.curNo1 == 1 ? 'ريال يمني' : 'عملة ${invoice.curNo1}',
-      if (invoice.provBill != null && invoice.provBill!.trim().isNotEmpty)
-        'فاتورة المورد ${invoice.provBill}',
+      if (currency != null && currency.isNotEmpty)
+        currency
+      else if (invoice.curNo1 == 1)
+        'ريال يمني'
+      else
+        'عملة ${invoice.curNo1}',
     ];
 
     return Row(

@@ -43,6 +43,8 @@ class PurchaseInvoiceSummary {
     required this.posted,
     required this.returnCount,
     required this.branchNo,
+    required this.itemsCount,
+    required this.curName,
   });
 
   factory PurchaseInvoiceSummary.fromJson(Map<String, dynamic> json) {
@@ -68,6 +70,8 @@ class PurchaseInvoiceSummary {
       posted: purchaseField(json, 'posted') == true,
       returnCount: purchaseInt(json, 'return_count') ?? 0,
       branchNo: purchaseInt(json, 'branch_no'),
+      itemsCount: purchaseInt(json, 'items_count') ?? 0,
+      curName: purchaseText(json, 'cur_name'),
     );
   }
 
@@ -92,6 +96,14 @@ class PurchaseInvoiceSummary {
   final bool posted;
   final int returnCount;
   final int? branchNo;
+
+  /// عدد سطور الفاتورة — يُحسب من BUY_DETAILES لا من SANF_NUMS (قيمته 1 تاريخياً).
+  /// The real line count, computed from BUY_DETAILES (SANF_NUMS is literally 1 in legacy rows).
+  final int itemsCount;
+
+  /// اسم العملة الأصلي من جدول ACCOUNTS.CURRENCY.
+  /// The original currency name straight from ACCOUNTS.CURRENCY.
+  final String? curName;
 
   PurchaseBillKey get key => PurchaseBillKey(billNo: billNo, year: year);
 
@@ -230,6 +242,7 @@ class PurchaseInvoiceDetail {
     required this.updatedByName,
     required this.lines,
     required this.returns,
+    this.itemsCount = 0,
   });
 
   factory PurchaseInvoiceDetail.fromJson(Map<String, dynamic> json) {
@@ -266,6 +279,7 @@ class PurchaseInvoiceDetail {
       returns: purchaseList(purchaseField(json, 'returns'))
           .map(PurchaseLinkedReturn.fromJson)
           .toList(),
+      itemsCount: purchaseInt(json, 'items_count') ?? 0,
     );
   }
 
@@ -297,6 +311,9 @@ class PurchaseInvoiceDetail {
   final String? updatedByName;
   final List<PurchaseInvoiceLine> lines;
   final List<PurchaseLinkedReturn> returns;
+
+  /// عدد سطور الفاتورة الفعلي / the invoice's real line count.
+  final int itemsCount;
 
   PurchaseBillKey get key => PurchaseBillKey(billNo: billNo, year: year);
 

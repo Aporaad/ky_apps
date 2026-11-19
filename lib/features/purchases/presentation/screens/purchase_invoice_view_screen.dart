@@ -50,6 +50,18 @@ class _PurchaseInvoiceViewScreenState
     return user.nameAr ?? user.nameEn ?? user.username;
   }
 
+  /// اسم العملة من مراجع النموذج — «ريال يمني» للرقم 1، ولاحقاً رقم احتياطي عند غياب الاسم.
+  /// Currency NAME from the form reference: «ريال يمني» for code 1, a numeric label only as a
+  /// last resort when the reference has not loaded. Same label feeds screen and print.
+  String _currencyNameFor(int curNo) {
+    // اسم العملة من جدول CURRENCY أولاً؛ لا يُفترض «ريال يمني» إلا عند غياب الاسم فعلاً.
+    // The CURRENCY table's name wins; «ريال يمني» is only a last resort when no name exists.
+    final reference = ref.read(purchaseReferenceProvider).value;
+    final name = reference?.currency(curNo)?.name.trim();
+    if (name != null && name.isNotEmpty) return name;
+    return curNo == 1 ? 'ريال يمني' : 'عملة $curNo';
+  }
+
   @override
   Widget build(BuildContext context) {
     final key = PurchaseBillKey(billNo: widget.billNo, year: widget.year);
@@ -124,6 +136,12 @@ class _PurchaseInvoiceViewScreenState
   Widget _body(PurchaseInvoiceDetail invoice) {
     final width = MediaQuery.sizeOf(context).width;
     final compact = width < 600;
+    final note = invoice.details?.trim();
+    final hasNote = note != null && note.isNotEmpty;
+    // الاشتراك بمراجع النموذج كي تُستبدل تسمية العملة برقمها عند جهوزيتها على الشاشة.
+    // Subscribe to the form reference so the currency NAME (not its number) updates on screen
+    // once it loads; the print path resolves it at tap time.
+    ref.watch(purchaseReferenceProvider);
 
     return ReportZoomView(
       child: SingleChildScrollView(
@@ -135,44 +153,41 @@ class _PurchaseInvoiceViewScreenState
           metaChips: [
             'التاريخ: ${purchaseFormatDate(invoice.date)}',
             'النوع: ${invoice.typeLabel}',
-            invoice.posted ? 'مرحّلة' : 'غير مرحّلة',
           ],
           children: [
             PurchaseInfoGrid(
               compact: compact,
               items: [
-                // نفس توزيع مولّد PDF: الفاتورة، المورد والمخزن، المحاسبة، القيد — بلا مربعات
-                // The very grouping the PDF builder applies: invoice, supplier/store,
-                // accounting, entry — with no separator boxes.
-                PurchaseInfoItem('رقم الفاتورة', '${invoice.billNo} / ${invoice.year}', emphasize: true, section: 'بيانات الفاتورة'),
-                PurchaseInfoItem('الرقم اليدوي', invoice.manualBillNo?.toString() ?? '—'),
+                // «البيان» و«أدخلها» في سطر أخير مستقل داخل قسم التفاصيل — لا أول الحقول.
+                // ثم المورد والمخزن، فالمحاسبة والعملة. بلا تكرار لما في الأعلى،
+                // وبلا فرع/رقم مخزن/عدد سطور/حالة.
+                // «البيان» and «أدخلها» are the LAST row of the details section, never its
+                // first; then supplier & store, then accounting & currency.
+                PurchaseInfoItem('الرقم اليدوي', invoice.manualBillNo?.toString() ?? '—', section: 'تفاصيل الفاتورة'),
                 PurchaseInfoItem('فاتورة المورد', invoice.provBill ?? '—'),
-                PurchaseInfoItem('تاريخ الفاتورة', purchaseFormatDate(invoice.date)),
-                PurchaseInfoItem('المورد', invoice.provName ?? '—', emphasize: true, section: 'المورد والمخزن'),
-                PurchaseInfoItem('المخزن', invoice.storeName ?? '—'),
-                PurchaseInfoItem('رقم المخزن', invoice.storeNo?.toString() ?? '—'),
-                PurchaseInfoItem('نوع الفاتورة', invoice.typeLabel),
-                PurchaseInfoItem('الحساب المدين', invoice.accName ?? invoice.accNo?.toString() ?? '—', section: 'المحاسبة والعملة'),
-                PurchaseInfoItem('الحساب الدائن', invoice.accName1 ?? invoice.accNo1?.toString() ?? '—'),
-                PurchaseInfoItem(
-                  'العملة',
-                  invoice.curNo1 == 1
-                      ? 'ريال يمني'
-                      : 'عملة ${invoice.curNo1} · سعر ${purchaseNumber(invoice.curPrice1)}',
-                ),
-                PurchaseInfoItem('رقم القيد', invoice.entryNo?.toString() ?? 'غير مرحّلة', section: 'القيد المحاسبي'),
-                PurchaseInfoItem('الحالة', invoice.posted ? 'مرحّلة' : 'غير مرحّلة'),
-                PurchaseInfoItem('عدد السطور', invoice.lines.length.toString()),
-                PurchaseInfoItem('أدخلها', invoice.createdByName ?? '—'),
                 if (!invoice.storeIsStock)
                   const PurchaseInfoItem(
-                    'أثر مخزني',
+                    'تنبيه',
                     'مخزن مستثنى من أرصدة المخزون (مخزن قديم) — القيد المحاسبي قائم دون أثر مخزني.',
                     span: true,
-                    section: 'تنبيه',
                   ),
-                if (invoice.details != null && invoice.details!.trim().isNotEmpty)
-                  PurchaseInfoItem('ملاحظات الفاتورة', invoice.details!, span: true, section: 'البيان'),
+                if (hasNote) PurchaseInfoItem('البيان', note, startsRow: true, flex: 3),
+                PurchaseInfoItem(
+                  'أدخلها',
+                  invoice.createdByName ?? '—',
+                  startsRow: !hasNote,
+                  flex: hasNote ? 1 : 3,
+                ),
+                PurchaseInfoItem('المورد', invoice.provName ?? '—', emphasize: true, section: 'المورد والمخزن'),
+                PurchaseInfoItem('المخزن', invoice.storeName ?? '—'),
+                PurchaseInfoItem('الحساب المدين', invoice.accName ?? invoice.accNo?.toString() ?? '—', section: 'المحاسبة والعملة'),
+                PurchaseInfoItem('الحساب الدائن', invoice.accName1 ?? invoice.accNo1?.toString() ?? '—'),
+                PurchaseInfoItem('رقم القيد', invoice.entryNo?.toString() ?? '—'),
+                PurchaseInfoItem('العملة', _currencyNameFor(invoice.curNo1)),
+                PurchaseInfoItem(
+                  'سعر الصرف',
+                  invoice.curNo1 == 1 ? '—' : purchaseNumber(invoice.curPrice1),
+                ),
               ],
             ),
             const SizedBox(height: 8),
@@ -180,20 +195,18 @@ class _PurchaseInvoiceViewScreenState
               compact: compact,
               columns: const [
                 PurchaseSheetColumn('رقم الصنف', 8),
-                PurchaseSheetColumn('الصنف', 26),
-                PurchaseSheetColumn('الصنف الفرعي', 22),
-                PurchaseSheetColumn('الكمية', 10, numeric: true),
-                PurchaseSheetColumn('السعر', 11, numeric: true),
-                PurchaseSheetColumn('الخصم', 10, numeric: true),
-                PurchaseSheetColumn('الإجمالي', 13, numeric: true),
-                PurchaseSheetColumn('المعادل', 13, numeric: true),
+                PurchaseSheetColumn('الصنف', 30, wrap: true),
+                PurchaseSheetColumn('الكمية', 11, numeric: true),
+                PurchaseSheetColumn('السعر', 14, numeric: true),
+                PurchaseSheetColumn('الخصم', 11, numeric: true),
+                PurchaseSheetColumn('الإجمالي', 15, numeric: true),
+                PurchaseSheetColumn('المعادل', 15, numeric: true),
               ],
               rows: [
                 for (final line in invoice.lines)
                   [
                     '${line.sanfNo}',
                     line.sanfName ?? '—',
-                    line.subName ?? '—',
                     purchaseNumber(line.qty),
                     purchaseNumber(line.price),
                     purchaseNumber(line.discount),
@@ -262,6 +275,7 @@ class _PurchaseInvoiceViewScreenState
         letterhead: _letterhead(),
         detail: invoice,
         printedBy: _printedBy(),
+        currencyName: _currencyNameFor(invoice.curNo1),
       );
 
   Future<void> _print(PurchaseInvoiceDetail invoice) async {

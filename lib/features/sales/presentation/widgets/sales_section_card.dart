@@ -157,12 +157,28 @@ class SalesInfoItem {
   /// the PDF builder applies, so screen and print stay two faces of one document.
   final String? section;
 
+  /// يبدأ سطراً جديداً — يعزل زوج «البيان / أدخلها» في آخر قسم التفاصيل.
+  /// Starts a fresh row — isolates the «البيان / أدخلها» pair at the end of the
+  /// details section.
+  final bool startsRow;
+
+  /// الوزن النسبي داخل السطر (البيان 3 وأدخلها 1).
+  /// Relative width inside its row (the note 3, «أدخلها» 1).
+  final int flex;
+
+  /// يلتف النص على أسطر بدل تصغيره بـ`FittedBox` — للبيان الطويل.
+  /// Wrap the value instead of shrinking it with `FittedBox` — for a long note.
+  final bool wrap;
+
   const SalesInfoItem(
     this.label,
     this.value, {
     this.emphasize = false,
     this.span = false,
     this.section,
+    this.startsRow = false,
+    this.flex = 1,
+    this.wrap = false,
   });
 }
 
@@ -218,6 +234,10 @@ class SalesInfoGrid extends StatelessWidget {
         continue;
       }
 
+      // سطر جديد مفروض: يقفل السطر الجاري قبل إضافة الحقل
+      // A forced new row: close the running row before adding the field.
+      if (item.startsRow) flush();
+
       pending.add(item);
       if (pending.length >= columns) flush();
     }
@@ -225,10 +245,10 @@ class SalesInfoGrid extends StatelessWidget {
 
     final children = <Widget>[];
     for (var i = 0; i < lines.length; i++) {
-      if (i > 0) children.add(const SizedBox(height: 6));
+      if (i > 0) children.add(const SizedBox(height: 4));
       final band = bands[i];
       if (band != null) {
-        if (i > 0) children.add(const SizedBox(height: 4));
+        if (i > 0) children.add(const SizedBox(height: 3));
         children.add(_band(band));
         children.add(const SizedBox(height: 3));
       }
@@ -238,8 +258,8 @@ class SalesInfoGrid extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (var c = 0; c < line.length; c++) ...[
-              if (c > 0) const SizedBox(width: 10),
-              Expanded(child: _field(line[c])),
+              if (c > 0) const SizedBox(width: 8),
+              Expanded(flex: line[c].flex, child: _field(line[c])),
             ],
           ],
         ),
@@ -249,19 +269,23 @@ class SalesInfoGrid extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
   }
 
-  /// شريط عنوان المجموعة بلون ترويسة الجداول — بديل الإطارات
-  /// The group's caption band in the table-header gold — the replacement for frames.
+  /// بطاقة عنوان المجموعة — خلفية فاتحة (لون التطبيق الثانوي الفاتح) خلف النص فقط، بمحاذاة البداية.
+  /// The group's title chip — a LIGHT ground (the app's soft secondary tint) behind the text
+  /// only, aligned to the leading (right under RTL) edge.
   Widget _band(String title) {
-    return Container(
-      color: const Color(0xFFD4A853),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 9.5,
-          fontWeight: FontWeight.w800,
-          color: Colors.black,
-          height: 1.2,
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Container(
+        color: AppColors.primary.withValues(alpha: 0.08),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.6),
+        child: Text(
+          title,
+          style: TextStyle(
+            fontSize: 9.5,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textPrimary,
+            height: 1.2,
+          ),
         ),
       ),
     );
@@ -272,10 +296,11 @@ class SalesInfoGrid extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
+        // التسمية تلتف بلا قصّ بدل نقط الحذف — لا تُقطع الكلمة العربية
+        // The caption wraps instead of ellipsizing — an Arabic word is never sliced off.
         Text(
           item.label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+          softWrap: true,
           style: const TextStyle(
             fontSize: 10,
             color: AppColors.textMuted,
@@ -283,20 +308,34 @@ class SalesInfoGrid extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 2),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerRight,
-          child: Text(
+        // النص الطويل (البيان) يلتف بحجمه الطبيعي؛ القيم القصيرة تتقلّص بلا قصّ.
+        // Long free text (the note) wraps at full size; short values shrink without clipping.
+        if (item.wrap)
+          Text(
             item.value.isEmpty ? '—' : item.value,
-            maxLines: 1,
+            softWrap: true,
             style: TextStyle(
               fontSize: 12,
-              height: 1.2,
+              height: 1.4,
               fontWeight: item.emphasize ? FontWeight.bold : FontWeight.w700,
               color: item.emphasize ? AppColors.primary : AppColors.textPrimary,
             ),
+          )
+        else
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              item.value.isEmpty ? '—' : item.value,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.2,
+                fontWeight: item.emphasize ? FontWeight.bold : FontWeight.w700,
+                color: item.emphasize ? AppColors.primary : AppColors.textPrimary,
+              ),
+            ),
           ),
-        ),
       ],
     );
   }

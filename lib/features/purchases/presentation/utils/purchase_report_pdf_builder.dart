@@ -44,7 +44,8 @@ Future<Uint8List> buildPurchaseReportPdf({
         metaSection: pdfDateRangeRow(
           fromDate: _date(params.fromDate),
           toDate: _date(params.toDate),
-          rightNote: printedBy == null ? null : 'طُبع بواسطة: $printedBy',
+          // اسم الطابع في التذييل الرسمي وحده — لا تكرار في الشريط العلوي.
+          // The printer's name lives in the official footer only — never duplicated above.
         ),
       ),
       footer: (context) => buildReportPdfFooter(context, currency: 'كل المبالغ بمعادل الريال'),

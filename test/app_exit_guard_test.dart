@@ -3,6 +3,7 @@ import 'dart:ui' show AppExitResponse;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:ky_apps/core/widgets/app_exit_guard.dart';
 
 /// اختبارات حارس الخروج: لا خروج بلا تأكيد، والتأكيد يخرج فعلًا
@@ -50,6 +51,15 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: AppExitGuard(
+          // نفس ما تفعله بوابة الموظف: يغلق الدرج قبل أي حوار خروج
+          // Exactly what the employee portal does: close the drawer before any exit dialog.
+          onBackPressed: () async {
+            if (scaffoldKey.currentState?.isDrawerOpen ?? false) {
+              scaffoldKey.currentState!.closeDrawer();
+              return true;
+            }
+            return false;
+          },
           child: Scaffold(
             key: scaffoldKey,
             drawer: const Drawer(child: Text('عنصر القائمة')),
@@ -69,7 +79,7 @@ void main() {
 
     // الرجوع يغلق القائمة أولًا، ولا يسأل عن الخروج وهي مفتوحة
     // Back closes the drawer first; it must not ask about exit while it is open.
-    expect(find.text('عنصر القائمة'), findsNothing);
+    expect(scaffoldKey.currentState!.isDrawerOpen, isFalse);
     expect(find.text('الخروج من التطبيق'), findsNothing);
   });
 
@@ -132,4 +142,135 @@ void main() {
 
     expect(await response, AppExitResponse.exit);
   });
+
+  group('inside the real GoRouter', () {
+    late GoRouter router;
+
+    Future<void> pumpRouter(WidgetTester tester) async {
+      final scaffoldKey = GlobalKey<ScaffoldState>();
+      router = GoRouter(
+        initialLocation: '/home',
+        routes: [
+          GoRoute(
+            path: '/home',
+            builder:
+                (context, state) => AppExitGuard(
+                  onBackPressed: () async {
+                    if (scaffoldKey.currentState?.isDrawerOpen ?? false) {
+                      scaffoldKey.currentState!.closeDrawer();
+                      return true;
+                    }
+                    return false;
+                  },
+                  child: Scaffold(
+                    key: scaffoldKey,
+                    drawer: Drawer(child: Text('درج البوابة')),
+                    body: Column(
+                      children: [
+                        Text('الرئيسية'),
+                        _OpenDrawerButton(),
+                        _PushDetailsButton(),
+                      ],
+                    ),
+                  ),
+                ),
+          ),
+          GoRoute(
+            path: '/details',
+            builder:
+                (context, state) => const Scaffold(body: Text('شاشة مدفوعة')),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('back at the root asks before exiting', (tester) async {
+      await pumpRouter(tester);
+
+      final handled = tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.text('الخروج من التطبيق'), findsOneWidget);
+
+      await tester.tap(find.text('إلغاء'));
+      await tester.pumpAndSettle();
+
+      expect(await handled, isTrue);
+      expect(find.text('الرئيسية'), findsOneWidget);
+    });
+
+    testWidgets('a pushed route pops normally without asking', (tester) async {
+      await pumpRouter(tester);
+
+      await tester.tap(find.text('فتح التفاصيل'));
+      await tester.pumpAndSettle();
+      expect(find.text('شاشة مدفوعة'), findsOneWidget);
+
+      final handled = tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(await handled, isTrue);
+      expect(find.text('شاشة مدفوعة'), findsNothing);
+      expect(find.text('الرئيسية'), findsOneWidget);
+      expect(find.text('الخروج من التطبيق'), findsNothing);
+    });
+
+    testWidgets('the drawer closes before the guard asks', (tester) async {
+      await pumpRouter(tester);
+
+      await tester.tap(find.text('فتح الدرج'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.state<ScaffoldState>(find.byType(Scaffold)).isDrawerOpen,
+        isTrue,
+      );
+
+      final handled = tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(await handled, isTrue);
+      // الدرج يُغلق قبل أن يصل الطلب إلى الحارس — لا حوار خروج وهو مفتوح
+      // The drawer closes before the request reaches the guard — no exit dialog while open.
+      expect(
+        tester.state<ScaffoldState>(find.byType(Scaffold)).isDrawerOpen,
+        isFalse,
+      );
+      expect(find.text('الخروج من التطبيق'), findsNothing);
+    });
+  });
+}
+
+/// زر يدفع مسارًا فرعيًا عبر GoRouter — كما تفعل شاشات المشروع
+/// A button that pushes a child route through GoRouter — as the project's screens do.
+class _PushDetailsButton extends StatelessWidget {
+  const _PushDetailsButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: () => context.push('/details'),
+      child: const Text('فتح التفاصيل'),
+    );
+  }
+}
+
+/// زر يفتح درج الـ Scaffold — يماثل أيقونة القائمة في بوابة الموظف
+/// A button that opens the Scaffold drawer — mirrors the menu icon in the employee portal.
+class _OpenDrawerButton extends StatelessWidget {
+  const _OpenDrawerButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Builder(
+      builder:
+          (innerContext) => TextButton(
+            onPressed: () => Scaffold.of(innerContext).openDrawer(),
+            child: const Text('فتح الدرج'),
+          ),
+    );
+  }
 }

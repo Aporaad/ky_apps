@@ -11,17 +11,16 @@ import '../../../../core/utils/report_pdf_page.dart';
 import '../../data/models/sales_invoice_detail_model.dart';
 import '../../data/models/sales_parse.dart';
 
-/// يبني PDF فاتورة مبيعات رسمية: ترويسة موحّدة + كتلة حقول مقسّمة بلا مربوعات
-/// (بيانات الفاتورة / العميل / السداد) + جدول أصناف مخطط + شريط خلاصة بخطوط شعرية + التواقيع.
-/// Builds a formal sales-invoice PDF: the unified letterhead, a boxed-free field block
-/// grouped into document / customer / payment sections, a striped items table, a hairline
-/// totals strip and the signatures.
+/// يبني PDF فاتورة مبيعات رسمية: ترويسة موحّدة + كتلة حقول بلا مربعات + جدول أصناف +
+/// شريط خلاصة + التواقيع.
+/// Builds a formal sales-invoice PDF: the unified letterhead, a box-free field block, a
+/// striped items table, a hairline totals strip and the signatures.
 ///
-/// القالب نفسه مشترك مع بقية الفواتير في `report_pdf_invoice.dart` — لا يُرسم أي مربع
-/// فاصل بين الحقول؛ المجموعة تُعرَّف بشريط عنوان ذهبي وخط شعرّي فقط.
-/// The template itself is shared with the other documents (`report_pdf_invoice.dart`) — no
-/// separator box is ever drawn between fields; a group is defined by its gold caption band
-/// and a hairline only.
+/// ── رقم الفاتورة في العنوان، والتاريخ والنوع في شريط التعريف أعلى الصفحة — فلا يُعادان
+///    داخل شبكة الحقول. الفرع وعدد السطور محذوفان، والبيان داخل «تفاصيل الفاتورة».
+/// ── The bill number is in the title and the date/type in the top identity strip, so the
+///    field grid never repeats them. Branch and line-count are dropped; the note lives inside
+///    the invoice-details section, not as its own group.
 ///
 /// «المتبقي» يُحسب NET − AMOUNT_PAID ولا يُعرض NET كرصيد أبداً.
 /// Remaining is NET − AMOUNT_PAID; NET is never printed as a balance.
@@ -32,7 +31,7 @@ Future<Uint8List> buildSalesInvoicePdf({
 }) async {
   final theme = await ReportPdfFonts.theme();
   final doc = pw.Document(theme: theme);
-  final logo = await loadPdfLetterheadLogo(height: 46);
+  final logo = await loadPdfLetterheadLogo(height: 64);
   final title = 'فاتورة مبيعات رقم ${detail.referenceLabel}';
 
   doc.addPage(
@@ -49,26 +48,18 @@ Future<Uint8List> buildSalesInvoicePdf({
           rightText: salesJoin([
             'التاريخ: ${_dateText(detail.date)}',
             if (detail.billTypeLabel != null) 'النوع: ${detail.billTypeLabel}',
-            if (detail.branchNo != null) 'فرع ${detail.branchNo}',
           ], separator: '   |   '),
-          leftText: printedBy == null ? null : 'طُبعت بواسطة: $printedBy',
+          // «طُبعت بواسطة» في التذييل الرسمي وحده — لا تكرار في الشريط العلوي.
+          // «Printed by» lives in the official footer only — never duplicated in the top strip.
         ),
       ),
-      footer: (context) => buildReportPdfFooter(context, currency: detail.currencyLabel),
+      // العملة مذكورة في قسم التفاصيل، فلا تتكرر في تذييل الورقة.
+      // The currency is already in the details section — never repeated in the page footer.
+      footer: (context) => buildReportPdfFooter(context),
       build: (context) => [
         _infoBlock(detail),
         pw.SizedBox(height: 8),
         _itemsTable(detail),
-        // البيان يلي جدول الأصناف مباشرة — شريط الخلاصة يفتتحه خط شعرّي، فيبقى المستند
-        // متصلاً بلا إطار حول النص الحر.
-        // The note sits right under the items table; the totals strip opens with its own
-        // hairline, so free text never needs a frame around it.
-        if (_noteText(detail) != null) ...[
-          pw.SizedBox(height: 6),
-          invoiceInfoBlock([
-            InvoiceSection('البيان', [InvoiceField.note('ملاحظات الفاتورة', _noteText(detail)!)]),
-          ]),
-        ],
         pw.SizedBox(height: 6),
         _totalsStrip(detail),
         pw.SizedBox(height: 12),
@@ -80,8 +71,9 @@ Future<Uint8List> buildSalesInvoicePdf({
   return doc.save();
 }
 
-/// نص البيان إن وُجد، وإلا `null` — الحقل الفارغ لا يُطبع ولا يترك سطراً يتيماً.
-/// The note when present, else null: an empty field is never printed as a stray line.
+/// نص البيان إن وُجد، وإلا `null` — يُدرَج داخل تفاصيل الفاتورة لا كقسم مستقل.
+/// The note when present, else null — rendered inside the invoice-details section, not a
+/// standalone group.
 String? _noteText(SalesInvoiceDetail detail) {
   final note = detail.note?.trim();
   if (note == null || note.isEmpty) return null;
@@ -97,15 +89,21 @@ String _dateText(String? raw) {
   return parsed == null ? value : salesFormatDate(parsed);
 }
 
-/// كتلة الحقول موزّعة ثلاث مجموعات: الفاتورة، العميل، السداد — ثلاثة حقول في السطر.
-/// The field block split into three groups — invoice, customer, payment — three per line.
+/// كتلة الحقول: بقية تفاصيل الفاتورة أولاً، ثم «البيان» و«أدخلها» في سطر أخير واحد.
+/// The field block: the rest of the invoice details first, then «البيان» and «أدخلها» in one
+/// final row — exactly where the clerk reads them, never at the top.
 pw.Widget _infoBlock(SalesInvoiceDetail detail) {
+  final note = _noteText(detail);
   return invoiceInfoBlock([
-    InvoiceSection('بيانات الفاتورة', [
-      InvoiceField.key('رقم الفاتورة', detail.referenceLabel),
+    InvoiceSection('تفاصيل الفاتورة', [
       InvoiceField('الرقم اليدوي', detail.manualBillNo?.toString() ?? '—'),
-      InvoiceField('تاريخ الفاتورة', _dateText(detail.date)),
-      InvoiceField.last('نوع الفاتورة', detail.billTypeLabel ?? '—'),
+      InvoiceField('نوع السداد', detail.paymentMethod ?? '—'),
+      InvoiceField('العملة', detail.currencyLabel),
+      InvoiceField('حالة السداد', detail.paymentStatus?.label ?? '—'),
+      // السطر الأخير: «البيان» عرضاً و«أدخلها» بعده في السطر نفسه.
+      // Last row: the note wide, the entering user beside it on the very same line.
+      if (note != null) InvoiceField('البيان', note, flex: 3, startLine: true),
+      InvoiceField.last('أدخلها', detail.createdByName ?? '—', flex: note != null ? 1 : 4),
     ]),
     InvoiceSection('بيانات العميل', [
       InvoiceField.key(
@@ -113,12 +111,6 @@ pw.Widget _infoBlock(SalesInvoiceDetail detail) {
         detail.custName.isEmpty ? 'عميل نقدي' : detail.custName,
       ),
       InvoiceField('الحساب المالي', detail.custNo?.toString() ?? '—'),
-      InvoiceField('الفرع', detail.branchNo?.toString() ?? '—'),
-    ]),
-    InvoiceSection('السداد والعملة', [
-      InvoiceField('نوع السداد', detail.paymentMethod ?? '—'),
-      InvoiceField('العملة', detail.currencyLabel),
-      InvoiceField('حالة السداد', detail.paymentStatus?.label ?? '—'),
     ]),
   ]);
 }
@@ -128,7 +120,7 @@ pw.Widget _infoBlock(SalesInvoiceDetail detail) {
 pw.Widget _itemsTable(SalesInvoiceDetail detail) {
   final rows = <pw.TableRow>[
     pw.TableRow(
-      decoration: const pw.BoxDecoration(color: ReportPdfColors.headerBg),
+      decoration: const pw.BoxDecoration(color: ReportPdfColors.headerBgSoft),
       children: reversedCells([
         pdfTh('#'),
         pdfTh('الصنف'),
@@ -161,14 +153,16 @@ pw.Widget _itemsTable(SalesInvoiceDetail detail) {
 
   return pw.Table(
     border: pw.TableBorder.all(color: ReportPdfColors.border, width: 0.4),
-    columnWidths: const {
-      0: pw.FlexColumnWidth(0.8),
-      1: pw.FlexColumnWidth(4.2),
-      2: pw.FlexColumnWidth(1.2),
-      3: pw.FlexColumnWidth(1.6),
-      4: pw.FlexColumnWidth(1.4),
-      5: pw.FlexColumnWidth(1.8),
-    },
+    // العروض تُعكس مع الخلايا: «#» ضيّق دائماً و«الصنف» الأوسع.
+    // Widths reverse with the cells: «#» is always narrow and «الصنف» the widest.
+    columnWidths: reversedColumnWidths(const [
+      pw.FlexColumnWidth(0.8),
+      pw.FlexColumnWidth(4.2),
+      pw.FlexColumnWidth(1.2),
+      pw.FlexColumnWidth(1.6),
+      pw.FlexColumnWidth(1.4),
+      pw.FlexColumnWidth(1.8),
+    ]),
     children: rows,
   );
 }

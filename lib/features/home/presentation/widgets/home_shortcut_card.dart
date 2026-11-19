@@ -143,7 +143,7 @@ class _HomeShortcutCardState extends State<HomeShortcutCard> {
                         safety -
                         (withCaption ? 3 + captionSize : 0);
 
-                    // سطر القسم يُسقط أولًا، ثم تُق shrink الأيقونة إن ضاقت المساحة — الترتيب
+                    // سطر القسم يُسقط أولًا، ثم تُصغَّر الأيقونة إن ضاقت المساحة — الترتيب
                     // مقصود: النص أهم من حجم الأيقونة، والتجاوز أسوأ من الاثنين
                     // The caption goes first, then the icon shrinks if space is still short —
                     // deliberate order: text matters more than icon size, and overflow is worse

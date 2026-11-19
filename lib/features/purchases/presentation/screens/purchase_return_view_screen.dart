@@ -49,6 +49,29 @@ class _PurchaseReturnViewScreenState
     return user.nameAr ?? user.nameEn ?? user.username;
   }
 
+  /// اسم العملة من مراجع النموذج — «ريال يمني» للرقم 1، ورقم احتياطي فقط عند غياب الاسم.
+  /// Currency NAME from the form reference — «ريال يمني» for code 1, numeric only as a last resort.
+  String _currencyNameFor(int curNo) {
+    // اسم العملة من جدول CURRENCY أولاً؛ لا يُفترض «ريال يمني» إلا عند غياب الاسم فعلاً.
+    // The CURRENCY table's name wins; «ريال يمني» is only a last resort when no name exists.
+    final reference = ref.read(purchaseReferenceProvider).value;
+    final name = reference?.currency(curNo)?.name.trim();
+    if (name != null && name.isNotEmpty) return name;
+    return curNo == 1 ? 'ريال يمني' : 'عملة $curNo';
+  }
+
+  /// اسم المخزن من مراجع النموذج برقمه — الشاشة تعرض الاسم لا الرقم.
+  /// Store NAME resolved from the reference by its number — the sheet shows the name, never the number.
+  String _storeNameFor(int? storeNo) {
+    if (storeNo == null) return '—';
+    final stores = ref.read(purchaseReferenceProvider).value?.stores;
+    if (stores == null) return '—';
+    for (final store in stores) {
+      if (store.storeNo == storeNo) return store.name;
+    }
+    return '—';
+  }
+
   @override
   Widget build(BuildContext context) {
     final key = PurchaseBillKey(billNo: widget.returnNo, year: widget.year);
@@ -95,6 +118,12 @@ class _PurchaseReturnViewScreenState
   Widget _body(PurchaseReturnDetail item) {
     final width = MediaQuery.sizeOf(context).width;
     final compact = width < 600;
+    final note = item.details?.trim();
+    final hasNote = note != null && note.isNotEmpty;
+    // الاشتراك بمراجع النموذج لتُستبدل تسميتا العملة والمخزن برقميهما عند جهوزيته على الشاشة.
+    // Subscribe to the form reference so currency and store NAMES (not numbers) update on screen
+    // once it loads; the print path resolves them at tap time.
+    ref.watch(purchaseReferenceProvider);
 
     return ReportZoomView(
       child: SingleChildScrollView(
@@ -107,31 +136,37 @@ class _PurchaseReturnViewScreenState
             'التاريخ: ${purchaseFormatDate(item.date)}',
             'النوع: ${item.typeLabel}',
             'من فاتورة: ${item.billNo ?? '—'} / ${item.billYear ?? '—'}',
-            item.posted ? 'مرحّلة' : 'غير مرحّلة',
           ],
           children: [
             PurchaseInfoGrid(
               compact: compact,
               items: [
-                // نفس توزيع مولّد PDF: المردود، المورد والمخزن، المحاسبة والعملة
-                // The very grouping the PDF builder applies: return, supplier/store,
-                // accounting & currency.
-                PurchaseInfoItem('رقم المردود', '${item.returnNo} / ${item.year}', emphasize: true, section: 'بيانات المردود'),
-                PurchaseInfoItem('الفاتورة الأصلية', '${item.billNo ?? '—'} / ${item.billYear ?? '—'}'),
-                PurchaseInfoItem('تاريخ المردود', purchaseFormatDate(item.date)),
-                PurchaseInfoItem('نوع المردود', item.typeLabel),
-                PurchaseInfoItem('عدد السطور', item.lines.length.toString()),
+                // «البيان» و«أدخلها» في سطر أخير مستقل داخل قسم التفاصيل — لا أول الحقول،
+                // ثم المورد والمخزن، فالمحاسبة والعملة.
+                // «البيان» and «أدخلها» are the LAST row of the details section, then the
+                // supplier & store, then accounting & currency.
+                if (hasNote)
+                  PurchaseInfoItem('البيان', note, section: 'تفاصيل المردود', startsRow: true, flex: 3)
+                else
+                  PurchaseInfoItem(
+                    'أدخلها',
+                    item.createdByName ?? '—',
+                    section: 'تفاصيل المردود',
+                    startsRow: true,
+                    flex: 3,
+                  ),
+                if (hasNote)
+                  PurchaseInfoItem('أدخلها', item.createdByName ?? '—', flex: 1),
                 PurchaseInfoItem('المورد', item.provName ?? '—', emphasize: true, section: 'المورد والمخزن'),
-                PurchaseInfoItem('رقم المخزن', item.storeNo?.toString() ?? '—'),
-                PurchaseInfoItem('أدخلها', item.createdByName ?? '—'),
+                PurchaseInfoItem('المخزن', _storeNameFor(item.storeNo)),
                 PurchaseInfoItem('الحساب المدين', item.accNo?.toString() ?? '—', section: 'المحاسبة والعملة'),
                 PurchaseInfoItem('الحساب الدائن', item.accNo1?.toString() ?? '—'),
-                PurchaseInfoItem('رقم القيد', item.entryNo?.toString() ?? 'غير مرحّلة'),
-                PurchaseInfoItem('الحالة', item.posted ? 'مرحّلة' : 'غير مرحّلة'),
-                PurchaseInfoItem('العملة', item.curNo == 1 ? 'ريال يمني' : 'عملة ${item.curNo}'),
-                PurchaseInfoItem('سعر الصرف', purchaseNumber(item.curPrice)),
-                if (item.details != null && item.details!.trim().isNotEmpty)
-                  PurchaseInfoItem('ملاحظات المردود', item.details!, span: true, section: 'البيان'),
+                PurchaseInfoItem('رقم القيد', item.entryNo?.toString() ?? '—'),
+                PurchaseInfoItem('العملة', _currencyNameFor(item.curNo)),
+                PurchaseInfoItem(
+                  'سعر الصرف',
+                  item.curNo == 1 ? '—' : purchaseNumber(item.curPrice),
+                ),
               ],
             ),
             const SizedBox(height: 8),
@@ -139,23 +174,19 @@ class _PurchaseReturnViewScreenState
               compact: compact,
               columns: const [
                 PurchaseSheetColumn('رقم الصنف', 8),
-                PurchaseSheetColumn('الصنف', 28),
-                PurchaseSheetColumn('الصنف الفرعي', 24),
-                PurchaseSheetColumn('الكمية', 11, numeric: true),
-                PurchaseSheetColumn('السعر', 12, numeric: true),
-                PurchaseSheetColumn('الإجمالي', 14, numeric: true),
-                PurchaseSheetColumn('سطر الفاتورة', 12, numeric: true),
+                PurchaseSheetColumn('الصنف', 32, wrap: true),
+                PurchaseSheetColumn('الكمية', 12, numeric: true),
+                PurchaseSheetColumn('السعر', 14, numeric: true),
+                PurchaseSheetColumn('الإجمالي', 16, numeric: true),
               ],
               rows: [
                 for (final line in item.lines)
                   [
                     '${line.sanfNo}',
                     line.sanfName ?? '—',
-                    line.subName ?? '—',
                     purchaseNumber(line.qty),
                     purchaseNumber(line.price),
                     purchaseNumber(line.total),
-                    line.seqSales?.toString() ?? '—',
                   ],
               ],
             ),
@@ -180,6 +211,8 @@ class _PurchaseReturnViewScreenState
         letterhead: _letterhead(),
         detail: item,
         printedBy: _printedBy(),
+        currencyName: _currencyNameFor(item.curNo),
+        storeName: _storeNameFor(item.storeNo),
       );
 
   Future<void> _print(PurchaseReturnDetail item) async {

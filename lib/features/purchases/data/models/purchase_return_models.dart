@@ -22,6 +22,8 @@ class PurchaseReturnSummary {
     required this.netBase,
     required this.entryNo,
     required this.posted,
+    required this.itemsCount,
+    required this.curName,
   });
 
   factory PurchaseReturnSummary.fromJson(Map<String, dynamic> json) {
@@ -43,6 +45,8 @@ class PurchaseReturnSummary {
       netBase: purchaseDouble(json, 'net_base') ?? 0,
       entryNo: purchaseInt(json, 'entry_no'),
       posted: purchaseField(json, 'posted') == true,
+      itemsCount: purchaseInt(json, 'items_count') ?? 0,
+      curName: purchaseText(json, 'cur_name'),
     );
   }
 
@@ -63,6 +67,12 @@ class PurchaseReturnSummary {
   final double netBase;
   final int? entryNo;
   final bool posted;
+
+  /// عدد سطور المردود / the return's real line count.
+  final int itemsCount;
+
+  /// اسم العملة الأصلي من ACCOUNTS.CURRENCY / the original currency name.
+  final String? curName;
 
   PurchaseBillKey get key => PurchaseBillKey(billNo: returnNo, year: year);
 

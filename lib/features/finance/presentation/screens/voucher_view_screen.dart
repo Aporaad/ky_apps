@@ -12,11 +12,11 @@ import '../../../../core/widgets/report_letterhead_branding.dart';
 import '../../../../core/widgets/report_zoom_view.dart';
 import '../../../app_config/data/models/app_config_model.dart';
 import '../../../app_config/presentation/providers/app_config_notifier.dart';
-import '../../data/models/finance_parse.dart';
 import '../../data/models/voucher_model.dart';
 import '../../data/repositories/finance_repository.dart';
 import '../providers/finance_doc_prefs_provider.dart';
 import '../providers/finance_providers.dart';
+import '../utils/finance_document_fields.dart';
 import '../utils/finance_document_tables.dart';
 import '../utils/finance_excel_builder.dart';
 import '../utils/finance_export.dart';
@@ -197,16 +197,18 @@ class _VoucherViewScreenState extends ConsumerState<VoucherViewScreen> {
                                   info: _letterhead(config),
                                 )
                                 : null,
-                        title: FinanceDocumentTitle(
-                          _template == FinanceDocumentTemplate.entry
-                              ? 'قيد $_title'
-                              : _title,
+                        title: Column(
+                          children: [
+                            FinanceDocumentTitle(_documentTitle(voucher)),
+                            FinanceIdentityLine(
+                              identity: financeVoucherIdentity(
+                                voucher,
+                                _template,
+                              ),
+                            ),
+                          ],
                         ),
-                        meta: FinanceInfoGrid(fields: _meta(voucher)),
-                        body:
-                            _template == FinanceDocumentTemplate.entry
-                                ? _entryBody(voucher, prefs)
-                                : _voucherBody(voucher, prefs),
+                        body: _body(voucher, prefs),
                         footer:
                             prefs.showSignatures
                                 ? Column(
@@ -241,103 +243,28 @@ class _VoucherViewScreenState extends ConsumerState<VoucherViewScreen> {
     );
   }
 
-  /// بيانات السند — نفس القائمة التي يرسمها مولّد PDF للقالب نفسه
-  /// The voucher's identity fields: the very list the PDF builder draws for this template.
-  List<(String, String)> _meta(VoucherDetail detail) =>
-      financeVoucherMeta(detail, _template);
+  /// عنوان الورقة: قالب السند يذكر السند، وقالب القيد يذكر أنه قيد ذلك السند
+  /// The sheet title: the voucher form names the voucher, the entry form names its entry.
+  String _documentTitle(VoucherDetail detail) {
+    final title = financeVoucherDocumentTitle(detail.summary);
 
-  /// متن قالب السند
-  /// The voucher template body.
-  Widget _voucherBody(VoucherDetail detail, FinanceDocPrefs prefs) {
-    final receipt = detail.summary.key.direction == VoucherDirection.receipt;
-    final box = detail.box?.accName ?? '';
+    return _template == FinanceDocumentTemplate.entry ? 'قيد $title' : title;
+  }
+
+  /// متن المستند — نفس الأقسام التي يرسمها PDF وبنفس ترتيبها
+  /// The document body: the very sections the PDF draws, in the very same order.
+  Widget _body(VoucherDetail detail, FinanceDocPrefs prefs) {
+    final entry = _template == FinanceDocumentTemplate.entry;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            border: Border.all(color: AppColors.border),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                receipt ? 'استلمنا من السيد / السادة' : 'صُرف إلى السيد / السادة',
-                style: TextStyle(fontSize: 10, color: AppColors.textMuted),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                '${detail.summary.accNo == null ? '' : '${detail.summary.accNo} — '}'
-                '${detail.summary.accName.isEmpty ? '—' : detail.summary.accName}',
-                softWrap: true,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              if (detail.summary.custNo != null) ...[
-                const SizedBox(height: 3),
-                Text(
-                  'رقم العميل: ${detail.summary.custNo}',
-                  style: const TextStyle(fontSize: 11),
-                ),
-              ],
-              if (detail.telNo != null && detail.telNo!.isNotEmpty) ...[
-                const SizedBox(height: 3),
-                Text(
-                  'الهاتف: ${detail.telNo}',
-                  style: const TextStyle(fontSize: 11),
-                ),
-              ],
-              if (box.isNotEmpty) ...[
-                const SizedBox(height: 3),
-                Text(
-                  '${detail.summary.key.source == VoucherSource.bank ? 'البنك' : 'الصندوق'}: $box',
-                  softWrap: true,
-                  style: const TextStyle(fontSize: 11),
-                ),
-              ],
-            ],
-          ),
-        ),
+        // الطرف (أو الحساب المقابل في قالب القيد) وتفاصيل الشيك والبيان — بلا مربعات
+        FinanceSectionGrid(sections: financeVoucherSections(detail, _template)),
         const SizedBox(height: 10),
-        FinanceWordsBox(words: detail.amountWords),
-        const SizedBox(height: 10),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: AppColors.primary.withValues(alpha: .06),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppColors.primary.withValues(alpha: .25)),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('المبلغ', style: TextStyle(fontSize: 12)),
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    '${financeNumber(detail.summary.amount)}'
-                    '${detail.summary.curName.isEmpty ? '' : ' ${detail.summary.curName}'}',
-                    textDirection: TextDirection.ltr,
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        if (detail.lines.isNotEmpty)
+        if (entry)
+          EntryLinesTable(lines: detail.entryLines, prefs: prefs)
+        else if (detail.lines.isNotEmpty)
           FinanceDataTable(
             data: FinanceDocumentTable.voucher(
               detail.lines,
@@ -345,27 +272,18 @@ class _VoucherViewScreenState extends ConsumerState<VoucherViewScreen> {
             ),
             fontSize: prefs.fontSize,
           ),
+        const SizedBox(height: 10),
+        // المبلغ وعملته وتفقيطه في قسم واحد بعد الجدول
+        FinanceSectionGrid(
+          sections: [financeVoucherAmountSection(detail, _template)],
+        ),
+        if (entry) ...[
+          const SizedBox(height: 8),
+          FinanceAuditLine(audit: detail.audit),
+        ],
       ],
     );
   }
-
-  /// متن قالب القيد: نفس جدول القيد المرحل
-  /// The entry template body: the posted entry's own table.
-  Widget _entryBody(VoucherDetail detail, FinanceDocPrefs prefs) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      EntryLinesTable(lines: detail.entryLines, prefs: prefs),
-      const SizedBox(height: 10),
-      FinanceTotalsStrip(
-        debit: detail.totals.debit,
-        credit: detail.totals.credit,
-      ),
-      const SizedBox(height: 10),
-      FinanceWordsBox(words: detail.amountWords, label: 'مبلغ السند كتابةً'),
-      const SizedBox(height: 10),
-      FinanceAuditLine(audit: detail.audit),
-    ],
-  );
 
   Widget _readOnlyBanner(VoucherDetail detail) => Container(
     width: double.infinity,

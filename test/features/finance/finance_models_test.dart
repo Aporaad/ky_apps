@@ -7,6 +7,8 @@ import 'package:ky_apps/features/finance/data/models/finance_reference_model.dar
 import 'package:ky_apps/features/finance/data/models/finance_search_result_model.dart';
 import 'package:ky_apps/features/finance/data/models/journal_entry_model.dart';
 import 'package:ky_apps/features/finance/data/models/voucher_model.dart';
+import 'package:ky_apps/features/finance/data/repositories/finance_repository.dart';
+import 'package:ky_apps/features/finance/presentation/utils/finance_document_fields.dart';
 
 const cash = FinanceAccount(
   accNo: 12110001,
@@ -538,4 +540,112 @@ void main() {
       );
     },
   );
+
+  group('finance document fields', () {
+    test('the entry carries no deleted fields and merges money with words', () {
+      final detail = JournalEntryDetail.fromJson(entryFixture());
+      final sections = financeEntrySections(detail);
+      final labels = [
+        for (final section in sections)
+          for (final field in section.fields) field.label,
+      ];
+
+      // الأقسام لا تكرار فيها لشريط التعريف ولا للحقول المحذوفة
+      expect(labels, contains('البيان'));
+      expect(labels, isNot(contains('عدد السطور')));
+      expect(labels, isNot(contains('عدد الحسابات')));
+      expect(labels, isNot(contains('الفرع')));
+      expect(labels, isNot(contains('التاريخ')));
+      expect(labels, isNot(contains('المصدر')));
+      // البيان صف وحيد ممدود على عرض المستند
+      expect(sections.single.visibleFields.last.fullLine, isTrue);
+
+      final money = financeEntryAmountSection(detail);
+      expect(money.title, 'المبلغ والتفقيط');
+      // كل الحقول معرّفة، والمرئية منها وحدها ما يُعرض — فالتفقيط قد يغيب
+      expect(money.fields.map((field) => field.label), [
+        'إجمالي المدين',
+        'إجمالي الدائن',
+        'المبلغ كتابةً',
+      ]);
+      expect(money.fields.last.fullLine, isTrue);
+      // شريط التعريف هو من يحمل ما لا يظهر في الحقول
+      expect(
+        financeEntryIdentity(detail).map((row) => row.$1),
+        containsAll(<String>['التاريخ', 'الحالة']),
+      );
+    });
+
+    test('the voucher names its party by template and keeps no counts', () {
+      final detail = VoucherDetail.fromJson(voucherFixture());
+      final labels = [
+        for (final section in financeVoucherSections(
+          detail,
+          FinanceDocumentTemplate.voucher,
+        ))
+          for (final field in section.visibleFields) field.label,
+      ];
+
+      expect(
+        labels,
+        contains(
+          detail.summary.key.direction == VoucherDirection.receipt
+              ? 'استلمنا من'
+              : 'صُرف إلى',
+        ),
+      );
+      expect(labels, contains('البيان'));
+      expect(labels, isNot(contains('عدد الحسابات')));
+      expect(labels, isNot(contains('الفرع')));
+
+      // قالب القيد محاسبي: الحساب المقابل لا صيغة المستلم، ومجاميعه مع التفقيط
+      final ledger = financeVoucherSections(detail, FinanceDocumentTemplate.entry);
+      expect(ledger.first.title, 'الحساب المقابل');
+      expect(
+        financeVoucherAmountSection(detail, FinanceDocumentTemplate.entry)
+            .fields
+            .map((field) => field.label),
+        containsAll(<String>['إجمالي المدين', 'المبلغ كتابةً']),
+      );
+      // سطر تعريف السند يحمل رقم القيد — فلا يُعاد داخل الحقول
+      expect(
+        financeVoucherIdentity(detail, FinanceDocumentTemplate.voucher)
+            .map((row) => row.$1),
+        contains('رقم القيد'),
+      );
+    });
+
+    test('empty fields and empty sections vanish instead of printing dashes', () {
+      const blank = FinanceDocField('الهاتف', '');
+      const dash = FinanceDocField('المصدر', '—');
+      expect(blank.isEmpty, isTrue);
+      expect(dash.isEmpty, isTrue);
+      expect(const FinanceDocField('البيان', '   ').isEmpty, isTrue);
+
+      const section = FinanceDocSection('الطرف', [blank, dash]);
+      expect(section.isVisible, isFalse);
+      expect(section.visibleFields, isEmpty);
+      expect(const FinanceDocField('المبلغ', '150').isEmpty, isFalse);
+    });
+
+    test('titles never repeat the number that belongs to the heading', () {
+      final entry = JournalEntryDetail.fromJson(entryFixture());
+      expect(
+        financeEntryDocumentTitle(entry.summary),
+        startsWith('قيد يومية رقم '),
+      );
+      expect(financeEntryTitle(entry.summary), 'قيد يومية');
+
+      final voucher = VoucherDetail.fromJson(voucherFixture());
+      expect(
+        financeVoucherDocumentTitle(voucher.summary),
+        allOf(startsWith('سند'), contains('رقم ')),
+      );
+      // السند كما يُشار إليه من قيده: نوعه برقمه وسنته
+      expect(
+        financeVoucherLinkLabel(voucher.summary.key),
+        contains('/${voucher.summary.key.year}'),
+      );
+    });
+  });
 }

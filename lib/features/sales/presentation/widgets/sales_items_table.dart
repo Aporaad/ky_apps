@@ -152,28 +152,51 @@ class SalesDataTable extends StatelessWidget {
       decoration: header
           ? const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.border)))
           : null,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: right
-            ? Alignment.centerRight
-            : center
-                ? Alignment.center
-                : Alignment.center,
-        child: Text(
-          text.isEmpty ? '—' : text,
-          maxLines: 1,
-          textAlign: right ? TextAlign.right : TextAlign.center,
-          style: TextStyle(
-            fontSize: header ? 10.5 : (isFooter ? 11 : 11),
-            fontWeight: (header || isFooter) ? FontWeight.bold : FontWeight.w600,
-            color: header
-                ? AppColors.textPrimary
-                : isFooter
-                    ? AppColors.primary
-                    : AppColors.textSecondary,
-          ),
-        ),
-      ),
+      // رأس العمود يلتف على كلماته بدل ضغطه أفقياً حتى يبقى مقروءاً على الجوال.
+      // A column header wraps at its words instead of being squeezed horizontally, so it
+      // stays legible on a phone.
+      child: header
+          ? Text(
+              text.isEmpty ? '—' : text,
+              softWrap: true,
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 9.5,
+                height: 1.25,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textPrimary,
+              ),
+            )
+          : right
+              // عمود النص (اسم الصنف/العميل) يلتف على سطرين بحجم مقروء.
+              // The text column (item/customer name) wraps on two lines at a readable size.
+              ? Text(
+                  text.isEmpty ? '—' : text,
+                  softWrap: true,
+                  maxLines: 2,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(
+                    fontSize: isFooter ? 11 : 10.5,
+                    height: 1.35,
+                    fontWeight: isFooter ? FontWeight.bold : FontWeight.w600,
+                    color: isFooter ? AppColors.primary : AppColors.textSecondary,
+                  ),
+                )
+              : FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.center,
+                  child: Text(
+                    text.isEmpty ? '—' : text,
+                    maxLines: 1,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: isFooter ? 11 : 11,
+                      fontWeight: isFooter ? FontWeight.bold : FontWeight.w600,
+                      color: isFooter ? AppColors.primary : AppColors.textSecondary,
+                    ),
+                  ),
+                ),
     );
   }
 }

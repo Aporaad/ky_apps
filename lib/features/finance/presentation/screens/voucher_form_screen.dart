@@ -10,7 +10,6 @@ import '../../data/models/finance_reference_model.dart';
 import '../../data/models/voucher_model.dart';
 import '../providers/finance_providers.dart';
 import '../widgets/account_picker_sheet.dart';
-import '../widgets/finance_document_view_parts.dart';
 
 /// نموذج السند: قبض أو صرف، نقدي أو بنكي، مفرد أو متعدد، مع تفقيط حيّ
 /// The voucher form: receipt or payment, cash or bank, single or multi, with live tafkeet.
@@ -657,7 +656,27 @@ class _VoucherFormScreenState extends ConsumerState<VoucherFormScreen> {
           ],
         ),
         const SizedBox(height: 8),
-        FinanceWordsBox(words: data.amountWords),
+        // التفقيط الحيّ أثناء التحرير: عنوان صغير فوق نص يلتف كاملاً بلا قصّ
+        // The live amount-in-words while editing: a small caption over text that wraps whole.
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'المبلغ كتابةً',
+              style: TextStyle(fontSize: 10, color: AppColors.textMuted),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              data.amountWords.isEmpty ? '—' : data.amountWords,
+              softWrap: true,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                height: 1.4,
+              ),
+            ),
+          ],
+        ),
       ],
     ),
   );

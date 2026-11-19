@@ -57,6 +57,15 @@ void main() {
       expect(withGaps.visibleFields, hasLength(1));
       expect(empty.visibleFields, isEmpty);
     });
+
+    test('a key (party-name) field is wide so fewer lines waste width', () {
+      // الحقل البارز يأخذ وحدتين ليملأ السطر بلا التفاف — أساس تعبئة «أكبر عدد بالسطر».
+      // The prominent field takes two units so it fills the line without wrapping — the basis
+      // of packing as many fields as possible per line.
+      expect(const InvoiceField('عادي', 'x').flex, 1);
+      expect(const InvoiceField.key('اسم العميل', 'خالد').flex, 2);
+      expect(const InvoiceField.note('البيان', 'نص').span, isTrue);
+    });
   });
 
   test('the field block lays out without a single field box or exception', () async {

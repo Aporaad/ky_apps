@@ -162,7 +162,8 @@ class _SalesReturnViewScreenState extends ConsumerState<SalesReturnViewScreen> {
         ],
     ];
 
-    final typeLabel = detail.billTypeLabel;
+    final note = detail.note?.trim();
+    final hasNote = note != null && note.isNotEmpty;
 
     return ReportZoomView(
       child: SingleChildScrollView(
@@ -179,22 +180,20 @@ class _SalesReturnViewScreenState extends ConsumerState<SalesReturnViewScreen> {
               child: SalesInfoGrid(
                 columns: 3,
                 items: [
-                  // نفس توزيع مولّد PDF: المردود (مع أصله) ثم العميل
-                  // The very grouping the PDF builder applies: the return (with its origin),
-                  // then the customer.
-                  SalesInfoItem('رقم المردود', detail.referenceLabel, emphasize: true, section: 'بيانات المردود'),
-                  SalesInfoItem('الرقم اليدوي', detail.manualReturnNo?.toString() ?? '—'),
-                  SalesInfoItem('التاريخ', detail.date ?? '—'),
-                  SalesInfoItem('نوع المردود', typeLabel ?? '—'),
-                  SalesInfoItem('الفاتورة الأصلية', detail.originLabel),
+                  // «البيان» و«أدخلها» في سطر أخير مستقل داخل قسم التفاصيل — لا أول الحقول.
+                  // لا تكرار لرقم المردود/التاريخ/النوع/الفاتورة الأصلية، ولا فرع/رقم مخزن.
+                  // «البيان» and «أدخلها» occupy the section's LAST row, never its first.
+                  SalesInfoItem('الرقم اليدوي', detail.manualReturnNo?.toString() ?? '—', section: 'تفاصيل المردود'),
                   SalesInfoItem('العملة', detail.currencyLabel),
-                  SalesInfoItem('عدد السطور', '${detail.itemsCount}'),
+                  if (hasNote) SalesInfoItem('البيان', note, startsRow: true, flex: 3, wrap: true),
+                  SalesInfoItem(
+                    'أدخلها',
+                    detail.createdByName ?? '—',
+                    startsRow: !hasNote,
+                    flex: hasNote ? 1 : 3,
+                  ),
                   SalesInfoItem('اسم العميل', detail.custName.isEmpty ? 'عميل نقدي' : detail.custName, emphasize: true, section: 'بيانات العميل'),
                   SalesInfoItem('الحساب المالي', detail.custNo?.toString() ?? '—'),
-                  SalesInfoItem('الفرع', detail.branchNo?.toString() ?? '—'),
-                  SalesInfoItem('المخزن', detail.storeNo?.toString() ?? '—'),
-                  if (detail.note != null && detail.note!.trim().isNotEmpty)
-                    SalesInfoItem('ملاحظات المردود', detail.note!, span: true, section: 'البيان'),
                 ],
               ),
             ),

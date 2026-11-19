@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/state/session_view_state.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/app_exit_guard.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../../auth/presentation/providers/permissions_notifier.dart';
@@ -168,7 +169,25 @@ class _EmployeeMainLayoutState extends ConsumerState<EmployeeMainLayout> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => _guarded(_buildContent(context));
+
+  /// حارس الخروج على شاشة البوابة: يغلق القائمة الجانبية أولًا ثم يسأل
+  /// Wraps the root screen with the exit guard; closes the side drawer before any prompt.
+  Widget _guarded(Widget child) {
+    return AppExitGuard(
+      onBackPressed: () async {
+        final scaffold = _scaffoldKey.currentState;
+        if (scaffold != null && scaffold.isDrawerOpen) {
+          scaffold.closeDrawer();
+          return true;
+        }
+        return false;
+      },
+      child: child,
+    );
+  }
+
+  Widget _buildContent(BuildContext context) {
     final authState = ref.watch(authNotifierProvider);
     final user = authState.user;
     final displayName = user?.displayName ?? 'الموظف';
@@ -223,9 +242,7 @@ class _EmployeeMainLayoutState extends ConsumerState<EmployeeMainLayout> {
       if (!_noGrantsRedirectScheduled) {
         _noGrantsRedirectScheduled = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          ref
-              .read(authNotifierProvider.notifier)
-              .forceLogout(silent: true);
+          ref.read(authNotifierProvider.notifier).forceLogout(silent: true);
         });
       }
 
@@ -382,28 +399,29 @@ class _EmployeeMainLayoutState extends ConsumerState<EmployeeMainLayout> {
         // في الشريط لا يحتاج شريطاً — الواجهة التي تنهار أسوأ من الواجهة الفارغة.
         // It also disappears below two destinations: a floating bar with one tab is pointless, and
         // a worker whose grants open one bar section gains nothing from a bar anyway.
-        bottomNavigationBar: barSections.length < 2
-            ? null
-            : FloatingNavBar(
-                selectedIndex: _barIndexFor(
-                  barSections,
-                  visible[currentIndex].id,
+        bottomNavigationBar:
+            barSections.length < 2
+                ? null
+                : FloatingNavBar(
+                  selectedIndex: _barIndexFor(
+                    barSections,
+                    visible[currentIndex].id,
+                  ),
+                  onDestinationSelected: (idx) {
+                    // نفس القاعدة كما في القائمة الجانبية — الشريط يغيّر
+                    // القسم الحالي عبر `_switchSection` الوحيدة التي تنظّف
+                    // حالة القسم المُغادَر؛ وتذكر آخر اختيار منه يبقى محلياً
+                    // لهذا الشريط.
+                    // Same rule as the drawer: the bar changes the current
+                    // section through `_switchSection`, the one place that
+                    // wipes the outgoing section's state. Remembering the
+                    // last bar pick stays local to this bar.
+                    final newId = barSections[idx].id;
+                    setState(() => _lastBarSectionId = newId);
+                    _switchSection(newId);
+                  },
+                  sections: barSections,
                 ),
-                onDestinationSelected: (idx) {
-                  // نفس القاعدة كما في القائمة الجانبية — الشريط يغيّر
-                  // القسم الحالي عبر `_switchSection` الوحيدة التي تنظّف
-                  // حالة القسم المُغادَر؛ وتذكر آخر اختيار منه يبقى محلياً
-                  // لهذا الشريط.
-                  // Same rule as the drawer: the bar changes the current
-                  // section through `_switchSection`, the one place that
-                  // wipes the outgoing section's state. Remembering the
-                  // last bar pick stays local to this bar.
-                  final newId = barSections[idx].id;
-                  setState(() => _lastBarSectionId = newId);
-                  _switchSection(newId);
-                },
-                sections: barSections,
-              ),
       );
     }
 

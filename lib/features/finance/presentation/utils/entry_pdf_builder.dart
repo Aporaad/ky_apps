@@ -5,25 +5,30 @@ import 'package:pdf/widgets.dart' as pw;
 import '../../../../core/utils/report_letterhead_info.dart';
 import '../../../../core/utils/report_pdf_arabic.dart';
 import '../../../../core/utils/report_pdf_fonts.dart';
+import '../../../../core/utils/report_pdf_invoice.dart';
 import '../../../../core/utils/report_pdf_letterhead.dart';
 import '../../../../core/utils/report_pdf_page.dart';
-import '../../data/models/finance_parse.dart';
 import '../../data/models/journal_entry_model.dart';
 import '../providers/finance_doc_prefs_provider.dart';
+import 'finance_document_fields.dart';
 import 'finance_document_layout.dart';
 import 'finance_document_tables.dart';
 
-/// يبني PDF القيد كما يظهر على الشاشة: ترويسة الشركة، بطاقة بيانات القيد، جدول السطور
-/// بالمجاميع، التفقيط، سطر التدقيق، ثم التوقيعات.
-/// Builds the entry PDF exactly as the screen shows it: the company letterhead, the entry's
-/// identity band, the lines table with its totals, the amount in words, the audit line and the
-/// signature footer.
+/// يبني PDF القيد كما تعرضه الشاشة تماماً: عنوان وشريط تعريف، أقسام حقول بلا مربعات،
+/// جدول سطور بمجاميعه، قسم «المبلغ والتفقيط»، سطر التدقيق، ثم التوقيعات.
+/// Builds the entry PDF exactly as the screen shows it: a title with its identity strip,
+/// box-free field sections, the lines table with its totals, the merged
+/// «amount and words» section, the audit line and the signatures.
 ///
-/// ── الجدول يُبنى بترتيب منطقي معكوس الأعمدة لأن `pw.Table` يرسم دائماً يسار→يمين:
-///    بدون العكس يظهر «رقم الحساب» في أقصى اليسار بينما الشاشة ترسمه في أقصى اليمين.
-/// ── The grid is built in logical order with its cells reversed: `pw.Table` always paints
-///    left-to-right, so without the reversal the account number lands at the far left while the
-///    screen draws it at the far right.
+/// ── المصدر الوحيد للحقول هو `finance_document_fields.dart`: ما يُضاف للقيد يُضاف
+///    للشاشة والطباعة والـ Excel معاً، فلا يتأخر أحد المخرجات عن الآخر.
+/// ── The field model is the single source: a field added to the entry appears on the screen,
+///    in the PDF and in the Excel at the same time, so no output ever lags behind another.
+///
+/// ── رقم القيد في العنوان والتاريخ والحالة والمصدر في شريط التعريف — لا تُعاد داخل
+///    الأقسام، ولا مربع حول أي حقل، والاتجاه من اليمين إلى اليسار.
+/// ── The entry number is in the title and the date/state/source in the identity strip, so the
+///    sections never repeat them; no field is framed, and everything reads right-to-left.
 Future<Uint8List> buildFinanceEntryPdf({
   required ReportLetterheadInfo letterhead,
   required JournalEntryDetail detail,
@@ -31,9 +36,11 @@ Future<Uint8List> buildFinanceEntryPdf({
 }) async {
   final theme = await ReportPdfFonts.theme();
   final doc = pw.Document(theme: theme);
-  final logo = prefs.showLetterhead ? await loadPdfLetterheadLogo(height: 46) : null;
-  final title = _entryTitle(detail.summary);
-  final meta = financeEntryMeta(detail);
+  final logo = prefs.showLetterhead
+      ? await loadPdfLetterheadLogo(height: 46)
+      : null;
+  final title = financeEntryDocumentTitle(detail.summary);
+  final identity = financeIdentityText(financeEntryIdentity(detail));
 
   doc.addPage(
     pw.MultiPage(
@@ -48,17 +55,15 @@ Future<Uint8List> buildFinanceEntryPdf({
                     letterhead: letterhead,
                     title: title,
                     logo: logo,
-                    metaSection: financePdfMetaRow(meta),
+                    metaSection: invoiceMetaRow(rightText: identity),
                   )
-                  : financePdfPlainHeader(title: title, meta: meta),
+                  : financePdfPlainHeader(title: title, identity: identity),
       footer: (context) => buildReportPdfFooter(context),
       build:
           (context) => [
             pw.SizedBox(height: 6),
-            // نفس قائمة الشاشة حرفياً: ما يُرى هو ما يُطبع، بلا نسخة ثانية من الحقول
-            // The screen's own field list, verbatim: what is seen is what prints.
-            financePdfInfoGrid(meta),
-            pw.SizedBox(height: 10),
+            financePdfSections(financeEntrySections(detail)),
+            pw.SizedBox(height: 8),
             financePdfLinesTable(
               table: FinanceDocumentTable.entry(
                 detail.lines,
@@ -79,16 +84,10 @@ Future<Uint8List> buildFinanceEntryPdf({
               fontSize: prefs.fontSize,
             ),
             pw.SizedBox(height: 8),
-            financePdfTotalsBand(
-              leftLabel: 'إجمالي المدين',
-              leftValue: detail.totals.debit,
-              rightLabel: 'إجمالي الدائن',
-              rightValue: detail.totals.credit,
-              balanced: detail.totals.isBalanced,
-            ),
-            pw.SizedBox(height: 8),
-            financePdfWordsBox(detail.amountWords),
-            pw.SizedBox(height: 8),
+            // المبلغ ومجاميعه وتفقيطه في قسم واحد بعد الجدول — لا شريط مجاميع منفصل
+            // Figures, totals and words in one section after the table — no separate strip.
+            financePdfSections([financeEntryAmountSection(detail)]),
+            pw.SizedBox(height: 6),
             financePdfAuditLine(detail.audit),
             if (prefs.showSignatures) ...[
               pw.SizedBox(height: 10),
@@ -120,32 +119,3 @@ Future<Uint8List> buildFinanceEntryPdf({
 
   return doc.save();
 }
-
-/// عنوان القيد كما يُطبع: «قيد إقفال» أو «قيد يومية» أو «قيد مؤقت».
-/// The printed entry title: closing, journal or temporary.
-String _entryTitle(JournalEntrySummary summary) {
-  if (!summary.isPosted) return 'قيد يومية مؤقت';
-  if (summary.isClosing) return 'قيد إقفال';
-
-  return 'قيد يومية';
-}
-
-/// سطور بطاقة القيد التي يشترك فيها كل مخرجات القيد (الشاشة، PDF، ترويسة الطباعة).
-/// The entry identity fields every entry output shares (screen, PDF, print header).
-///
-/// ── ثلاثة حقول في الصف تكتفي بثلاثة أسطر لهذا السبعة؛ الترتيب هو الترتيب الذي
-///    يقرؤه المحاسب: تعريف المستند أولاً ثم محتواه.
-/// ── Ordered the way an accountant reads a document: what it is first, then what it says.
-List<(String, String)> financeEntryMeta(JournalEntryDetail detail) => [
-  ('رقم القيد', '${detail.summary.entryNo}'),
-  ('التاريخ', financeDisplayDate(detail.summary.date)),
-  ('النوع', detail.summary.typeName.isEmpty ? _entryTitle(detail.summary) : detail.summary.typeName),
-  ('الحالة', detail.summary.isPosted ? 'مرحل' : 'مؤقت'),
-  ('عدد السطور', '${detail.lines.length}'),
-  ('المصدر', detail.summary.sourceName.isEmpty ? '—' : detail.summary.sourceName),
-  ('البيان', detail.summary.details),
-];
-
-/// عنوان القيد للعرض في القوائم والتبويبات.
-/// The entry title as used by lists and tabs.
-String financeEntryTitle(JournalEntrySummary summary) => _entryTitle(summary);

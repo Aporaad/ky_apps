@@ -2,20 +2,25 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../../../core/utils/report_pdf_arabic.dart';
+import '../../../../core/utils/report_pdf_invoice.dart';
 import '../../../../core/utils/report_pdf_page.dart';
 import '../../data/models/journal_entry_model.dart';
 import '../../data/models/finance_parse.dart';
 import '../providers/finance_doc_prefs_provider.dart';
+import 'finance_document_fields.dart';
 import 'finance_document_tables.dart';
 import 'finance_format.dart';
 
 /// عناصر التخطيط المشتركة بين مخرجات قسم القيود والسندات (PDF)
 /// Shared layout atoms for the entries & vouchers PDF output.
 ///
-/// ── كل دالة هنا تُعيد ويدجت PDF فقط وتبقى بلا حالة: القيد والسند والقوائم تركّب نفس
-///    القطع، فتبقى الهوية البصرية واحدة مهما اختلف المستند.
-/// ── Every helper returns a stateless PDF widget: the entry, the voucher and both lists
-///    combine the same pieces, so the visual identity never depends on which document it is.
+/// ── الحقول والأقسام تُرسم بالمحرك الموحد `report_pdf_invoice.dart`: شريط عنوان ذهبي
+///    حول نصه فقط، ثلاثة حقول في الصف فأكثر، عنوان أصغر وأبهت من القيمة، لا مربعات،
+///    النص من اليمين لليسار، والسطور الطويلة تُقاس لتناسب عرضها بلا قصّ.
+/// ── Fields and sections are drawn by the one shared engine (`report_pdf_invoice.dart`): a
+///    gold caption band behind the title text only, at least three fields per row, a caption
+///    smaller and lighter than its value, no separator boxes, right-to-left text, and long
+///    lines sized to their width instead of being cut.
 ///
 /// ── الأعمدة تُبنى بترتيب منطقي ثم تُعكس خلاياها: `pw.Table` يرسم يسار→يمين دائماً،
 ///    وعكس الخلايا هو ما يضع العمود الأول في أقصى اليمين كالشاشة.
@@ -29,28 +34,42 @@ PdfPageFormat financePdfFormat(FinanceDocPrefs prefs) =>
         ? PdfPageFormat.a5
         : PdfPageFormat.a4;
 
-/// صف بيانات الترويسة: «عنوان: قيمة» مفصولة بخط عمودي — سطر واحد يُقصّ بالالتفاف
-/// The header's meta row: «label: value» pairs separated by a rule — one line that wraps.
-pw.Widget financePdfMetaRow(List<(String, String)> meta) {
-  return pw.Wrap(
-    spacing: 12,
-    runSpacing: 2,
-    children: [
-      for (final (label, value) in meta)
-        pw.Text(
-          pdfArabic('$label: $value'),
-          style: const pw.TextStyle(fontSize: 8),
-          textDirection: kPdfShapedTextDirection,
-        ),
-    ],
-  );
-}
+/// يبني أقسام المستند بلا مربعات: شريط عنوان لكل مجموعة ثم حقولها ثلاثة في الصف
+/// Builds the document's sections with no boxes: a caption band per group, then its fields,
+/// three or more per row — the same pixels the screen shows for the same data.
+pw.Widget financePdfSections(List<FinanceDocSection> sections) => invoiceInfoBlock([
+  for (final section in sections)
+    InvoiceSection(section.title, [
+      for (final field in section.visibleFields) _invoiceField(field),
+    ]),
+]);
 
-/// ترويسة بلا شعار: عنوان المستند وصف بياناته حين يُغلق المستخدم الترويسة الرسمية
-/// A logo-less header: the document title and its meta row when the official letterhead is off.
+/// تحويل حقل القسم إلى حقل القالب الموحد — بلا ترجمة منطق في الطريق
+/// Maps a section field onto the shared template's field — no logic gets lost on the way.
+InvoiceField _invoiceField(FinanceDocField field) => switch (field.style) {
+  FinanceFieldStyle.key => InvoiceField.key(field.label, field.value),
+  FinanceFieldStyle.accent => InvoiceField(
+    field.label,
+    field.value,
+    emphasis: InvoiceFieldStyle.accent,
+  ),
+  FinanceFieldStyle.plain when field.fullLine => InvoiceField.fit(
+    field.label,
+    field.value,
+  ),
+  FinanceFieldStyle.plain => InvoiceField(
+    field.label,
+    field.value,
+    flex: field.flex,
+  ),
+};
+
+/// ترويسة بلا شعار: عنوان المستند وشريط تعريفه حين يُغلق المستخدم الترويسة الرسمية
+/// A logo-less header: the document title and its one-line identity strip, used when the
+/// official letterhead is off.
 pw.Widget financePdfPlainHeader({
   required String title,
-  required List<(String, String)> meta,
+  String identity = '',
 }) {
   return pw.Container(
     margin: const pw.EdgeInsets.only(bottom: 8),
@@ -68,69 +87,12 @@ pw.Widget financePdfPlainHeader({
           style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold),
           textDirection: kPdfShapedTextDirection,
         ),
-        pw.SizedBox(height: 4),
-        financePdfMetaRow(meta),
+        if (identity.isNotEmpty) ...[
+          pw.SizedBox(height: 4),
+          invoiceMetaRow(rightText: identity),
+        ],
       ],
     ),
-  );
-}
-
-/// شبكة بيانات المستند: ثلاثة حقول في الصف، كلٌّ «عنوان: قيمة» في سطر واحد بلا مربعات
-/// The document's identity grid: three fields per row, each a single «label: value» line and
-/// no boxes between them.
-///
-/// ── المربعات حُذفت بالكامل: سطر واحد لكل حقل، وخط شعرّي وحيد يغلق الكتلة قبل الجدول —
-///    نفس لغة قوالب فواتير المبيعات والمشتريات.
-/// ── The boxes are gone entirely: one line per field and a single hairline closing the block
-///    before the table — the same language the sales and purchase invoice templates now use.
-pw.Widget financePdfInfoGrid(
-  List<(String, String)> fields, {
-  int perRow = 3,
-  double fontSize = 8,
-}) {
-  pw.Widget cell(int index) {
-    if (index >= fields.length) return pw.SizedBox();
-    final (label, value) = fields[index];
-
-    return pw.Padding(
-      padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 1.5),
-      child: pw.Text(
-        pdfArabic('$label: ${value.trim().isEmpty ? '—' : value}'),
-        style: pw.TextStyle(fontSize: fontSize),
-        textDirection: kPdfShapedTextDirection,
-        textAlign: pw.TextAlign.right,
-      ),
-    );
-  }
-
-  final rows = <pw.Widget>[];
-  for (var start = 0; start < fields.length; start += perRow) {
-    final cells = <pw.Widget>[
-      // خانات فارغة تُبقي الصف الأخير على نفس تقسيم ما قبله
-      // Empty slots keep a short last row on the same column breaks as the others.
-      for (var column = 0; column < perRow; column++)
-        pw.Expanded(child: cell(start + column)),
-    ];
-    rows.add(
-      pw.Row(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: reversedCells(cells),
-      ),
-    );
-  }
-  if (rows.isEmpty) return pw.SizedBox();
-
-  return pw.Column(
-    crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-    children: [
-      ...rows,
-      pw.SizedBox(height: 4),
-      pw.Divider(
-        height: 0.5,
-        thickness: 0.3,
-        color: ReportPdfColors.border,
-      ),
-    ],
   );
 }
 
@@ -147,6 +109,11 @@ typedef PdfGridColumnSpec = ({String label, double weight, bool numeric});
 
 /// جدول سطور القيد/السند مع صف مجاميع ختامي
 /// The entry/voucher lines table with its closing totals row.
+///
+/// ── الخط أكبر من السابقتين ومساحة الخلية أوسع: أرقام المحاسب تُقرأ أو تُخطأ، ولا
+///    شيء هنا أصغر مما يُقاس على الشاشة نفسها.
+/// ── A larger face and roomier cells than before: accounting figures are either read or
+///    misread, and nothing here prints smaller than the screen shows it.
 pw.Widget financePdfLinesTable({
   required FinanceDocumentTable table,
   required ({double debit, double credit, double localDebit, double localCredit})
@@ -192,7 +159,10 @@ pw.Widget financePdfTable({
   List<String>? totalsRow,
 }) {
   final columns = financeColumnsFor(table);
-  final cellFont = (fontSize * 0.72).clamp(6.0, 9.0);
+  // خط أوضح وحشو أوسع — النص يلتف داخل خليته ولا يُقطع أبداً
+  // A clearer face and wider padding; text wraps inside its own cell and is never sliced.
+  final cellFont = (fontSize * 0.85).clamp(7.5, 11.0);
+  const cellPadding = pw.EdgeInsets.symmetric(horizontal: 4, vertical: 5);
 
   return pw.Table(
     border: pw.TableBorder.all(color: ReportPdfColors.border, width: 0.4),
@@ -205,7 +175,7 @@ pw.Widget financePdfTable({
         decoration: const pw.BoxDecoration(color: ReportPdfColors.headerBg),
         children: reversedCells([
           for (final column in columns)
-            pdfTh(column.label, fontSize: cellFont),
+            pdfTh(column.label, fontSize: cellFont, padding: cellPadding),
         ]),
       ),
       for (final (index, row) in table.rows.indexed)
@@ -218,6 +188,7 @@ pw.Widget financePdfTable({
               pdfTd(
                 i < row.length ? FinanceDocumentTable.text(row[i]) : '',
                 fontSize: cellFont,
+                padding: cellPadding,
                 align:
                     columns[i].numeric
                         ? pw.TextAlign.center
@@ -233,103 +204,12 @@ pw.Widget financePdfTable({
               pdfTd(
                 i < totalsRow.length ? totalsRow[i] : '',
                 fontSize: cellFont,
+                padding: cellPadding,
                 bold: true,
               ),
           ]),
         ),
     ],
-  );
-}
-
-/// شريط المجاميع: مدين ودائن وحالة التوازن — مطابق لشريط الشاشة
-/// The totals band: debit, credit and the balance verdict — matching the screen's band.
-pw.Widget financePdfTotalsBand({
-  required String leftLabel,
-  required double leftValue,
-  required String rightLabel,
-  required double rightValue,
-  required bool balanced,
-}) {
-  final difference = financeRound(leftValue - rightValue);
-
-  pw.Widget cell(String label, String value, {PdfColor? color}) => pw.Expanded(
-    child: pw.Container(
-      padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: pw.BoxDecoration(
-        border: pw.Border.all(color: ReportPdfColors.border, width: 0.4),
-      ),
-      child: pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [
-          pw.Text(
-            pdfArabic(label),
-            style: const pw.TextStyle(
-              fontSize: 7,
-              color: ReportPdfColors.subtleText,
-            ),
-            textDirection: kPdfShapedTextDirection,
-          ),
-          pw.Text(
-            pdfArabic(value),
-            style: pw.TextStyle(
-              fontSize: 9.5,
-              fontWeight: pw.FontWeight.bold,
-              color: color ?? PdfColors.black,
-            ),
-            textDirection: kPdfShapedTextDirection,
-          ),
-        ],
-      ),
-    ),
-  );
-
-  // `pw.Row` لا يعرف اتجاه الصفحة: يُرسم دائماً يسار→يمين، فتُعكس الخلايا ليقع
-  // عنوان المدين في أقصى اليمين كما على الشاشة.
-  // `pw.Row` ignores the page direction and always paints left-to-right, so the cells are
-  // reversed to put the debit label at the right edge, exactly as the screen does.
-  return pw.Row(
-    children: [
-      cell(
-        balanced ? 'متوازن' : 'الفرق',
-        balanced ? 'نعم' : financeNumber(difference),
-        color: balanced ? const PdfColor.fromInt(0xFF047857) : ReportPdfColors.dangerRed,
-      ),
-      pw.SizedBox(width: 4),
-      cell(rightLabel, financeNumber(rightValue)),
-      pw.SizedBox(width: 4),
-      cell(leftLabel, financeNumber(leftValue)),
-    ],
-  );
-}
-
-/// صندوق التفقيط: «المبلغ كتابةً» بنص يلتف كاملاً — لا يُقصّ ولا يُصغَّر
-/// The amount-in-words box: full wrapping text, never clipped nor shrunk.
-pw.Widget financePdfWordsBox(String words, {String label = 'المبلغ كتابةً'}) {
-  return pw.Container(
-    width: double.infinity,
-    padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-    decoration: pw.BoxDecoration(
-      border: pw.Border.all(color: ReportPdfColors.border, width: 0.4),
-      color: ReportPdfColors.rowStripe,
-    ),
-    child: pw.RichText(
-      text: pw.TextSpan(
-        children: [
-          pw.TextSpan(
-            text: pdfArabic('$label: '),
-            style: const pw.TextStyle(
-              fontSize: 7.5,
-              color: ReportPdfColors.subtleText,
-            ),
-          ),
-          pw.TextSpan(
-            text: pdfArabic(words.isEmpty ? '—' : words),
-            style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold),
-          ),
-        ],
-      ),
-      textDirection: kPdfShapedTextDirection,
-    ),
   );
 }
 

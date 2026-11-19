@@ -11,25 +11,29 @@ import '../../../../core/utils/report_pdf_page.dart';
 import '../../data/models/purchase_parse.dart';
 import '../../data/models/purchase_return_models.dart';
 
-/// يبني PDF مردود مشتريات رسمياً: ترويسة موحّدة + كتلة حقول مقسّمة بلا مربعات
-/// (المردود / المورد / المحاسبة) + جدول أصناف + شريط خلاصة بمعادل الريال + التواقيع.
-/// Builds a formal purchase-return PDF: the unified letterhead, a box-free field block
-/// grouped into return / supplier / accounting sections, an items table, a totals strip
-/// with the riyal equivalent, and the signatures — the same shared template as every
-/// other document.
+/// يبني PDF مردود مشتريات رسمياً: نفس قالب بقية المستندات بلا مربعات، وجدول يطابق
+/// مردود المبيعات.
+/// Builds a formal purchase-return PDF: the same box-free template as every document, with a
+/// lines table mirroring the sales return.
 ///
-/// ── رقم الفاتورة الأصلية يُطبع بجانب رقم المردود دائماً: مردود بلا مرجعه لا يُدقَّق.
-/// ── The source invoice number always prints beside the return number: a return without its
-///    reference cannot be audited.
+/// ── رقم المردود في العنوان والتاريخ والنوع والفاتورة الأصلية في شريط التعريف — لا تُعاد.
+///    الفرع ورقم المخزن وعدد السطور والحالة محذوفة؛ المخزن يُعرض باسمه (يُمرَّر من الشاشة)؛
+///    العملة باسمها؛ وقسم القيد مُدمج في «المحاسبة والعملة».
+/// ── Number in the title, date/type/origin in the top strip — never repeated. Branch, store
+///    number, line-count and status are dropped; the store shows by NAME (passed in), the
+///    currency by NAME, and the entry section is merged into accounting & currency.
 Future<Uint8List> buildPurchaseReturnPdf({
   required ReportLetterheadInfo letterhead,
   required PurchaseReturnDetail detail,
   String? printedBy,
+  String? currencyName,
+  String? storeName,
 }) async {
   final theme = await ReportPdfFonts.theme();
   final doc = pw.Document(theme: theme);
-  final logo = await loadPdfLetterheadLogo(height: 46);
+  final logo = await loadPdfLetterheadLogo(height: 64);
   final title = 'مردود مشتريات رقم ${detail.returnNo} / ${detail.year}';
+  final currency = _currencyLabel(detail.curNo, currencyName);
 
   doc.addPage(
     pw.MultiPage(
@@ -46,22 +50,18 @@ Future<Uint8List> buildPurchaseReturnPdf({
             'التاريخ: ${purchaseFormatDate(detail.date)}',
             'النوع: ${detail.typeLabel}',
             'من فاتورة: ${_originLabel(detail)}',
-            'أدخلها: ${detail.createdByName ?? '—'}',
           ], separator: '   |   '),
-          leftText: printedBy == null ? null : 'طُبعت بواسطة: $printedBy',
+          // «طُبعت بواسطة» في التذييل الرسمي وحده — لا تكرار في الشريط العلوي.
+          // «Printed by» lives in the official footer only — never duplicated in the top strip.
         ),
       ),
-      footer: (context) => buildReportPdfFooter(context, currency: 'عملة ${detail.curNo}'),
+      // العملة مذكورة في قسم «المحاسبة والعملة»، فلا تتكرر في تذييل الورقة.
+      // The currency is already in accounting & currency — never repeated in the page footer.
+      footer: (context) => buildReportPdfFooter(context),
       build: (context) => [
-        _infoBlock(detail),
+        _infoBlock(detail, currency, storeName),
         pw.SizedBox(height: 8),
         _itemsTable(detail),
-        if (_noteText(detail) != null) ...[
-          pw.SizedBox(height: 6),
-          invoiceInfoBlock([
-            InvoiceSection('البيان', [InvoiceField.note('ملاحظات المردود', _noteText(detail)!)]),
-          ]),
-        ],
         pw.SizedBox(height: 6),
         _totalsStrip(detail),
         pw.SizedBox(height: 10),
@@ -73,64 +73,69 @@ Future<Uint8List> buildPurchaseReturnPdf({
   return doc.save();
 }
 
-/// مرجع الفاتورة الأصلية بصيغة «رقم / سنة» — «—» عند غيابه حتى لا يُطبع «/ —» ناقصاً.
-/// The source invoice as «number / year»; a bare dash when absent, never a half reference.
+/// اسم العملة للعرض / currency name for display.
+String _currencyLabel(int curNo, String? name) {
+  // اسم العملة من جدول CURRENCY يسبق أي افتراض؛ «ريال يمني» احتياطٌ عند غيابه فقط.
+  // The CURRENCY table's name always wins; «ريال يمني» is only a fallback when it is absent.
+  final resolved = name?.trim();
+  if (resolved != null && resolved.isNotEmpty) return resolved;
+  return curNo == 1 ? 'ريال يمني' : 'عملة $curNo';
+}
+
+/// مرجع الفاتورة الأصلية «رقم / سنة» أو «—» عند غيابه.
+/// The source invoice as «number / year», or a bare dash when absent.
 String _originLabel(PurchaseReturnDetail detail) {
   if (detail.billNo == null || detail.billYear == null) return '—';
   return '${detail.billNo} / ${detail.billYear}';
 }
 
-/// نص البيان إن وُجد / the note when present, else null.
-String? _noteText(PurchaseReturnDetail detail) {
+/// كتلة الحقول: «البيان» و«أدخلها» في سطر أخير واحد داخل قسم التفاصيل،
+/// ثم المورد والمخزن، فالمحاسبة والعملة.
+/// The field block: «البيان» and «أدخلها» share the details section's final row, then
+/// supplier & store, then accounting & currency.
+pw.Widget _infoBlock(
+  PurchaseReturnDetail detail,
+  String currency,
+  String? storeName,
+) {
   final note = detail.details?.trim();
-  if (note == null || note.isEmpty) return null;
-  return note;
-}
-
-/// كتلة الحقول: بيانات المردود، المورد والمخزن، ثم المحاسبة والعملة.
-/// The field block: return data, supplier & store, then accounting and currency.
-pw.Widget _infoBlock(PurchaseReturnDetail detail) {
+  final hasNote = note != null && note.isNotEmpty;
   return invoiceInfoBlock([
-    InvoiceSection('بيانات المردود', [
-      InvoiceField.key('رقم المردود', '${detail.returnNo} / ${detail.year}'),
-      InvoiceField('الفاتورة الأصلية', _originLabel(detail)),
-      InvoiceField('تاريخ المردود', purchaseFormatDate(detail.date)),
-      InvoiceField.last('نوع المردود', detail.typeLabel),
+    InvoiceSection('تفاصيل المردود', [
+      // السطر الأخير: «البيان» عرضاً و«أدخلها» بعده في السطر نفسه.
+      // Last row: the note wide, the entering user beside it on the very same line.
+      if (hasNote) InvoiceField('البيان', note, flex: 3, startLine: true),
+      InvoiceField.last('أدخلها', detail.createdByName ?? '—', flex: hasNote ? 1 : 4),
     ]),
     InvoiceSection('المورد والمخزن', [
       InvoiceField.key('المورد', detail.provName ?? '—'),
-      InvoiceField('رقم المخزن', detail.storeNo?.toString() ?? '—'),
-      InvoiceField('أدخلها', detail.createdByName ?? '—'),
-      InvoiceField.last('عدد السطور', '${detail.lines.length}'),
+      InvoiceField('المخزن', storeName ?? '—'),
     ]),
     InvoiceSection('المحاسبة والعملة', [
       InvoiceField('الحساب المدين', detail.accNo?.toString() ?? '—'),
       InvoiceField('الحساب الدائن', detail.accNo1?.toString() ?? '—'),
       InvoiceField('رقم القيد', detail.entryNo?.toString() ?? '—'),
-      InvoiceField.last('الحالة', detail.posted ? 'مرحّلة' : 'غير مرحّلة'),
-    ]),
-    InvoiceSection('العملة', [
-      InvoiceField('عملة المردود', detail.curNo == 1 ? 'ريال يمني' : 'عملة ${detail.curNo}'),
-      InvoiceField('سعر الصرف', detail.curNo == 1 ? '—' : purchaseNumber(detail.curPrice)),
-      InvoiceField('معادل الصافي', purchaseNumber(detail.netBase)),
+      InvoiceField('العملة', currency),
+      InvoiceField(
+        'سعر الصرف',
+        detail.curNo == 1 ? '—' : purchaseNumber(detail.curPrice),
+      ),
     ]),
   ]);
 }
 
-/// جدول الأصناف المرتجعة مع سطر الفاتورة الذي رُجع منه.
-/// The returned-items table, including the source invoice line each row reverses.
+/// جدول الأصناف المرتجعة — نفس بنية جدول مردود المبيعات.
+/// The returned-items table — the sales-return structure.
 pw.Widget _itemsTable(PurchaseReturnDetail detail) {
   final rows = <pw.TableRow>[
     pw.TableRow(
-      decoration: const pw.BoxDecoration(color: ReportPdfColors.headerBg),
+      decoration: const pw.BoxDecoration(color: ReportPdfColors.headerBgSoft),
       children: reversedCells([
-        pdfTh('رقم الصنف'),
+        pdfTh('#'),
         pdfTh('الصنف'),
-        pdfTh('الصنف الفرعي'),
         pdfTh('الكمية'),
         pdfTh('السعر'),
         pdfTh('الإجمالي'),
-        pdfTh('سطر الفاتورة'),
       ]),
     ),
   ];
@@ -144,11 +149,9 @@ pw.Widget _itemsTable(PurchaseReturnDetail detail) {
         children: reversedCells([
           pdfTd('${line.sanfNo}', fontSize: 7),
           pdfTd(line.sanfName ?? '—', align: pw.TextAlign.right),
-          pdfTd(line.subName ?? '—', align: pw.TextAlign.right, fontSize: 7),
           pdfTd(purchaseNumber(line.qty)),
           pdfTd(purchaseNumber(line.price)),
           pdfTd(purchaseNumber(line.total), bold: true),
-          pdfTd(line.seqSales?.toString() ?? '—', fontSize: 7),
         ]),
       ),
     );
@@ -156,15 +159,13 @@ pw.Widget _itemsTable(PurchaseReturnDetail detail) {
 
   return pw.Table(
     border: pw.TableBorder.all(color: ReportPdfColors.border, width: 0.4),
-    columnWidths: const {
-      0: pw.FlexColumnWidth(0.7),
-      1: pw.FlexColumnWidth(2.9),
-      2: pw.FlexColumnWidth(2.7),
-      3: pw.FlexColumnWidth(1.1),
-      4: pw.FlexColumnWidth(1.2),
-      5: pw.FlexColumnWidth(1.5),
-      6: pw.FlexColumnWidth(1.2),
-    },
+    columnWidths: reversedColumnWidths(const [
+      pw.FlexColumnWidth(0.8),
+      pw.FlexColumnWidth(4.6),
+      pw.FlexColumnWidth(1.4),
+      pw.FlexColumnWidth(1.8),
+      pw.FlexColumnWidth(2.0),
+    ]),
     children: rows,
   );
 }

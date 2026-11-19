@@ -17,15 +17,17 @@ class EntryLinesTable extends StatelessWidget {
   );
 }
 
-/// جدول سطور القيد/السند: كل الأعمدة في عرض الشاشة نفسه، بلا تمرير جانبي
-/// The entry/voucher lines table: every column inside the sheet's own width, no sideways scroll.
+/// جدول سطور القيد/السند: كل الأعمدة داخل عرض الورقة، والنص يلتف ولا يُقطع
+/// The entry/voucher lines table: every column inside the sheet's own width, and text that
+/// wraps rather than being sliced.
 ///
-/// ── الجدول كان يفرض حداً أدنى لعرضه فيُخرج الأعمدة إلى شريط تمرير؛ الآن العرض هو عرض
-///    الورقة دائماً والخلية تتقلص بما يبقى معها الرقم مقروءاً، لأن كشف القيد يُقرأ كل
-///    أعمده معاً أو لا يُقرأ. والتكبير المتاح فوق الورقة يعوّض من يضيق به النص.
-/// ── The table used to insist on a minimum width and push columns onto a scrollbar. Its width
-///    is now always the sheet's, and each cell shrinks instead. A ledger line is read with all
-///    its columns or not at all; pinch zoom covers whoever needs more.
+/// ── لا تمرير جانبي ولا قصّ: عمود النص يلتف داخل خليته فتنمو الخلية بدل أن يخرج العمود
+///    من الشاشة أو تُقطع حروفه، والأرقام تبقى في سطر واحد لأن `FittedBox` يصغّرها بلا
+///    اقتطاع. الخط والحشو أكبر من السابق: كشف محاسبي لا يُقرأ أصغر من هذا.
+/// ── Neither a sideways scrollbar nor clipped glyphs: a text column wraps inside its own cell,
+///    so the row grows instead of the column leaving the screen or its letters being cut.
+///    Figures stay on one line, where `FittedBox` shrinks them without clipping. The face and
+///    the padding are larger than before — an accounting register is not read smaller.
 class FinanceDataTable extends StatelessWidget {
   final FinanceDocumentTable data;
   final double fontSize;
@@ -34,26 +36,28 @@ class FinanceDataTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
     final width = constraints.maxWidth.isFinite ? constraints.maxWidth : 600.0;
-    // الخط يبدأ أصغر حين تضيق الورقة، فتقل نسبة التصغير التي تحتاجها الخلية
-    // The font starts smaller on a narrow sheet, so cells need less shrinkage to fit.
-    final scale = (width / 620).clamp(0.7, 1.0);
+    // الخط يتدرج مع عرض الورقة ولا يهزل: القابل للقراءة أهم من الصف المضغوط
+    // The face scales with the sheet but never below a readable floor: legible beats compact.
+    final scale = (width / 560).clamp(0.85, 1.1);
 
-    return SizedBox(
-      width: width,
-      child: Table(
-        border: TableBorder.all(color: AppColors.border),
-        defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-        columnWidths: {
-          for (var i = 0; i < data.columns.length; i++)
-            i: FlexColumnWidth(data.columns[i].weight),
-        },
-        children: [
-          TableRow(decoration: BoxDecoration(color: AppColors.surfaceSubtle), children: [
+    return Table(
+      border: TableBorder.all(color: AppColors.border),
+      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+      columnWidths: {
+        for (var i = 0; i < data.columns.length; i++)
+          i: FlexColumnWidth(data.columns[i].weight),
+      },
+      children: [
+        TableRow(
+          decoration: const BoxDecoration(color: AppColors.surfaceSubtle),
+          children: [
             for (final column in data.columns)
               _cell(context, column.label, header: true, scale: scale),
-          ]),
-          for (final row in data.rows)
-            TableRow(children: [
+          ],
+        ),
+        for (final row in data.rows)
+          TableRow(
+            children: [
               for (var i = 0; i < row.length; i++)
                 _cell(
                   context,
@@ -61,9 +65,9 @@ class FinanceDataTable extends StatelessWidget {
                   numeric: data.columns[i].numeric,
                   scale: scale,
                 ),
-            ]),
-        ],
-      ),
+            ],
+          ),
+      ],
     );
   });
 
@@ -73,26 +77,35 @@ class FinanceDataTable extends StatelessWidget {
     bool header = false,
     bool numeric = false,
     double scale = 1,
-  }) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
-    // `FittedBox` وحده يضمن ألا يخرج نص العمود عن مكانه ولا يظهر شريط تمرير
-    // The FittedBox is what guarantees a long account name never leaves its column, and that no
-    // scrollbar ever appears: the text is laid out at its natural width and scaled into place.
-    child: FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: header || numeric ? Alignment.center : AlignmentDirectional.centerStart,
-      child: Text(
-        value,
-        maxLines: 1,
-        softWrap: false,
-        textAlign: header || numeric ? TextAlign.center : TextAlign.start,
-        textDirection: numeric ? TextDirection.ltr : null,
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-          fontSize: fontSize * scale,
-          fontWeight: header ? FontWeight.bold : FontWeight.normal,
-          color: AppColors.textPrimary,
-        ),
-      ),
-    ),
-  );
+  }) {
+    final style = Theme.of(context).textTheme.bodySmall?.copyWith(
+      // رأس الجدول أوضح قليلاً من المتن لتمييز الأعمدة من نظرة واحدة
+      // A slightly heavier header face, so the columns separate at a glance.
+      fontSize: fontSize * scale * (header ? 0.95 : 1.05),
+      fontWeight: header ? FontWeight.w700 : FontWeight.normal,
+      color: AppColors.textPrimary,
+      height: 1.35,
+    );
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
+      child:
+          numeric
+              // رقم في سطر واحد يصغر بحسب مكانه — لا يُقتطع منه شيء
+              ? FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.center,
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  softWrap: false,
+                  textAlign: TextAlign.center,
+                  textDirection: TextDirection.ltr,
+                  style: style,
+                ),
+              )
+              // نص يلتف داخل خليته: لا شريط تمرير ولا حرف مقطوع
+              : Text(value, softWrap: true, textAlign: header ? TextAlign.center : TextAlign.end, style: style),
+    );
+  }
 }

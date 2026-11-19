@@ -107,7 +107,7 @@ class SalesInvoiceCard extends StatelessWidget {
                 children: [
                   _metric('الإجمالي', invoice.totalLabel, AppColors.primary),
                   const SizedBox(width: 14),
-                  _metric('الأصناف', '${invoice.itemsCount ?? 0}', AppColors.textSecondary),
+                  _metric('الأصناف', '${invoice.itemsCount ?? 0} صنف', AppColors.textSecondary),
                   const Spacer(),
                 ],
               ),

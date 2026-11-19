@@ -871,6 +871,23 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('the customise screen survives 320dp at the maximum text scale', (
+      tester,
+    ) async {
+      // شريط العنوان وحده كان يتجاوز عند 320dp/1.25 لأن زر «استعادة الافتراضي»
+      // بنصّه الكامل لا يتّسع؛ صار أيقونة تحت 340dp.
+      // The title bar alone overflowed at 320dp/1.25 because the full
+      // «استعادة الافتراضي» label did not fit; it becomes an icon below 340dp.
+      await _pumpCustomize(tester, size: const Size(320, 640), textScale: 1.25);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('العرض'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('حجم البطاقة'), findsOneWidget);
+    });
+
     testWidgets('medium cards with three pinned columns survive the maximum text scale', (
       tester,
     ) async {
@@ -1053,6 +1070,58 @@ void main() {
       expect(find.byType(HomeShortcutCard), findsAtLeastNWidgets(6));
     });
 
+    testWidgets(
+      'back on the portal closes the drawer, then asks before exiting',
+      (tester) async {
+        tester.view.physicalSize = mobile;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authNotifierProvider.overrideWith(
+                () => _StubAuthNotifier(
+                  _stateWith(codes: const [], isAdmin: true),
+                ),
+              ),
+            ],
+            child: const MaterialApp(home: EmployeeMainLayout()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byIcon(Icons.menu_rounded));
+        await tester.pumpAndSettle();
+        expect(
+          tester.state<ScaffoldState>(find.byType(Scaffold).first).isDrawerOpen,
+          isTrue,
+        );
+
+        // الرجوع الأول يغلق القائمة الجانبية، ولا يسأل عن الخروج
+        // The first back closes the side drawer; it must not ask about exit.
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(
+          tester.state<ScaffoldState>(find.byType(Scaffold).first).isDrawerOpen,
+          isFalse,
+        );
+        expect(find.text('الخروج من التطبيق'), findsNothing);
+
+        // والرجوع الثاني — لا شيء يُغلق — يعرض التأكيد
+        // The second back — nothing left to close — shows the confirmation.
+        final handled = tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text('الخروج من التطبيق'), findsOneWidget);
+
+        await tester.tap(find.text('إلغاء'));
+        await tester.pumpAndSettle();
+
+        expect(await handled, isTrue);
+        expect(find.byType(EmployeeMainLayout), findsOneWidget);
+      },
+    );
+
     testWidgets('a section card asks the shell for that section', (
       tester,
     ) async {
@@ -1109,7 +1178,11 @@ double _gridRatio(WidgetTester tester) {
 
 /// يحمّل شاشة التخصيص بنفس المنح والتخطيط الثابتين
 /// Pumps the customise screen with the same fixed grants and layout.
-Future<void> _pumpCustomize(WidgetTester tester, {required Size size}) async {
+Future<void> _pumpCustomize(
+  WidgetTester tester, {
+  required Size size,
+  double textScale = 1,
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
@@ -1126,7 +1199,18 @@ Future<void> _pumpCustomize(WidgetTester tester, {required Size size}) async {
           ),
         ),
       ],
-      child: const MaterialApp(home: HomeCustomizeScreen()),
+      child: MaterialApp(
+        builder:
+            textScale == 1
+                ? null
+                : (context, child) => MediaQuery(
+                  data: MediaQuery.of(
+                    context,
+                  ).copyWith(textScaler: TextScaler.linear(textScale)),
+                  child: child ?? const SizedBox.shrink(),
+                ),
+        home: const HomeCustomizeScreen(),
+      ),
     ),
   );
   await tester.pumpAndSettle();

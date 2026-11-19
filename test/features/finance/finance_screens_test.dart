@@ -438,8 +438,25 @@ void main() {
 
       expect(find.text('قيد يومية'), findsWidgets);
       expect(find.textContaining('مئتان وخمسون'), findsOneWidget);
-      expect(find.textContaining('متوازن'), findsOneWidget);
       expect(find.textContaining('أُنشئ بواسطة'), findsOneWidget);
+      // الأقسام بلا مربعات، والمبلغ وتفقيطه في قسم واحد بعد الجدول
+      // Box-free sections, with the figures and their words merged into one section.
+      expect(find.text('بيانات القيد'), findsOneWidget);
+      expect(find.text('المبلغ والتفقيط'), findsOneWidget);
+      expect(find.text('إجمالي المدين'), findsOneWidget);
+      expect(find.text('إجمالي الدائن'), findsOneWidget);
+      expect(find.text('المبلغ كتابةً'), findsOneWidget);
+      // حقول محذوفة من المستندات كلها: الفرع، عدد السطور، عدد الحسابات، متوازن
+      // Fields deleted from every finance document: branch, line count, account count, balanced.
+      // «الفرع» يقارن نصاً كاملاً، لأن عمود «البيان الفرعي» في الجدول يحوي الحروف نفسها.
+      expect(find.textContaining('متوازن'), findsNothing);
+      expect(find.text('الفرع'), findsNothing);
+      expect(find.textContaining('عدد السطور'), findsNothing);
+      expect(find.textContaining('عدد الحسابات'), findsNothing);
+      // البيان صف واحد له وحده، وشريط التعريف يحمل التاريخ والحالة والمصدر
+      // The description owns one row; the identity strip carries date, state and source.
+      expect(find.text('البيان'), findsOneWidget);
+      expect(find.textContaining('التاريخ'), findsOneWidget);
       // جدول السطور يعرض كل أعمدته في عرض الشاشة نفسه، بلا شريط تمرير جانبي
       // Every column of the lines table is on screen at 320px: no sideways scrollbar.
       for (final column in [
@@ -485,6 +502,43 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('the voucher sheet merges its money section and drops the boxes', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const VoucherViewScreen(
+          voucherKey: (
+            direction: VoucherDirection.receipt,
+            source: VoucherSource.cash,
+            no: 4321,
+            year: 2026,
+          ),
+        ),
+        codes: {Perm.receiptsView},
+        width: 360,
+      );
+
+      // الطرف والمبلغ والتفقيط: ثلاثة أقسام بلا أي مربع حول حقل
+      expect(find.text('الطرف'), findsOneWidget);
+      expect(find.text('استلمنا من '), findsOneWidget);
+      expect(find.text('المبلغ والتفقيط'), findsOneWidget);
+      expect(find.text('المبلغ كتابةً'), findsOneWidget);
+      expect(find.textContaining('خمسمائة ريال يمني فقط'), findsOneWidget);
+      // البيان صف له وحده، والصندوق باسمه لا برقمه
+      expect(find.text('البيان'), findsOneWidget);
+      expect(find.text('قبض دفعة'), findsWidgets);
+      expect(find.text('الصندوق'), findsOneWidget);
+      expect(find.text('الصندوق الرئيسي'), findsOneWidget);
+      // الحقول المحذوفة لا تظهر في قالب السند أيضاً
+      expect(find.text('الفرع'), findsNothing);
+      expect(find.textContaining('عدد الحسابات'), findsNothing);
+      expect(find.textContaining('متوازن'), findsNothing);
+      // شريط التعريف يحمل رقم القيد بدل تكراره داخل الحقول
+      expect(find.textContaining('رقم القيد'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('the voucher screen switches between its two templates', (
       tester,
     ) async {
@@ -501,13 +555,13 @@ void main() {
         codes: {Perm.receiptsView},
       );
 
-      expect(find.text('استلمنا من السيد / السادة'), findsOneWidget);
+      expect(find.text('استلمنا من '), findsOneWidget);
       expect(find.text('خمسمائة ريال يمني فقط'), findsOneWidget);
 
       await tester.tap(find.text('قالب القيد'));
       await tester.pumpAndSettle();
 
-      expect(find.text('استلمنا من السيد / السادة'), findsNothing);
+      expect(find.text('استلمنا من '), findsNothing);
       expect(find.textContaining('إجمالي المدين'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
