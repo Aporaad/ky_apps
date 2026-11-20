@@ -195,7 +195,7 @@ List<FinanceDocSection> financeVoucherSections(
             ? 'الحساب'
             : receipt
             ? 'استلمنا من'
-            : 'صُرف إلى ',
+            : 'صُرف إلى',
         account,
       ),
       if (summary.custNo != null)

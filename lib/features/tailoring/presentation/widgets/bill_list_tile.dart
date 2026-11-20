@@ -100,7 +100,7 @@ class BillListTile extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              '${bill.billNo}',
+              '${bill.manualBillNo}',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w900,

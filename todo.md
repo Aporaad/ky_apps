@@ -3965,3 +3965,17 @@ the root scope, and the portal's `IndexedStack` keeps sections mounted across ta
 - [x] إيقاف تقطّع/تفكّك الحروف العربية: قيم الحقول المصطفّة تُرسم على سطر واحد داخل `FittedBox(scaleDown)` يتناسب حجم خطه مع عرض الخلية (لا قصّ ولا التفاف يقطع الكلمة)، والنص الحر الممتد وحده يلتف؛ مع رفع التباعد قليلاً.
 - [x] بوابات: `flutter analyze` بلا ملاحظات · `flutter test` (core+sales+purchases) 56 ناجحاً. لا تغيير في الخادم/Oracle.
 - **النموذج:** Qoder • **الوقت:** 2026-11-19 11:30.
+
+
+
+## [2026-11-20 01:45] إصدار v1.1.0+2 — بناء نظيف وخفيف · AutoClaw
+- [x] مطابقة الترقيم: `pubspec.yaml` = `1.1.0+2`، و`kAppVersion`/`kAppBuildNumber` = `1.1.0`/`2`.
+- [x] `flutter clean` ثم `flutter pub get` ثم بناء منفصل لكل معمارية + نسخة شاملة (لا بقايا بناء سابق).
+- [x] إصلاح إخفاق سابق: مسافة زائدة في تسمية «صُرف إلى » داخل `finance_document_fields.dart` وثلاثة توكيدات قديمة في `finance_screens_test.dart`.
+- [x] تقليص الحزمة: قائمة أصول صريحة (`logo3.jpg` + `fonts/`) بدل مجلد `assets/` كاملاً ⇒ خرجت `logo1.png` و`logo2.jpeg` و`CENTER.JPG` من الـAPK (≈1.05MB).
+- [x] بوابات الجودة: `flutter analyze` = No issues found · `flutter test` = 963 ناجح / 10 متجاوز / 0 فاشل.
+- [x] التحقق: `apksigner verify` بالبصمة `811E477C…DADA5D0F` · `aapt2` يُظهر `com.alkaboudy.app` و`versionCode=2002` و`targetSdk=35` وأذن INTERNET في كل نسخة.
+- [x] الأحجام: arm64 = 34.73MB · armeabi-v7a = 33.19MB · x86_64 = 36.57MB · universal = 98.16MB.
+- [x] أُرشف في `release_artifacts/v1.1.0+2` مع `mapping-v1.1.0.txt` (استُبدلت نسخ قديمة كانت مبنية من شيفرة أقدم: بلا خط Cairo وبمحرك أصغر 3MB).
+- [ ] لم يُجرَّب التثبيت فوق نسخة سابقة على جهاز حقيقي (لا يوجد جهاز أندرويد موصول بجلسة البناء).
+- **النموذج:** AutoClaw • **الوقت:** 2026-11-20 01:45.

@@ -521,7 +521,7 @@ void main() {
 
       // الطرف والمبلغ والتفقيط: ثلاثة أقسام بلا أي مربع حول حقل
       expect(find.text('الطرف'), findsOneWidget);
-      expect(find.text('استلمنا من '), findsOneWidget);
+      expect(find.text('استلمنا من'), findsOneWidget);
       expect(find.text('المبلغ والتفقيط'), findsOneWidget);
       expect(find.text('المبلغ كتابةً'), findsOneWidget);
       expect(find.textContaining('خمسمائة ريال يمني فقط'), findsOneWidget);
@@ -555,13 +555,13 @@ void main() {
         codes: {Perm.receiptsView},
       );
 
-      expect(find.text('استلمنا من '), findsOneWidget);
+      expect(find.text('استلمنا من'), findsOneWidget);
       expect(find.text('خمسمائة ريال يمني فقط'), findsOneWidget);
 
       await tester.tap(find.text('قالب القيد'));
       await tester.pumpAndSettle();
 
-      expect(find.text('استلمنا من '), findsNothing);
+      expect(find.text('استلمنا من'), findsNothing);
       expect(find.textContaining('إجمالي المدين'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
