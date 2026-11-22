@@ -170,7 +170,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // رسالة التحقق المحلي / the local validation message.
-    expect(find.text('اختر عميلاً أو أدخل اسم عميل جديد'), findsOneWidget);
+    expect(find.text('اختر عميلاً أو أنشئ عميلاً جديداً'), findsOneWidget);
 
     // لا طلب كتابة وصل للخادم إطلاقاً / no write request ever reached the server.
     final writes = adapter.captured
@@ -213,7 +213,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // اختيار العميل من النافذة الوسطية / picking the customer from the centred window.
-    await tester.tap(find.text('اختيار عميل'));
+    await tester.tap(find.text('اختيار'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('خالد سالم'));
     await tester.pumpAndSettle();

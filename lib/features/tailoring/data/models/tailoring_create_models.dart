@@ -61,56 +61,94 @@ class TailoringFamilyOption {
   String get label2 => label ?? 'موديل $value';
 }
 
-/// أنماط الأساس: العائلات بلا حروف فئة خياط (قطري، حجازي، حجازي جنز، كويتي، عماني،
-/// قطري جاهز، قطري دبل، لابكوت، معوز وشميز).
-/// The base styles: families without a tailor-grade suffix.
+/// أنماط الأساس: كل العائلات كما يقدمها المرجع — الفئة تُركَّب فوقها بالاسم.
+/// The base styles: every family as the reference serves it — the grade composes by name.
 List<TailoringFamilyOption> tailoringBaseFamilies(TailoringCreateReference? reference) {
-  return (reference?.families ?? const [])
-      .where((f) => tailoringFamilyGrade(f.value).isEmpty)
-      .toList();
+  return reference?.families ?? const [];
 }
 
-/// حرف فئة الخياط المدمج في العائلة — فارغ يعني بلا فئة.
-/// The grade embedded in the family; empty means no grade.
-String tailoringFamilyGrade(int? family) {
-  switch (family) {
-    case 4:
-      return 'A';
-    case 5:
-      return 'B';
-    case 6:
-      return 'C';
-    default:
-      return '';
-  }
+/// خيار فئة الخياط كما يعرّفه المستخدم حرفياً: (1-A / 2-B / 3-AA / 4-BB) فقط.
+/// A tailor-grade option exactly as the user defines: (1-A / 2-B / 3-AA / 4-BB) only.
+class TailoringGradeOption {
+  final String code;
+  final String label;
+
+  const TailoringGradeOption({required this.code, required this.label});
+
+  /// النص المعروض في القائمة / the text shown in the dropdown.
+  String get display => '$code-$label';
 }
 
-/// فئات الخياط المتاحة كما في الفواتير السابقة (A، B، C — من عائلات قطري الموسعة).
-/// The available tailor grades as measured on previous bills (A, B, C from the extended
-/// Qatari families).
-const List<String> tailoringGrades = ['A', 'B', 'C'];
+/// قائمة الفئات الصحيحة الوحيدة المقبولة — بلا أي خيار آخر (طلب المستخدم الحرفي).
+/// The only accepted grade list — no other option whatsoever (the user's literal request).
+const List<TailoringGradeOption> tailoringGrades = [
+  TailoringGradeOption(code: '1', label: 'A'),
+  TailoringGradeOption(code: '2', label: 'B'),
+  TailoringGradeOption(code: '3', label: 'AA'),
+  TailoringGradeOption(code: '4', label: 'BB'),
+];
 
-/// العائلة الناتجة من نمط الأساس وفئة الخياط: قطري+A ⇒ 4، قطري+B ⇒ 5، قطري+C ⇒ 6،
-/// وغير ذلك يعود لنمط الأساس نفسه.
-/// The family composed from a base style and a grade: Qatari+A ⇒ 4, Qatari+B ⇒ 5,
-/// Qatari+C ⇒ 6; otherwise the base style itself.
-int? tailoringComposeFamily(int? baseFamily, String grade) {
-  if (baseFamily == null) return null;
-
-  if (baseFamily == 1 && grade.isNotEmpty) {
-    switch (grade) {
-      case 'A':
-        return 4;
-      case 'B':
-        return 5;
-      case 'C':
-        return 6;
+/// حرف فئة الخياط المدمج في تسمية العائلة — فارغ يعني بلا فئة.
+/// The grade embedded in the family label; empty means no grade.
+String tailoringFamilyGrade(int? family, TailoringCreateReference? reference) {
+  for (final f in reference?.families ?? const []) {
+    if (f.value == family) {
+      for (final g in tailoringGrades) {
+        if (f.label2.endsWith(g.label)) return g.label;
+      }
     }
   }
 
-  // فئة على نمط لا يحمل فئات في النظام — تعود للأساس.
-  // A grade on a base style that carries no grades — falls back to the base.
+  return '';
+}
+
+/// العائلة الناتجة من نمط الأساس وفئة الخياط: نبحث عن عائلة تسميتها = الأساس + الحرف
+/// (مثال مقيس: قطري + A ⇒ قطريA = 4). إن لم توجد عائلة مطابقة يبقى نمط الأساس.
+/// The family composed from a base style and a grade: the family whose label equals
+/// base + letter (measured: قطري + A ⇒ قطريA = 4); without a match the base stays.
+int? tailoringComposeFamily(
+  int? baseFamily,
+  TailoringGradeOption? grade,
+  TailoringCreateReference? reference,
+) {
+  if (baseFamily == null) return null;
+
+  if (grade == null) return baseFamily;
+
+  String? baseLabel;
+  for (final f in reference?.families ?? const []) {
+    if (f.value == baseFamily) {
+      baseLabel = f.label2;
+      break;
+    }
+  }
+
+  if (baseLabel == null) return baseFamily;
+
+  for (final f in reference?.families ?? const []) {
+    if (f.label2 == baseLabel + grade.label) return f.value;
+  }
+
+  // لا عائلة بهذا الاسم في القاموس — يبقى نمط الأساس بياناتٍ سليمة.
+  // No family with that name exists — the base style stays, keeping the data valid.
   return baseFamily;
+}
+
+/// عرض نوع العرض بمقاسه كما يطلبه المستخدم: (عرضين/58)، (عرض/38)، (عرض44/44)، (عرض68/68).
+/// The width shown with its size as requested: (عرضين/58), (عرض/38) and so on.
+String tailoringWidthDisplay(String? clothType) {
+  switch (clothType) {
+    case 'عرضين':
+      return 'عرضين/58';
+    case 'عرض':
+      return 'عرض/38';
+    case 'عرض44':
+      return 'عرض44/44';
+    case 'عرض68':
+      return 'عرض68/68';
+    default:
+      return clothType ?? '—';
+  }
 }
 
 /// قيمة مواصفة من PRO_DTYPE مع مجموعتها (تؤثر في حساب القماش).
@@ -259,6 +297,7 @@ class TailoringCreateReference {
   final List<TailoringColorOption> colors;
   final List<TailoringAccountOption> creditAccounts;
   final List<TailoringAccountOption> cashAccounts;
+  final List<TailoringAccountOption> bankAccounts;
   final List<String> paymentMethods;
   final Map<String, String> measureLabels;
   final int maxModels;
@@ -275,6 +314,7 @@ class TailoringCreateReference {
     this.colors = const [],
     this.creditAccounts = const [],
     this.cashAccounts = const [],
+    this.bankAccounts = const [],
     this.paymentMethods = const [],
     this.measureLabels = const {},
     this.maxModels = 20,
@@ -328,7 +368,8 @@ class TailoringCreateReference {
     }
 
     final limits = tailoringField(json, 'limits');
-    final limitsMap = limits is Map ? Map<String, dynamic>.from(limits) : const <String, dynamic>{};
+    final limitsMap =
+        limits is Map ? Map<String, dynamic>.from(limits) : const <String, dynamic>{};
 
     final nextRaw = tailoringField(json, 'next');
 
@@ -345,6 +386,7 @@ class TailoringCreateReference {
       colors: list('colors', TailoringColorOption.fromJson),
       creditAccounts: accountList('credit'),
       cashAccounts: accountList('cash'),
+      bankAccounts: accountList('bank'),
       paymentMethods: (tailoringField(json, 'payment_methods') as List? ?? const [])
           .whereType<String>()
           .toList(),
@@ -371,12 +413,8 @@ class TailoringCreateReference {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// البحث والخيارات / lookups and options
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// عميل من بحث الإنشاء — رقمه واسمه وحسابه وأرقامه.
-/// A customer from the creation search — number, name, ledger and phones.
+/// عميل من بحث الإنشاء — رقمه واسمه وحسابه ورصيده وأرقامه.
+/// A customer from the creation search — number, name, ledger, balance and phones.
 class TailoringCustomerOption {
   final int custNo;
   final String? custName;
@@ -386,6 +424,10 @@ class TailoringCustomerOption {
   final int? accNo;
   final bool stopped;
 
+  /// الرصيد المالي لحساب العميل من CHART_ACC — يُعرض في بطاقة الاختيار.
+  /// The customer's ledger balance from CHART_ACC — shown on the card.
+  final double? accBalance;
+
   const TailoringCustomerOption({
     required this.custNo,
     this.custName,
@@ -394,6 +436,7 @@ class TailoringCustomerOption {
     this.address,
     this.accNo,
     this.stopped = false,
+    this.accBalance,
   });
 
   factory TailoringCustomerOption.fromJson(Map<String, dynamic> json) {
@@ -405,10 +448,14 @@ class TailoringCustomerOption {
       address: tailoringText(json, 'addr'),
       accNo: tailoringInt(json, 'acc_no'),
       stopped: (tailoringInt(json, 'stopping_cust') ?? 0) == 1,
+      accBalance: tailoringDouble(json, 'acc_balance'),
     );
   }
 
   String get label => custName ?? 'عميل $custNo';
+
+  /// الرصيد المنسق للعرض / the formatted balance.
+  String get balanceLabel => tailoringNumber(accBalance, decimals: 2);
 }
 
 /// عامل من قائمة جاري العاملين (موظف/قصّاص/خياط) بحسابه المالي.
@@ -421,7 +468,8 @@ class TailoringWorkerOption {
 
   const TailoringWorkerOption({required this.type, this.no, this.name, this.accNo});
 
-  factory TailoringWorkerOption.fromJson(Map<String, dynamic> json, {required String type}) {
+  factory TailoringWorkerOption.fromJson(Map<String, dynamic> json,
+      {required String type}) {
     return TailoringWorkerOption(
       type: type,
       no: tailoringInt(json, 'no'),
@@ -651,6 +699,10 @@ class TailoringClothQuote {
   final String pricingStatus;
   final String? pricingMessage;
 
+  /// معاينة رقم الطلب الفرعي (MULTI_CLOTHS.OHDID) — تقديرية لأن الاعتماد يتم عند الحفظ.
+  /// The sub-order number (OHDID) preview — an estimate; the real one composes at save.
+  final int? ohdidPreview;
+
   const TailoringClothQuote({
     this.hinsh,
     this.yards,
@@ -666,6 +718,7 @@ class TailoringClothQuote {
     this.defaultPrice,
     this.pricingStatus = 'calculated',
     this.pricingMessage,
+    this.ohdidPreview,
   });
 
   factory TailoringClothQuote.fromJson(Map<String, dynamic> json) {
@@ -684,6 +737,7 @@ class TailoringClothQuote {
       defaultPrice: tailoringDouble(json, 'default_price'),
       pricingStatus: tailoringPlainText(json, 'pricing_status') ?? 'calculated',
       pricingMessage: tailoringText(json, 'pricing_message'),
+      ohdidPreview: tailoringInt(json, 'ohdid_preview'),
     );
   }
 
@@ -1003,6 +1057,10 @@ class TailoringMeasurementsDraft {
 /// A draft model — the family, beneficiary, measurements, specs and its pieces.
 class TailoringModelDraft {
   int? family;
+
+  /// فئة الخياط المختارة بنصها المعروض (1-A / 2-B / 3-AA / 4-BB) — كما حددها المستخدم.
+  /// The selected tailor grade's display text, exactly as the user defines the options.
+  String tailorGrade = '1-A';
   String beneficiary = '';
   String notes = '';
   bool gabzorHand = false;

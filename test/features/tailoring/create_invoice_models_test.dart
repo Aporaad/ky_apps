@@ -414,29 +414,40 @@ void main() {
       ],
     });
 
-    test('the graded families decompose to Qatari with their letter', () {
-      expect(tailoringFamilyGrade(1), '');
-      expect(tailoringFamilyGrade(4), 'A');
-      expect(tailoringFamilyGrade(5), 'B');
-      expect(tailoringFamilyGrade(6), 'C');
-      expect(tailoringFamilyGrade(9), '');
+    test('the graded families decompose by the user grade list', () {
+      // قائمة المستخدم: A وB فقط تطابق عائلات موجودة؛ C خارج قائمة الفئات الأربع
+      // The user's list: A and B match existing families; C is outside the four grades.
+      expect(tailoringFamilyGrade(1, reference), '');
+      expect(tailoringFamilyGrade(4, reference), 'A');
+      expect(tailoringFamilyGrade(5, reference), 'B');
+      expect(tailoringFamilyGrade(6, reference), '');
+      expect(tailoringFamilyGrade(9, reference), '');
     });
 
     test('composing base + grade reproduces the measured families', () {
-      expect(tailoringComposeFamily(1, 'A'), 4);
-      expect(tailoringComposeFamily(1, 'B'), 5);
-      expect(tailoringComposeFamily(1, 'C'), 6);
-      expect(tailoringComposeFamily(1, ''), 1);
-      // فئة على نمط لا يحمل فئات تعود للأساس / a grade on a gradeless base falls back.
-      expect(tailoringComposeFamily(2, 'A'), 2);
-      expect(tailoringComposeFamily(9, ''), 9);
+      // الفئات الأربع الوحيدة كما حددها المستخدم: 1-A / 2-B / 3-AA / 4-BB
+      // The only four grades as the user defined: 1-A / 2-B / 3-AA / 4-BB.
+      final a = tailoringGrades[0];
+      final b = tailoringGrades[1];
+      final aa = tailoringGrades[2];
+      final bb = tailoringGrades[3];
+
+      expect(a.display, '1-A');
+      expect(b.display, '2-B');
+      expect(aa.display, '3-AA');
+      expect(bb.display, '4-BB');
+
+      expect(tailoringComposeFamily(1, a, reference), 4);
+      expect(tailoringComposeFamily(1, b, reference), 5);
+      // AA وBB ليس لهما عائلات في القاموس — تعود لنمط الأساس
+      // AA and BB have no families in the dictionary — the base style stays.
+      expect(tailoringComposeFamily(1, aa, reference), 1);
+      expect(tailoringComposeFamily(1, bb, reference), 1);
+      expect(tailoringComposeFamily(2, a, reference), 2);
     });
 
-    test('the base styles list drops the graded families', () {
-      final bases = tailoringBaseFamilies(reference);
-      final values = bases.map((b) => b.value).toList();
-
-      expect(values, [1, 2, 9]);
+    test('the grade list carries the four options only', () {
+      expect(tailoringGrades, hasLength(4));
     });
   });
 
