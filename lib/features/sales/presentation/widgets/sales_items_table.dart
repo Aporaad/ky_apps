@@ -156,16 +156,22 @@ class SalesDataTable extends StatelessWidget {
       // A column header wraps at its words instead of being squeezed horizontally, so it
       // stays legible on a phone.
       child: header
-          ? Text(
-              text.isEmpty ? '—' : text,
-              softWrap: true,
-              maxLines: 2,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 9.5,
-                height: 1.25,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
+          // سطر واحد دائماً؛ عند ضيق المساحة يتغيّر حجم الخط فقط ولا ينقسم الصف.
+          // Always one line: under a narrow width only the font size changes; no wrap.
+          ? FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.center,
+              child: Text(
+                text.isEmpty ? '—' : text,
+                softWrap: false,
+                maxLines: 1,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 10,
+                  height: 1.2,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                ),
               ),
             )
           : right

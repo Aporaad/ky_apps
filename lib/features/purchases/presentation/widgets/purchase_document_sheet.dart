@@ -369,15 +369,22 @@ class PurchaseFixedTable extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 1.5),
               child: header
-                  ? Text(
-                      columns[i].label,
-                      textAlign: TextAlign.center,
-                      softWrap: true,
-                      style: TextStyle(
-                        fontSize: compact ? 9 : 9.5,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.black,
-                        height: 1.25,
+                  // سطر واحد دائماً: التصغير يطال الخط لا توزيع الكلمات على أسطر.
+                  // Always one line: shrinking affects the font, never wraps the header.
+                  ? FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.center,
+                      child: Text(
+                        columns[i].label,
+                        textAlign: TextAlign.center,
+                        softWrap: false,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: compact ? 9.5 : 10,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.black,
+                          height: 1.2,
+                        ),
                       ),
                     )
                   : columns[i].wrap

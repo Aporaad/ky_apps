@@ -32,7 +32,7 @@ Future<Uint8List> buildSalesInvoicePdf({
   final theme = await ReportPdfFonts.theme();
   final doc = pw.Document(theme: theme);
   final logo = await loadPdfLetterheadLogo(height: 64);
-  final title = 'فاتورة مبيعات رقم ${detail.referenceLabel}';
+  final title = 'فاتورة مبيعات رقم ${detail.titleLabel}';
 
   doc.addPage(
     pw.MultiPage(
@@ -94,10 +94,13 @@ String _dateText(String? raw) {
 /// final row — exactly where the clerk reads them, never at the top.
 pw.Widget _infoBlock(SalesInvoiceDetail detail) {
   final note = _noteText(detail);
+  final cash = detail.billType == 1;
   return invoiceInfoBlock([
     InvoiceSection('تفاصيل الفاتورة', [
       InvoiceField('الرقم اليدوي', detail.manualBillNo?.toString() ?? '—'),
-      InvoiceField('نوع السداد', detail.paymentMethod ?? '—'),
+      // «طريقة الدفع» تُطبع دائماً: النص المخزَّن، أو صندوق/حوالة في الفاتورة النقدية.
+      // The payment method always prints: the stored text, or cash box/transfer for cash.
+      InvoiceField('طريقة الدفع', detail.paymentLabel),
       InvoiceField('العملة', detail.currencyLabel),
       InvoiceField('حالة السداد', detail.paymentStatus?.label ?? '—'),
       // السطر الأخير: «البيان» عرضاً و«أدخلها» بعده في السطر نفسه.
@@ -105,12 +108,15 @@ pw.Widget _infoBlock(SalesInvoiceDetail detail) {
       if (note != null) InvoiceField('البيان', note, flex: 3, startLine: true),
       InvoiceField.last('أدخلها', detail.createdByName ?? '—', flex: note != null ? 1 : 4),
     ]),
-    InvoiceSection('بيانات العميل', [
-      InvoiceField.key(
-        'اسم العميل',
-        detail.custName.isEmpty ? 'عميل نقدي' : detail.custName,
-      ),
-      InvoiceField('الحساب المالي', detail.custNo?.toString() ?? '—'),
+    // النقدي: الحساب المالي وحده — لا اسم «مبيعات نقدية» ولا صف عميل وهمي.
+    // Cash: the financial account alone — no placeholder customer line.
+    InvoiceSection(cash ? 'بيانات الدفع' : 'بيانات العميل', [
+      if (!cash)
+        InvoiceField.key(
+          'اسم العميل',
+          detail.custName.isEmpty ? 'عميل غير مسمّى' : detail.custName,
+        ),
+      InvoiceField('الحساب المالي', detail.accountLabel),
     ]),
   ]);
 }

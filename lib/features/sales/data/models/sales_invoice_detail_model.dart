@@ -6,7 +6,9 @@ import 'sales_parse.dart';
 class SalesInvoiceLine {
   final int? seq;
   final int? sanfNo;
+  final int? sanfDno;
   final String? sanfName;
+  final String? subName;
   final double? qty;
   final double? cap;
   final double? pcs;
@@ -21,7 +23,9 @@ class SalesInvoiceLine {
   const SalesInvoiceLine({
     this.seq,
     this.sanfNo,
+    this.sanfDno,
     this.sanfName,
+    this.subName,
     this.qty,
     this.cap,
     this.pcs,
@@ -38,7 +42,9 @@ class SalesInvoiceLine {
     return SalesInvoiceLine(
       seq: salesInt(json, 'seq'),
       sanfNo: salesInt(json, 'sanf_no'),
+      sanfDno: salesInt(json, 'sanf_dno'),
       sanfName: salesText(json, 'sanf_name'),
+      subName: salesText(json, 'sub_name'),
       qty: salesDouble(json, 'qty'),
       cap: salesDouble(json, 'cap'),
       pcs: salesDouble(json, 'pcs'),
@@ -52,7 +58,13 @@ class SalesInvoiceLine {
     );
   }
 
-  String get name => sanfName ?? '—';
+  /// الاسم الفرعي هو ما يُطبع في سطر الفاتورة؛ والاسم الرئيسي احتياط عند غيابه.
+  /// The sub-item name is what the invoice line prints; the main name is the fallback.
+  String get name {
+    final sub = subName?.trim();
+    if (sub != null && sub.isNotEmpty) return sub;
+    return sanfName?.trim().isNotEmpty == true ? sanfName! : '—';
+  }
 
   String get qtyLabel => salesNumber(qty);
 
@@ -76,6 +88,8 @@ class SalesInvoiceDetail {
   final String? handingDate;
   final int? custNo;
   final String custName;
+  final int? accNo;
+  final String? accName;
   final String? telNo1;
   final String? telNo2;
   final String? address;
@@ -110,6 +124,8 @@ class SalesInvoiceDetail {
     this.handingDate,
     this.custNo,
     this.custName = '',
+    this.accNo,
+    this.accName,
     this.telNo1,
     this.telNo2,
     this.address,
@@ -146,6 +162,8 @@ class SalesInvoiceDetail {
       handingDate: salesPlainText(json, 'handing_date'),
       custNo: salesInt(json, 'cust_no'),
       custName: salesText(json, 'cust_name') ?? '',
+      accNo: salesInt(json, 'acc_no'),
+      accName: salesText(json, 'acc_name'),
       telNo1: salesPlainText(json, 'tel_no1'),
       telNo2: salesPlainText(json, 'tel_no2'),
       address: salesText(json, 'address'),
@@ -180,6 +198,37 @@ class SalesInvoiceDetail {
   SalesBillKey get key => SalesBillKey(billNo: billNo, year: year);
 
   String get referenceLabel => '$billNo / $year';
+
+  /// الرقم المميز في عنوان الفاتورة: الرقم اليدوي أولاً ثم رقم النظام.
+  /// The distinctive number in the invoice title: the manual number first, system number second.
+  String get titleLabel => '${manualBillNo ?? billNo} / $year';
+
+  /// طريقة الدفع: في النقدي يحددها **رقم الحساب المدين** لا النص الحر:
+  /// 121xxxxx صندوق نقدي · 122xxxxx حساب بنكي (حوالة).
+  /// The payment method for cash is decided by the debit account NUMBER, not free text:
+  /// 121xxxxx cash box · 122xxxxx bank account (transfer).
+  String get paymentLabel {
+    if (billType == 1) {
+      return salesPaymentKind(
+        accNo: accNo,
+        accName: accName,
+        method: paymentMethod,
+      );
+    }
+    final method = paymentMethod?.trim();
+    return method != null && method.isNotEmpty ? method : '—';
+  }
+
+  /// الحساب المالي (المدين): اسمه من CHART_ACC، ثم رقمه، ثم حساب العميل.
+  /// The financial (debit) account: its CHART_ACC name, then number, then customer account.
+  String get accountLabel {
+    final name = accName?.trim();
+    if (name != null && name.isNotEmpty) return name;
+    final account = accNo;
+    if (account != null && account > 0) return '$account';
+    final customer = custNo;
+    return customer == null ? '—' : '$customer';
+  }
 
   /// نوع الفاتورة بلغة المُدخل: «نقدية» للنوع 1 و«آجلة» للنوع 2.
   /// The bill type in the clerk's vocabulary: 'نقدية' for 1, 'آجلة' for 2.

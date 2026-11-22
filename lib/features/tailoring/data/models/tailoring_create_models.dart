@@ -1,0 +1,1142 @@
+import 'package:flutter/material.dart' show TextEditingController;
+
+import 'tailoring_parse.dart';
+
+/// نماذج إنشاء فاتورة التفصيل: المرجع، الخيارات، المقاسات السابقة، الأقمشة، الاقتباس،
+/// المسودات، وحمولة الكتابة — كلها تُقرأ بدوال [tailoring_parse] الموحدة.
+/// The cutting-bill creation models: the reference, options, previous models, fabrics, the
+/// quote, the drafts and the write payload — all read through the shared readers.
+///
+/// ── قاعدة مثبتة: المجاميع والاستهلاك المعروضة هنا للعرض فقط؛ الخادم يعيد حساب كل شيء
+///    عند الحفظ ولا يأخذ قيماً محسوبة من العميل كنهائية.
+/// ── Pinned rule: the totals and consumption shown here are display-only; the server
+///    recomputes everything at save and never trusts a client-computed number.
+
+// ─────────────────────────────────────────────────────────────────────────────
+// المرجع / the reference
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// معاينة الأرقام التالية — تقديرية لأن الزناد يركّب OHID فعلياً.
+/// The next-numbers preview — an estimate because the trigger composes the real OHID.
+class TailoringNextNumbers {
+  final int? billNo;
+  final int? manualBillNo;
+  final int? year;
+  final int? ohidPreview;
+
+  const TailoringNextNumbers({
+    this.billNo,
+    this.manualBillNo,
+    this.year,
+    this.ohidPreview,
+  });
+
+  factory TailoringNextNumbers.fromJson(Map<String, dynamic> json) {
+    return TailoringNextNumbers(
+      billNo: tailoringInt(json, 'bill_no'),
+      manualBillNo: tailoringInt(json, 'manual_bill_no'),
+      year: tailoringInt(json, 'year'),
+      ohidPreview: tailoringInt(json, 'ohid_preview'),
+    );
+  }
+}
+
+/// عائلة موديل (فئة الخياط مدمجة في التسمية: قطريA/قطريB...).
+/// A model family — the tailor grade is embedded in the label (QatariA/QatariB...).
+class TailoringFamilyOption {
+  final int value;
+  final String? label;
+  final int? typeNo;
+
+  const TailoringFamilyOption({required this.value, this.label, this.typeNo});
+
+  factory TailoringFamilyOption.fromJson(Map<String, dynamic> json) {
+    return TailoringFamilyOption(
+      value: tailoringInt(json, 'value') ?? 0,
+      label: tailoringText(json, 'label'),
+      typeNo: tailoringInt(json, 'type_no'),
+    );
+  }
+
+  String get label2 => label ?? 'موديل $value';
+}
+
+/// أنماط الأساس: العائلات بلا حروف فئة خياط (قطري، حجازي، حجازي جنز، كويتي، عماني،
+/// قطري جاهز، قطري دبل، لابكوت، معوز وشميز).
+/// The base styles: families without a tailor-grade suffix.
+List<TailoringFamilyOption> tailoringBaseFamilies(TailoringCreateReference? reference) {
+  return (reference?.families ?? const [])
+      .where((f) => tailoringFamilyGrade(f.value).isEmpty)
+      .toList();
+}
+
+/// حرف فئة الخياط المدمج في العائلة — فارغ يعني بلا فئة.
+/// The grade embedded in the family; empty means no grade.
+String tailoringFamilyGrade(int? family) {
+  switch (family) {
+    case 4:
+      return 'A';
+    case 5:
+      return 'B';
+    case 6:
+      return 'C';
+    default:
+      return '';
+  }
+}
+
+/// فئات الخياط المتاحة كما في الفواتير السابقة (A، B، C — من عائلات قطري الموسعة).
+/// The available tailor grades as measured on previous bills (A, B, C from the extended
+/// Qatari families).
+const List<String> tailoringGrades = ['A', 'B', 'C'];
+
+/// العائلة الناتجة من نمط الأساس وفئة الخياط: قطري+A ⇒ 4، قطري+B ⇒ 5، قطري+C ⇒ 6،
+/// وغير ذلك يعود لنمط الأساس نفسه.
+/// The family composed from a base style and a grade: Qatari+A ⇒ 4, Qatari+B ⇒ 5,
+/// Qatari+C ⇒ 6; otherwise the base style itself.
+int? tailoringComposeFamily(int? baseFamily, String grade) {
+  if (baseFamily == null) return null;
+
+  if (baseFamily == 1 && grade.isNotEmpty) {
+    switch (grade) {
+      case 'A':
+        return 4;
+      case 'B':
+        return 5;
+      case 'C':
+        return 6;
+    }
+  }
+
+  // فئة على نمط لا يحمل فئات في النظام — تعود للأساس.
+  // A grade on a base style that carries no grades — falls back to the base.
+  return baseFamily;
+}
+
+/// قيمة مواصفة من PRO_DTYPE مع مجموعتها (تؤثر في حساب القماش).
+/// A spec value from PRO_DTYPE with its group (it affects cloth consumption).
+class TailoringSpecOption {
+  final String value;
+  final int? group;
+
+  const TailoringSpecOption({required this.value, this.group});
+
+  factory TailoringSpecOption.fromJson(Map<String, dynamic> json) {
+    return TailoringSpecOption(
+      value: tailoringText(json, 'value') ?? '',
+      group: tailoringInt(json, 'group'),
+    );
+  }
+}
+
+/// اقتراحات المواصفات الافتراضية لنوع معين من DEFAULT_REQUESTS.
+/// The default spec suggestions for one type from DEFAULT_REQUESTS.
+class TailoringDefaultRequest {
+  final int? typeno;
+  final String? buttonType;
+  final String? buttonNo;
+  final String? comCabakType;
+  final String? neckType;
+  final String? pocketOrWithout;
+  final String? gabzorType;
+  final String? mobilePocket;
+  final String? penPocket;
+
+  const TailoringDefaultRequest({
+    this.typeno,
+    this.buttonType,
+    this.buttonNo,
+    this.comCabakType,
+    this.neckType,
+    this.pocketOrWithout,
+    this.gabzorType,
+    this.mobilePocket,
+    this.penPocket,
+  });
+
+  factory TailoringDefaultRequest.fromJson(Map<String, dynamic> json) {
+    return TailoringDefaultRequest(
+      typeno: tailoringInt(json, 'typeno'),
+      buttonType: tailoringText(json, 'button_type'),
+      buttonNo: tailoringText(json, 'button_no'),
+      comCabakType: tailoringText(json, 'com_cabak_type'),
+      neckType: tailoringText(json, 'neck_type'),
+      pocketOrWithout: tailoringText(json, 'pocket_or_without'),
+      gabzorType: tailoringText(json, 'gabzor_type'),
+      mobilePocket: tailoringText(json, 'mobile_pocket'),
+      penPocket: tailoringText(json, 'pen_pocket'),
+    );
+  }
+}
+
+/// صف من المقاسات الافتراضية الـ138 — مفاتيح (l1, l5) وقيم l2..l10.
+/// One of the 138 default-measurement rows — keyed by (l1, l5) with l2..l10 values.
+class TailoringDefaultMeasure {
+  final double? l1;
+  final double? l5;
+  final Map<String, double?> values;
+
+  const TailoringDefaultMeasure({this.l1, this.l5, this.values = const {}});
+
+  factory TailoringDefaultMeasure.fromJson(Map<String, dynamic> json) {
+    final values = <String, double?>{};
+
+    for (final field in const ['l2', 'l3', 'l4', 'l6', 'l7', 'l8', 'l9', 'l10']) {
+      values[field] = tailoringDouble(json, field);
+    }
+
+    return TailoringDefaultMeasure(
+      l1: tailoringDouble(json, 'l1'),
+      l5: tailoringDouble(json, 'l5'),
+      values: values,
+    );
+  }
+}
+
+/// حساب مرجعي من الحمولة / a reference account.
+class TailoringAccountOption {
+  final int accNo;
+  final String? name;
+
+  const TailoringAccountOption({required this.accNo, this.name});
+
+  factory TailoringAccountOption.fromJson(Map<String, dynamic> json) {
+    return TailoringAccountOption(
+      accNo: tailoringInt(json, 'acc_no') ?? 0,
+      name: tailoringText(json, 'name'),
+    );
+  }
+
+  String get label => name ?? 'حساب $accNo';
+}
+
+/// عرض قماش مع كوده في جدول الاحتساب الاحتياطي.
+/// A fabric width with its code in the fallback calculation table.
+class TailoringWidthOption {
+  final String value;
+  final String? label;
+  final int? widthType;
+
+  const TailoringWidthOption({required this.value, this.label, this.widthType});
+
+  factory TailoringWidthOption.fromJson(Map<String, dynamic> json) {
+    return TailoringWidthOption(
+      value: tailoringText(json, 'value') ?? '',
+      label: tailoringText(json, 'label'),
+      widthType: tailoringInt(json, 'width_type'),
+    );
+  }
+
+  String get label2 => label ?? value;
+}
+
+/// لون من SANFS_COLOR / a color from SANFS_COLOR.
+class TailoringColorOption {
+  final int value;
+  final String? label;
+
+  const TailoringColorOption({required this.value, this.label});
+
+  factory TailoringColorOption.fromJson(Map<String, dynamic> json) {
+    return TailoringColorOption(
+      value: tailoringInt(json, 'value') ?? 0,
+      label: tailoringText(json, 'label'),
+    );
+  }
+
+  String get label2 => label ?? 'لون $value';
+}
+
+/// حمولة مرجع الإنشاء الكاملة من `GET /tailoring/create/reference`.
+/// The full creation reference served by `GET /tailoring/create/reference`.
+class TailoringCreateReference {
+  final TailoringNextNumbers? next;
+  final List<TailoringFamilyOption> families;
+  final Map<String, List<TailoringSpecOption>> specs;
+  final List<TailoringDefaultRequest> defaultRequests;
+  final List<TailoringDefaultMeasure> defaultMeasurements;
+  final List<TailoringWidthOption> widthTypes;
+  final List<TailoringColorOption> colors;
+  final List<TailoringAccountOption> creditAccounts;
+  final List<TailoringAccountOption> cashAccounts;
+  final List<String> paymentMethods;
+  final Map<String, String> measureLabels;
+  final int maxModels;
+  final int maxPieces;
+  final int maxText;
+
+  const TailoringCreateReference({
+    this.next,
+    this.families = const [],
+    this.specs = const {},
+    this.defaultRequests = const [],
+    this.defaultMeasurements = const [],
+    this.widthTypes = const [],
+    this.colors = const [],
+    this.creditAccounts = const [],
+    this.cashAccounts = const [],
+    this.paymentMethods = const [],
+    this.measureLabels = const {},
+    this.maxModels = 20,
+    this.maxPieces = 200,
+    this.maxText = 180,
+  });
+
+  factory TailoringCreateReference.fromJson(Map<String, dynamic> json) {
+    List<T> list<T>(String key, T Function(Map<String, dynamic>) reader) {
+      final raw = tailoringField(json, key);
+      if (raw is! List) return <T>[];
+      return raw
+          .whereType<Map>()
+          .map((e) => reader(Map<String, dynamic>.from(e)))
+          .toList();
+    }
+
+    final specsRaw = tailoringField(json, 'specs');
+    final specs = <String, List<TailoringSpecOption>>{};
+
+    if (specsRaw is Map) {
+      specsRaw.forEach((k, v) {
+        if (v is List) {
+          specs[k.toString()] = v
+              .whereType<Map>()
+              .map((e) => TailoringSpecOption.fromJson(Map<String, dynamic>.from(e)))
+              .toList();
+        }
+      });
+    }
+
+    final accounts = tailoringField(json, 'accounts');
+    List<TailoringAccountOption> accountList(String key) {
+      if (accounts is! Map) return const [];
+      final raw = tailoringField(Map<String, dynamic>.from(accounts), key);
+      if (raw is! List) return const [];
+      return raw
+          .whereType<Map>()
+          .map((e) => TailoringAccountOption.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    }
+
+    final labels = tailoringField(json, 'measure_labels');
+    final measureLabels = <String, String>{};
+    if (labels is Map) {
+      labels.forEach((k, v) {
+        if (v == null) return;
+        final text = v.toString().trim();
+        if (text.isNotEmpty) measureLabels[k.toString()] = text;
+      });
+    }
+
+    final limits = tailoringField(json, 'limits');
+    final limitsMap = limits is Map ? Map<String, dynamic>.from(limits) : const <String, dynamic>{};
+
+    final nextRaw = tailoringField(json, 'next');
+
+    return TailoringCreateReference(
+      next: nextRaw is Map
+          ? TailoringNextNumbers.fromJson(Map<String, dynamic>.from(nextRaw))
+          : null,
+      families: list('model_families', TailoringFamilyOption.fromJson),
+      specs: specs,
+      defaultRequests: list('default_requests', TailoringDefaultRequest.fromJson),
+      defaultMeasurements:
+          list('default_measurements', TailoringDefaultMeasure.fromJson),
+      widthTypes: list('width_types', TailoringWidthOption.fromJson),
+      colors: list('colors', TailoringColorOption.fromJson),
+      creditAccounts: accountList('credit'),
+      cashAccounts: accountList('cash'),
+      paymentMethods: (tailoringField(json, 'payment_methods') as List? ?? const [])
+          .whereType<String>()
+          .toList(),
+      measureLabels: measureLabels,
+      maxModels: tailoringInt(limitsMap, 'max_models') ?? 20,
+      maxPieces: tailoringInt(limitsMap, 'max_pieces') ?? 200,
+      maxText: tailoringInt(limitsMap, 'max_text') ?? 180,
+    );
+  }
+
+  /// تسمية مقياس مع الرجوع إلى المفتاح / a measure label falling back to its key.
+  String labelFor(String key) {
+    final label = measureLabels[key];
+    return label == null || label.trim().isEmpty ? key : label;
+  }
+
+  /// اقتراحات المواصفات لنوع معين / the spec suggestions for one type.
+  TailoringDefaultRequest? suggestionFor(int family) {
+    final typeno = 300 + family;
+    for (final r in defaultRequests) {
+      if (r.typeno == typeno) return r;
+    }
+    return null;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// البحث والخيارات / lookups and options
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// عميل من بحث الإنشاء — رقمه واسمه وحسابه وأرقامه.
+/// A customer from the creation search — number, name, ledger and phones.
+class TailoringCustomerOption {
+  final int custNo;
+  final String? custName;
+  final String? tel1;
+  final String? tel2;
+  final String? address;
+  final int? accNo;
+  final bool stopped;
+
+  const TailoringCustomerOption({
+    required this.custNo,
+    this.custName,
+    this.tel1,
+    this.tel2,
+    this.address,
+    this.accNo,
+    this.stopped = false,
+  });
+
+  factory TailoringCustomerOption.fromJson(Map<String, dynamic> json) {
+    return TailoringCustomerOption(
+      custNo: tailoringInt(json, 'cust_no') ?? 0,
+      custName: tailoringText(json, 'cust_name'),
+      tel1: tailoringPlainText(json, 'tel1'),
+      tel2: tailoringPlainText(json, 'tel2'),
+      address: tailoringText(json, 'addr'),
+      accNo: tailoringInt(json, 'acc_no'),
+      stopped: (tailoringInt(json, 'stopping_cust') ?? 0) == 1,
+    );
+  }
+
+  String get label => custName ?? 'عميل $custNo';
+}
+
+/// عامل من قائمة جاري العاملين (موظف/قصّاص/خياط) بحسابه المالي.
+/// A worker from the worker-ledger list (employee/cutter/tailor) with its ledger.
+class TailoringWorkerOption {
+  final String type;
+  final int? no;
+  final String? name;
+  final int? accNo;
+
+  const TailoringWorkerOption({required this.type, this.no, this.name, this.accNo});
+
+  factory TailoringWorkerOption.fromJson(Map<String, dynamic> json, {required String type}) {
+    return TailoringWorkerOption(
+      type: type,
+      no: tailoringInt(json, 'no'),
+      name: tailoringText(json, 'name'),
+      accNo: tailoringInt(json, 'acc_no'),
+    );
+  }
+
+  String get typeLabel {
+    switch (type) {
+      case 'employee':
+      case 'employees':
+        return 'موظف';
+      case 'cutter':
+      case 'cutters':
+        return 'قصّاص';
+      case 'tailor':
+      case 'tailors':
+        return 'خياط';
+      default:
+        return type;
+    }
+  }
+
+  String get label => name ?? 'عامل $no';
+}
+
+/// موديل سابق للعميل — مرجع الاختيار في «مقاسات سابقة».
+/// A customer's previous model — the pick reference in "previous measurements".
+class TailoringPreviousModelRef {
+  final int? billNo;
+  final int? year;
+  final int? seqNo;
+  final int? family;
+  final String? typeName;
+  final String? beneficiary;
+  final int? manualBillNo;
+  final String? date;
+  final int piecesCount;
+
+  const TailoringPreviousModelRef({
+    this.billNo,
+    this.year,
+    this.seqNo,
+    this.family,
+    this.typeName,
+    this.beneficiary,
+    this.manualBillNo,
+    this.date,
+    this.piecesCount = 0,
+  });
+
+  factory TailoringPreviousModelRef.fromJson(Map<String, dynamic> json) {
+    return TailoringPreviousModelRef(
+      billNo: tailoringInt(json, 'bill_no'),
+      year: tailoringInt(json, 'year'),
+      seqNo: tailoringInt(json, 'seq_no'),
+      family: tailoringInt(json, 'shape_style_no'),
+      typeName: tailoringText(json, 'type_name'),
+      beneficiary: tailoringText(json, 'beneficiary'),
+      manualBillNo: tailoringInt(json, 'manual_bill_no'),
+      date: tailoringPlainText(json, 'date'),
+      piecesCount: tailoringInt(json, 'pieces_count') ?? 0,
+    );
+  }
+
+  String get label => tailoringJoin([
+        typeName,
+        beneficiary,
+        'فاتورة ${manualBillNo ?? billNo}',
+        date,
+      ]);
+}
+
+/// تفصيل موديل سابق — المقاسات والمواصفات بلا أقمشة (تُختار من جديد).
+/// One previous model in full — measurements and specs, no fabrics (picked fresh).
+class TailoringPreviousModelDetail {
+  final int? billNo;
+  final int? year;
+  final int? seqNo;
+  final int? family;
+  final String? typeName;
+  final String? beneficiary;
+  final String? notes;
+  final Map<String, double?> measurements;
+  final Map<String, String?> specs;
+
+  const TailoringPreviousModelDetail({
+    this.billNo,
+    this.year,
+    this.seqNo,
+    this.family,
+    this.typeName,
+    this.beneficiary,
+    this.notes,
+    this.measurements = const {},
+    this.specs = const {},
+  });
+
+  factory TailoringPreviousModelDetail.fromJson(Map<String, dynamic> json) {
+    final rawMeasures = tailoringField(json, 'measurements');
+    final measures = <String, double?>{};
+    if (rawMeasures is Map) {
+      rawMeasures.forEach((k, v) {
+        measures[k.toString()] =
+            v == null ? null : double.tryParse(v.toString());
+      });
+    }
+
+    final rawSpecs = tailoringField(json, 'specs');
+    final specs = <String, String?>{};
+    if (rawSpecs is Map) {
+      rawSpecs.forEach((k, v) {
+        specs[k.toString()] = v?.toString();
+      });
+    }
+
+    return TailoringPreviousModelDetail(
+      billNo: tailoringInt(json, 'bill_no'),
+      year: tailoringInt(json, 'year'),
+      seqNo: tailoringInt(json, 'seq_no'),
+      family: tailoringInt(json, 'shape_style_no'),
+      typeName: tailoringText(json, 'type_name'),
+      beneficiary: tailoringText(json, 'beneficiary'),
+      notes: tailoringText(json, 'notes'),
+      measurements: measures,
+      specs: specs,
+    );
+  }
+}
+
+/// قماش رئيسي متوفر / an available main fabric.
+class TailoringFabricOption {
+  final int? sanfNo;
+  final String? name;
+  final String? partNo;
+  final String? category;
+  final double? available;
+
+  const TailoringFabricOption({
+    this.sanfNo,
+    this.name,
+    this.partNo,
+    this.category,
+    this.available,
+  });
+
+  factory TailoringFabricOption.fromJson(Map<String, dynamic> json) {
+    return TailoringFabricOption(
+      sanfNo: tailoringInt(json, 'sanf_no'),
+      name: tailoringText(json, 'sanf_name'),
+      partNo: tailoringPlainText(json, 'part_no'),
+      category: tailoringText(json, 'category'),
+      available: tailoringDouble(json, 'available'),
+    );
+  }
+
+  String get label => name ?? 'قماش $sanfNo';
+}
+
+/// قماش فرعي متوفر (متغير لون/مقاس) مع توفّره وآخر عرض مستخدم له.
+/// An available fabric variant (color/size) with its availability and last used width.
+class TailoringFabricVariant {
+  final int? sanfDno;
+  final String? name;
+  final String? partNo;
+  final int? colorNo;
+  final String? colorText;
+  final double? available;
+
+  /// آخر عرض قماش مستخدم لهذا الفرعي من تاريخ القطع — يُعرض للقراءة فقط
+  /// (طلب المستخدم: العرض يُجلب تلقائياً من تفاصيل القماش ولا يُختار).
+  /// The width last used for this variant from cutting history — displayed read-only
+  /// (user request: the width is fetched automatically, never picked).
+  final String? clothType;
+
+  const TailoringFabricVariant({
+    this.sanfDno,
+    this.name,
+    this.partNo,
+    this.colorNo,
+    this.colorText,
+    this.available,
+    this.clothType,
+  });
+
+  factory TailoringFabricVariant.fromJson(Map<String, dynamic> json) {
+    return TailoringFabricVariant(
+      sanfDno: tailoringInt(json, 'sanf_dno'),
+      name: tailoringText(json, 'sanf_dname'),
+      partNo: tailoringPlainText(json, 'part_no'),
+      colorNo: tailoringInt(json, 'color_no'),
+      colorText: tailoringText(json, 'color_text') ?? tailoringText(json, 'color_name'),
+      available: tailoringDouble(json, 'available'),
+      clothType: tailoringText(json, 'cloth_type'),
+    );
+  }
+
+  String get label => name ?? 'قماش $sanfDno';
+
+  /// العرض المعروض: من التاريخ أو «عرضين» الافتراضي كالنظام القديم.
+  /// The displayed width: from history, falling back to the legacy عرضين default.
+  String get displayWidth => (clothType != null && clothType!.trim().isNotEmpty)
+      ? clothType!
+      : 'عرضين';
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// الاقتباس / the quote
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// اقتباس قطعة: الاستهلاك والتسعير والتوفّر كما يحسبها الخادم.
+/// A piece quote: consumption, pricing and availability as the server computes them.
+class TailoringClothQuote {
+  final double? hinsh;
+  final double? yards;
+  final double? hinsh1;
+  final String? sharkh;
+  final double? available;
+  final bool enough;
+  final int? typeno;
+  final int? stylNo;
+  final double? stkCost;
+  final double? estimatedCost;
+  final double? sanfCost;
+  final double? defaultPrice;
+  final String pricingStatus;
+  final String? pricingMessage;
+
+  const TailoringClothQuote({
+    this.hinsh,
+    this.yards,
+    this.hinsh1,
+    this.sharkh,
+    this.available,
+    this.enough = true,
+    this.typeno,
+    this.stylNo,
+    this.stkCost,
+    this.estimatedCost,
+    this.sanfCost,
+    this.defaultPrice,
+    this.pricingStatus = 'calculated',
+    this.pricingMessage,
+  });
+
+  factory TailoringClothQuote.fromJson(Map<String, dynamic> json) {
+    return TailoringClothQuote(
+      hinsh: tailoringDouble(json, 'hinsh'),
+      yards: tailoringDouble(json, 'yards'),
+      hinsh1: tailoringDouble(json, 'hinsh1'),
+      sharkh: tailoringText(json, 'sharkh'),
+      available: tailoringDouble(json, 'available'),
+      enough: (tailoringInt(json, 'enough') ?? 1) == 1,
+      typeno: tailoringInt(json, 'typeno'),
+      stylNo: tailoringInt(json, 'styl_no'),
+      stkCost: tailoringDouble(json, 'stk_cost'),
+      estimatedCost: tailoringDouble(json, 'estimated_cost'),
+      sanfCost: tailoringDouble(json, 'sanf_cost'),
+      defaultPrice: tailoringDouble(json, 'default_price'),
+      pricingStatus: tailoringPlainText(json, 'pricing_status') ?? 'calculated',
+      pricingMessage: tailoringText(json, 'pricing_message'),
+    );
+  }
+
+  /// هل التسعير الآلي نجح؟ / did the automatic pricing succeed?
+  bool get calculated => pricingStatus == 'calculated' && defaultPrice != null;
+
+  /// رسالة الحالة للعرض / the status message for display.
+  String get statusMessage {
+    switch (pricingStatus) {
+      case 'calculated':
+        return 'سعر محسوب آلياً';
+      case 'manual_required':
+        return pricingMessage ?? 'أدخل السعر يدوياً';
+      case 'category_unknown':
+        return pricingMessage ?? 'فئة القماش غير معروفة — أدخل السعر يدوياً';
+      case 'cost_missing':
+        return pricingMessage ?? 'التكلفة غير متوفرة — أدخل السعر يدوياً';
+      default:
+        return pricingMessage ?? '';
+    }
+  }
+
+  /// تحذير التوفر — مرئي غير مانع (الخصم مؤجل للقص بقرار معتمد).
+  /// The availability warning — visible, not blocking (deduction deferred by decision).
+  String? get availabilityWarning {
+    final avail = available;
+    final need = yards;
+
+    if (avail == null || need == null) return null;
+    if (avail < need) {
+      return 'المتوفر ${tailoringNumber(avail)} ياردة فقط من ${tailoringNumber(need)}';
+    }
+
+    return null;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// المسودات / the drafts
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// قطعة مسودة (قماش الفاتورة) — السعر نهائي المستخدم والاستهلاك معروض فقط.
+/// A draft piece (the bill's fabric) — the price is the user's final; consumption is display.
+class TailoringPieceDraft {
+  /// هوية محلية لربط عناصر الواجهة بالقطعة عبر التعديلات.
+  /// A local identity so UI elements stay bound across edits.
+  static int _nextLocalId = 0;
+
+  final int localId;
+  final int sanfNo;
+  final int sanfDno;
+  final String clothName;
+  final String clothType;
+  final int? colorNo;
+  final String? colorText;
+  final bool gabzorHand;
+  final bool tatryzIn;
+  final int? tatryzNo;
+  final bool habnaDuabl;
+  final double? hinsh;
+  final double? yards;
+  final double? hinsh1;
+  final String? sharkh;
+  final double price;
+  final int fromStore;
+  final double? sanfCost;
+  final double? stkCost;
+
+  /// توفّر القماش لحظة الاقتباس — للتحذير المرئي غير المانع فقط.
+  /// The fabric's availability at quote time — for the visible, non-blocking warning only.
+  final double? available;
+
+  /// السعر الافتراضي المحسوب — مرجع زر «استعادة».
+  /// The computed default price — the "restore" button's reference.
+  final double? defaultPrice;
+
+  TailoringPieceDraft({
+    int? localId,
+    required this.sanfNo,
+    required this.sanfDno,
+    required this.clothName,
+    required this.clothType,
+    this.colorNo,
+    this.colorText,
+    this.gabzorHand = false,
+    this.tatryzIn = false,
+    this.tatryzNo,
+    this.habnaDuabl = false,
+    this.hinsh,
+    this.yards,
+    this.hinsh1,
+    this.sharkh,
+    required this.price,
+    this.fromStore = 1,
+    this.sanfCost,
+    this.stkCost,
+    this.available,
+    this.defaultPrice,
+  }) : localId = localId ?? ++_nextLocalId;
+
+  /// تسمية العرض المركبة / the composed display label.
+  String get displayLabel => tailoringJoin([
+        clothName,
+        tailoringNumber(hinsh, decimals: 0).isEmpty ? null : '${tailoringNumber(hinsh)} هنش',
+        sharkh,
+      ]);
+
+  /// تحذير التوفر — مرئي غير مانع (الخصم مؤجل للقص بقرار معتمد).
+  /// The availability warning — visible, non-blocking (deduction deferred by decision).
+  String? get availabilityWarningText {
+    if (fromStore == 2) return null;
+
+    final avail = available;
+    final need = yards;
+
+    if (avail == null || need == null) return null;
+    if (avail < need) {
+      return 'المتوفر ${tailoringNumber(avail, decimals: 1)} ياردة فقط — التخصم يُنفذ عند القص';
+    }
+
+    return null;
+  }
+
+  TailoringPieceDraft copyWith({
+    String? clothName,
+    String? clothType,
+    int? colorNo,
+    String? colorText,
+    bool? gabzorHand,
+    bool? tatryzIn,
+    int? tatryzNo,
+    bool? habnaDuabl,
+    double? hinsh,
+    double? yards,
+    double? hinsh1,
+    String? sharkh,
+    double? price,
+    int? fromStore,
+    double? sanfCost,
+    double? stkCost,
+  }) {
+    return TailoringPieceDraft(
+      localId: localId,
+      sanfNo: sanfNo,
+      sanfDno: sanfDno,
+      clothName: clothName ?? this.clothName,
+      clothType: clothType ?? this.clothType,
+      colorNo: colorNo ?? this.colorNo,
+      colorText: colorText ?? this.colorText,
+      gabzorHand: gabzorHand ?? this.gabzorHand,
+      tatryzIn: tatryzIn ?? this.tatryzIn,
+      tatryzNo: tatryzNo ?? this.tatryzNo,
+      habnaDuabl: habnaDuabl ?? this.habnaDuabl,
+      hinsh: hinsh ?? this.hinsh,
+      yards: yards ?? this.yards,
+      hinsh1: hinsh1 ?? this.hinsh1,
+      sharkh: sharkh ?? this.sharkh,
+      price: price ?? this.price,
+      fromStore: fromStore ?? this.fromStore,
+      sanfCost: sanfCost ?? this.sanfCost,
+      stkCost: stkCost ?? this.stkCost,
+      available: available,
+      defaultPrice: defaultPrice,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'sanf_no': sanfNo,
+        'sanf_dno': sanfDno,
+        'cloth_type': clothType,
+        'price': price,
+        'from_store': fromStore,
+        'gabzor_hand': gabzorHand,
+        'tatryz_in': tatryzIn,
+        if (tatryzNo != null) 'tatryz_no': tatryzNo,
+        'habna_duabl': habnaDuabl,
+      };
+}
+
+/// مواصفات موديل مسودة / a draft model's specs.
+class TailoringSpecsDraft {
+  String? buttonType;
+  String? buttonNo;
+  int? buttonsNum;
+  String? comCabakType;
+  String? neckType;
+  String? pocketOrWithout;
+  String? gabzorType;
+  String? mobilePocket;
+  String? penPocket;
+
+  TailoringSpecsDraft({this.buttonType});
+
+  /// تطبيق اقتراحات الخادم على الحقول الفارغة فقط — المختار يدوياً لا يُمس.
+  /// Apply the server suggestions to blank fields only — a manual pick is never touched.
+  void applySuggestion(TailoringDefaultRequest? r) {
+    if (r == null) return;
+    buttonType ??= r.buttonType;
+    buttonNo ??= r.buttonNo;
+    comCabakType ??= r.comCabakType;
+    neckType ??= r.neckType;
+    pocketOrWithout ??= r.pocketOrWithout;
+    gabzorType ??= r.gabzorType;
+    mobilePocket ??= r.mobilePocket;
+    penPocket ??= r.penPocket;
+  }
+
+  Map<String, dynamic> toJson() => {
+        'button_type': buttonType ?? '',
+        if (buttonNo != null && buttonNo!.trim().isNotEmpty) 'button_no': buttonNo!.trim(),
+        if (buttonsNum != null) 'buttons_num': buttonsNum,
+        if (comCabakType != null && comCabakType!.trim().isNotEmpty)
+          'com_cabak_type': comCabakType!.trim(),
+        if (neckType != null && neckType!.trim().isNotEmpty) 'neck_type': neckType!.trim(),
+        if (pocketOrWithout != null && pocketOrWithout!.trim().isNotEmpty)
+          'pocket_or_without': pocketOrWithout!.trim(),
+        if (gabzorType != null && gabzorType!.trim().isNotEmpty)
+          'gabzor_type': gabzorType!.trim(),
+        if (mobilePocket != null && mobilePocket!.trim().isNotEmpty)
+          'mobile_pocket': mobilePocket!.trim(),
+        if (penPocket != null && penPocket!.trim().isNotEmpty)
+          'pen_pocket': penPocket!.trim(),
+      };
+}
+
+/// مقاسات موديل مسودة مع تتبع الحقول المعبة آلياً (لا يمس ما كتبه المستخدم).
+/// A draft model's measurements tracking the auto-filled fields (user edits are never touched).
+class TailoringMeasurementsDraft {
+  static const fields = [
+    'l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7', 'l8', 'l9', 'l10',
+  ];
+
+  final Map<String, TextEditingController> controllers;
+  final Set<String> autoFilled;
+
+  TailoringMeasurementsDraft({Map<String, TextEditingController>? controllers})
+      : controllers =
+            controllers ?? {for (final f in fields) f: TextEditingController()},
+        autoFilled = {};
+
+  /// نص قيمة مقياس / a measure's text value.
+  String textOf(String field) => controllers[field]?.text ?? '';
+
+  /// رقم المقياس أو null / the measure's number or null.
+  double? valueOf(String field) {
+    final s = textOf(field).trim();
+    if (s.isEmpty) return null;
+    return double.tryParse(s);
+  }
+
+  /// التعبئة الافتراضية: مرآة خوارزمية DEFAULT_MEASURMENT — تعمل فورياً بلا شبكة.
+  /// The default fill: a mirror of DEFAULT_MEASURMENT — instant and network-free.
+  ///
+  /// • L1 >= 50 و L5 < 17 ⇒ MIN لكل حقل من صفوف نفس ROUND(L1).
+  /// • L1 < 50 ⇒ صف واحد بنفس ROUND(L1) — التعدد لا يملأ (دلالة الأصل).
+  /// • غير ذلك ⇒ صف واحد بنفس (ROUND(L1), ROUND(L5)) — التعدد لا يملأ.
+  /// ثم الحقول الفارغة فقط تُملأ، وتُعلَّم آلية كي لا يكسرها تحديث لاحق.
+  void applyDefaults(List<TailoringDefaultMeasure> rows) {
+    final l1 = valueOf('l1');
+    final l5 = valueOf('l5');
+
+    if (l1 == null || l5 == null || rows.isEmpty) return;
+
+    final r1 = l1.roundToDouble();
+    final r5 = l5.roundToDouble();
+
+    Map<String, double?>? picked;
+
+    if (l1 >= 50 && l5 < 17) {
+      final matching =
+          rows.where((r) => r.l1 != null && r.l1!.roundToDouble() == r1).toList();
+      if (matching.isNotEmpty) {
+        picked = {};
+        for (final field in const ['l2', 'l3', 'l4', 'l6', 'l7', 'l8', 'l9', 'l10']) {
+          double? min;
+          for (final row in matching) {
+            final v = row.values[field];
+            if (v != null && (min == null || v < min)) min = v;
+          }
+          picked[field] = min;
+        }
+      }
+    } else if (l1 < 50) {
+      final matching =
+          rows.where((r) => r.l1 != null && r.l1!.roundToDouble() == r1).toList();
+      if (matching.length == 1) picked = matching.first.values;
+    } else {
+      final matching = rows
+          .where((r) =>
+              r.l1 != null &&
+              r.l5 != null &&
+              r.l1!.roundToDouble() == r1 &&
+              r.l5!.roundToDouble() == r5)
+          .toList();
+      if (matching.length == 1) picked = matching.first.values;
+    }
+
+    if (picked == null) return;
+
+    for (final field in const ['l2', 'l3', 'l4', 'l6', 'l7', 'l8', 'l9', 'l10']) {
+      final current = controllers[field];
+      final isEmpty = current == null || current.text.trim().isEmpty;
+
+      if (isEmpty && picked[field] != null) {
+        final v = picked[field]!;
+        final text = v == v.roundToDouble()
+            ? v.round().toString()
+            : v.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+        controllers[field]?.text = text;
+        autoFilled.add(field);
+      }
+    }
+  }
+}
+
+/// موديل مسودة — العائلة والمستفيد والمقاسات والمواصفات وقطعه.
+/// A draft model — the family, beneficiary, measurements, specs and its pieces.
+class TailoringModelDraft {
+  int? family;
+  String beneficiary = '';
+  String notes = '';
+  bool gabzorHand = false;
+  final TailoringMeasurementsDraft measurements;
+  final TailoringSpecsDraft specs = TailoringSpecsDraft();
+  final List<TailoringPieceDraft> pieces = [];
+
+  TailoringModelDraft({this.family})
+      : measurements = TailoringMeasurementsDraft();
+
+  /// إجمالي القطع / the pieces' total.
+  double get total =>
+      pieces.fold(0, (sum, p) => sum + p.price);
+
+  /// تحميل موديل سابق داخل المسودة — بلا أقمشة (تُختار من جديد).
+  /// Load a previous model into the draft — no fabrics (picked fresh).
+  void loadFromPrevious(TailoringPreviousModelDetail d, TailoringCreateReference reference) {
+    family = d.family;
+    beneficiary = d.beneficiary ?? '';
+    notes = d.notes ?? '';
+
+    final controllers = measurements.controllers;
+    measurements.autoFilled.clear();
+    d.measurements.forEach((k, v) {
+      final field = k.toLowerCase();
+      if (TailoringMeasurementsDraft.fields.contains(field)) {
+        controllers[field]?.text = v == null ? '' : _numText(v);
+        if (v != null && field != 'l1' && field != 'l5') {
+          measurements.autoFilled.add(field);
+        }
+      }
+    });
+
+    d.specs.forEach((k, v) {
+      switch (k) {
+        case 'button_type':
+          specs.buttonType = v;
+        case 'button_no':
+          specs.buttonNo = v;
+        case 'buttons_num':
+          specs.buttonsNum = v == null ? null : int.tryParse(v);
+        case 'com_cabak_type':
+          specs.comCabakType = v;
+        case 'neck_type':
+          specs.neckType = v;
+        case 'pocket_or_without':
+          specs.pocketOrWithout = v;
+        case 'gabzor_type':
+          specs.gabzorType = v;
+        case 'mobile_pocket':
+          specs.mobilePocket = v;
+        case 'pen_pocket':
+          specs.penPocket = v;
+      }
+    });
+
+    // اقتراحات الخادم تكمل ما نقص من المقاس السابق / the suggestions fill the gaps.
+    specs.applySuggestion(reference.suggestionFor(d.family ?? 1));
+  }
+
+  static String _numText(double v) =>
+      v == v.roundToDouble() ? v.round().toString() : v.toStringAsFixed(2);
+
+  Map<String, dynamic> toMeasurementsJson() {
+    final out = <String, dynamic>{};
+    for (final field in TailoringMeasurementsDraft.fields) {
+      final v = measurements.valueOf(field);
+      if (v != null) out[field] = v;
+    }
+    return out;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// حمولة الكتابة / the write payload
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// نتيجة الحفظ كما يعيدها الخادم / the save result as the server returns it.
+class TailoringCreateResult {
+  final int billNo;
+  final int year;
+  final int? manualBillNo;
+  final int? ohid;
+  final int? entryNo;
+  final double total;
+  final double paid;
+  final double remaining;
+  final int piecesCount;
+  final bool customerCreated;
+
+  const TailoringCreateResult({
+    required this.billNo,
+    required this.year,
+    this.manualBillNo,
+    this.ohid,
+    this.entryNo,
+    required this.total,
+    required this.paid,
+    required this.remaining,
+    required this.piecesCount,
+    required this.customerCreated,
+  });
+
+  factory TailoringCreateResult.fromJson(Map<String, dynamic> json) {
+    return TailoringCreateResult(
+      billNo: tailoringInt(json, 'bill_no') ?? 0,
+      year: tailoringInt(json, 'year') ?? 0,
+      manualBillNo: tailoringInt(json, 'manual_bill_no'),
+      ohid: tailoringInt(json, 'ohid'),
+      entryNo: tailoringInt(json, 'entry_no'),
+      total: tailoringDouble(json, 'total') ?? 0,
+      paid: tailoringDouble(json, 'paid') ?? 0,
+      remaining: tailoringDouble(json, 'remaining') ?? 0,
+      piecesCount: tailoringInt(json, 'pieces_count') ?? 0,
+      customerCreated: (tailoringInt(json, 'customer_created') ?? 0) == 1,
+    );
+  }
+}
+
+/// استثناء إنشاء التفصيل مع أخطاء الحقول وحالة HTTP.
+/// The creation exception with field errors and the HTTP status.
+class TailoringCreateException implements Exception {
+  final String message;
+  final Map<String, dynamic> errors;
+  final int? statusCode;
+
+  const TailoringCreateException(
+    this.message, {
+    this.errors = const {},
+    this.statusCode,
+  });
+
+  String get displayMessage => message;
+
+  @override
+  String toString() => message;
+}

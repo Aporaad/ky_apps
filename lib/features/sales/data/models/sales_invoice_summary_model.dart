@@ -1,5 +1,34 @@
 import 'sales_parse.dart';
 
+/// نوع استلام الفاتورة النقدية من رقم الحساب المدين:
+/// 121xxxxx صندوق نقدي · 122xxxxx حساب بنكي (حوالة).
+/// The cash-receipt kind from the debit account number:
+/// 121xxxxx cash box · 122xxxxx bank account (transfer).
+String salesPaymentKind({int? accNo, String? accName, String? method}) {
+  final number = accNo ?? 0;
+
+  if (number >= 12200000 && number <= 12299999) return 'حوالة';
+  if (number >= 12100000 && number <= 12199999) return 'صندوق';
+
+  final account = accName?.trim() ?? '';
+  if (account.contains('بنك') ||
+      account.contains('حوالة') ||
+      account.contains('تحويل')) {
+    return 'حوالة';
+  }
+  if (account.contains('صندوق') || account.contains('نقد')) return 'صندوق';
+
+  final stored = method?.trim() ?? '';
+  if (stored.contains('حوالة') ||
+      stored.contains('تحويل') ||
+      stored.contains('بنك')) {
+    return 'حوالة';
+  }
+  if (stored.contains('صندوق') || stored.contains('نقد')) return 'صندوق';
+
+  return stored.isNotEmpty ? stored : 'صندوق';
+}
+
 /// حالة سداد فاتورة المبيعات — تصل من الخادم مشتقّة من AMOUNT_PAID مقابل NET.
 /// The sales-invoice payment state — derived server-side from AMOUNT_PAID against NET.
 enum SalesPaymentStatus {
@@ -85,6 +114,10 @@ class SalesInvoiceSummary {
   final int? storeNo;
   final int? handingDone;
 
+  /// الحساب المدين (صندوق/بنك) — يحدد «صندوق» أو «حوالة» في النقدي.
+  /// The debit account (cash box/bank) — decides «صندوق» or «حوالة» for cash bills.
+  final int? accNo;
+
   const SalesInvoiceSummary({
     required this.billNo,
     required this.year,
@@ -105,6 +138,7 @@ class SalesInvoiceSummary {
     this.branchNo,
     this.storeNo,
     this.handingDone,
+    this.accNo,
   });
 
   factory SalesInvoiceSummary.fromJson(Map<String, dynamic> json) {
@@ -130,6 +164,7 @@ class SalesInvoiceSummary {
       branchNo: salesInt(json, 'branch_no'),
       storeNo: salesInt(json, 'store_no'),
       handingDone: salesInt(json, 'handing_done'),
+      accNo: salesInt(json, 'acc_no'),
     );
   }
 
@@ -138,6 +173,19 @@ class SalesInvoiceSummary {
   /// «12345 / 2026» — الشكل المستخدم في كل الشاشات والتقارير
   /// The shape used across every screen and report.
   String get referenceLabel => '$billNo / $year';
+
+  /// الرقم المميز في عنوان البطاقة/الفاتورة: الرقم اليدوي أولاً.
+  /// The distinctive number shown as the card/invoice title: manual first.
+  String get titleLabel => '${manualBillNo ?? billNo} / $year';
+
+  /// النص المعروض في سطر الطرف: طريقة الدفع في النقدي، واسم العميل في الآجل.
+  /// The party line: the payment method for cash, the customer name for credit.
+  String get partyLabel {
+    if (billType == 1) {
+      return salesPaymentKind(accNo: accNo, method: paymentMethod);
+    }
+    return custName.isEmpty ? 'عميل غير مسمّى' : custName;
+  }
 
   String get manualLabel => manualBillNo == null ? '—' : '$manualBillNo';
 

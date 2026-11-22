@@ -100,7 +100,10 @@ class BillListTile extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              '${bill.manualBillNo}',
+              // الرقم اليدوي هو ما يقرأه العاملون، والقديم بلا رقم يدوي يرجع لرقم الفاتورة
+              // The manual (book) number is what the staff read; legacy rows without one
+              // fall back to the bill number.
+              '${bill.manualBillNo ?? bill.billNo}',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w900,

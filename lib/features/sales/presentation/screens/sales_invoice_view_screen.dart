@@ -87,7 +87,7 @@ class _SalesInvoiceViewScreenState extends ConsumerState<SalesInvoiceViewScreen>
             child: Text(
               detail == null
                   ? 'فاتورة مبيعات'
-                  : 'فاتورة مبيعات ${detail.referenceLabel}',
+                  : 'فاتورة مبيعات ${detail.titleLabel}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -192,7 +192,7 @@ class _SalesInvoiceViewScreenState extends ConsumerState<SalesInvoiceViewScreen>
                   // «البيان» and «أدخلها» occupy the section's LAST row, never its first.
                   // No repeats of number/date/type, no branch, no line count.
                   SalesInfoItem('الرقم اليدوي', detail.manualBillNo?.toString() ?? '—', section: 'تفاصيل الفاتورة'),
-                  SalesInfoItem('نوع السداد', detail.paymentMethod ?? '—'),
+                  SalesInfoItem('طريقة الدفع', detail.paymentLabel),
                   SalesInfoItem('العملة', detail.currencyLabel),
                   if (status != null) SalesInfoItem('حالة السداد', status.label),
                   if (hasNote) SalesInfoItem('البيان', note, startsRow: true, flex: 3, wrap: true),
@@ -202,8 +202,16 @@ class _SalesInvoiceViewScreenState extends ConsumerState<SalesInvoiceViewScreen>
                     startsRow: !hasNote,
                     flex: hasNote ? 1 : 3,
                   ),
-                  SalesInfoItem('اسم العميل', detail.custName.isEmpty ? 'عميل نقدي' : detail.custName, emphasize: true, section: 'بيانات العميل'),
-                  SalesInfoItem('الحساب المالي', detail.custNo?.toString() ?? '—'),
+                  // النقدي: لا اسم عميل ولا عبارة «مبيعات نقدية»، بل الحساب المالي
+                  // (الصندوق/البنك) الذي قبض فعلاً. الآجل: اسم العميل وحسابه.
+                  // Cash: no customer line — the actual cash box/bank account. Credit: the
+                  // customer and their ledger.
+                  if (detail.billType == 1)
+                    SalesInfoItem('الحساب المالي', detail.accountLabel, emphasize: true, section: 'بيانات الدفع')
+                  else ...[
+                    SalesInfoItem('اسم العميل', detail.custName.isEmpty ? 'عميل غير مسمّى' : detail.custName, emphasize: true, section: 'بيانات العميل'),
+                    SalesInfoItem('الحساب المالي', detail.accountLabel),
+                  ],
                 ],
               ),
             ),
@@ -278,7 +286,7 @@ class _SalesInvoiceViewScreenState extends ConsumerState<SalesInvoiceViewScreen>
                 ),
               ),
               Text(
-                'فاتورة مبيعات ${detail.referenceLabel}',
+                'فاتورة مبيعات ${detail.titleLabel}',
                 style: const TextStyle(
                     color: Colors.white70,
                     fontSize: 11.5,

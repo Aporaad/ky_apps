@@ -10,6 +10,7 @@ class PurchaseReturnSummary {
     required this.billNo,
     required this.billYear,
     required this.billType,
+    this.manualReturnNo,
     required this.date,
     required this.provName,
     required this.storeNo,
@@ -33,6 +34,7 @@ class PurchaseReturnSummary {
       billNo: purchaseInt(json, 'bill_no'),
       billYear: purchaseInt(json, 'bill_year'),
       billType: purchaseInt(json, 'bill_type') ?? 1,
+      manualReturnNo: purchaseInt(json, 'manual_return_no'),
       date: purchaseDate(json, 'date'),
       provName: purchaseText(json, 'prov_name'),
       storeNo: purchaseInt(json, 'store_no'),
@@ -55,6 +57,7 @@ class PurchaseReturnSummary {
   final int? billNo;
   final int? billYear;
   final int billType;
+  final int? manualReturnNo;
   final DateTime? date;
   final String? provName;
   final int? storeNo;
@@ -75,6 +78,10 @@ class PurchaseReturnSummary {
   final String? curName;
 
   PurchaseBillKey get key => PurchaseBillKey(billNo: returnNo, year: year);
+
+  /// الرقم المميز في عنوان المردود: الرقم اليدوي أولاً ثم رقم النظام.
+  /// The distinctive return title: the manual number first, the system number second.
+  String get titleLabel => '${manualReturnNo ?? returnNo} / $year';
 
   PurchaseBillKey? get invoiceKey => billNo == null || billYear == null
       ? null
@@ -136,6 +143,14 @@ class PurchaseReturnLine {
   final double discount;
   final double stkCost;
   final int? seqSales;
+
+  /// اسم الصنف الفرعي هو المعروض؛ والرئيسي احتياط عند غيابه.
+  /// The sub-item name is displayed; the main name is the fallback.
+  String get displayName {
+    final sub = subName?.trim();
+    if (sub != null && sub.isNotEmpty) return sub;
+    return sanfName?.trim().isNotEmpty == true ? sanfName! : '—';
+  }
 }
 
 /// مردود كامل مع سطوره
@@ -147,6 +162,7 @@ class PurchaseReturnDetail {
     required this.billNo,
     required this.billYear,
     required this.billType,
+    this.manualReturnNo,
     required this.date,
     required this.provName,
     required this.storeNo,
@@ -172,6 +188,7 @@ class PurchaseReturnDetail {
       billNo: purchaseInt(json, 'bill_no'),
       billYear: purchaseInt(json, 'bill_year'),
       billType: purchaseInt(json, 'bill_type') ?? 1,
+      manualReturnNo: purchaseInt(json, 'manual_return_no'),
       date: purchaseDate(json, 'date'),
       provName: purchaseText(json, 'prov_name'),
       storeNo: purchaseInt(json, 'store_no'),
@@ -198,6 +215,7 @@ class PurchaseReturnDetail {
   final int? billNo;
   final int? billYear;
   final int billType;
+  final int? manualReturnNo;
   final DateTime? date;
   final String? provName;
   final int? storeNo;
@@ -216,6 +234,10 @@ class PurchaseReturnDetail {
   final List<PurchaseReturnLine> lines;
 
   PurchaseBillKey get key => PurchaseBillKey(billNo: returnNo, year: year);
+
+  /// الرقم المميز في عنوان المردود: الرقم اليدوي أولاً ثم رقم النظام.
+  /// The distinctive return title: the manual number first, the system number second.
+  String get titleLabel => '${manualReturnNo ?? returnNo} / $year';
 
   String get typeLabel => billType == 1 ? 'نقدية' : 'آجلة';
 }

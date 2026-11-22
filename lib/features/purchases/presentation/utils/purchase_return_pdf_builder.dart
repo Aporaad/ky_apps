@@ -32,7 +32,7 @@ Future<Uint8List> buildPurchaseReturnPdf({
   final theme = await ReportPdfFonts.theme();
   final doc = pw.Document(theme: theme);
   final logo = await loadPdfLetterheadLogo(height: 64);
-  final title = 'مردود مشتريات رقم ${detail.returnNo} / ${detail.year}';
+  final title = 'مردود مشتريات رقم ${detail.titleLabel}';
   final currency = _currencyLabel(detail.curNo, currencyName);
 
   doc.addPage(
@@ -116,10 +116,9 @@ pw.Widget _infoBlock(
       InvoiceField('الحساب الدائن', detail.accNo1?.toString() ?? '—'),
       InvoiceField('رقم القيد', detail.entryNo?.toString() ?? '—'),
       InvoiceField('العملة', currency),
-      InvoiceField(
-        'سعر الصرف',
-        detail.curNo == 1 ? '—' : purchaseNumber(detail.curPrice),
-      ),
+      // عملة النظام (1) لا سعر صرف لها — الحقل للعملات الأجنبية فقط.
+      // System currency (1) has no exchange rate — the field is foreign-only.
+      if (detail.curNo != 1) InvoiceField('سعر الصرف', purchaseNumber(detail.curPrice)),
     ]),
   ]);
 }
@@ -148,7 +147,7 @@ pw.Widget _itemsTable(PurchaseReturnDetail detail) {
         decoration: pw.BoxDecoration(color: i.isOdd ? ReportPdfColors.rowStripe : null),
         children: reversedCells([
           pdfTd('${line.sanfNo}', fontSize: 7),
-          pdfTd(line.sanfName ?? '—', align: pw.TextAlign.right),
+          pdfTd(line.displayName, align: pw.TextAlign.right),
           pdfTd(purchaseNumber(line.qty)),
           pdfTd(purchaseNumber(line.price)),
           pdfTd(purchaseNumber(line.total), bold: true),
@@ -177,6 +176,9 @@ pw.Widget _totalsStrip(PurchaseReturnDetail detail) {
     InvoiceTotalsItem('الإجمالي', purchaseNumber(detail.total)),
     InvoiceTotalsItem('الخصم', purchaseNumber(detail.discount)),
     InvoiceTotalsItem('الصافي', purchaseNumber(detail.net), highlight: true),
-    InvoiceTotalsItem('معادل الريال', purchaseNumber(detail.netBase), highlight: true),
+    // المعادل يُطبع للعملات الأجنبية فقط؛ عملة النظام لا معادل لها.
+    // The equivalent prints for foreign currencies only; system currency has none.
+    if (detail.curNo != 1)
+      InvoiceTotalsItem('معادل الريال', purchaseNumber(detail.netBase), highlight: true),
   ]);
 }

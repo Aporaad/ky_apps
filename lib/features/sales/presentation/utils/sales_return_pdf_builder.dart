@@ -31,7 +31,7 @@ Future<Uint8List> buildSalesReturnPdf({
   final theme = await ReportPdfFonts.theme();
   final doc = pw.Document(theme: theme);
   final logo = await loadPdfLetterheadLogo(height: 64);
-  final title = 'مردود مبيعات رقم ${detail.referenceLabel}';
+  final title = 'مردود مبيعات رقم ${detail.titleLabel}';
 
   doc.addPage(
     pw.MultiPage(
@@ -99,12 +99,15 @@ pw.Widget _infoBlock(SalesReturnDetail detail) {
       if (note != null) InvoiceField('البيان', note, flex: 3, startLine: true),
       InvoiceField.last('أدخلها', detail.createdByName ?? '—', flex: note != null ? 1 : 4),
     ]),
-    InvoiceSection('بيانات العميل', [
-      InvoiceField.key(
-        'اسم العميل',
-        detail.custName.isEmpty ? 'عميل نقدي' : detail.custName,
-      ),
-      InvoiceField('الحساب المالي', detail.custNo?.toString() ?? '—'),
+    // النقدي: الحساب المالي وحده بدل اسم «مبيعات نقدية» الوهمي.
+    // Cash: the financial account alone instead of the placeholder customer name.
+    InvoiceSection(detail.billType == 1 ? 'بيانات الدفع' : 'بيانات العميل', [
+      if (detail.billType != 1)
+        InvoiceField.key(
+          'اسم العميل',
+          detail.custName.isEmpty ? 'عميل غير مسمّى' : detail.custName,
+        ),
+      InvoiceField('الحساب المالي', detail.accountLabel),
     ]),
   ]);
 }

@@ -56,7 +56,7 @@ class SalesInvoiceCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    invoice.referenceLabel,
+                    invoice.titleLabel,
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
@@ -91,7 +91,7 @@ class SalesInvoiceCard extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerRight,
                 child: Text(
-                  invoice.custName.isEmpty ? 'عميل غير مسمّى' : invoice.custName,
+                  invoice.partyLabel,
                   maxLines: 1,
                   style: TextStyle(
                     fontSize: 12.5,

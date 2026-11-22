@@ -161,9 +161,10 @@ void main() {
         ),
       );
 
-      // الهوية المركّبة كاملة (رقم + سنة) لا الرقم وحده
-      // The full composite identity (number + year), never the bare number.
-      expect(find.text('12345'), findsOneWidget);
+      // البلاطة تعرض الرقم اليدوي (رقم الدفتر) وما خلاه يرجع لرقم الفاتورة المركّب
+      // The tile shows the manual (book) number; rows without one fall back to the bill
+      // number — the composite identity stays (number, year) underneath.
+      expect(find.text('778'), findsOneWidget);
       expect(find.text('12000'), findsOneWidget);
 
       // الصف المدمج: العميل · التاريخ · الصافي · حالة التسليم (بلا عدّادات نصّية)

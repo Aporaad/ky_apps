@@ -80,7 +80,11 @@ class _PurchaseReturnViewScreenState
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text('مردود مشتريات ${widget.returnNo} / ${widget.year}'),
+        title: Text(
+          detail.value == null
+              ? 'مردود مشتريات ${widget.returnNo} / ${widget.year}'
+              : 'مردود مشتريات ${detail.value!.titleLabel}',
+        ),
         actions: [
           PermissionGate(
             code: Perm.purchasesReturnsPrint,
@@ -120,6 +124,9 @@ class _PurchaseReturnViewScreenState
     final compact = width < 600;
     final note = item.details?.trim();
     final hasNote = note != null && note.isNotEmpty;
+    // عملة النظام (1) لا سعر صرف لها ولا معادل — الحقول تظهر للعملات الأجنبية فقط.
+    // System currency (1) has no rate or equivalent — those fields are foreign-only.
+    final foreign = item.curNo != 1;
     // الاشتراك بمراجع النموذج لتُستبدل تسميتا العملة والمخزن برقميهما عند جهوزيته على الشاشة.
     // Subscribe to the form reference so currency and store NAMES (not numbers) update on screen
     // once it loads; the print path resolves them at tap time.
@@ -130,7 +137,7 @@ class _PurchaseReturnViewScreenState
         padding: EdgeInsets.fromLTRB(compact ? 6 : 12, 8, compact ? 6 : 12, 20),
         child: PurchaseDocumentSheet(
           letterhead: _letterhead(),
-          title: 'مردود مشتريات رقم ${item.returnNo} / ${item.year}',
+          title: 'مردود مشتريات رقم ${item.titleLabel}',
           compact: compact,
           metaChips: [
             'التاريخ: ${purchaseFormatDate(item.date)}',
@@ -163,10 +170,8 @@ class _PurchaseReturnViewScreenState
                 PurchaseInfoItem('الحساب الدائن', item.accNo1?.toString() ?? '—'),
                 PurchaseInfoItem('رقم القيد', item.entryNo?.toString() ?? '—'),
                 PurchaseInfoItem('العملة', _currencyNameFor(item.curNo)),
-                PurchaseInfoItem(
-                  'سعر الصرف',
-                  item.curNo == 1 ? '—' : purchaseNumber(item.curPrice),
-                ),
+                if (foreign)
+                  PurchaseInfoItem('سعر الصرف', purchaseNumber(item.curPrice)),
               ],
             ),
             const SizedBox(height: 8),
@@ -183,7 +188,7 @@ class _PurchaseReturnViewScreenState
                 for (final line in item.lines)
                   [
                     '${line.sanfNo}',
-                    line.sanfName ?? '—',
+                    line.displayName,
                     purchaseNumber(line.qty),
                     purchaseNumber(line.price),
                     purchaseNumber(line.total),
@@ -197,7 +202,7 @@ class _PurchaseReturnViewScreenState
                 ('الإجمالي', purchaseNumber(item.total), false),
                 ('الخصم', purchaseNumber(item.discount), false),
                 ('الصافي', purchaseNumber(item.net), true),
-                ('معادل الريال', purchaseNumber(item.netBase), true),
+                if (foreign) ('معادل الريال', purchaseNumber(item.netBase), true),
               ],
             ),
           ],

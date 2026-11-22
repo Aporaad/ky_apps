@@ -32,7 +32,7 @@ Future<Uint8List> buildPurchaseInvoicePdf({
   final theme = await ReportPdfFonts.theme();
   final doc = pw.Document(theme: theme);
   final logo = await loadPdfLetterheadLogo(height: 64);
-  final title = 'فاتورة مشتريات رقم ${detail.billNo} / ${detail.year}';
+  final title = 'فاتورة مشتريات رقم ${detail.titleLabel}';
   final currency = _currencyLabel(detail.curNo1, currencyName);
 
   doc.addPage(
@@ -113,10 +113,9 @@ pw.Widget _infoBlock(PurchaseInvoiceDetail detail, String currency) {
       InvoiceField('الحساب الدائن', detail.accName1 ?? detail.accNo1?.toString() ?? '—'),
       InvoiceField('رقم القيد', detail.entryNo?.toString() ?? '—'),
       InvoiceField('العملة', currency),
-      InvoiceField(
-        'سعر الصرف',
-        detail.curNo1 == 1 ? '—' : purchaseNumber(detail.curPrice1),
-      ),
+      // عملة النظام (1) لا سعر صرف لها — الحقل للعملات الأجنبية فقط.
+      // System currency (1) has no exchange rate — the field is foreign-only.
+      if (detail.curNo1 != 1) InvoiceField('سعر الصرف', purchaseNumber(detail.curPrice1)),
     ]),
   ]);
 }
@@ -124,6 +123,10 @@ pw.Widget _infoBlock(PurchaseInvoiceDetail detail, String currency) {
 /// جدول الأصناف — نفس بنية جدول فاتورة المبيعات مع عمود المعادل بالريال.
 /// The items table — the sales-invoice structure plus the riyal-equivalent column.
 pw.Widget _itemsTable(PurchaseInvoiceDetail detail) {
+  // عمود «المعادل» لا معنى له في عملة النظام (1) — يظهر مع الأجنبية فقط.
+  // The «equivalent» column is meaningless in system currency (1) — foreign only.
+  final foreign = detail.curNo1 != 1;
+
   final rows = <pw.TableRow>[
     pw.TableRow(
       decoration: const pw.BoxDecoration(color: ReportPdfColors.headerBgSoft),
@@ -134,7 +137,7 @@ pw.Widget _itemsTable(PurchaseInvoiceDetail detail) {
         pdfTh('السعر'),
         pdfTh('الخصم'),
         pdfTh('الإجمالي'),
-        pdfTh('المعادل'),
+        if (foreign) pdfTh('المعادل'),
       ]),
     ),
   ];
@@ -147,12 +150,12 @@ pw.Widget _itemsTable(PurchaseInvoiceDetail detail) {
         decoration: pw.BoxDecoration(color: i.isOdd ? ReportPdfColors.rowStripe : null),
         children: reversedCells([
           pdfTd('${line.sanfNo}', fontSize: 7),
-          pdfTd(line.sanfName ?? '—', align: pw.TextAlign.right),
+          pdfTd(line.displayName, align: pw.TextAlign.right),
           pdfTd(purchaseNumber(line.qty)),
           pdfTd(purchaseNumber(line.price)),
           pdfTd(purchaseNumber(line.discount)),
           pdfTd(purchaseNumber(line.total), bold: true),
-          pdfTd(purchaseNumber(line.stkTot), fontSize: 7.5),
+          if (foreign) pdfTd(purchaseNumber(line.stkTot), fontSize: 7.5),
         ]),
       ),
     );
@@ -160,14 +163,14 @@ pw.Widget _itemsTable(PurchaseInvoiceDetail detail) {
 
   return pw.Table(
     border: pw.TableBorder.all(color: ReportPdfColors.border, width: 0.4),
-    columnWidths: reversedColumnWidths(const [
-      pw.FlexColumnWidth(0.7),
-      pw.FlexColumnWidth(3.3),
-      pw.FlexColumnWidth(1.1),
-      pw.FlexColumnWidth(1.5),
-      pw.FlexColumnWidth(1.2),
-      pw.FlexColumnWidth(1.7),
-      pw.FlexColumnWidth(1.7),
+    columnWidths: reversedColumnWidths([
+      const pw.FlexColumnWidth(0.7),
+      const pw.FlexColumnWidth(3.3),
+      const pw.FlexColumnWidth(1.1),
+      const pw.FlexColumnWidth(1.5),
+      const pw.FlexColumnWidth(1.2),
+      const pw.FlexColumnWidth(1.7),
+      if (foreign) const pw.FlexColumnWidth(1.7),
     ]),
     children: rows,
   );
@@ -180,6 +183,9 @@ pw.Widget _totalsStrip(PurchaseInvoiceDetail detail) {
     InvoiceTotalsItem('الإجمالي', purchaseNumber(detail.total)),
     InvoiceTotalsItem('الخصم', purchaseNumber(detail.discount)),
     InvoiceTotalsItem('الصافي', purchaseNumber(detail.net), highlight: true),
-    InvoiceTotalsItem('معادل الريال', purchaseNumber(detail.netBase), highlight: true),
+    // المعادل يُطبع للعملات الأجنبية فقط؛ عملة النظام لا معادل لها.
+    // The equivalent prints for foreign currencies only; system currency has none.
+    if (detail.curNo1 != 1)
+      InvoiceTotalsItem('معادل الريال', purchaseNumber(detail.netBase), highlight: true),
   ]);
 }

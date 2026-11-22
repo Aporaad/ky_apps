@@ -60,6 +60,39 @@ class ApiConstants {
   static String tailoringActivity(int billNo, int year) =>
       '$tailoringBills/$billNo/$year/activity';
 
+  // مسارات إنشاء فاتورة التفصيل — كلها خلف tailoring.create وحدها (لا customers.view
+  // ولا stores.*)، فالخادم هو من يقرأ العملاء والأقمشة والمقاسات السابقة ويقرر.
+  // The cutting-bill creation routes — all behind tailoring.create alone; the server reads
+  // customers, fabrics and previous models itself and decides.
+  static const String tailoringCreateReference = '/tailoring/create/reference';
+  static const String tailoringCreateNextNumbers =
+      '/tailoring/create/next-numbers';
+  static const String tailoringCreateCustomers = '/tailoring/create/customers';
+  static const String tailoringCreateWorkers = '/tailoring/create/workers';
+  static const String tailoringCreateFabrics = '/tailoring/create/fabrics';
+  static const String tailoringCreateQuote = '/tailoring/create/quote';
+  static const String tailoringCreateBills = '/tailoring/create/bills';
+
+  static String tailoringCreateCustomerPhones(int custNo) =>
+      '$tailoringCreateCustomers/$custNo/phones';
+
+  static String tailoringCreatePreviousModels(int custNo) =>
+      '$tailoringCreateCustomers/$custNo/previous-models';
+
+  static String tailoringCreatePreviousModel(
+    int custNo,
+    int billNo,
+    int year,
+    int seqNo,
+  ) =>
+      '$tailoringCreateCustomers/$custNo/previous-models/$billNo/$year/$seqNo';
+
+  static String tailoringCreateBeneficiaries(int custNo) =>
+      '$tailoringCreateCustomers/$custNo/beneficiaries';
+
+  static String tailoringCreateFabricVariants(int sanfNo) =>
+      '$tailoringCreateFabrics/$sanfNo/variants';
+
   // قسم المبيعات — قراءة في المرحلة أ، وكتابة (إنشاء/تعديل/حذف) في المرحلة ب.
   // Sales — reads in phase A, writes (create/update/delete) in phase B.
   // هوية الفاتورة والمردود مركّبة (رقم، سنة) لأن الرقم وحده غير فريد.

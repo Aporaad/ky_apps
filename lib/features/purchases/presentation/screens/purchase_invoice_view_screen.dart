@@ -70,7 +70,11 @@ class _PurchaseInvoiceViewScreenState
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text('فاتورة مشتريات ${widget.billNo} / ${widget.year}'),
+        title: Text(
+          detail.value == null
+              ? 'فاتورة مشتريات ${widget.billNo} / ${widget.year}'
+              : 'فاتورة مشتريات ${detail.value!.titleLabel}',
+        ),
         actions: [
           PermissionGate(
             code: Perm.purchasesPrint,
@@ -138,6 +142,9 @@ class _PurchaseInvoiceViewScreenState
     final compact = width < 600;
     final note = invoice.details?.trim();
     final hasNote = note != null && note.isNotEmpty;
+    // عملة النظام (1) لا سعر صرف لها ولا معادل — الحقول تظهر للعملات الأجنبية فقط.
+    // System currency (1) has no rate or equivalent — those fields are foreign-only.
+    final foreign = invoice.curNo1 != 1;
     // الاشتراك بمراجع النموذج كي تُستبدل تسمية العملة برقمها عند جهوزيتها على الشاشة.
     // Subscribe to the form reference so the currency NAME (not its number) updates on screen
     // once it loads; the print path resolves it at tap time.
@@ -148,7 +155,7 @@ class _PurchaseInvoiceViewScreenState
         padding: EdgeInsets.fromLTRB(compact ? 6 : 12, 8, compact ? 6 : 12, 20),
         child: PurchaseDocumentSheet(
           letterhead: _letterhead(),
-          title: 'فاتورة مشتريات رقم ${invoice.billNo} / ${invoice.year}',
+          title: 'فاتورة مشتريات رقم ${invoice.titleLabel}',
           compact: compact,
           metaChips: [
             'التاريخ: ${purchaseFormatDate(invoice.date)}',
@@ -184,34 +191,32 @@ class _PurchaseInvoiceViewScreenState
                 PurchaseInfoItem('الحساب الدائن', invoice.accName1 ?? invoice.accNo1?.toString() ?? '—'),
                 PurchaseInfoItem('رقم القيد', invoice.entryNo?.toString() ?? '—'),
                 PurchaseInfoItem('العملة', _currencyNameFor(invoice.curNo1)),
-                PurchaseInfoItem(
-                  'سعر الصرف',
-                  invoice.curNo1 == 1 ? '—' : purchaseNumber(invoice.curPrice1),
-                ),
+                if (foreign)
+                  PurchaseInfoItem('سعر الصرف', purchaseNumber(invoice.curPrice1)),
               ],
             ),
             const SizedBox(height: 8),
             PurchaseFixedTable(
               compact: compact,
-              columns: const [
-                PurchaseSheetColumn('رقم الصنف', 8),
-                PurchaseSheetColumn('الصنف', 30, wrap: true),
-                PurchaseSheetColumn('الكمية', 11, numeric: true),
-                PurchaseSheetColumn('السعر', 14, numeric: true),
-                PurchaseSheetColumn('الخصم', 11, numeric: true),
-                PurchaseSheetColumn('الإجمالي', 15, numeric: true),
-                PurchaseSheetColumn('المعادل', 15, numeric: true),
+              columns: [
+                const PurchaseSheetColumn('رقم الصنف', 8),
+                const PurchaseSheetColumn('الصنف', 30, wrap: true),
+                const PurchaseSheetColumn('الكمية', 11, numeric: true),
+                const PurchaseSheetColumn('السعر', 14, numeric: true),
+                const PurchaseSheetColumn('الخصم', 11, numeric: true),
+                const PurchaseSheetColumn('الإجمالي', 15, numeric: true),
+                if (foreign) const PurchaseSheetColumn('المعادل', 15, numeric: true),
               ],
               rows: [
                 for (final line in invoice.lines)
                   [
                     '${line.sanfNo}',
-                    line.sanfName ?? '—',
+                    line.displayName,
                     purchaseNumber(line.qty),
                     purchaseNumber(line.price),
                     purchaseNumber(line.discount),
                     purchaseNumber(line.total),
-                    purchaseNumber(line.stkTot),
+                    if (foreign) purchaseNumber(line.stkTot),
                   ],
               ],
             ),
@@ -222,7 +227,7 @@ class _PurchaseInvoiceViewScreenState
                 ('الإجمالي', purchaseNumber(invoice.total), false),
                 ('الخصم', purchaseNumber(invoice.discount), false),
                 ('الصافي', purchaseNumber(invoice.net), true),
-                ('معادل الريال', purchaseNumber(invoice.netBase), true),
+                if (foreign) ('معادل الريال', purchaseNumber(invoice.netBase), true),
               ],
             ),
             if (invoice.returns.isNotEmpty) ...[

@@ -57,7 +57,7 @@ class SalesReturnCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    returnItem.referenceLabel,
+                    returnItem.titleLabel,
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.bold,

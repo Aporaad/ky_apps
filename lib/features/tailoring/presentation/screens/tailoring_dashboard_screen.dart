@@ -7,10 +7,10 @@ import '../../../../core/utils/responsive.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../data/models/cutting_bill_summary_model.dart';
 import '../widgets/tailoring_action_card.dart';
-import 'cutting_bill_add_screen.dart';
 import 'cutting_bill_edit_screen.dart';
 import 'cutting_bill_progress_screen.dart';
 import 'cutting_bills_list_screen.dart';
+import 'create_invoice_screen.dart';
 
 /// لوحة قسم التفصيل — بطاقات العمليات الأربع، كل بطاقة خلف صلاحيتها
 /// The tailoring dashboard — the four action cards, each behind its own grant.
@@ -179,13 +179,12 @@ class TailoringDashboardScreen extends ConsumerWidget {
       if (auth.can(Perm.tailoringCreate))
         TailoringActionCard(
           title: 'إضافة فاتورة',
-          subtitle: 'نموذج كامل لإنشاء فاتورة تفصيل',
+          subtitle: 'إنشاء فاتورة تفصيل كاملة: عميل، موديلات، أقمشة، مال',
           icon: Icons.add_circle_outline_rounded,
           badge: 'إضافة',
           accent: AppColors.success,
-          isPrototype: true,
           onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const CuttingBillAddScreen()),
+            MaterialPageRoute(builder: (_) => const CreateInvoiceScreen()),
           ),
         ),
       if (auth.can(Perm.tailoringUpdate))

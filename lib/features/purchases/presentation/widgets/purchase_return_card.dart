@@ -66,7 +66,7 @@ class PurchaseReturnCard extends ConsumerWidget {
                         Row(
                           children: [
                             Text(
-                              'مردود ${item.returnNo}',
+                              'مردود ${item.manualReturnNo ?? item.returnNo}',
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w900,
@@ -161,31 +161,33 @@ class PurchaseReturnCard extends ConsumerWidget {
                                 ),
                               ],
                             ),
-                            const SizedBox(width: 14),
-                            Container(width: 0.7, height: 26, color: AppColors.border),
-                            const SizedBox(width: 14),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'معادل الريال',
-                                  style: TextStyle(fontSize: 9, color: AppColors.textSecondary),
-                                ),
-                                FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    purchaseNumber(item.netBase),
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppColors.success,
-                                      height: 1.1,
+                            if (item.curNo != 1) ...[
+                              const SizedBox(width: 14),
+                              Container(width: 0.7, height: 26, color: AppColors.border),
+                              const SizedBox(width: 14),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'معادل الريال',
+                                    style: TextStyle(fontSize: 9, color: AppColors.textSecondary),
+                                  ),
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      purchaseNumber(item.netBase),
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.success,
+                                        height: 1.1,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
-                            ),
+                                ],
+                              ),
+                            ],
                             const Spacer(),
                             if (auth.can(Perm.purchasesReturnsDelete))
                               PermissionGate(

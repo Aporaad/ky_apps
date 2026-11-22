@@ -103,7 +103,7 @@ class PurchaseInvoiceCard extends ConsumerWidget {
     return Row(
       children: [
         Text(
-          'فاتورة ${invoice.billNo}',
+          'فاتورة ${invoice.manualBillNo ?? invoice.billNo}',
           style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w900,
@@ -182,6 +182,9 @@ class PurchaseInvoiceCard extends ConsumerWidget {
   }
 
   Widget _amounts() {
+    // «معادل الريال» لا يظهر في عملة النظام (1) — للعملات الأجنبية فقط.
+    // The riyal equivalent hides for system currency (1) — foreign currencies only.
+    final foreign = invoice.curNo1 != 1;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
@@ -207,31 +210,33 @@ class PurchaseInvoiceCard extends ConsumerWidget {
             ),
           ],
         ),
-        const SizedBox(width: 14),
-        Container(width: 0.7, height: 26, color: AppColors.border),
-        const SizedBox(width: 14),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'معادل الريال',
-              style: TextStyle(fontSize: 9, color: AppColors.textSecondary),
-            ),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                purchaseNumber(invoice.netBase),
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.success,
-                  height: 1.1,
+        if (foreign) ...[
+          const SizedBox(width: 14),
+          Container(width: 0.7, height: 26, color: AppColors.border),
+          const SizedBox(width: 14),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'معادل الريال',
+                style: TextStyle(fontSize: 9, color: AppColors.textSecondary),
+              ),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  purchaseNumber(invoice.netBase),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.success,
+                    height: 1.1,
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
         const Spacer(),
         if (invoice.returnCount > 0)
           _pill(

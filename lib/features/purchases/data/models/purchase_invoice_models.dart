@@ -107,6 +107,10 @@ class PurchaseInvoiceSummary {
 
   PurchaseBillKey get key => PurchaseBillKey(billNo: billNo, year: year);
 
+  /// الرقم المميز في العنوان: الرقم اليدوي أولاً ثم رقم النظام.
+  /// The distinctive title number: the manual number first, the system number second.
+  String get titleLabel => '${manualBillNo ?? billNo} / $year';
+
   bool get isCash => billType == 1;
 
   String get typeLabel => isCash ? 'نقدي' : 'آجل';
@@ -180,6 +184,14 @@ class PurchaseInvoiceLine {
   final String? category;
   final int? styleNo;
   final int? colorNo;
+
+  /// اسم الصنف الفرعي هو المعروض؛ والرئيسي احتياط عند غيابه.
+  /// The sub-item name is displayed; the main name is the fallback when it is absent.
+  String get displayName {
+    final sub = subName?.trim();
+    if (sub != null && sub.isNotEmpty) return sub;
+    return sanfName?.trim().isNotEmpty == true ? sanfName! : '—';
+  }
 }
 
 /// مردود مرتبط بفاتورة (بطاقة مختصرة)
@@ -316,6 +328,10 @@ class PurchaseInvoiceDetail {
   final int itemsCount;
 
   PurchaseBillKey get key => PurchaseBillKey(billNo: billNo, year: year);
+
+  /// الرقم المميز في العنوان: الرقم اليدوي أولاً ثم رقم النظام.
+  /// The distinctive title number: the manual number first, the system number second.
+  String get titleLabel => '${manualBillNo ?? billNo} / $year';
 
   bool get isCash => billType == 1;
 

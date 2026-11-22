@@ -5,7 +5,9 @@ import 'sales_parse.dart';
 class SalesReturnLine {
   final int? seq;
   final int? sanfNo;
+  final int? sanfDno;
   final String? sanfName;
+  final String? subName;
   final double? qty;
   final double? cap;
   final double? pcs;
@@ -19,7 +21,9 @@ class SalesReturnLine {
   const SalesReturnLine({
     this.seq,
     this.sanfNo,
+    this.sanfDno,
     this.sanfName,
+    this.subName,
     this.qty,
     this.cap,
     this.pcs,
@@ -35,7 +39,9 @@ class SalesReturnLine {
     return SalesReturnLine(
       seq: salesInt(json, 'seq'),
       sanfNo: salesInt(json, 'sanf_no'),
+      sanfDno: salesInt(json, 'sanf_dno'),
       sanfName: salesText(json, 'sanf_name'),
+      subName: salesText(json, 'sub_name'),
       qty: salesDouble(json, 'qty'),
       cap: salesDouble(json, 'cap'),
       pcs: salesDouble(json, 'pcs'),
@@ -48,7 +54,13 @@ class SalesReturnLine {
     );
   }
 
-  String get name => sanfName ?? '—';
+  /// الاسم الفرعي هو ما يُطبع في سطر المردود؛ والاسم الرئيسي احتياط عند غيابه.
+  /// The sub-item name is what the return line prints; the main name is the fallback.
+  String get name {
+    final sub = subName?.trim();
+    if (sub != null && sub.isNotEmpty) return sub;
+    return sanfName?.trim().isNotEmpty == true ? sanfName! : '—';
+  }
 
   String get qtyLabel => salesNumber(qty);
 
@@ -142,6 +154,10 @@ class SalesReturnSummary {
 
   String get referenceLabel => '$returnNo / $year';
 
+  /// الرقم المميز في عنوانبطاقة المردود: الرقم اليدوي أولاً.
+  /// The distinctive title of the return card: the manual number first.
+  String get titleLabel => '${manualReturnNo ?? returnNo} / $year';
+
   String get manualLabel => manualReturnNo == null ? '—' : '$manualReturnNo';
 
   String get netLabel => salesNumber(net);
@@ -176,6 +192,8 @@ class SalesReturnDetail {
   final String? date;
   final int? custNo;
   final String custName;
+  final int? accNo;
+  final String? accName;
   final String? note;
   final String? createdByName;
   final int? storeNo;
@@ -199,6 +217,8 @@ class SalesReturnDetail {
     this.date,
     this.custNo,
     this.custName = '',
+    this.accNo,
+    this.accName,
     this.note,
     this.createdByName,
     this.storeNo,
@@ -224,6 +244,8 @@ class SalesReturnDetail {
       date: salesPlainText(json, 'date'),
       custNo: salesInt(json, 'cust_no'),
       custName: salesText(json, 'cust_name') ?? '',
+      accNo: salesInt(json, 'acc_no'),
+      accName: salesText(json, 'acc_name'),
       note: salesText(json, 'note'),
       createdByName: salesText(json, 'created_by_name'),
       storeNo: salesInt(json, 'store_no'),
@@ -245,6 +267,20 @@ class SalesReturnDetail {
   SalesReturnKey get key => SalesReturnKey(returnNo: returnNo, year: year);
 
   String get referenceLabel => '$returnNo / $year';
+
+  /// الرقم المميز في عنوان المردود: الرقم اليدوي أولاً ثم رقم النظام.
+  /// The distinctive number in the return title: the manual number first, system number second.
+  String get titleLabel => '${manualReturnNo ?? returnNo} / $year';
+
+  /// الحساب المالي (المدين) للمردود / the return's financial (debit) account label.
+  String get accountLabel {
+    final name = accName?.trim();
+    if (name != null && name.isNotEmpty) return name;
+    final account = accNo;
+    if (account != null && account > 0) return '$account';
+    final customer = custNo;
+    return customer == null ? '—' : '$customer';
+  }
 
   /// نوع المردود بلغة المُدخل: «نقدية» للنوع 1 و«آجلة» للنوع 2.
   /// The return type in the clerk's vocabulary: 'نقدية' for 1, 'آجلة' for 2.

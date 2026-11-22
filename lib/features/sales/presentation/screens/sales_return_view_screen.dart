@@ -85,7 +85,7 @@ class _SalesReturnViewScreenState extends ConsumerState<SalesReturnViewScreen> {
             child: Text(
               detail == null
                   ? 'مردود مبيعات'
-                  : 'مردود مبيعات ${detail.referenceLabel}',
+                  : 'مردود مبيعات ${detail.titleLabel}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -192,8 +192,14 @@ class _SalesReturnViewScreenState extends ConsumerState<SalesReturnViewScreen> {
                     startsRow: !hasNote,
                     flex: hasNote ? 1 : 3,
                   ),
-                  SalesInfoItem('اسم العميل', detail.custName.isEmpty ? 'عميل نقدي' : detail.custName, emphasize: true, section: 'بيانات العميل'),
-                  SalesInfoItem('الحساب المالي', detail.custNo?.toString() ?? '—'),
+                  // النقدي: الحساب المالي وحده بدل اسم «مبيعات نقدية» الوهمي.
+                  // Cash: the financial account alone instead of the placeholder customer name.
+                  if (detail.billType == 1)
+                    SalesInfoItem('الحساب المالي', detail.accountLabel, emphasize: true, section: 'بيانات الدفع')
+                  else ...[
+                    SalesInfoItem('اسم العميل', detail.custName.isEmpty ? 'عميل غير مسمّى' : detail.custName, emphasize: true, section: 'بيانات العميل'),
+                    SalesInfoItem('الحساب المالي', detail.accountLabel),
+                  ],
                 ],
               ),
             ),
@@ -260,7 +266,7 @@ class _SalesReturnViewScreenState extends ConsumerState<SalesReturnViewScreen> {
                 ),
               ),
               Text(
-                'مردود مبيعات ${detail.referenceLabel}',
+                'مردود مبيعات ${detail.titleLabel}',
                 style: const TextStyle(
                     color: Colors.white70,
                     fontSize: 11.5,

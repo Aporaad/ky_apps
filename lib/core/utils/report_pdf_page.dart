@@ -167,6 +167,10 @@ pw.Widget pdfTh(
     child: pw.Center(
       child: pw.Text(
         pdfArabic(text),
+        // سطر واحد دائماً: لا ينقسم رأس الجدول إلى سطرين مهما ضاق العمود.
+        // Always one line: a table header never splits into two rows under a narrow column.
+        softWrap: false,
+        maxLines: 1,
         style: pw.TextStyle(fontSize: fontSize, fontWeight: pw.FontWeight.bold),
         textDirection: kPdfShapedTextDirection,
         textAlign: pw.TextAlign.center,

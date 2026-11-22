@@ -1,0 +1,240 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ky_apps/core/network/dio_client.dart';
+import 'package:ky_apps/core/storage/secure_storage_service.dart';
+import 'package:ky_apps/features/tailoring/data/repositories/tailoring_create_repository.dart';
+import 'package:ky_apps/features/tailoring/presentation/providers/tailoring_create_providers.dart';
+import 'package:ky_apps/features/tailoring/presentation/screens/create_invoice_screen.dart';
+
+/// شاشة إنشاء فاتورة التفصيل — الحالات الأربع ووقف الحفظ قبل اكتمال البيانات
+/// The creation screen — the four states and the save blocking on incomplete data.
+///
+/// ── حفظ ناقص لا يصدر أي طلب: التحقق المحلي يرفض بـ SnackBar قبل الوصول للشبكة، وهذه
+///    حماية المُدخل من فقدان بياناته (قاعدة الخطة §6/6).
+/// ── An incomplete save issues no request: the local validation refuses with a SnackBar
+///    before any network round-trip, protecting the clerk's inputs (plan §6/6).
+class _ScriptedAdapter implements HttpClientAdapter {
+  _ScriptedAdapter(this.bodies, {this.failFirst = false});
+
+  final List<Object> bodies;
+
+  /// الرفض عند أول طلب — لمحاكاة فشل المرجع / failing the first call — a failed reference.
+  final bool failFirst;
+
+  final List<RequestOptions> captured = [];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    captured.add(options);
+    final index = captured.length - 1;
+
+    if (failFirst && index == 0) {
+      return ResponseBody.fromString(
+        jsonEncode({'success': false, 'message': 'تعذّر جلب مرجع الإنشاء'}),
+        500,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
+
+    final body = index < bodies.length ? bodies[index] : bodies.last;
+    return ResponseBody.fromString(
+      jsonEncode(body),
+      200,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+Widget _host(ProviderScope scope) => MaterialApp(
+      home: Directionality(textDirection: TextDirection.rtl, child: scope),
+    );
+
+ProviderScope _scope(HttpClientAdapter adapter) {
+  final client = DioClient(
+    storage: SecureStorageService(),
+    baseUrl: 'http://127.0.0.1',
+  );
+  client.dio.interceptors.clear();
+  client.dio.httpClientAdapter = adapter;
+
+  return ProviderScope(
+    overrides: [
+      tailoringCreateRepositoryProvider.overrideWithValue(
+        TailoringCreateRepository(client: client),
+      ),
+    ],
+    child: const CreateInvoiceScreen(),
+  );
+}
+
+Map<String, dynamic> _referenceBody() => {
+      'success': true,
+      'message': 'ok',
+      'data': {
+        'next': {
+          'bill_no': '22202',
+          'manual_bill_no': '15463',
+          'year': '2026',
+          'ohid_preview': '262115463',
+        },
+        'bill_kinds': [
+          {'value': '1', 'label': 'عادية'},
+        ],
+        'model_families': [
+          {'value': '1', 'label': 'قطري', 'type_no': '301'},
+        ],
+        'specs': {
+          'button_type': [
+            {'value': 'طقطق', 'group': '11'},
+          ],
+        },
+        'default_measurements': [],
+        'accounts': {'credit': [], 'cash': []},
+        'limits': {'max_models': '20', 'max_pieces': '200'},
+      },
+    };
+
+Map<String, dynamic> _numbersBody() => {
+      'success': true,
+      'data': {
+        'bill_no': '22202',
+        'manual_bill_no': '15463',
+        'year': '2026',
+        'ohid_preview': '262115463',
+      },
+    };
+
+void main() {
+  testWidgets('a failed reference shows the error state with a retry', (tester) async {
+    final adapter = _ScriptedAdapter([_referenceBody()], failFirst: true);
+
+    await tester.pumpWidget(_host(_scope(adapter)));
+    await tester.pumpAndSettle();
+
+    // شاشة الخطأ: الرسالة وزر إعادة المحاولة / the error screen: message and retry.
+    expect(find.text('تعذّر جلب مرجع الإنشاء'), findsOneWidget);
+    expect(find.text('إعادة المحاولة'), findsOneWidget);
+
+    // إعادة المحاولة تصير للمرجع الثاني فتفتح النموذج / the retry hits the second call.
+    await tester.tap(find.text('إعادة المحاولة'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('بيانات الطلب'), findsOneWidget);
+  });
+
+  testWidgets('the loaded form shows the estimated numbers and locked kinds',
+      (tester) async {
+    final adapter = _ScriptedAdapter([_referenceBody(), _numbersBody()]);
+
+    await tester.pumpWidget(_host(_scope(adapter)));
+    await tester.pumpAndSettle();
+
+    // معاينة الأرقام التقديرية في الترويسة / the estimated-numbers preview in the bar.
+    expect(find.textContaining('فاتورة 22202'), findsOneWidget);
+    expect(find.textContaining('دفتر 15463'), findsOneWidget);
+
+    // الفئة والنوع مقفلان على العادية/آجل / the kind and type are locked.
+    expect(find.text('الفئة: عادية'), findsOneWidget);
+    expect(find.text('النوع: آجل'), findsOneWidget);
+
+    // أقسام النموذج الأربعة حاضرة / the four form sections are present.
+    expect(find.text('بيانات الطلب'), findsOneWidget);
+    expect(find.text('الموديلات'), findsOneWidget);
+    expect(find.text('المال'), findsOneWidget);
+  });
+
+  testWidgets('saving an empty form is refused locally with no bills request',
+      (tester) async {
+    final adapter = _ScriptedAdapter([_referenceBody(), _numbersBody()]);
+
+    await tester.pumpWidget(_host(_scope(adapter)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('حفظ الفاتورة'));
+    await tester.pumpAndSettle();
+
+    // رسالة التحقق المحلي / the local validation message.
+    expect(find.text('اختر عميلاً أو أدخل اسم عميل جديد'), findsOneWidget);
+
+    // لا طلب كتابة وصل للخادم إطلاقاً / no write request ever reached the server.
+    final writes = adapter.captured
+        .where((r) => r.method == 'POST' && r.path.contains('/bills'))
+        .length;
+    expect(writes, 0);
+  });
+
+  testWidgets('a bill without a piece is refused locally with no bills request',
+      (tester) async {
+    // شاشة كبيرة لترى كل النموذج دفعة واحدة / a large viewport to see the whole form.
+    tester.view.physicalSize = const Size(1200, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final adapter = _ScriptedAdapter([
+      _referenceBody(),
+      _numbersBody(),
+      {
+        'success': true,
+        'data': [
+          {
+            'CUST_NO': '1784',
+            'CUST_NAME': 'خالد سالم',
+            'TEL1': '776023621',
+            'ACC_NO': '12311783',
+            'STOPPING_CUST': '0',
+          },
+        ],
+      },
+      // رقم واحد فقط ⇒ يُعتمد تلقائياً بلا نافذة اختيار أرقام
+      // a single phone ⇒ adopted automatically, no phone-picker window.
+      {
+        'success': true,
+        'data': {'phones': ['776023621']},
+      },
+    ]);
+
+    await tester.pumpWidget(_host(_scope(adapter)));
+    await tester.pumpAndSettle();
+
+    // اختيار العميل من النافذة الوسطية / picking the customer from the centred window.
+    await tester.tap(find.text('اختيار عميل'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('خالد سالم'));
+    await tester.pumpAndSettle();
+
+    // بطاقة العميل تعرض البيانات في صفوف مستقلة / the customer card shows dedicated rows.
+    expect(find.text('خالد سالم'), findsOneWidget);
+    expect(find.text('1784'), findsOneWidget);
+    expect(find.text('776023621'), findsOneWidget);
+
+    // بلا قطعة: الحفظ يُرفض محلياً بأول رسالة تحقق ولا يصل أي طلب كتابة للخادم
+    // Without a piece: the save is refused locally with the first validation message and
+    // no write request reaches the server.
+    await tester.tap(find.text('حفظ الفاتورة'));
+    await tester.pumpAndSettle();
+
+    // أول رسالة تحقق على نموذج فارغ المقاسات / the first model validation message.
+    expect(find.text('موديل 1: الطول (L1) مطلوب'), findsOneWidget);
+
+    final writes = adapter.captured
+        .where((r) => r.method == 'POST' && r.path.contains('/bills'))
+        .length;
+    expect(writes, 0);
+  });
+}
