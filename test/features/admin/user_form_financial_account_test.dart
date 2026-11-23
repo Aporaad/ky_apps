@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ky_apps/core/constants/permission_codes.dart';
 import 'package:ky_apps/features/admin/data/models/app_user_model.dart';
+import 'package:ky_apps/features/admin/presentation/providers/cash_boxes_provider.dart';
 import 'package:ky_apps/features/admin/presentation/providers/security_settings_provider.dart';
 import 'package:ky_apps/features/admin/presentation/widgets/user_form_widget.dart';
 import 'package:ky_apps/features/auth/presentation/providers/auth_notifier.dart';
@@ -39,16 +40,20 @@ Future<void> _pumpForm(
       overrides: [
         authNotifierProvider.overrideWith(() => _StubAuth(auth)),
         securitySettingsProvider.overrideWith(() => _StubSecurity()),
+        // قائمة صناديق فارغة: النموذج أصبح يقرأها لعرض اسم الصندوق، فلا يُترك للشبكة
+        // An empty box list: the form reads it to resolve the box name, so it never hits the network.
+        cashBoxesProvider.overrideWith((ref) async => const []),
       ],
       child: MaterialApp(
         locale: const Locale('ar'),
         home: Scaffold(
-          body: SingleChildScrollView(
-            child: UserFormWidget(
-              existing: existing,
-              onSubmit: (_) async {},
-              onValidationError: (_) {},
-            ),
+          // النموذج يملك تمريره وشريطه السفلي، فيحتاج ارتفاعاً محدوداً لا ScrollView خارجياً
+          // The form owns its scroll and bottom bar, so it needs a bounded height, not an outer
+          // ScrollView.
+          body: UserFormWidget(
+            existing: existing,
+            onSubmit: (_) async {},
+            onValidationError: (_) {},
           ),
         ),
       ),
@@ -66,9 +71,9 @@ void main() {
         auth: const AuthState(isAuthenticated: true, isAdmin: true),
       );
 
-      // الحقلان منفصلان: النقدي (الصندوق) والمالي (ACC_NO).
-      // Two distinct fields: the cash/treasury one and the financial/ledger one.
-      expect(find.text('رقم الحساب النقدي (الصندوق)'), findsOneWidget);
+      // الحقلان منفصلان: الصندوق الافتراضي (CASH_ACC_NO) والمالي (ACC_NO).
+      // Two distinct fields: the default treasury (CASH_ACC_NO) and the ledger account (ACC_NO).
+      expect(find.text('حساب الصندوق الافتراضي'), findsOneWidget);
       expect(find.text('الحساب المالي'), findsOneWidget);
 
       // بلا ربط بعد: يظهر نصّ الفتح لا قيمة، ولا حقل رقمي يدوي.
@@ -93,7 +98,20 @@ void main() {
       // اسم الحساب غير معلوم قبل الاختيار، فيُعرض رقم الحساب المرتبط فعلياً.
       // The name is unknown until picked, so the linked number is what renders.
       expect(find.text('مرتبط بالحساب 500'), findsOneWidget);
-      expect(find.byIcon(Icons.link_off), findsOneWidget);
+
+      // أيقونة إلغاء الربط داخل حقل الحساب المالي وحده — حقل الصندوق له أيقونته أيضاً
+      // The unlink icon inside the financial field only — the cash field carries its own.
+      final financialField = find.ancestor(
+        of: find.text('مرتبط بالحساب 500'),
+        matching: find.byType(InputDecorator),
+      );
+      expect(
+        find.descendant(
+          of: financialField,
+          matching: find.byIcon(Icons.link_off),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a user who cannot read the chart gets the numeric fallback',

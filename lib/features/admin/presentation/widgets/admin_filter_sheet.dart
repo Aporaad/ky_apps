@@ -53,7 +53,7 @@ const List<_Choice> _userTypeChoices = [
 /// Sort rows: column and direction together, mirroring the server's SORTABLE whitelist.
 const List<_Choice> _sortChoices = [
   _Choice('user_name_ar', 'الاسم العربي'),
-  _Choice('user_name_en', 'الاسم اللاتيني'),
+  _Choice('user_name_en', 'الاسم الانجليزي'),
   _Choice('user_id', 'رقم المستخدم'),
   _Choice('created_on', 'تاريخ الإنشاء'),
   _Choice('is_activated', 'الحالة'),

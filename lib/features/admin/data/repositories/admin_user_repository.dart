@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import '../../../../core/network/dio_client.dart';
 import '../models/admin_result.dart';
 import '../models/app_user_model.dart';
+import '../models/cash_box_model.dart';
 import '../models/paged_result.dart';
 import '../models/user_activity_model.dart';
 
@@ -79,6 +80,38 @@ class AdminUserRepository {
       if (CancelToken.isCancel(e)) return const PagedResult<AppUserModel>.empty();
       // الأخطاء الأخرى تمر للمزوّد: شاشة الإدارة تُظهر حالة خطأ مع إعادة محاولة، لا قائمة فارغة
       // Other errors reach the notifier: an admin screen shows a retryable error, not an empty list.
+      rethrow;
+    }
+  }
+
+  /// الصناديق النقدية المعرّفة في النظام — تُغذّي منتقي صندوق المستخدم الافتراضي
+  /// The cash boxes defined in the system — they feed the default-treasury picker.
+  ///
+  /// القائمة تأتي من مسار إدارة المستخدمين لا من مزوّد شجرة الحسابات: الشجرة تُقرأ بصلاحية
+  /// محاسبية (`accounts.view`) قد لا يملكها مدير المستخدمين، فكان المنتقي يصطدم بـ 403.
+  /// The list comes from a user-administration route rather than the chart provider: the chart
+  /// needs an accounting grant (`accounts.view`) a user manager may not hold, so the picker
+  /// would otherwise hit a 403 after the form was already filled in.
+  Future<List<CashBoxModel>> fetchCashBoxes({CancelToken? cancelToken}) async {
+    try {
+      final resp = await client.dio.get(
+        '/users/cash-accounts',
+        cancelToken: cancelToken,
+      );
+      final body = resp.data as Map<String, dynamic>;
+      final data = body['data'];
+      if (body['success'] == true && data is List) {
+        return data
+            .whereType<Map<String, dynamic>>()
+            .map(CashBoxModel.fromJson)
+            .toList(growable: false);
+      }
+
+      return const [];
+    } on DioException catch (e) {
+      if (CancelToken.isCancel(e)) return const [];
+      // بقية الأخطاء تمر للمزوّد: المنتقي يعرض حالة خطأ مع إعادة محاولة
+      // Other errors reach the provider: the picker shows a retryable error state.
       rethrow;
     }
   }

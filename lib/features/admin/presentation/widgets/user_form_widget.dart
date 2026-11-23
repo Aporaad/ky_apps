@@ -6,7 +6,10 @@ import '../../../../core/utils/permission_check.dart';
 import '../../../../core/widgets/permission_gate.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../data/models/app_user_model.dart';
+import '../../data/models/cash_box_model.dart';
+import '../providers/cash_boxes_provider.dart';
 import '../providers/security_settings_provider.dart';
+import 'cash_box_picker.dart';
 import 'financial_account_picker.dart';
 import 'permissions_picker_widget.dart';
 
@@ -62,7 +65,15 @@ class _UserFormWidgetState extends ConsumerState<UserFormWidget>
   final TextEditingController _confirmCtrl = TextEditingController();
   final TextEditingController _branchCtrl = TextEditingController();
   final TextEditingController _noteCtrl = TextEditingController();
-  final TextEditingController _cashAccCtrl = TextEditingController();
+
+  /// الصندوق الافتراضي (`CASH_ACC_NO`) — رقم واحد لا حقل نصّي: الاختيار من صناديق النظام وحدها
+  /// The default cash box (`CASH_ACC_NO`) — one number, not a text field: chosen from the
+  /// system's boxes only.
+  int? _cashAccNo;
+
+  /// اسم الصندوق لحظة الاختيار — عرض فوري قبل أن تصل قائمة الصناديق من الخادم
+  /// The box name captured at pick time — instant display before the server list arrives.
+  String? _cashAccName;
   // حقل الحساب المالي (ACC_NO): رقمه في المتحكّم، واسمه للعرض عند الاختيار من المنتقي.
   // Financial ledger account (ACC_NO): the number lives in the controller; the resolved
   // name is kept only for display after an in-session pick.
@@ -96,7 +107,8 @@ class _UserFormWidgetState extends ConsumerState<UserFormWidget>
     _nameEnCtrl.text = user?.userNameEn ?? '';
     _nameArCtrl.text = user?.userNameAr ?? '';
     _branchCtrl.text = user?.branchNo?.toString() ?? '';
-    _cashAccCtrl.text = user?.cashAccNo?.toString() ?? '';
+    _cashAccNo = user?.cashAccNo;
+    _cashAccName = null;
     _finAccCtrl.text = user?.accNo?.toString() ?? '';
     _finAccName = null;
     _noteCtrl.text = user?.note ?? '';
@@ -118,7 +130,6 @@ class _UserFormWidgetState extends ConsumerState<UserFormWidget>
     _confirmCtrl.dispose();
     _branchCtrl.dispose();
     _noteCtrl.dispose();
-    _cashAccCtrl.dispose();
     _finAccCtrl.dispose();
     super.dispose();
   }
@@ -176,202 +187,311 @@ class _UserFormWidgetState extends ConsumerState<UserFormWidget>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _FormTabs(controller: _tabs),
-          const SizedBox(height: 14),
-          // تبويب التفاصيل يبقى mount (maintainState) حتى تُتحقَّق حقوله ولو كان تبويب
-          // الصلاحيات هو المفتوح؛ فصله عن الشجرة كان سيسمح بإنشاء ببيانات ناقصة
-          // The details tab stays mounted so its validators still run while the permissions tab is
-          // open; detaching it would let a create slip through with required fields empty.
-          Visibility(
-            visible: _tabs.index == 0,
-            maintainState: true,
-            maintainInteractivity: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-          const _FormSectionTitle(label: 'هوية الحساب'),
-          const SizedBox(height: 10),
-          TextFormField(
-            controller: _nameEnCtrl,
-            textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(
-              labelText: 'اسم المستخدم (لاتيني) *',
-              helperText: 'الاسم الذي يُسجَّل به الدخول',
-            ),
-            validator: (value) {
-              final text = (value ?? '').trim();
-              if (text.isEmpty) return 'اسم المستخدم مطلوب';
-              if (text.length < 2) return 'حرفان على الأقل';
-              if (text.length > 50) return 'لا يزيد على 50 محرفاً';
+          // منطقة التمرير وحدها: شريط الحفظ أسفلها ثابت ولا يخرج من الشاشة مع التمرير
+          // The scroll area alone: the save bar below stays pinned and never scrolls away.
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _FormTabs(controller: _tabs),
+                  const SizedBox(height: 14),
+                  // تبويب التفاصيل يبقى mount (maintainState) حتى تُتحقَّق حقوله ولو كان تبويب
+                  // الصلاحيات هو المفتوح؛ فصله عن الشجرة كان سيسمح بإنشاء ببيانات ناقصة
+                  // The details tab stays mounted so its validators still run while the permissions tab is
+                  // open; detaching it would let a create slip through with required fields empty.
+                  Visibility(
+                    visible: _tabs.index == 0,
+                    maintainState: true,
+                    maintainInteractivity: false,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const _FormSectionTitle(label: 'هوية الحساب'),
+                        const SizedBox(height: 10),
+                        TextFormField(
+                          controller: _nameEnCtrl,
+                          textInputAction: TextInputAction.next,
+                          decoration: const InputDecoration(
+                            labelText: 'اسم المستخدم (انجليزي) *',
+                            helperText: 'الاسم الذي يُسجَّل به الدخول',
+                          ),
+                          validator: (value) {
+                            final text = (value ?? '').trim();
+                            if (text.isEmpty) return 'اسم المستخدم مطلوب';
+                            if (text.length < 2) return 'حرفان على الأقل';
+                            if (text.length > 50) return 'لا يزيد على 50 محرفاً';
 
-              return null;
-            },
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _nameArCtrl,
-            decoration: const InputDecoration(
-              labelText: 'الاسم بالعربية',
-              helperText: 'الاسم كما يظهر في القوائم',
-            ),
-            validator: (value) {
-              if ((value ?? '').trim().length > 120) {
-                return 'لا يزيد على 120 محرفاً';
-              }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _nameArCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'الاسم بالعربية',
+                            helperText: 'الاسم كما يظهر في القوائم',
+                          ),
+                          validator: (value) {
+                            if ((value ?? '').trim().length > 120) {
+                              return 'لا يزيد على 120 محرفاً';
+                            }
 
-              return null;
-            },
-          ),
-          const SizedBox(height: 16),
-          const _FormSectionTitle(label: 'الدخول'),
-          const SizedBox(height: 10),
-          if (!widget.isCreate)
-            SwitchListTile(
-              value: _changePassword,
-              onChanged: (value) => setState(() => _changePassword = value),
-              contentPadding: EdgeInsets.zero,
-              title: const Text('تغيير كلمة المرور', style: TextStyle(fontSize: 14)),
-              subtitle: const Text(
-                'الكلمة الحالية تبقى كما هي إن لم تفعّل هذا',
-                style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 16),
+                        const _FormSectionTitle(label: 'الدخول'),
+                        const SizedBox(height: 10),
+                        if (!widget.isCreate)
+                          SwitchListTile(
+                            value: _changePassword,
+                            onChanged: (value) => setState(() => _changePassword = value),
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('تغيير كلمة المرور', style: TextStyle(fontSize: 14)),
+                            subtitle: const Text(
+                              'الكلمة الحالية تبقى كما هي إن لم تفعّل هذا',
+                              style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                            ),
+                            activeColor: AppColors.primary,
+                          ),
+                        if (widget.isCreate || _changePassword) ..._passwordFields(minLength),
+                        const SizedBox(height: 16),
+                        const _FormSectionTitle(label: 'التصنيف والحالة'),
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<int>(
+                          value: _userType,
+                          decoration: const InputDecoration(labelText: 'نوع الحساب'),
+                          items: const [
+                            DropdownMenuItem(value: 1, child: Text('موظف')),
+                            DropdownMenuItem(value: 2, child: Text('عميل')),
+                          ],
+                          onChanged: widget.isSelf ? null : (value) =>
+                              setState(() => _userType = value ?? 1),
+                        ),
+                        if (widget.isSelf) ...[
+                          const SizedBox(height: 6),
+                          const Text(
+                            'لا يمكنك تعديل نوع حسابك: الخادم يرفضه لمنع التصعيد الذاتي',
+                            style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+                          ),
+                        ],
+                        const SizedBox(height: 6),
+                        SwitchListTile(
+                          value: _isActivated,
+                          onChanged: (value) => setState(() => _isActivated = value),
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('الحساب مفعّل', style: TextStyle(fontSize: 14)),
+                          subtitle: Text(
+                            _isActivated
+                                ? 'يستطيع الدخول واستخدام صلاحياته الممنوحة'
+                                : 'لن يستطيع الدخول، وستُنهى جلساته الحالية',
+                            style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                          ),
+                          activeColor: AppColors.success,
+                        ),
+                        if (canManageAdminFlag && !widget.isSelf) ...[
+                          const SizedBox(height: 4),
+                          PermissionGate(
+                            code: Perm.usersAdminFlagManage,
+                            child: SwitchListTile(
+                              value: _isAdmin,
+                              onChanged: (value) => setState(() => _isAdmin = value),
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text('مدير النظام', style: TextStyle(fontSize: 14)),
+                              subtitle: const Text(
+                                'تجاوز كامل لجدول المنح (قرار D1). آخر مدير في النظام لا يمكن إسقاط صفته',
+                                style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                              ),
+                              activeColor: AppColors.accent,
+                            ),
+                          ),
+                        ] else if (widget.existing?.isAdmin == true && !widget.isSelf) ...[
+                          const SizedBox(height: 4),
+                          const _ReadOnlyNote(
+                            text: 'هذا الحساب مدير نظام. لا تملك صلاحية تغيير صفة الإدارة فلم يُعرض المفتاح.',
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        const _FormSectionTitle(label: 'بيانات إضافية'),
+                        const SizedBox(height: 10),
+                        TextFormField(
+                          controller: _branchCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(labelText: 'رقم الفرع'),
+                          validator: _optionalInt('رقم الفرع يجب أن يكون رقماً غير سالب'),
+                        ),
+                        const SizedBox(height: 12),
+                        _buildCashBoxField(),
+                        const SizedBox(height: 12),
+                        _buildFinancialAccountField(canPickAccount),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _noteCtrl,
+                          maxLines: 2,
+                          decoration: const InputDecoration(labelText: 'ملاحظة'),
+                          validator: (value) {
+                            if ((value ?? '').trim().length > 100) {
+                              return 'الملاحظة لا تزيد على 100 محرف';
+                            }
+
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                        SwitchListTile(
+                          value: _allowBankAcc,
+                          onChanged: (value) => setState(() => _allowBankAcc = value),
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('السماح بالحساب المصرفي', style: TextStyle(fontSize: 14)),
+                          activeColor: AppColors.primary,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  // تبويب الصلاحيات — منفصل عن التفاصيل كما طلبت الخطة، ويبقى mount ليتزامن
+                  // المنتقي مع الحالة نفسها المستخدمة في بناء الحمولة
+                  // The permissions tab is separate from the details as requested, and stays mounted so the
+                  // picker keeps driving the very same selection the payload is built from.
+                  Visibility(
+                    visible: _tabs.index == 1,
+                    maintainState: true,
+                    maintainInteractivity: false,
+                    child: PermissionsPickerWidget(
+                      selected: _selected,
+                      onToggle: _toggleCode,
+                      onSetMany: _setMany,
+                      grantorPermissions: grantor,
+                      grantorIsAdmin: grantorIsAdmin,
+                      disabled: _isAdmin,
+                      hint: _isAdmin
+                          ? 'مدير النظام يملك كل الصلاحيات تجاوزاً، فاختيار أدناه لا يغيّر شيئاً ولا يُرسل'
+                          : 'اختر أفعال كل قسم حسب الحاجة. الأساسيات هي العرض والإضافة والتعديل والحذف.',
+                    ),
+                  ),
+                ],
               ),
-              activeColor: AppColors.primary,
             ),
-          if (widget.isCreate || _changePassword) ..._passwordFields(minLength),
-          const SizedBox(height: 16),
-          const _FormSectionTitle(label: 'التصنيف والحالة'),
-          const SizedBox(height: 10),
-          DropdownButtonFormField<int>(
-            value: _userType,
-            decoration: const InputDecoration(labelText: 'نوع الحساب'),
-            items: const [
-              DropdownMenuItem(value: 1, child: Text('موظف')),
-              DropdownMenuItem(value: 2, child: Text('عميل')),
-            ],
-            onChanged: widget.isSelf ? null : (value) =>
-                setState(() => _userType = value ?? 1),
           ),
-          if (widget.isSelf) ...[
-            const SizedBox(height: 6),
-            const Text(
-              'لا يمكنك تعديل نوع حسابك: الخادم يرفضه لمنع التصعيد الذاتي',
-              style: TextStyle(fontSize: 11, color: AppColors.textMuted),
-            ),
-          ],
-          const SizedBox(height: 6),
-          SwitchListTile(
-            value: _isActivated,
-            onChanged: (value) => setState(() => _isActivated = value),
-            contentPadding: EdgeInsets.zero,
-            title: const Text('الحساب مفعّل', style: TextStyle(fontSize: 14)),
-            subtitle: Text(
-              _isActivated
-                  ? 'يستطيع الدخول واستخدام صلاحياته الممنوحة'
-                  : 'لن يستطيع الدخول، وستُنهى جلساته الحالية',
-              style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
-            ),
-            activeColor: AppColors.success,
-          ),
-          if (canManageAdminFlag && !widget.isSelf) ...[
-            const SizedBox(height: 4),
-            PermissionGate(
-              code: Perm.usersAdminFlagManage,
-              child: SwitchListTile(
-                value: _isAdmin,
-                onChanged: (value) => setState(() => _isAdmin = value),
-                contentPadding: EdgeInsets.zero,
-                title: const Text('مدير النظام', style: TextStyle(fontSize: 14)),
-                subtitle: const Text(
-                  'تجاوز كامل لجدول المنح (قرار D1). آخر مدير في النظام لا يمكن إسقاط صفته',
-                  style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+          // شريط الحفظ خارج منطقة التمرير: ثابت أسفل الشاشة مهما طال النموذج
+          // The save bar lives outside the scroll area: pinned at the bottom however long the form.
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              border: Border(top: BorderSide(color: AppColors.border)),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 8,
+                  offset: const Offset(0, -2),
                 ),
-                activeColor: AppColors.accent,
-              ),
-            ),
-          ] else if (widget.existing?.isAdmin == true && !widget.isSelf) ...[
-            const SizedBox(height: 4),
-            const _ReadOnlyNote(
-              text: 'هذا الحساب مدير نظام. لا تملك صلاحية تغيير صفة الإدارة فلم يُعرض المفتاح.',
-            ),
-          ],
-          const SizedBox(height: 16),
-          const _FormSectionTitle(label: 'بيانات إضافية'),
-          const SizedBox(height: 10),
-          TextFormField(
-            controller: _branchCtrl,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'رقم الفرع'),
-            validator: _optionalInt('رقم الفرع يجب أن يكون رقماً غير سالب'),
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _cashAccCtrl,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'رقم الحساب النقدي (الصندوق)',
-              helperText: 'حساب الصندوق الافتراضي للمستخدم — غير الحساب المالي',
-            ),
-            validator: _optionalInt(
-              'رقم الحساب النقدي يجب أن يكون رقماً غير سالب',
-            ),
-          ),
-          const SizedBox(height: 12),
-          _buildFinancialAccountField(canPickAccount),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _noteCtrl,
-            maxLines: 2,
-            decoration: const InputDecoration(labelText: 'ملاحظة'),
-            validator: (value) {
-              if ((value ?? '').trim().length > 100) {
-                return 'الملاحظة لا تزيد على 100 محرف';
-              }
-
-              return null;
-            },
-          ),
-          const SizedBox(height: 8),
-          SwitchListTile(
-            value: _allowBankAcc,
-            onChanged: (value) => setState(() => _allowBankAcc = value),
-            contentPadding: EdgeInsets.zero,
-            title: const Text('السماح بالحساب المصرفي', style: TextStyle(fontSize: 14)),
-            activeColor: AppColors.primary,
-          ),
               ],
             ),
-          ),
-          const SizedBox(height: 14),
-          // تبويب الصلاحيات — منفصل عن التفاصيل كما طلبت الخطة، ويبقى mount ليتزامن
-          // المنتقي مع الحالة نفسها المستخدمة في بناء الحمولة
-          // The permissions tab is separate from the details as requested, and stays mounted so the
-          // picker keeps driving the very same selection the payload is built from.
-          Visibility(
-            visible: _tabs.index == 1,
-            maintainState: true,
-            maintainInteractivity: false,
-            child: PermissionsPickerWidget(
-              selected: _selected,
-              onToggle: _toggleCode,
-              onSetMany: _setMany,
-              grantorPermissions: grantor,
-              grantorIsAdmin: grantorIsAdmin,
-              disabled: _isAdmin,
-              hint: _isAdmin
-                  ? 'مدير النظام يملك كل الصلاحيات تجاوزاً، فاختيار أدناه لا يغيّر شيئاً ولا يُرسل'
-                  : 'اختر أفعال كل قسم حسب الحاجة. الأساسيات هي العرض والإضافة والتعديل والحذف.',
+            child: _SubmitBar(
+              submitting: _submitting,
+              isCreate: widget.isCreate,
+              grantsChanged: !_sameGrants,
+              willSendGrants: !_isAdmin && !_sameGrants,
+              onSubmit: _submit,
             ),
-          ),
-          const SizedBox(height: 20),
-          _SubmitBar(
-            submitting: _submitting,
-            isCreate: widget.isCreate,
-            grantsChanged: !_sameGrants,
-            willSendGrants: !_isAdmin && !_sameGrants,
-            onSubmit: _submit,
           ),
         ],
       ),
+    );
+  }
+
+  /// حقل الصندوق النقدي الافتراضي: نافذة اختيار من صناديق النظام وحدها
+  /// The default cash-box field: a picker over the system's boxes only.
+  ///
+  /// لا إدخال رقمي هنا: قيمةٌ مكتوبة بيد لا تضمن أن الحساب صندوق نقدي قائم، وقد تختار حساباً
+  /// مخزنياً أو بنكياً فيُقيَّد المستخدم على حساب لا صندوق له. المصدر هو مسار الخادم المحروس
+  /// بصلاحيات إدارة المستخدمين نفسه، فلا حاجة لصلاحية محاسبية.
+  /// No free numeric entry: a hand-typed number proves nothing about the account being a live
+  /// cash box — it could be a store or a bank. The source is the server route guarded by the
+  /// user-administration codes themselves, so no accounting grant is needed.
+  Widget _buildCashBoxField() {
+    final boxes = ref.watch(cashBoxesProvider).asData?.value;
+
+    CashBoxModel? selected;
+    if (_cashAccNo != null && boxes != null) {
+      for (final box in boxes) {
+        if (box.accNo == _cashAccNo) {
+          selected = box;
+          break;
+        }
+      }
+    }
+
+    final label = selected?.label ??
+        (_cashAccName != null
+            ? '$_cashAccName ($_cashAccNo)'
+            : (_cashAccNo == null ? null : 'حساب رقم $_cashAccNo'));
+
+    // تحذير الرقم الموروث: المستخدم الحالي يحمل 12910217 وهو ليس صندوقاً، ولا يُمحى تلقائياً
+    // The legacy-number warning: current rows can hold a non-box number, and it is never wiped
+    // silently — the admin decides.
+    final notInList = selected == null &&
+        _cashAccNo != null &&
+        (boxes?.isNotEmpty ?? false);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => showCashBoxPicker(
+            context,
+            selected: _cashAccNo,
+            onSelected: (box) => setState(() {
+              _cashAccNo = box?.accNo;
+              _cashAccName = box?.accName;
+            }),
+          ),
+          child: InputDecorator(
+            decoration: InputDecoration(
+              labelText: 'حساب الصندوق الافتراضي',
+              helperText:
+                  'اضغط لاختيار صندوق نقدي من صناديق النظام — غير الحساب المالي',
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 12,
+              ),
+              suffixIcon: _cashAccNo != null
+                  ? IconButton(
+                      icon: const Icon(Icons.link_off, size: 18),
+                      tooltip: 'إلغاء اختيار الصندوق',
+                      onPressed: () => setState(() {
+                        _cashAccNo = null;
+                        _cashAccName = null;
+                      }),
+                    )
+                  : const Icon(Icons.expand_more_rounded, size: 20),
+            ),
+            child: Text(
+              label ?? 'لم يُحدَّد صندوق',
+              style: TextStyle(
+                fontSize: 14,
+                color: label == null
+                    ? AppColors.textMuted
+                    : AppColors.textPrimary,
+              ),
+            ),
+          ),
+        ),
+        if (notInList) ...[
+          const SizedBox(height: 6),
+          Text(
+            'الرقم المحفوظ ($_cashAccNo) ليس ضمن صناديق النظام المعروضة؛ اختر صندوقاً ليُحدَّث.',
+            style: const TextStyle(fontSize: 11, color: AppColors.warning),
+          ),
+        ],
+      ],
     );
   }
 
@@ -555,14 +675,13 @@ class _UserFormWidgetState extends ConsumerState<UserFormWidget>
 
     final branch = _intOrNull(_branchCtrl.text);
     if (branch != null) payload['branch_no'] = branch;
-    final cashAcc = _intOrNull(_cashAccCtrl.text);
-    if (cashAcc != null) payload['cash_acc_no'] = cashAcc;
     final finAcc = _intOrNull(_finAccCtrl.text);
 
     if (widget.isCreate) {
       payload['user_password'] = _passwordCtrl.text;
       payload['user_type'] = _userType;
       payload['is_admin'] = _isAdmin ? 1 : 0;
+      if (_cashAccNo != null) payload['cash_acc_no'] = _cashAccNo;
       if (finAcc != null) payload['acc_no'] = finAcc;
       // المدير لا يحتاج منحاً: تجاوز الخادم يغطي كل شيء، ومجموعة منح فارغة أدق للمراجعة
       // An admin needs no grants: the server-side bypass covers everything, and an empty grant
@@ -573,6 +692,12 @@ class _UserFormWidgetState extends ConsumerState<UserFormWidget>
     }
 
     final user = widget.existing!;
+
+    // الصندوق يُرسل عند تغيّره فقط؛ وإرساله null يلغي الربط لأن الخادم يفرّق بين «لم يُرسل»
+    // و«أُرسل فارغاً» عبر array_key_exists على عمود CASH_ACC_NO.
+    // The box goes out only when it moved; sending null unlinks it, since the controller
+    // distinguishes "not sent" from "sent empty" for the CASH_ACC_NO column.
+    if (_cashAccNo != user.cashAccNo) payload['cash_acc_no'] = _cashAccNo;
 
     // الحساب المالي أُرسل عند تغيّره فقط؛ null يلغي الربط لأن الخادم يفرّق
     // بين «لم يُرسل» و«أُرسل فارغاً» عبر array_key_exists على عمود ACC_NO.
@@ -728,6 +853,10 @@ class _ReadOnlyNote extends StatelessWidget {
 
 /// شريط الحفظ مع ملخص ما سيُرسل فعلياً
 /// The save bar, stating what will actually be sent.
+///
+/// يُرسم داخل غلاف مثبّت أسفل الشاشة خارج منطقة التمرير، فلا يختفي زر الحفظ مع تمرير النموذج.
+/// It is rendered inside the pinned shell at the bottom, outside the scroll area, so the save
+/// button never scrolls out of reach.
 class _SubmitBar extends StatelessWidget {
   final bool submitting;
   final bool isCreate;

@@ -101,23 +101,33 @@ class _UserFormScreenState extends ConsumerState<UserFormScreen> {
 
     final detail = _detail;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 28),
+    // النموذج يملك التمرير الآن (ليثبّت شريط حفظه)، فالشاشة تعطيه ارتفاعاً محدوداً وتبقي بانر
+    // الخطأ فوق منطقة التمرير بدل أن يتدحرج مع الحقول.
+    // The form owns scrolling now (so it can pin its save bar): the screen gives it a bounded
+    // height and keeps the error banner above the scroll area instead of letting it scroll away.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_banner != null) ...[
-          _FormBanner(message: _banner!, onClose: () => setState(() => _banner = null)),
-          const SizedBox(height: 12),
-        ],
-        UserFormWidget(
-          // مفتاح بالقيمة: يعيد بناء النموذج عند إعادة تحميل التفاصيل حتى لا تبقى الحقول
-          // ببيانات قديمة بعد محاولة فاشلة ثم نجاح
-          // Value key: the form rebuilds when the detail reloads, so stale field values cannot
-          // survive a failed-then-retried load.
-          key: ValueKey(detail?.userId ?? 'create'),
-          existing: detail,
-          isSelf: isSelf,
-          onValidationError: (message) => setState(() => _banner = message),
-          onSubmit: (payload) => _submit(payload, isSelf: isSelf),
+        if (_banner != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+            child: _FormBanner(
+              message: _banner!,
+              onClose: () => setState(() => _banner = null),
+            ),
+          ),
+        Expanded(
+          child: UserFormWidget(
+            // مفتاح بالقيمة: يعيد بناء النموذج عند إعادة تحميل التفاصيل حتى لا تبقى الحقول
+            // ببيانات قديمة بعد محاولة فاشلة ثم نجاح
+            // Value key: the form rebuilds when the detail reloads, so stale field values cannot
+            // survive a failed-then-retried load.
+            key: ValueKey(detail?.userId ?? 'create'),
+            existing: detail,
+            isSelf: isSelf,
+            onValidationError: (message) => setState(() => _banner = message),
+            onSubmit: (payload) => _submit(payload, isSelf: isSelf),
+          ),
         ),
       ],
     );
