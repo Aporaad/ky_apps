@@ -542,90 +542,99 @@ void main() {
   );
 
   group('finance document fields', () {
-    test('the entry carries no deleted fields and merges money with words', () {
+    test('the entry has no state or type field and its money is one line', () {
       final detail = JournalEntryDetail.fromJson(entryFixture());
-      final sections = financeEntrySections(detail);
-      final labels = [
-        for (final section in sections)
-          for (final field in section.fields) field.label,
-      ];
+      final fields = financeEntryFields(detail);
+      final labels = fields.map((field) => field.label).toList();
 
-      // الأقسام لا تكرار فيها لشريط التعريف ولا للحقول المحذوفة
-      expect(labels, contains('البيان'));
+      // الحقول المحذوفة نهائياً: الحالة ونوع القيد/السند
+      expect(labels, isNot(contains('الحالة')));
+      expect(labels, isNot(contains('نوع القيد')));
+      expect(labels, isNot(contains('نوع السند')));
+      // وحقول حُذفت سابقاً ولا تعود
       expect(labels, isNot(contains('عدد السطور')));
       expect(labels, isNot(contains('عدد الحسابات')));
       expect(labels, isNot(contains('الفرع')));
       expect(labels, isNot(contains('التاريخ')));
       expect(labels, isNot(contains('المصدر')));
       // البيان صف وحيد ممدود على عرض المستند
-      expect(sections.single.visibleFields.last.fullLine, isTrue);
+      expect(labels, contains('البيان'));
+      expect(fields.last.fullLine, isTrue);
 
-      final money = financeEntryAmountSection(detail);
-      expect(money.title, 'المبلغ والتفقيط');
-      // كل الحقول معرّفة، والمرئية منها وحدها ما يُعرض — فالتفقيط قد يغيب
-      expect(money.fields.map((field) => field.label), [
-        'إجمالي المدين',
-        'إجمالي الدائن',
-        'المبلغ كتابةً',
-      ]);
-      expect(money.fields.last.fullLine, isTrue);
-      // شريط التعريف هو من يحمل ما لا يظهر في الحقول
-      expect(
-        financeEntryIdentity(detail).map((row) => row.$1),
-        containsAll(<String>['التاريخ', 'الحالة']),
-      );
+      // الخلاصة سطر واحد: إجمالي القيد لا مجاميع مدينة ودائنة
+      final summary = financeEntrySummary(detail);
+      expect(summary.label, 'إجمالي القيد');
+      expect(summary.value, financeNumber(detail.totals.debit));
+      expect(summary.words, detail.amountWords);
+
+      // شريط التعريف: التاريخ والمصدر فقط — لا حالة
+      final identity = financeEntryIdentity(detail).map((row) => row.$1);
+      expect(identity, contains('التاريخ'));
+      expect(identity, contains('المصدر'));
+      expect(identity, isNot(contains('الحالة')));
     });
 
-    test('the voucher names its party by template and keeps no counts', () {
+    test('the voucher names its party by template and keeps no type field', () {
       final detail = VoucherDetail.fromJson(voucherFixture());
-      final labels = [
-        for (final section in financeVoucherSections(
-          detail,
-          FinanceDocumentTemplate.voucher,
-        ))
-          for (final field in section.visibleFields) field.label,
-      ];
+      final voucherLabels = financeVoucherFields(
+        detail,
+        FinanceDocumentTemplate.voucher,
+      ).map((field) => field.label);
 
       expect(
-        labels,
+        voucherLabels,
         contains(
           detail.summary.key.direction == VoucherDirection.receipt
               ? 'استلمنا من'
               : 'صُرف إلى',
         ),
       );
-      expect(labels, contains('البيان'));
-      expect(labels, isNot(contains('عدد الحسابات')));
-      expect(labels, isNot(contains('الفرع')));
+      expect(voucherLabels, contains('البيان'));
+      expect(voucherLabels, isNot(contains('نوع السند')));
+      expect(voucherLabels, isNot(contains('الحالة')));
+      expect(voucherLabels, isNot(contains('عدد الحسابات')));
 
-      // قالب القيد محاسبي: الحساب المقابل لا صيغة المستلم، ومجاميعه مع التفقيط
-      final ledger = financeVoucherSections(detail, FinanceDocumentTemplate.entry);
-      expect(ledger.first.title, 'الحساب المقابل');
-      expect(
-        financeVoucherAmountSection(detail, FinanceDocumentTemplate.entry)
-            .fields
-            .map((field) => field.label),
-        containsAll(<String>['إجمالي المدين', 'المبلغ كتابةً']),
+      // قالب القيد محاسبي: الحساب المقابل لا صيغة المستلم
+      final ledgerLabels = financeVoucherFields(
+        detail,
+        FinanceDocumentTemplate.entry,
+      ).map((field) => field.label);
+      expect(ledgerLabels, contains('الحساب'));
+      expect(ledgerLabels, isNot(contains('صُرف إلى')));
+
+      // خلاصة واحدة لكل قالب، ونصّها كتابةً
+      final voucherSummary = financeVoucherSummary(
+        detail,
+        FinanceDocumentTemplate.voucher,
       );
-      // سطر تعريف السند يحمل رقم القيد — فلا يُعاد داخل الحقول
+      expect(voucherSummary.label, 'إجمالي السند');
+      expect(voucherSummary.value, financeNumber(detail.summary.amount));
       expect(
-        financeVoucherIdentity(detail, FinanceDocumentTemplate.voucher)
-            .map((row) => row.$1),
-        contains('رقم القيد'),
+        financeVoucherSummary(detail, FinanceDocumentTemplate.entry).label,
+        'إجمالي القيد',
       );
+
+      // سطر تعريف السند يحمل رقم القيد ولا يحمل نوع السند
+      final identity = financeVoucherIdentity(
+        detail,
+        FinanceDocumentTemplate.voucher,
+      ).map((row) => row.$1);
+      expect(identity, contains('رقم القيد'));
+      expect(identity, isNot(contains('نوع السند')));
     });
 
-    test('empty fields and empty sections vanish instead of printing dashes', () {
+    test('empty fields vanish instead of printing dashes', () {
       const blank = FinanceDocField('الهاتف', '');
       const dash = FinanceDocField('المصدر', '—');
       expect(blank.isEmpty, isTrue);
       expect(dash.isEmpty, isTrue);
       expect(const FinanceDocField('البيان', '   ').isEmpty, isTrue);
-
-      const section = FinanceDocSection('الطرف', [blank, dash]);
-      expect(section.isVisible, isFalse);
-      expect(section.visibleFields, isEmpty);
+      expect(visibleFinanceFields([blank, dash]), isEmpty);
       expect(const FinanceDocField('المبلغ', '150').isEmpty, isFalse);
+      expect(
+        visibleFinanceFields([blank, const FinanceDocField('المبلغ', '150')]),
+        hasLength(1),
+      );
     });
 
     test('titles never repeat the number that belongs to the heading', () {

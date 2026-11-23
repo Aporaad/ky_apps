@@ -17,95 +17,145 @@ class EntryLinesTable extends StatelessWidget {
   );
 }
 
-/// جدول سطور القيد/السند: كل الأعمدة داخل عرض الورقة، والنص يلتف ولا يُقطع
-/// The entry/voucher lines table: every column inside the sheet's own width, and text that
-/// wraps rather than being sliced.
+/// جدول سطور القيد/السند — عرض تصميم ثابت يُلائم عرض الورقة كوحدة واحدة
+/// The entry/voucher lines table: one fixed design width, fitted to the sheet as a single unit.
 ///
-/// ── لا تمرير جانبي ولا قصّ: عمود النص يلتف داخل خليته فتنمو الخلية بدل أن يخرج العمود
-///    من الشاشة أو تُقطع حروفه، والأرقام تبقى في سطر واحد لأن `FittedBox` يصغّرها بلا
-///    اقتطاع. الخط والحشو أكبر من السابق: كشف محاسبي لا يُقرأ أصغر من هذا.
-/// ── Neither a sideways scrollbar nor clipped glyphs: a text column wraps inside its own cell,
-///    so the row grows instead of the column leaving the screen or its letters being cut.
-///    Figures stay on one line, where `FittedBox` shrinks them without clipping. The face and
-///    the padding are larger than before — an accounting register is not read smaller.
+/// ── لماذا عرض تصميم؟ لأن `FlexColumnWidth` كان يقسّم عرض الشاشة على عشرة أعمدة، فيصيب
+///    العمود 30 بكسل: يُكسر رأس العمود حرفاً حرفاً (وهو ما ظهر في الشاشة)، ويلتف النص
+///    سطراً لكل كلمة. هنا لكل عمود عرضه المنطقي الذي يكفي رأسَه وقيمه، والجدول كلّه
+///    يتقلّص مع الشاشة بنسبة واحدة، فتظل النِسَب واحدة على الجوال والسطح والطباعة.
+/// ── Why a design width? `FlexColumnWidth` divided the viewport by ten columns, leaving about
+///    thirty pixels each: the caption broke letter by letter (the screenshot), and every value
+///    wrapped into a column of words. Here each column keeps the logical width its caption and
+///    values need, and the whole table scales as one unit — identical proportions on a phone, a
+///    desktop and the printed sheet.
+///
+/// ── لا تمرير جانبي ولا صف رأس ثانٍ: الرأس صف واحد بارتفاع ثابت، وكل خانة سطر واحد
+///    يتناسب خطّه مع عرضها (`FittedBox.scaleDown`)، فلا كلمة مكسورة ولا حرف مقطوع.
+/// ── No sideways scrolling and no second header row: the head is one fixed-height row, and
+///    every cell is a single line scaled to its column (`FittedBox.scaleDown`) — no broken word,
+///    no clipped letter.
 class FinanceDataTable extends StatelessWidget {
   final FinanceDocumentTable data;
   final double fontSize;
   const FinanceDataTable({super.key, required this.data, this.fontSize = 11});
 
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
-    final width = constraints.maxWidth.isFinite ? constraints.maxWidth : 600.0;
-    // الخط يتدرج مع عرض الورقة ولا يهزل: القابل للقراءة أهم من الصف المضغوط
-    // The face scales with the sheet but never below a readable floor: legible beats compact.
-    final scale = (width / 560).clamp(0.85, 1.1);
+  /// ارتفاع ثابت لصف الرأس — لا يتغيّر مهما كان طول العنوان أو حجم الشاشة
+  /// A fixed header height — it never moves with the caption length or the screen size.
+  static const double headerHeight = 30;
 
-    return Table(
-      border: TableBorder.all(color: AppColors.border),
-      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-      columnWidths: {
-        for (var i = 0; i < data.columns.length; i++)
-          i: FlexColumnWidth(data.columns[i].weight),
-      },
-      children: [
+  /// ارتفاع موحّد لصفوف المتن — الصفوف متساوية كشفّ محاسبي لا كصفحة ويب
+  /// One height for every body row — a ledger's rows are equal, not a web page's.
+  static const double rowHeight = 26;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final design = data.designWidth;
+      final available =
+          constraints.maxWidth.isFinite && constraints.maxWidth > 0
+              ? constraints.maxWidth
+              : design;
+
+      return SizedBox(
+        width: available,
+        child: FittedBox(
+          fit: BoxFit.fitWidth,
+          alignment: AlignmentDirectional.topStart,
+          child: SizedBox(width: design, child: _table(context, design)),
+        ),
+      );
+    },
+  );
+
+  Widget _table(BuildContext context, double design) => Table(
+    border: TableBorder.all(color: AppColors.border, width: 0.6),
+    defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+    columnWidths: {
+      for (var i = 0; i < data.columns.length; i++)
+        i: FixedColumnWidth(data.columns[i].width),
+    },
+    children: [
+      // الرأس: صف واحد ثابت، لا يلتف ولا يُمَدّ على صفوف
+      // The head: one fixed row that never wraps into several lines.
+      TableRow(
+        decoration: const BoxDecoration(color: AppColors.surfaceSubtle),
+        children: [
+          for (final column in data.columns)
+            _headCell(context, column.label),
+        ],
+      ),
+      for (final (index, row) in data.rows.indexed)
         TableRow(
-          decoration: const BoxDecoration(color: AppColors.surfaceSubtle),
+          decoration: BoxDecoration(
+            color: index.isOdd ? AppColors.surfaceSubtle.withValues(alpha: .35) : null,
+          ),
           children: [
-            for (final column in data.columns)
-              _cell(context, column.label, header: true, scale: scale),
+            for (var i = 0; i < data.columns.length; i++)
+              _cell(
+                context,
+                i < row.length ? FinanceDocumentTable.text(row[i]) : '',
+                numeric: data.columns[i].numeric,
+              ),
           ],
         ),
-        for (final row in data.rows)
-          TableRow(
-            children: [
-              for (var i = 0; i < row.length; i++)
-                _cell(
-                  context,
-                  FinanceDocumentTable.text(row[i]),
-                  numeric: data.columns[i].numeric,
-                  scale: scale,
-                ),
-            ],
+    ],
+  );
+
+  /// خانة الرأس: سطر واحد يتمدّد بحجمه ليدخل — لا يلتف ولا يُقصّ
+  /// A header cell: one line that scales to fit — it neither wraps nor clips.
+  Widget _headCell(BuildContext context, String label) => SizedBox(
+    height: headerHeight,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          maxLines: 1,
+          softWrap: false,
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: fontSize * .95,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textPrimary,
+            height: 1.1,
           ),
-      ],
-    );
-  });
+        ),
+      ),
+    ),
+  );
 
-  Widget _cell(
-    BuildContext context,
-    String value, {
-    bool header = false,
-    bool numeric = false,
-    double scale = 1,
-  }) {
-    final style = Theme.of(context).textTheme.bodySmall?.copyWith(
-      // رأس الجدول أوضح قليلاً من المتن لتمييز الأعمدة من نظرة واحدة
-      // A slightly heavier header face, so the columns separate at a glance.
-      fontSize: fontSize * scale * (header ? 0.95 : 1.05),
-      fontWeight: header ? FontWeight.w700 : FontWeight.normal,
-      color: AppColors.textPrimary,
-      height: 1.35,
-    );
+  /// خانة متن: سطر واحد، النص من اليمين والأرقام في الوسط وباتجاه LTR
+  /// A body cell: one line, text from the right, figures centred and reading left-to-right.
+  Widget _cell(BuildContext context, String value, {required bool numeric}) {
+    if (value.trim().isEmpty) return const SizedBox(height: rowHeight);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
-      child:
-          numeric
-              // رقم في سطر واحد يصغر بحسب مكانه — لا يُقتطع منه شيء
-              ? FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.center,
-                child: Text(
-                  value,
-                  maxLines: 1,
-                  softWrap: false,
-                  textAlign: TextAlign.center,
-                  textDirection: TextDirection.ltr,
-                  style: style,
-                ),
-              )
-              // نص يلتف داخل خليته: لا شريط تمرير ولا حرف مقطوع
-              : Text(value, softWrap: true, textAlign: header ? TextAlign.center : TextAlign.end, style: style),
+    return SizedBox(
+      height: rowHeight,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment:
+              numeric ? Alignment.center : AlignmentDirectional.centerStart,
+          child: Text(
+            value,
+            maxLines: 1,
+            softWrap: false,
+            textDirection: numeric ? TextDirection.ltr : TextDirection.rtl,
+            textAlign: numeric ? TextAlign.center : TextAlign.right,
+            style: TextStyle(
+              fontSize: fontSize,
+              fontWeight: FontWeight.w500,
+              color: AppColors.textPrimary,
+              height: 1.15,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -14,21 +14,16 @@ import 'finance_document_fields.dart';
 import 'finance_document_layout.dart';
 import 'finance_document_tables.dart';
 
-/// يبني PDF القيد كما تعرضه الشاشة تماماً: عنوان وشريط تعريف، أقسام حقول بلا مربعات،
-/// جدول سطور بمجاميعه، قسم «المبلغ والتفقيط»، سطر التدقيق، ثم التوقيعات.
-/// Builds the entry PDF exactly as the screen shows it: a title with its identity strip,
-/// box-free field sections, the lines table with its totals, the merged
-/// «amount and words» section, the audit line and the signatures.
+/// يبني PDF القيد كما تعرضه الشاشة تماماً: عنوان وشريط تعريف، حقول مباشرة بلا عناوين
+/// أقسام، جدول السطور بمجاميعه، سطر «إجمالي القيد» ونصّه كتابةً، سطر التدقيق، ثم التوقيعات.
+/// Builds the entry PDF exactly as the screen shows it: a title with its identity strip, the
+/// fields shown directly with no section headings, the lines table with its totals, the
+/// one-line total-with-words summary, the audit line and the signatures.
 ///
 /// ── المصدر الوحيد للحقول هو `finance_document_fields.dart`: ما يُضاف للقيد يُضاف
 ///    للشاشة والطباعة والـ Excel معاً، فلا يتأخر أحد المخرجات عن الآخر.
 /// ── The field model is the single source: a field added to the entry appears on the screen,
 ///    in the PDF and in the Excel at the same time, so no output ever lags behind another.
-///
-/// ── رقم القيد في العنوان والتاريخ والحالة والمصدر في شريط التعريف — لا تُعاد داخل
-///    الأقسام، ولا مربع حول أي حقل، والاتجاه من اليمين إلى اليسار.
-/// ── The entry number is in the title and the date/state/source in the identity strip, so the
-///    sections never repeat them; no field is framed, and everything reads right-to-left.
 Future<Uint8List> buildFinanceEntryPdf({
   required ReportLetterheadInfo letterhead,
   required JournalEntryDetail detail,
@@ -61,8 +56,8 @@ Future<Uint8List> buildFinanceEntryPdf({
       footer: (context) => buildReportPdfFooter(context),
       build:
           (context) => [
-            pw.SizedBox(height: 6),
-            financePdfSections(financeEntrySections(detail)),
+            pw.SizedBox(height: 4),
+            financePdfFields(financeEntryFields(detail)),
             pw.SizedBox(height: 8),
             financePdfLinesTable(
               table: FinanceDocumentTable.entry(
@@ -83,39 +78,45 @@ Future<Uint8List> buildFinanceEntryPdf({
               ),
               fontSize: prefs.fontSize,
             ),
-            pw.SizedBox(height: 8),
-            // المبلغ ومجاميعه وتفقيطه في قسم واحد بعد الجدول — لا شريط مجاميع منفصل
-            // Figures, totals and words in one section after the table — no separate strip.
-            financePdfSections([financeEntryAmountSection(detail)]),
             pw.SizedBox(height: 6),
+            // سطر واحد: إجمالي القيد وجانبه نصّه كتابةً — لا مجاميع مدينة ودائنة
+            // One line: the entry total with its words — no debit/credit pair.
+            financePdfSummaryLine(financeEntrySummary(detail)),
+            pw.SizedBox(height: 8),
+            // التدقيق في نهاية المستند قبل التذييل والتوقيعات
+            // The audit trail ends the document, before the footer and signatures.
             financePdfAuditLine(detail.audit),
-            if (prefs.showSignatures) ...[
-              pw.SizedBox(height: 10),
-              pw.Row(
-                mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
-                crossAxisAlignment: pw.CrossAxisAlignment.end,
-                children: [
-                  financePdfSignatureSlot('توقيع المحاسب'),
-                  financePdfSignatureSlot('توقيع أمين الصندوق'),
-                  financePdfSignatureSlot('توقيع المدير'),
-                ],
-              ),
-              pw.SizedBox(height: 10),
-              pw.Center(
-                child: pw.Text(
-                  pdfArabic(pdfIssueLine()),
-                  style: const pw.TextStyle(
-                    fontSize: 7,
-                    color: ReportPdfColors.subtleText,
-                  ),
-                  textDirection: kPdfShapedTextDirection,
-                  textAlign: pw.TextAlign.center,
-                ),
-              ),
-            ],
+            if (prefs.showSignatures) ..._signatures('توقيع المحاسب'),
           ],
     ),
   );
 
   return doc.save();
 }
+
+/// التوقيعات وسطر الإصدار — نفس ترتيبها في كل مستندات القسم
+/// The signatures and issue line — in the same order across the module's documents.
+List<pw.Widget> _signatures(String first) => [
+  pw.SizedBox(height: 10),
+  pw.Row(
+    mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
+    crossAxisAlignment: pw.CrossAxisAlignment.end,
+    children: [
+      financePdfSignatureSlot(first),
+      financePdfSignatureSlot('توقيع أمين الصندوق'),
+      financePdfSignatureSlot('توقيع المدير'),
+    ],
+  ),
+  pw.SizedBox(height: 10),
+  pw.Center(
+    child: pw.Text(
+      pdfArabic(pdfIssueLine()),
+      style: const pw.TextStyle(
+        fontSize: 7,
+        color: ReportPdfColors.subtleText,
+      ),
+      textDirection: kPdfShapedTextDirection,
+      textAlign: pw.TextAlign.center,
+    ),
+  ),
+];

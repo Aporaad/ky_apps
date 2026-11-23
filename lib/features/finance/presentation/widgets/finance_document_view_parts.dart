@@ -6,20 +6,14 @@ import '../../data/models/journal_entry_model.dart';
 import '../utils/finance_document_fields.dart';
 import '../utils/finance_format.dart';
 
-/// أجزاء عرض المستند على الشاشة (قيد/سند) — بنفس أقسام وحقول ما يطبعه ال PDF
-/// The on-screen document parts (entry/voucher): the same sections and fields the PDF prints.
+/// أجزاء عرض المستند على الشاشة (قيد/سند) — نفس الحقول التي يطبعها الـPDF
+/// The on-screen document parts (entry/voucher): the very fields the PDF prints.
 ///
-/// ── لا مربعات فاصلة: المجموعة تُعرَّف بشريط عنوان ذهبي حول نصه فقط، والحقول ثلاثة في
-///    الصف فأكثر، عنوانها أصغر وأبهت من قيمتها، والبيان والتفقيط سطر واحد يتمدّد عليهما
-///    ويتناسب خطّه مع عرضه فلا تُقطع حروف. اتجاه الكل من اليمين إلى اليسار.
-/// ── No separator boxes: a group is marked by a gold band behind its title text only, fields
-///    run three-or-more per row with a caption smaller and lighter than its value, and the
-///    description and the amount in words take a single stretched line whose size adapts, so
-///    no Arabic glyph is ever cut. Everything reads right-to-left.
-
-/// عنوان المجموعة الذهبي — نفس لون ترويسة الجدول ونفس قياسه في الطباعة
-/// The section's gold caption band — the table-header colour, sized like the printed one.
-const Color _bandColor = Color(0xFFD4A853);
+/// ── لا عناوين أقسام ولا مربعات: الحقول تُعرض مباشرة، عنوانها أصغر وأبهت من قيمتها،
+///    ثلاثة في الصف فأكثر، والبيان صف واحد ممدود. الاتجاه من اليمين إلى اليسار.
+/// ── No section headings and no boxes: fields are shown directly, a caption smaller and
+///    lighter than its value, three or more per row, and the description on a stretched line.
+///    Everything reads right-to-left.
 
 /// عنوان الحقل: أصغر وأبهت من قيمته، فلا يُخلط بينهما
 /// The field caption: smaller and lighter than its value, so the two never blur together.
@@ -29,12 +23,11 @@ const TextStyle _labelStyle = TextStyle(
   color: AppColors.textMuted,
 );
 
-/// شريط تعريف المستند تحت عنوانه: «التاريخ: …   |   الحالة: …» في سطر واحد
+/// شريط تعريف المستند تحت عنوانه: «التاريخ: …   |   المصدر: …» في سطر واحد
 /// The identity strip under the document title: one right-aligned line of «label: value».
 ///
-/// ── هذه الحقول لا تُكرر داخل الأقسام: الرقم في عنوان الورقة والتاريخ والحالة هنا.
-/// ── These are never repeated in the sections: the number is in the sheet title and the date
-///    and state are here.
+/// ── هذه الحقول لا تُكرر داخل الحقول: الرقم في عنوان الورقة والتاريخ هنا.
+/// ── These are never repeated in the fields: the number is in the sheet title and the date here.
 class FinanceIdentityLine extends StatelessWidget {
   final List<(String, String)> identity;
   const FinanceIdentityLine({super.key, required this.identity});
@@ -75,60 +68,37 @@ class FinanceIdentityLine extends StatelessWidget {
             ],
           ],
         ),
-        textAlign: TextAlign.end,
+        textAlign: TextAlign.right,
         softWrap: true,
       ),
     );
   }
 }
 
-/// شبكة أقسام المستند: شريط عنوان لكل مجموعة ثم حقولها، بلا أي مربع
-/// The document's section grid: a caption band per group and its fields — no boxes at all.
-class FinanceSectionGrid extends StatelessWidget {
-  final List<FinanceDocSection> sections;
-  const FinanceSectionGrid({super.key, required this.sections});
+/// شبكة حقول المستند: حقول مباشرة بلا أي عنوان قسم وبلا مربع
+/// The document's field grid: fields shown directly — no section heading, no box.
+class FinanceFieldsGrid extends StatelessWidget {
+  final List<FinanceDocField> fields;
+  const FinanceFieldsGrid({super.key, required this.fields});
 
   @override
   Widget build(BuildContext context) {
-    final visible = sections.where((s) => s.isVisible).toList(growable: false);
+    final visible = visibleFinanceFields(fields);
     if (visible.isEmpty) return const SizedBox.shrink();
 
-    final children = <Widget>[];
-    for (final (index, section) in visible.indexed) {
-      if (index > 0) children.add(const SizedBox(height: 6));
-      children.add(_band(section.title));
-      children.add(const SizedBox(height: 3));
-      children.addAll(_rows(context, section.visibleFields));
-    }
-
-    // خط شعرّي واحد يغلق الكتلة — هو الفاصل الوحيد بدل المربعات
-    // One hairline closes the block: it is the only separator, instead of boxes.
-    children.add(
-      const Padding(
-        padding: EdgeInsets.only(top: 6),
-        child: Divider(height: 1, thickness: 0.4, color: AppColors.border),
-      ),
-    );
-
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
-  }
-
-  Widget _band(String title) => Align(
-    alignment: AlignmentDirectional.centerStart, // أقصى اليمين تحت RTL
-    child: Container(
-      color: _bandColor,
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.6),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 9.5,
-          fontWeight: FontWeight.w800,
-          color: Colors.black,
-          height: 1.2,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ..._rows(context, visible),
+        // خط شعرّي واحد يغلق الكتلة — هو الفاصل الوحيد بدل العناوين والمربعات
+        // One hairline closes the block: the only separator, instead of headings and boxes.
+        const Padding(
+          padding: EdgeInsets.only(top: 6),
+          child: Divider(height: 1, thickness: 0.4, color: AppColors.border),
         ),
-      ),
-    ),
-  );
+      ],
+    );
+  }
 
   /// ثلاثة حقول في الصف (أربعة على العريض)؛ الحقل الممتد يأخذ صفه وحده
   /// Three fields per row (four when wide); a full-line field takes a row of its own.
@@ -147,8 +117,6 @@ class FinanceSectionGrid extends StatelessWidget {
     for (final field in fields) {
       if (field.fullLine) {
         flush();
-        // صف واحد ممدود على عرض المستند كله — للبيان وللمبلغ كتابةً
-        // One line stretched across the sheet — the description and the words.
         rows.add(
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
@@ -189,11 +157,10 @@ class FinanceSectionGrid extends StatelessWidget {
     final empty = value.isEmpty || value == '—';
     final text = Text(
       empty ? '—' : value,
-      // سطر واحد بحجم يتناسب مع العرض عند `stretch` — بلا قصّ ولا التفاف
-      // One line, sized to the width when stretched: never wrapped, never cut.
       maxLines: stretch || field.fullLine ? 1 : null,
       softWrap: !stretch && !field.fullLine,
-      textAlign: TextAlign.end,
+      textAlign: TextAlign.right,
+      textDirection: TextDirection.rtl,
       style: _valueStyle(field),
     );
 
@@ -201,14 +168,14 @@ class FinanceSectionGrid extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(field.label, style: _labelStyle),
+        Text(field.label, style: _labelStyle, textAlign: TextAlign.right),
         const SizedBox(height: 1),
         if (field.fullLine)
           SizedBox(
             width: double.infinity,
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerEnd,
+              alignment: AlignmentDirectional.centerStart,
               child: text,
             ),
           )
@@ -242,6 +209,82 @@ class FinanceSectionGrid extends StatelessWidget {
   };
 }
 
+/// سطر خلاصة المبلغ: «إجمالي القيد/السند» وجانبه نص المبلغ كتابةً — لا مجاميع أخرى
+/// The money summary line: the document total with the amount in words beside it — nothing else.
+///
+/// ── سطر واحد: الرقم يميناً والنص كتابةً يشغل ما بقي من العرض بحجم يتناسب معه.
+/// ── One line: the figure at the right and the words filling the remaining width, sized to fit.
+class FinanceSummaryLine extends StatelessWidget {
+  final FinanceDocSummary summary;
+  const FinanceSummaryLine({super.key, required this.summary});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+    decoration: const BoxDecoration(
+      border: Border(top: BorderSide(color: AppColors.border, width: .6)),
+    ),
+    // الطرفان مرنان (`Flexible` + `FittedBox`): لا يفيض السطر ولو ضاقت الورقة أو كبر
+    // خط المستخدم — الرقم يُصغَّر قبل أن يخرج عن الورقة، والنص كتابةً يأخذ ما بقي.
+    // Both sides are elastic (`Flexible` + `FittedBox`): the line cannot overflow even on a
+    // narrow sheet or at the largest text scale — the figure shrinks before leaving the paper,
+    // and the words take what remains.
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Flexible(
+          flex: 2,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '${summary.label}: ',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+                Text(
+                  summary.value,
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          flex: 3,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              summary.words.trim().isEmpty ? '—' : summary.words,
+              maxLines: 1,
+              softWrap: false,
+              textAlign: TextAlign.right,
+              textDirection: TextDirection.rtl,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 /// سطر التدقيق: من أنشأ القيد ومن عدّل، بنفس صيغة الطباعة
 /// The audit line: creator and last editor, in the same wording as the printout.
 class FinanceAuditLine extends StatelessWidget {
@@ -259,11 +302,15 @@ class FinanceAuditLine extends StatelessWidget {
             '${audit.updatedOn == null ? '' : ' — ${financeAuditStamp(audit.updatedOn!)}'}',
     ];
 
-    return Text(
-      parts.isEmpty ? '—' : parts.join('    |    '),
-      softWrap: true,
-      textAlign: TextAlign.end,
-      style: TextStyle(fontSize: 10.5, color: AppColors.textMuted),
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text(
+        parts.isEmpty ? '—' : parts.join('    |    '),
+        softWrap: true,
+        textAlign: TextAlign.right,
+        textDirection: TextDirection.rtl,
+        style: TextStyle(fontSize: 10.5, color: AppColors.textMuted),
+      ),
     );
   }
 }

@@ -259,8 +259,8 @@ class _VoucherViewScreenState extends ConsumerState<VoucherViewScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // الطرف (أو الحساب المقابل في قالب القيد) وتفاصيل الشيك والبيان — بلا مربعات
-        FinanceSectionGrid(sections: financeVoucherSections(detail, _template)),
+        // حقول الطرف والشيك والبيان مباشرة — بلا عناوين أقسام ولا مربعات
+        FinanceFieldsGrid(fields: financeVoucherFields(detail, _template)),
         const SizedBox(height: 10),
         if (entry)
           EntryLinesTable(lines: detail.entryLines, prefs: prefs)
@@ -273,14 +273,11 @@ class _VoucherViewScreenState extends ConsumerState<VoucherViewScreen> {
             fontSize: prefs.fontSize,
           ),
         const SizedBox(height: 10),
-        // المبلغ وعملته وتفقيطه في قسم واحد بعد الجدول
-        FinanceSectionGrid(
-          sections: [financeVoucherAmountSection(detail, _template)],
-        ),
-        if (entry) ...[
-          const SizedBox(height: 8),
-          FinanceAuditLine(audit: detail.audit),
-        ],
+        // سطر واحد: إجمالي السند/القيد وجانبه نصّه كتابةً
+        FinanceSummaryLine(summary: financeVoucherSummary(detail, _template)),
+        const SizedBox(height: 8),
+        // التدقيق في نهاية المستند قبل التذييل — في القالبين لا في قالب القيد وحده
+        FinanceAuditLine(audit: detail.audit),
       ],
     );
   }

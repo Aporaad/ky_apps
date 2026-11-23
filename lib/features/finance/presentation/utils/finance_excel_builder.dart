@@ -11,25 +11,34 @@ import 'finance_document_tables.dart';
 /// Excel workbooks for the entries & vouchers module: one entry, one voucher (voucher and entry
 /// sheets).
 ///
-/// ── الورقة لا تحمل قائمة حقول رابعة: تُكتب نفس أقسام `finance_document_fields` التي
-///    تعرضها الشاشة ويطبعها PDF، بحقولها الفارغة المحذوفة وترتيبها نفسه.
-/// ── The workbook carries no fourth copy of the fields: it writes the very sections the screen
-///    shows and the PDF prints — same order, same empty-field rules.
+/// ── الورقة لا تحمل قائمة حقول رابعة: تُكتب نفس حقول `finance_document_fields` التي تعرضها
+///    الشاشة ويطبعها PDF، بلا عناوين أقسام وبلا حقول محذوفة.
+/// ── The workbook carries no fourth copy of the fields: it writes the very fields the screen
+///    shows and the PDF prints — no section headings, no deleted fields.
 ///
 /// ── الأرقام في جدول السطور تُكتب أرقاماً حقيقية (`DoubleCellValue`) لا نصاً، فيبقى الجمع
 ///    في Excel ممكناً؛ والنص العربي يُكتب كما هو والترميز مسؤولية الحزمة.
 /// ── Table figures are written as true numbers so Excel can still sum them; Arabic text is
 ///    written as-is and encoding is the package's concern.
 
-/// ورقة القيد: تعريفه وأقسامه ثم سطورُه ثم قسم المبلغ والتفقيط
-/// The entry sheet: identity and sections, then its lines, then the money section.
+/// لون رأس جدول السطور في المصنّف — نفس لون رأس الجدول في الاستعراض
+/// The workbook's table-header colour — the very colour the screen header uses.
+final CellStyle _headerStyle = CellStyle(
+  backgroundColorHex: ExcelColor.fromHexString('#F1F5F9'),
+  fontColorHex: ExcelColor.fromHexString('#0F172A'),
+  bold: true,
+  horizontalAlign: HorizontalAlign.Center,
+);
+
+/// ورقة القيد: تعريفه وحقوله ثم سطورُه ثم سطر الإجمالي والتفقيط
+/// The entry sheet: identity and fields, then its lines, then the total-with-words line.
 List<int> buildFinanceEntryExcel({required JournalEntryDetail detail}) {
   final excel = Excel.createExcel();
   final sheet = excel['القيد'];
 
   _title(sheet, financeEntryDocumentTitle(detail.summary));
   _identity(sheet, financeEntryIdentity(detail));
-  _sections(sheet, financeEntrySections(detail));
+  _fields(sheet, financeEntryFields(detail));
 
   final table = FinanceDocumentTable.entry(detail.lines, subDetails: true);
   _appendTable(
@@ -50,9 +59,9 @@ List<int> buildFinanceEntryExcel({required JournalEntryDetail detail}) {
     ),
   );
 
-  _sections(sheet, [financeEntryAmountSection(detail)]);
+  _summary(sheet, financeEntrySummary(detail));
   if (detail.audit.createdByName != null) {
-    _identity(sheet, [('المستخدم', detail.audit.createdByName!)]);
+    _identity(sheet, [('أُنشئ بواسطة', detail.audit.createdByName!)]);
   }
 
   return _finish(excel);
@@ -63,10 +72,11 @@ List<int> buildFinanceEntryExcel({required JournalEntryDetail detail}) {
 List<int> buildFinanceVoucherExcel({required VoucherDetail detail}) {
   final excel = Excel.createExcel();
   final sheet = excel['السند'];
+  const template = FinanceDocumentTemplate.voucher;
 
   _title(sheet, financeVoucherDocumentTitle(detail.summary));
-  _identity(sheet, financeVoucherIdentity(detail, FinanceDocumentTemplate.voucher));
-  _sections(sheet, financeVoucherSections(detail, FinanceDocumentTemplate.voucher));
+  _identity(sheet, financeVoucherIdentity(detail, template));
+  _fields(sheet, financeVoucherFields(detail, template));
 
   final table = FinanceDocumentTable.voucher(detail.lines, subDetails: true);
   _appendTable(
@@ -75,12 +85,9 @@ List<int> buildFinanceVoucherExcel({required VoucherDetail detail}) {
     totals: _voucherTotalsRow(table, detail.summary.amount),
   );
 
-  _sections(
-    sheet,
-    [financeVoucherAmountSection(detail, FinanceDocumentTemplate.voucher)],
-  );
+  _summary(sheet, financeVoucherSummary(detail, template));
   if (detail.audit.createdByName != null) {
-    _identity(sheet, [('المستخدم', detail.audit.createdByName!)]);
+    _identity(sheet, [('أُنشئ بواسطة', detail.audit.createdByName!)]);
   }
 
   if (detail.entryLines.isNotEmpty) {
@@ -154,21 +161,33 @@ void _title(Sheet sheet, String title) {
 /// Label/value lines for the identity strip.
 void _identity(Sheet sheet, List<(String, String)> rows) {
   for (final (label, value) in rows) {
+    if (value.trim().isEmpty || value.trim() == '—') continue;
     sheet.appendRow([TextCellValue(label), TextCellValue(value)]);
   }
 }
 
-/// أقسام المستند: عنوان القسم ثم حقوله المرئية، بنفس ترتيب الشاشة والطباعة
-/// The document's sections: a title line then its visible fields — the screen's order.
-void _sections(Sheet sheet, List<FinanceDocSection> sections) {
-  for (final section in sections.where((item) => item.isVisible)) {
-    sheet.appendRow([]);
-    sheet.appendRow([TextCellValue(section.title)]);
-    for (final field in section.visibleFields) {
-      sheet.appendRow([TextCellValue(field.label), TextCellValue(field.value)]);
-    }
-  }
+/// حقول المستند مباشرة بلا عناوين أقسام — «عنوان / قيمة» لكل حقل مرئي
+/// The document's fields shown directly with no section headings — one label/value row each.
+void _fields(Sheet sheet, List<FinanceDocField> fields) {
+  final visible = visibleFinanceFields(fields);
+  if (visible.isEmpty) return;
+
   sheet.appendRow([]);
+  for (final field in visible) {
+    sheet.appendRow([TextCellValue(field.label), TextCellValue(field.value)]);
+  }
+}
+
+/// سطر الخلاصة: الإجمالي ثم نصّه كتابةً على السطر نفسه
+/// The summary line: the total, then its words on the same row.
+void _summary(Sheet sheet, FinanceDocSummary summary) {
+  sheet.appendRow([]);
+  sheet.appendRow([
+    TextCellValue(summary.label),
+    TextCellValue(summary.value),
+    TextCellValue('المبلغ كتابةً'),
+    TextCellValue(summary.words),
+  ]);
 }
 
 /// كتابة جدول مستند كامل: الرأس ثم الصفوف ثم صف المجاميع
@@ -185,7 +204,17 @@ void _appendTable(
       if (column.numeric) index,
   };
 
-  sheet.appendRow([for (final column in data.columns) TextCellValue(column.label)]);
+  final headerRow = sheet.maxRows;
+  sheet.appendRow([
+    for (final column in data.columns) TextCellValue(column.label),
+  ]);
+  // رأس الجدول بلون رأس الجدول على الشاشة نفسه — لا رأس أبيض بلا تمييز
+  // The header row carries the screen's own header colour — no plain white head.
+  for (var i = 0; i < data.columns.length; i++) {
+    sheet
+        .cell(CellIndex.indexByColumnRow(columnIndex: i, rowIndex: headerRow))
+        .cellStyle = _headerStyle;
+  }
 
   for (final row in data.rows) {
     sheet.appendRow([
@@ -223,7 +252,8 @@ CellValue _cell(Object value, bool numeric) {
 /// الحفظ مع حذف الورقة الافتراضية الفارغة إن أمكن
 /// Save, dropping the empty default sheet when the package allows it.
 List<int> _finish(Excel excel) {
-  if (excel.tables.containsKey('Sheet1') && excel.tables['Sheet1']!.maxRows == 0) {
+  if (excel.tables.containsKey('Sheet1') &&
+      excel.tables['Sheet1']!.maxRows == 0) {
     excel.delete('Sheet1');
   }
 

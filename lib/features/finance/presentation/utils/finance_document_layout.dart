@@ -14,18 +14,23 @@ import 'finance_format.dart';
 /// عناصر التخطيط المشتركة بين مخرجات قسم القيود والسندات (PDF)
 /// Shared layout atoms for the entries & vouchers PDF output.
 ///
-/// ── الحقول والأقسام تُرسم بالمحرك الموحد `report_pdf_invoice.dart`: شريط عنوان ذهبي
-///    حول نصه فقط، ثلاثة حقول في الصف فأكثر، عنوان أصغر وأبهت من القيمة، لا مربعات،
-///    النص من اليمين لليسار، والسطور الطويلة تُقاس لتناسب عرضها بلا قصّ.
-/// ── Fields and sections are drawn by the one shared engine (`report_pdf_invoice.dart`): a
-///    gold caption band behind the title text only, at least three fields per row, a caption
-///    smaller and lighter than its value, no separator boxes, right-to-left text, and long
-///    lines sized to their width instead of being cut.
+/// ── الحقول تُرسم مباشرة بلا عناوين أقسام: ثلاثة في الصف فأكثر، عنوان أصغر وأبهت من
+///    القيمة، لا مربعات، والنص من اليمين إلى اليسار.
+/// ── Fields are drawn directly with no section headings: three or more per row, a caption
+///    smaller and lighter than its value, no boxes, right-to-left text.
 ///
 /// ── الأعمدة تُبنى بترتيب منطقي ثم تُعكس خلاياها: `pw.Table` يرسم يسار→يمين دائماً،
 ///    وعكس الخلايا هو ما يضع العمود الأول في أقصى اليمين كالشاشة.
 /// ── Columns are built in logical order then their cells are reversed: `pw.Table` always paints
 ///    left-to-right, and reversing is what puts the first column at the right edge like the screen.
+
+/// لون رأس جدول السطور في الطباعة — نفس لون رأس الجدول في الاستعراض (`AppColors.surfaceSubtle`)
+/// The printed lines-table header colour — the very colour the screen header uses.
+const PdfColor _tableHeadBg = PdfColor.fromInt(0xFFF1F5F9);
+
+/// حبر رأس الجدول: داكن على الخلفية الفاتحة ليبقى مقروءاً على الورق
+/// The header ink: dark on the light band so it stays legible on paper.
+const PdfColor _tableHeadText = PdfColor.fromInt(0xFF0F172A);
 
 /// مقاس الورق المختار في تخصيص المستند
 /// The paper size chosen in the document customisation.
@@ -34,15 +39,61 @@ PdfPageFormat financePdfFormat(FinanceDocPrefs prefs) =>
         ? PdfPageFormat.a5
         : PdfPageFormat.a4;
 
-/// يبني أقسام المستند بلا مربعات: شريط عنوان لكل مجموعة ثم حقولها ثلاثة في الصف
-/// Builds the document's sections with no boxes: a caption band per group, then its fields,
-/// three or more per row — the same pixels the screen shows for the same data.
-pw.Widget financePdfSections(List<FinanceDocSection> sections) => invoiceInfoBlock([
-  for (final section in sections)
-    InvoiceSection(section.title, [
-      for (final field in section.visibleFields) _invoiceField(field),
-    ]),
-]);
+/// حقول المستند مباشرة بلا أي عنوان قسم — ثلاثة في الصف، والبيان صف ممدود
+/// The document's fields shown directly with no section heading — three per row, and the
+/// description on a stretched line of its own.
+pw.Widget financePdfFields(List<FinanceDocField> fields) {
+  final visible = visibleFinanceFields(fields);
+  if (visible.isEmpty) return pw.SizedBox();
+
+  final rows = <pw.Widget>[];
+  var pending = <FinanceDocField>[];
+
+  void flush() {
+    if (pending.isEmpty) return;
+    rows.add(_fieldLine(pending));
+    pending = <FinanceDocField>[];
+  }
+
+  for (final field in visible) {
+    if (field.fullLine) {
+      flush();
+      rows.add(
+        pw.Padding(
+          padding: const pw.EdgeInsets.only(bottom: 4),
+          child: invoiceField(InvoiceField.fit(field.label, field.value)),
+        ),
+      );
+      continue;
+    }
+    pending.add(field);
+    if (pending.length >= 3) flush();
+  }
+  flush();
+
+  return pw.Column(
+    crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+    children: rows,
+  );
+}
+
+/// سطر حقول واحد — الحقول تتباعد بمسافة ضيّقة ولا حدود بينها
+/// One field line — tight fixed spacing, no borders between fields.
+pw.Widget _fieldLine(List<FinanceDocField> fields) => pw.Padding(
+  padding: const pw.EdgeInsets.only(bottom: 4),
+  child: pw.Row(
+    crossAxisAlignment: pw.CrossAxisAlignment.start,
+    children: [
+      for (final (index, field) in fields.indexed) ...[
+        if (index > 0) pw.SizedBox(width: 8),
+        pw.Expanded(
+          flex: field.flex.round().clamp(1, 4),
+          child: invoiceField(_invoiceField(field)),
+        ),
+      ],
+    ],
+  ),
+);
 
 /// تحويل حقل القسم إلى حقل القالب الموحد — بلا ترجمة منطق في الطريق
 /// Maps a section field onto the shared template's field — no logic gets lost on the way.
@@ -63,6 +114,47 @@ InvoiceField _invoiceField(FinanceDocField field) => switch (field.style) {
     flex: field.flex,
   ),
 };
+
+/// سطر خلاصة المبلغ: الإجمالي وجانبه النص كتابةً — سطر واحد لا مجاميع مدينة ودائنة
+/// The money summary line: the total with its words beside it — one line, no debit/credit pair.
+pw.Widget financePdfSummaryLine(FinanceDocSummary summary) => pw.Container(
+  width: double.infinity,
+  padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+  decoration: const pw.BoxDecoration(
+    border: pw.Border(
+      top: pw.BorderSide(width: .6, color: ReportPdfColors.border),
+    ),
+  ),
+  child: pw.Row(
+    crossAxisAlignment: pw.CrossAxisAlignment.center,
+    children: [
+      pw.Text(
+        pdfArabic('${summary.label}: '),
+        style: const pw.TextStyle(
+          fontSize: 8.5,
+          color: ReportPdfColors.subtleText,
+        ),
+        textDirection: kPdfShapedTextDirection,
+      ),
+      pw.Text(
+        pdfArabic(summary.value),
+        style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
+        textDirection: kPdfShapedTextDirection,
+      ),
+      pw.SizedBox(width: 14),
+      pw.Expanded(
+        child: pw.Text(
+          pdfArabic(summary.words.trim().isEmpty ? '—' : summary.words),
+          maxLines: 2,
+          softWrap: true,
+          style: const pw.TextStyle(fontSize: 8.5),
+          textDirection: kPdfShapedTextDirection,
+          textAlign: pw.TextAlign.right,
+        ),
+      ),
+    ],
+  ),
+);
 
 /// ترويسة بلا شعار: عنوان المستند وشريط تعريفه حين يُغلق المستخدم الترويسة الرسمية
 /// A logo-less header: the document title and its one-line identity strip, used when the
@@ -96,11 +188,11 @@ pw.Widget financePdfPlainHeader({
   );
 }
 
-/// أعمدة جدول المستند مطابقة لجدول الشاشة (نفس النِسَب والترتيب المنطقي)
-/// The document table's columns, identical to the screen table (same weights, logical order).
+/// أعمدة جدول المستند مطابقة لجدول الشاشة (نفس العروض والترتيب المنطقي)
+/// The document table's columns, identical to the screen table (same widths, logical order).
 List<PdfGridColumnSpec> financeColumnsFor(FinanceDocumentTable data) => [
   for (final column in data.columns)
-    (label: column.label, weight: column.weight, numeric: column.numeric),
+    (label: column.label, weight: column.width, numeric: column.numeric),
 ];
 
 /// مواصفة عمود PDF — سجل بسيط يمنع تمرير أعمدة الشاشة إلى الطبقة المطبوعة
@@ -109,11 +201,6 @@ typedef PdfGridColumnSpec = ({String label, double weight, bool numeric});
 
 /// جدول سطور القيد/السند مع صف مجاميع ختامي
 /// The entry/voucher lines table with its closing totals row.
-///
-/// ── الخط أكبر من السابقتين ومساحة الخلية أوسع: أرقام المحاسب تُقرأ أو تُخطأ، ولا
-///    شيء هنا أصغر مما يُقاس على الشاشة نفسها.
-/// ── A larger face and roomier cells than before: accounting figures are either read or
-///    misread, and nothing here prints smaller than the screen shows it.
 pw.Widget financePdfLinesTable({
   required FinanceDocumentTable table,
   required ({double debit, double credit, double localDebit, double localCredit})
@@ -153,6 +240,9 @@ pw.Widget financePdfLinesTable({
 ///    بترتيب الأعمدة يمنع انحراف الأرقام عن رؤوسها عند تغيّر الأعمدة.
 /// ── This is the single function that builds a `pw.Table` in this module's output; passing the
 ///    totals row in column order keeps every figure under its own heading when columns change.
+///
+/// ── رأس الجدول هنا بلون رأس الجدول على الشاشة نفسه، لا الذهبي المستخدم في الكشوف.
+/// ── The table head uses the screen's own header colour, not the gold used by statements.
 pw.Widget financePdfTable({
   required FinanceDocumentTable table,
   double fontSize = 11,
@@ -172,10 +262,17 @@ pw.Widget financePdfTable({
     },
     children: [
       pw.TableRow(
-        decoration: const pw.BoxDecoration(color: ReportPdfColors.headerBg),
+        decoration: const pw.BoxDecoration(color: _tableHeadBg),
         children: reversedCells([
           for (final column in columns)
-            pdfTh(column.label, fontSize: cellFont, padding: cellPadding),
+            pdfTd(
+              column.label,
+              fontSize: cellFont,
+              bold: true,
+              color: _tableHeadText,
+              padding: cellPadding,
+              align: pw.TextAlign.center,
+            ),
         ]),
       ),
       for (final (index, row) in table.rows.indexed)
@@ -232,11 +329,9 @@ pw.Widget financePdfAuditLine(FinanceAudit audit) {
       color: ReportPdfColors.subtleText,
     ),
     textDirection: kPdfShapedTextDirection,
+    textAlign: pw.TextAlign.right,
   );
 }
-
-/// صيغة زمن التدقيق كما يكتبها الخادم (بلا ثوانٍ) — تُعاد تنسيقها للعرض فقط
-/// The audit timestamp as the server writes it (no seconds), reformatted for display only.
 
 /// خانة توقيع واحدة في المستندات التي لا تحمل إشعار المراجعة (السندات)
 /// One signature slot for documents without the review notice (vouchers).

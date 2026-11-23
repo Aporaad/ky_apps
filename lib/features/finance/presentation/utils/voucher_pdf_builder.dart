@@ -19,13 +19,12 @@ import 'finance_document_tables.dart';
 /// Builds the voucher PDF in two templates: the printed voucher form and the journal-style
 /// debit/credit table.
 ///
-/// ── القالبان يخرجان من نفس نموذج الحقول الذي تعرضه الشاشة: قسم الطرف (أو الحساب
-///    المقابل في قالب القيد)، ثم جدول السطور، ثم قسم «المبلغ والتفقيط». لا مربعات
-///    حول أي حقل، ولا تكرار لرقم السند أو تاريخه أو رقم قيده، والاتجاه يميناً→يساراً.
-/// ── Both templates come from the very field model the screen draws: the party section (or
-///    the counter account in the entry form), the lines table, then the merged «amount and
-///    words» section. No field is framed, the number/date/entry never repeat, and everything
-///    reads right-to-left.
+/// ── القالبان يخرجان من نفس نموذج الحقول الذي تعرضه الشاشة: حقول الطرف والشيك مباشرة،
+///    ثم جدول السطور، ثم سطر «إجمالي السند» ونصّه كتابةً. لا عناوين أقسام ولا مربعات،
+///    ولا تكرار لرقم السند أو تاريخه أو رقم قيده، والاتجاه يميناً→يساراً.
+/// ── Both templates come from the very field model the screen draws: the party and cheque
+///    fields shown directly, the lines table, then the one-line total with its words. No section
+///    headings, no boxes, no repeated number/date/entry, and everything reads right-to-left.
 Future<Uint8List> buildFinanceVoucherPdf({
   required ReportLetterheadInfo letterhead,
   required VoucherDetail detail,
@@ -63,46 +62,23 @@ Future<Uint8List> buildFinanceVoucherPdf({
       footer: (context) => buildReportPdfFooter(context),
       build:
           (context) => [
-            pw.SizedBox(height: 6),
-            financePdfSections(financeVoucherSections(detail, template)),
+            pw.SizedBox(height: 4),
+            financePdfFields(financeVoucherFields(detail, template)),
             pw.SizedBox(height: 8),
             _linesTable(detail, prefs, entry: entry),
+            pw.SizedBox(height: 6),
+            // سطر واحد: إجمالي السند/القيد وجانبه نصّه كتابةً
+            // One line: the voucher/entry total with its words.
+            financePdfSummaryLine(financeVoucherSummary(detail, template)),
             pw.SizedBox(height: 8),
-            // المبلغ وعملته وتفقيطه في قسم واحد بعد الجدول
-            // The figure, its currency and its words share one section after the table.
-            financePdfSections([financeVoucherAmountSection(detail, template)]),
-            if (entry) ...[
-              pw.SizedBox(height: 6),
-              financePdfAuditLine(detail.audit),
-            ],
-            if (prefs.showSignatures) ...[
-              pw.SizedBox(height: 12),
-              pw.Row(
-                mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
-                crossAxisAlignment: pw.CrossAxisAlignment.end,
-                children: [
-                  // قالب السند يُوقَّع من المستلم، وقالب القيد من المحاسب
-                  // The voucher is signed by the payee; the entry form by the accountant.
-                  financePdfSignatureSlot(
-                    entry ? 'توقيع المحاسب' : 'توقيع المستلم',
-                  ),
-                  financePdfSignatureSlot('توقيع أمين الصندوق'),
-                  financePdfSignatureSlot('توقيع المدير'),
-                ],
-              ),
-              pw.SizedBox(height: 10),
-              pw.Center(
-                child: pw.Text(
-                  pdfArabic(pdfIssueLine()),
-                  style: const pw.TextStyle(
-                    fontSize: 7,
-                    color: ReportPdfColors.subtleText,
-                  ),
-                  textDirection: kPdfShapedTextDirection,
-                  textAlign: pw.TextAlign.center,
-                ),
-              ),
-            ],
+            // التدقيق في نهاية المستند قبل التذييل — في القالبين لا في قالب القيد وحده
+            // The audit trail ends the document before the footer — in BOTH templates.
+            financePdfAuditLine(detail.audit),
+            if (prefs.showSignatures) ..._signatures(
+              // قالب السند يُوقَّع من المستلم، وقالب القيد من المحاسب
+              // The voucher is signed by the payee; the entry form by the accountant.
+              entry ? 'توقيع المحاسب' : 'توقيع المستلم',
+            ),
           ],
     ),
   );
@@ -157,3 +133,30 @@ pw.Widget _linesTable(
     totalsLabel: 'إجمالي المبلغ',
   );
 }
+
+/// التوقيعات وسطر الإصدار
+/// The signatures and issue line.
+List<pw.Widget> _signatures(String first) => [
+  pw.SizedBox(height: 10),
+  pw.Row(
+    mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
+    crossAxisAlignment: pw.CrossAxisAlignment.end,
+    children: [
+      financePdfSignatureSlot(first),
+      financePdfSignatureSlot('توقيع أمين الصندوق'),
+      financePdfSignatureSlot('توقيع المدير'),
+    ],
+  ),
+  pw.SizedBox(height: 10),
+  pw.Center(
+    child: pw.Text(
+      pdfArabic(pdfIssueLine()),
+      style: const pw.TextStyle(
+        fontSize: 7,
+        color: ReportPdfColors.subtleText,
+      ),
+      textDirection: kPdfShapedTextDirection,
+      textAlign: pw.TextAlign.center,
+    ),
+  ),
+];

@@ -110,6 +110,7 @@ final _voucher = VoucherDetail.fromJson({
   'voucher_lines': [
     {'acc_no': 12310001, 'acc_name': 'عميل تجريبي', 'amount': 500},
   ],
+  'audit': {'created_by_name': 'موظف', 'created_on': '2026-11-18 09:00'},
   'entry': {
     'entry_no': 1260000432,
     'lines': [
@@ -436,16 +437,22 @@ void main() {
         width: 320,
       );
 
-      expect(find.text('قيد يومية'), findsWidgets);
+      expect(find.textContaining('قيد يومية'), findsWidgets);
       expect(find.textContaining('مئتان وخمسون'), findsOneWidget);
       expect(find.textContaining('أُنشئ بواسطة'), findsOneWidget);
-      // الأقسام بلا مربعات، والمبلغ وتفقيطه في قسم واحد بعد الجدول
-      // Box-free sections, with the figures and their words merged into one section.
-      expect(find.text('بيانات القيد'), findsOneWidget);
-      expect(find.text('المبلغ والتفقيط'), findsOneWidget);
-      expect(find.text('إجمالي المدين'), findsOneWidget);
-      expect(find.text('إجمالي الدائن'), findsOneWidget);
-      expect(find.text('المبلغ كتابةً'), findsOneWidget);
+      // لا عناوين أقسام ولا حقول حالة/نوع في أي مستند
+      // No section headings and no state/type fields in any document.
+      expect(find.text('بيانات القيد'), findsNothing);
+      expect(find.text('المبلغ والتفقيط'), findsNothing);
+      expect(find.text('الحالة'), findsNothing);
+      expect(find.text('نوع القيد'), findsNothing);
+      expect(find.text('نوع السند'), findsNothing);
+      // الخلاصة سطر واحد: إجمالي القيد ونصّه كتابةً فقط
+      // One summary line: the entry total and its words, nothing else.
+      expect(find.textContaining('إجمالي القيد'), findsOneWidget);
+      expect(find.textContaining('إجمالي المدين'), findsNothing);
+      expect(find.textContaining('إجمالي الدائن'), findsNothing);
+      expect(find.text('المبلغ كتابةً'), findsNothing);
       // حقول محذوفة من المستندات كلها: الفرع، عدد السطور، عدد الحسابات، متوازن
       // Fields deleted from every finance document: branch, line count, account count, balanced.
       // «الفرع» يقارن نصاً كاملاً، لأن عمود «البيان الفرعي» في الجدول يحوي الحروف نفسها.
@@ -453,8 +460,8 @@ void main() {
       expect(find.text('الفرع'), findsNothing);
       expect(find.textContaining('عدد السطور'), findsNothing);
       expect(find.textContaining('عدد الحسابات'), findsNothing);
-      // البيان صف واحد له وحده، وشريط التعريف يحمل التاريخ والحالة والمصدر
-      // The description owns one row; the identity strip carries date, state and source.
+      // البيان صف واحد له وحده، وشريط التعريف يحمل التاريخ والمصدر
+      // The description owns one row; the identity strip carries date and source.
       expect(find.text('البيان'), findsOneWidget);
       expect(find.textContaining('التاريخ'), findsOneWidget);
       // جدول السطور يعرض كل أعمدته في عرض الشاشة نفسه، بلا شريط تمرير جانبي
@@ -519,11 +526,14 @@ void main() {
         width: 360,
       );
 
-      // الطرف والمبلغ والتفقيط: ثلاثة أقسام بلا أي مربع حول حقل
-      expect(find.text('الطرف'), findsOneWidget);
+      // الطرف والمبلغ مباشرة: لا عناوين أقسام ولا مربعات
+      // Party and money shown directly: no section headings, no boxes.
+      expect(find.text('الطرف'), findsNothing);
+      expect(find.text('المبلغ والتفقيط'), findsNothing);
+      expect(find.text('نوع السند'), findsNothing);
       expect(find.text('استلمنا من'), findsOneWidget);
-      expect(find.text('المبلغ والتفقيط'), findsOneWidget);
-      expect(find.text('المبلغ كتابةً'), findsOneWidget);
+      expect(find.textContaining('إجمالي السند'), findsOneWidget);
+      expect(find.text('المبلغ كتابةً'), findsNothing);
       expect(find.textContaining('خمسمائة ريال يمني فقط'), findsOneWidget);
       // البيان صف له وحده، والصندوق باسمه لا برقمه
       expect(find.text('البيان'), findsOneWidget);
@@ -536,6 +546,8 @@ void main() {
       expect(find.textContaining('متوازن'), findsNothing);
       // شريط التعريف يحمل رقم القيد بدل تكراره داخل الحقول
       expect(find.textContaining('رقم القيد'), findsOneWidget);
+      // سطر التدقيق في نهاية السند قبل التذييل
+      expect(find.textContaining('أُنشئ بواسطة'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -562,7 +574,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('استلمنا من'), findsNothing);
-      expect(find.textContaining('إجمالي المدين'), findsOneWidget);
+      expect(find.textContaining('إجمالي القيد'), findsOneWidget);
+      expect(find.textContaining('إجمالي المدين'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });

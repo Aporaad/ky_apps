@@ -186,20 +186,16 @@ class _EntryViewScreenState extends ConsumerState<EntryViewScreen> {
                         body: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            // أقسام الحقول — بلا مربعات وبثلاثة حقول في الصف فأكثر
-                            FinanceSectionGrid(
-                              sections: financeEntrySections(entry),
-                            ),
+                            // حقول مباشرة بلا عناوين أقسام
+                            FinanceFieldsGrid(fields: financeEntryFields(entry)),
                             const SizedBox(height: 10),
                             EntryLinesTable(
                               lines: entry.lines,
                               prefs: prefs,
                             ),
                             const SizedBox(height: 10),
-                            // المبلغ والتفقيط في قسم واحد بعد الجدول
-                            FinanceSectionGrid(
-                              sections: [financeEntryAmountSection(entry)],
-                            ),
+                            // سطر واحد: إجمالي القيد وجانبه نصّه كتابةً
+                            FinanceSummaryLine(summary: financeEntrySummary(entry)),
                             const SizedBox(height: 8),
                             FinanceAuditLine(audit: entry.audit),
                           ],
