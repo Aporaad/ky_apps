@@ -57,46 +57,86 @@ void main() {
       });
       expect(m.url, isNull);
     });
+
+    test('carries the subscription count and credential flag', () {
+      final m = ProviderModel.fromJson(const {
+        'provider_id': 1,
+        'provider_name': 'EngazSoft',
+        'subscriptions_count': '4',
+        'credentials_configured': true,
+      });
+
+      expect(m.subscriptionsCount, 4);
+      expect(m.hasSubscriptions, isTrue);
+      expect(m.credentialsConfigured, isTrue);
+    });
   });
 
   group('MessageModel.fromJson', () {
-    test('derives status from IS_SENT', () {
-      MessageModel mk(String s) =>
-          MessageModel.fromJson({'ID': 1, 'IS_SENT': s});
-      expect(mk('N').status, MessageStatus.pending);
-      expect(mk('Y').status, MessageStatus.sent);
-      expect(mk('F').status, MessageStatus.failed);
+    test('reads the server-computed effective status', () {
+      MessageModel mk(String s) => MessageModel.fromJson({'id': 1, 'status': s});
+
+      expect(mk('pending').status, MessageStatus.pending);
+      expect(mk('sent').status, MessageStatus.sent);
+      expect(mk('failed').status, MessageStatus.failed);
+      expect(mk('paused').status, MessageStatus.paused);
+      expect(mk('unknown').status, MessageStatus.unknown);
       expect(mk('x').status, MessageStatus.unknown);
     });
 
-    test('falls back to the list preview when full text is absent', () {
+    test('a queue row with IS_SENT=F stays pending because the server said so', () {
+      // الحالة الحيّة في W_MSG_QUEUE: IS_SENT='F' وSTATUS='NEW' — والحالة المؤثرة تأتي من الخادم
+      // The live queue state: IS_SENT='F' with STATUS='NEW'; the effective status comes from the API.
       final m = MessageModel.fromJson(const {
-        'id': '5',
-        'MSG_TEXT_PREVIEW': 'معاينة…',
+        'id': 10873,
+        'source': 'queue',
+        'status': 'pending',
+        'queue_status': 'NEW',
+        'is_sent': 'F',
       });
-      expect(m.id, 5);
-      expect(m.msgText, 'معاينة…');
+
+      expect(m.status, MessageStatus.pending);
+      expect(m.isSent, 'F');
+      expect(m.queueStatus, 'NEW');
     });
 
-    test('prefers the full text over the preview', () {
+    test('reads the text the server sent and parses numeric ids', () {
       final m = MessageModel.fromJson(const {
-        'ID': 5,
-        'MSG_TEXT': 'النص الكامل',
-        'MSG_TEXT_PREVIEW': 'النص الك…',
+        'id': '5',
+        'status': 'sent',
+        'message_text': 'معاينة…',
       });
-      expect(m.msgText, 'النص الكامل');
+      expect(m.id, 5);
+      expect(m.messageText, 'معاينة…');
     });
 
     test('carries whatsapp-only fields', () {
       final m = MessageModel.fromJson(const {
-        'ID': 9,
-        'IS_SENT': 'F',
-        'FILE_NAME': 'pic.png',
-        'ERROR_MSG': 'boom',
+        'id': 9,
+        'status': 'failed',
+        'file_name': 'pic.png',
+        'file_type': 'IMAGE',
+        'file_path': '/files/pic.png',
+        'error_msg': 'boom',
       });
       expect(m.fileName, 'pic.png');
       expect(m.errorMsg, 'boom');
+      expect(m.hasFile, isTrue);
       expect(m.status, MessageStatus.failed);
+    });
+
+    test('parses the server-computed actions and ignores unknown ones', () {
+      final m = MessageModel.fromJson(const {
+        'id': 1,
+        'status': 'failed',
+        'actions': ['view', 'edit', 'resend', 'teleport'],
+      });
+
+      expect(m.can(MessageAction.view), isTrue);
+      expect(m.can(MessageAction.edit), isTrue);
+      expect(m.can(MessageAction.resend), isTrue);
+      expect(m.can(MessageAction.delete), isFalse);
+      expect(m.actions, hasLength(3));
     });
   });
 

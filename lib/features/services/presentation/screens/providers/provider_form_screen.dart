@@ -4,15 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../data/models/provider_model.dart';
 import '../../../data/repositories/service_result.dart';
+import '../../../providers/providers_provider.dart';
 import '../../../providers/services_providers.dart';
+import 'provider_subscriptions_screen.dart';
 
-/// نموذج إنشاء/تعديل مزوّد — الاعتبارات لا تُرسل كأقنعة `***`
-/// Provider create/edit form — credentials are never submitted as `***` masks.
+/// نموذج إنشاء/تعديل مزوّد — كل حقول الجدول، والاعتبارات لا تُرسل كأقنعة `***`
+/// Provider create/edit form — every table column; credentials are never submitted as `***` masks.
 ///
-/// عند التعديل تصل القيم مقنّعة إن لم يملك المستخدم صلاحية الكشف؛ نترك الحقل فارغًا بدل عرض `***`
-/// حتى لا تُستبدل القيمة الحقيقية بالقناع. الخادم بدوره يتجاهل أي إرسال يساوي `***`.
-/// On edit the values arrive masked without the reveal permission; we leave the field blank rather
-/// than show `***`, so a real value is never overwritten by the mask. The server ignores `***` too.
+/// `TYPE` إلزامي لأن العمود `NOT NULL` في القاعدة: تركه فارغاً كان يُنتج ORA-01400 و500.
+/// `TYPE` is required because the column is NOT NULL: leaving it empty used to raise ORA-01400.
 class ProviderFormScreen extends ConsumerStatefulWidget {
   const ProviderFormScreen({this.provider, super.key});
 
@@ -25,12 +25,14 @@ class ProviderFormScreen extends ConsumerStatefulWidget {
 }
 
 class _ProviderFormScreenState extends ConsumerState<ProviderFormScreen> {
+  static const _types = ['URL', 'FIREBASE', 'WHATSAPP', 'API', 'OTHER'];
+
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameCtrl;
-  late final TextEditingController _typeCtrl;
   late final TextEditingController _urlCtrl;
   late final TextEditingController _userCtrl;
   late final TextEditingController _passCtrl;
+  late String _type;
   late int _status;
   bool _saving = false;
 
@@ -39,7 +41,6 @@ class _ProviderFormScreenState extends ConsumerState<ProviderFormScreen> {
     super.initState();
     final p = widget.provider;
     _nameCtrl = TextEditingController(text: p?.providerName ?? '');
-    _typeCtrl = TextEditingController(text: p?.type ?? '');
     _urlCtrl = TextEditingController(text: p?.url ?? '');
     // القيم المقنّعة `***` لا تُعبَّأ في الحقول (لا معنى لإعادة إرسالها)
     // Masked `***` values are not prefilled (resending them is meaningless).
@@ -49,13 +50,14 @@ class _ProviderFormScreenState extends ConsumerState<ProviderFormScreen> {
     _passCtrl = TextEditingController(
       text: (p?.password != null && p!.password != '***') ? p.password : '',
     );
+    _type = (p?.type ?? 'URL').toUpperCase();
+    if (!_types.contains(_type)) _type = 'OTHER';
     _status = p?.status ?? 1;
   }
 
   @override
   void dispose() {
     _nameCtrl.dispose();
-    _typeCtrl.dispose();
     _urlCtrl.dispose();
     _userCtrl.dispose();
     _passCtrl.dispose();
@@ -64,11 +66,12 @@ class _ProviderFormScreenState extends ConsumerState<ProviderFormScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+
     setState(() => _saving = true);
 
     final payload = <String, dynamic>{
       'provider_name': _nameCtrl.text.trim(),
-      'type': _typeCtrl.text.trim(),
+      'type': _type,
       'url': _urlCtrl.text.trim(),
       'status': _status,
     };
@@ -84,12 +87,31 @@ class _ProviderFormScreenState extends ConsumerState<ProviderFormScreen> {
 
     if (!mounted) return;
     setState(() => _saving = false);
+
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.message)));
-    if (result.success) Navigator.pop(context);
+
+    if (result.success) {
+      ref.read(providersListProvider.notifier).load();
+      Navigator.pop(context, true);
+      return;
+    }
+
+    final data = result.data;
+    if (data is Map && data['errors'] is Map) {
+      final errors = Map<String, dynamic>.from(data['errors'] as Map);
+      final first = errors.values.first;
+      if (first is List && first.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(first.first.toString())),
+        );
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final p = widget.provider;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -101,6 +123,21 @@ class _ProviderFormScreenState extends ConsumerState<ProviderFormScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(widget.isEdit ? 'تعديل مزوّد' : 'إضافة مزوّد'),
+        actions: [
+          if (widget.isEdit)
+            IconButton(
+              tooltip: 'الاشتراكات',
+              icon: const Icon(Icons.subscriptions_rounded, size: 20),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ProviderSubscriptionsScreen(
+                    providerId: p!.providerId,
+                    providerName: p.providerName,
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -109,16 +146,59 @@ class _ProviderFormScreenState extends ConsumerState<ProviderFormScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _field(_nameCtrl, 'اسم المزود', Icons.storefront_rounded, required: true),
+              _label('اسم المزود *'),
+              TextFormField(
+                controller: _nameCtrl,
+                decoration: const InputDecoration(isDense: true),
+                validator: (v) {
+                  final value = v?.trim() ?? '';
+                  if (value.isEmpty) return 'اسم المزود مطلوب';
+                  if (value.length < 2) return 'الاسم قصير جداً';
+                  return null;
+                },
+              ),
               const SizedBox(height: 12),
-              _field(_typeCtrl, 'النوع', Icons.category_rounded),
+              _label('النوع *'),
+              DropdownButtonFormField<String>(
+                value: _type,
+                isExpanded: true,
+                decoration: const InputDecoration(isDense: true),
+                items: [
+                  for (final type in _types)
+                    DropdownMenuItem(value: type, child: Text(type)),
+                ],
+                onChanged: (v) => setState(() => _type = v ?? 'URL'),
+              ),
               const SizedBox(height: 12),
-              _field(_urlCtrl, 'الرابط (URL)', Icons.link_rounded),
-              const SizedBox(height: 12),
-              _field(_userCtrl, 'اسم المستخدم', Icons.person_rounded),
-              const SizedBox(height: 12),
-              _field(_passCtrl, 'كلمة المرور', Icons.lock_rounded, obscure: true),
-              const SizedBox(height: 12),
+              _label('الرابط (URL)'),
+              TextFormField(
+                controller: _urlCtrl,
+                decoration: const InputDecoration(
+                  isDense: true,
+                  hintText: 'https://… أو قالب فيه #PHONE_NO# و#MESSAGE#',
+                ),
+              ),
+              const SizedBox(height: 16),
+              _label('بيانات الاعتماد'),
+              TextFormField(
+                controller: _userCtrl,
+                decoration: InputDecoration(
+                  labelText: 'اسم المستخدم',
+                  isDense: true,
+                  helperText: widget.isEdit ? 'اتركه فارغاً للإبقاء على الحالي' : null,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _passCtrl,
+                obscureText: true,
+                decoration: InputDecoration(
+                  labelText: 'كلمة المرور',
+                  isDense: true,
+                  helperText: widget.isEdit ? 'اتركها فارغة للإبقاء على الحالية' : null,
+                ),
+              ),
+              const SizedBox(height: 8),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('مفعّل'),
@@ -126,7 +206,8 @@ class _ProviderFormScreenState extends ConsumerState<ProviderFormScreen> {
                 activeColor: AppColors.success,
                 onChanged: (v) => setState(() => _status = v ? 1 : 0),
               ),
-              const SizedBox(height: 20),
+              if (widget.isEdit) _auditPanel(p!),
+              const SizedBox(height: 16),
               ElevatedButton(
                 onPressed: _saving ? null : _submit,
                 style: ElevatedButton.styleFrom(
@@ -149,29 +230,48 @@ class _ProviderFormScreenState extends ConsumerState<ProviderFormScreen> {
     );
   }
 
-  Widget _field(
-    TextEditingController ctrl,
-    String label,
-    IconData icon, {
-    bool required = false,
-    bool obscure = false,
-  }) {
-    return TextFormField(
-      controller: ctrl,
-      obscureText: obscure,
-      validator: required
-          ? (v) => (v == null || v.trim().isEmpty) ? '$label مطلوب' : null
-          : null,
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon, size: 20),
-        filled: true,
-        fillColor: Colors.white,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.border),
-        ),
+  /// لوحة القراءة فقط — هوية الصف وتاريخه وعدد اشتراكاته
+  /// The read-only panel — the row's identity, its history, and its subscription count.
+  Widget _auditPanel(ProviderModel p) {
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        children: [
+          _meta('المعرّف', '#${p.providerId}'),
+          _meta('أُنشئ', '${p.createdBy ?? '—'} · ${p.createdAt ?? '—'}'),
+          _meta('عُدّل', '${p.updatedBy ?? '—'} · ${p.updatedAt ?? '—'}'),
+          _meta('الاشتراكات', '${p.subscriptionsCount}'),
+        ],
       ),
     );
   }
+
+  Widget _meta(String label, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 90,
+              child: Text(label,
+                  style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted)),
+            ),
+            Expanded(
+              child: Text(value,
+                  style: TextStyle(fontSize: 12, color: AppColors.textPrimary)),
+            ),
+          ],
+        ),
+      );
+
+  Widget _label(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Text(text,
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+      );
 }

@@ -6,19 +6,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../../core/constants/permission_codes.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/widgets/permission_gate.dart';
+import '../../../data/models/message_filter.dart';
 import '../../../data/models/message_model.dart';
-import '../../../data/repositories/message_repository.dart';
+import '../../../data/repositories/service_result.dart';
 import '../../../providers/messages_provider.dart';
+import '../../../providers/providers_provider.dart';
+import '../../../providers/service_config_provider.dart';
 import '../../../providers/services_providers.dart';
-import '../../widgets/message_status_segments.dart';
+import '../../widgets/message_card.dart';
+import '../../widgets/message_detail_dialog.dart';
+import '../../widgets/message_edit_dialog.dart';
+import '../../widgets/message_filter_sheet.dart';
+import '../../widgets/message_status_chip.dart';
+import '../../widgets/wide_dialog.dart';
 import 'message_compose_screen.dart';
 
-/// سجل رسائل قناة واحدة — تبويب الحالة + معاينة النص + تفاصيل كاملة + زر إرسال
-/// A single channel's message log — status tabs + text preview + full detail + send.
+/// سجل رسائل قناة واحدة — تصفية متقدمة + فرز + تحديد متعدد + إجراءات لكل رسالة
+/// A single channel's message log — advanced filters, sorting, multi-select, per-message actions.
 ///
-/// لا مؤقّت تلقائي: الطابور تستهلكه مهمة أوراكل كل ثوانٍ، فالسحب للتحديث يكفي ويمنع التنافس.
-/// No auto-timer: the Oracle job drains the queue every few seconds, so pull-to-refresh is enough
-/// and avoids racing the job.
+/// لا مؤقّت تلقائي: الطابور تستهلكه مهمة أوراكل، فالسحب للتحديث يكفي ويمنع التنافس.
+/// No auto-timer: the Oracle job drains the queue, so pull-to-refresh is enough.
 class MessageLogScreen extends ConsumerStatefulWidget {
   const MessageLogScreen({required this.channel, super.key});
 
@@ -30,42 +37,46 @@ class MessageLogScreen extends ConsumerStatefulWidget {
 
 class _MessageLogScreenState extends ConsumerState<MessageLogScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
+  final ScrollController _scrollCtrl = ScrollController();
   Timer? _debounce;
 
   bool get _isWhatsapp => widget.channel == MessageChannel.whatsapp;
 
   String get _title => _isWhatsapp ? 'رسائل واتساب' : 'الرسائل النصية';
 
-  String get _composeCode =>
-      _isWhatsapp ? Perm.whatsappCreate : Perm.smsCreate;
+  String get _createCode => _isWhatsapp ? Perm.whatsappCreate : Perm.smsCreate;
+
+  MessagesNotifier get _notifier => ref.read(messagesProvider(widget.channel).notifier);
 
   @override
   void initState() {
     super.initState();
-    // المزود عائلة على القناة وغير `autoDispose`: نص البحث وحالة التبويب
-    // المختارة (مرسلة / فاشلة / معلّقة) بقيا من آخر فتح فظهرت قائمة مُصفّاة
-    // تحت حقل فارغ. `reload: true` يعيد جلب الصفحة الأولى.
-    // The provider is a non-autoDispose family over the channel: both the search
-    // text and the chosen status tab (sent / failed / pending) survived the last
-    // open, leaving a filtered list under an empty field. `reload: true` refetches
-    // page one.
-    Future.microtask(
-      () => ref.read(messagesProvider(widget.channel).notifier)
-          .resetTransient(reload: true),
-    );
+    _scrollCtrl.addListener(_onScroll);
+    // المزود عائلي وغير autoDispose: نص البحث وحالة التبويب بقيا من آخر فتح،
+    // فظهرت قائمة مُصفّاة تحت حقل فارغ. `reload: true` يعيد جلب الصفحة الأولى.
+    // The provider is a non-autoDispose family: the last search and tab survived the previous open.
+    Future.microtask(() => _notifier.resetTransient(reload: true));
   }
 
   @override
   void dispose() {
     _debounce?.cancel();
     _searchCtrl.dispose();
+    _scrollCtrl.dispose();
     super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollCtrl.hasClients) return;
+    final position = _scrollCtrl.position;
+    if (position.pixels >= position.maxScrollExtent - 240) {
+      _notifier.loadMore();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(messagesProvider(widget.channel));
-    final notifier = ref.read(messagesProvider(widget.channel).notifier);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -79,39 +90,327 @@ class _MessageLogScreenState extends ConsumerState<MessageLogScreen> {
         ),
         title: Text(_title),
         actions: [
+          if (state.rows.isNotEmpty)
+            IconButton(
+              tooltip: state.selectionMode ? 'إنهاء التحديد' : 'تحديد متعدد',
+              icon: Icon(
+                state.selectionMode
+                    ? Icons.check_box_rounded
+                    : Icons.check_box_outline_blank_rounded,
+                size: 21,
+              ),
+              onPressed: () => state.selectionMode
+                  ? _notifier.exitSelectionMode()
+                  : _notifier.enterSelectionMode(),
+            ),
           IconButton(
             tooltip: 'تحديث',
             icon: const Icon(Icons.refresh_rounded),
-            onPressed: notifier.refresh,
+            onPressed: _notifier.refresh,
           ),
         ],
       ),
-      floatingActionButton: PermissionGate(
-        code: _composeCode,
-        child: FloatingActionButton(
-          heroTag: 'compose_${widget.channel.name}',
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => MessageComposeScreen(channel: widget.channel),
+      floatingActionButton: state.selectionMode
+          ? null
+          : PermissionGate(
+              code: _createCode,
+              child: FloatingActionButton(
+                heroTag: 'compose_${widget.channel.name}',
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => MessageComposeScreen(channel: widget.channel),
+                  ),
+                ),
+                backgroundColor: AppColors.primary,
+                child: const Icon(Icons.send_rounded),
+              ),
             ),
-          ),
-          backgroundColor: AppColors.primary,
-          child: const Icon(Icons.send_rounded),
-        ),
-      ),
       body: Column(
         children: [
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          _SearchRow(
+            controller: _searchCtrl,
+            filter: state.filter,
+            onSearch: (q) {
+              _debounce?.cancel();
+              _debounce = Timer(const Duration(milliseconds: 300), () => _notifier.search(q));
+            },
+            onOpenFilters: () => _openFilters(state.filter),
+          ),
+          MessageStatusChips(
+            value: state.filter.status,
+            counts: state.page.counts,
+            isWhatsapp: _isWhatsapp,
+            onChanged: _notifier.setStatus,
+          ),
+          if (state.selectionMode) _SelectionBar(state: state, notifier: _notifier),
+          Expanded(child: _buildBody(state)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBody(MessagesState state) {
+    if (state.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (state.error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.wifi_off_rounded, size: 48, color: AppColors.error),
+              const SizedBox(height: 12),
+              Text(state.error!, textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.textSecondary)),
+              const SizedBox(height: 12),
+              ElevatedButton(onPressed: _notifier.refresh, child: const Text('إعادة المحاولة')),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (state.rows.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.inbox_outlined, size: 54, color: AppColors.textMuted),
+            const SizedBox(height: 12),
+            Text(
+              state.filter.activeCount > 0 || state.filter.status != 'all'
+                  ? 'لا رسائل تطابق هذه التصفية'
+                  : 'لا توجد رسائل',
+              style: const TextStyle(color: AppColors.textMuted),
+            ),
+            if (state.filter.activeCount > 0) ...[
+              const SizedBox(height: 10),
+              OutlinedButton(
+                onPressed: () => _notifier
+                    .applyFilter(state.filter.clearedAdvanced().copyWith(status: 'all')),
+                child: const Text('مسح الفلاتر'),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: () async => _notifier.refresh(),
+      child: ListView.separated(
+        controller: _scrollCtrl,
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
+        itemCount: state.rows.length + (state.isLoadingMore ? 1 : 0),
+        separatorBuilder: (_, __) => const SizedBox(height: 8),
+        itemBuilder: (_, index) {
+          if (index >= state.rows.length) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
+
+          final message = state.rows[index];
+
+          return MessageCard(
+            message: message,
+            selectionMode: state.selectionMode,
+            selected: state.selected.contains(message.id),
+            busy: state.busy.contains(message.id),
+            onToggleSelection: () => _notifier.toggleSelection(message.id),
+            onLongPress: () => _notifier.toggleSelection(message.id),
+            onAction: (action) => _handleAction(action, message),
+          );
+        },
+      ),
+    );
+  }
+
+  // ── الفلاتر / filters ───────────────────────────────────────────────────────
+
+  Future<void> _openFilters(MessageFilter current) async {
+    final providers = ref.read(providersListProvider).providers;
+    // خدمات القناة فقط: النصية URL/FIREBASE وواتساب WHATSAPP — لا قائمة موحّدة
+    // Only this channel's services: SMS is URL/FIREBASE, WhatsApp is WHATSAPP.
+    final services = ref
+        .read(serviceConfigProvider)
+        .services
+        .where((s) => _isWhatsapp
+            ? (s.serviceType ?? '').toUpperCase() == 'WHATSAPP'
+            : const ['URL', 'FIREBASE'].contains((s.serviceType ?? '').toUpperCase()))
+        .toList();
+
+    final result = await showModalBottomSheet<MessageFilter>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (_) => MessageFilterSheet(
+        initial: current,
+        providers: providers,
+        services: services,
+        isWhatsapp: _isWhatsapp,
+      ),
+    );
+
+    if (result != null) _notifier.applyFilter(result);
+  }
+
+  // ── الإجراءات / actions ─────────────────────────────────────────────────────
+
+  Future<void> _handleAction(MessageAction action, MessageModel message) async {
+    switch (action) {
+      case MessageAction.view:
+        await _openDetail(message);
+      case MessageAction.edit:
+        await _openEdit(message);
+      case MessageAction.delete:
+        await _confirm(
+          title: 'حذف الرسالة #${message.id}',
+          body: message.isFromArchive
+              ? 'ستُحذف من الأرشيف نهائياً، ويُحفظ أثرها في سجل النشاط. لا يمكن التراجع.'
+              : 'ستُحذف من الطابور ولن تُرسل. لا يمكن التراجع.',
+          confirmLabel: 'حذف',
+          danger: true,
+          action: () => _notifier.deleteMessage(message.id),
+        );
+      case MessageAction.pause:
+        await _run(() => _notifier.pauseMessage(message.id));
+      case MessageAction.resume:
+        await _run(() => _notifier.resumeMessage(message.id));
+      case MessageAction.sendNow:
+        await _confirm(
+          title: 'إرسال الآن #${message.id}',
+          body: 'سيُرسل فوراً عبر بوابة واتساب بدل انتظار دورة الطابور. المفتاح يجب أن يكون صالحاً.',
+          confirmLabel: 'إرسال الآن',
+          action: () => _notifier.sendNow(message.id),
+        );
+      case MessageAction.resend:
+        await _confirm(
+          title: 'إعادة إرسال #${message.id}',
+          body: message.isFromArchive
+              ? 'ستُنقل الرسالة نفسها (بنفس المعرّف) من الأرشيف إلى الطابور وتُرسل من جديد. إن كانت قد وصلت سابقاً فقد يستلم العميل نسخة ثانية.'
+              : 'ستُعاد الرسالة نفسها (بنفس المعرّف) إلى الطابور فوراً وتُصفّر محاولاتها. إن كانت قد وصلت سابقاً فقد يستلم العميل نسخة ثانية.',
+          confirmLabel: 'إعادة إرسال',
+          action: () => _notifier.resend(message.id),
+        );
+    }
+  }
+
+  Future<void> _openDetail(MessageModel message) async {
+    await showWideDialog<void>(
+      context: context,
+      title: 'تفاصيل الرسالة #${message.id}',
+      icon: Icons.receipt_long_rounded,
+      maxWidth: 780,
+      builder: (_) => MessageDetailDialog(
+        message: message,
+        channel: widget.channel,
+        onAction: (action, full) => _handleAction(action, full),
+      ),
+    );
+  }
+
+  Future<void> _openEdit(MessageModel summary) async {
+    final repo = _isWhatsapp
+        ? ref.read(whatsappRepositoryProvider)
+        : ref.read(smsRepositoryProvider);
+
+    final full = await repo.fetchMessage(summary.id) ?? summary;
+
+    if (!mounted) return;
+
+    final saved = await showWideDialog<bool>(
+      context: context,
+      title: 'تعديل الرسالة #${full.id}',
+      icon: Icons.edit_outlined,
+      maxWidth: 720,
+      builder: (_) => MessageEditDialog(
+        message: full,
+        isWhatsapp: _isWhatsapp,
+        onSubmit: (payload) => _notifier.updateMessage(full.id, payload),
+      ),
+    );
+
+    if (saved == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم حفظ التعديلات')),
+      );
+    }
+  }
+
+  Future<void> _confirm({
+    required String title,
+    required String body,
+    required String confirmLabel,
+    required Future<ServiceResult> Function() action,
+    bool danger = false,
+  }) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(
+              confirmLabel,
+              style: danger ? const TextStyle(color: AppColors.error) : null,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (ok == true) await _run(action);
+  }
+
+  Future<void> _run(Future<ServiceResult> Function() action) async {
+    final result = await action();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.message)));
+  }
+}
+
+/// صف البحث وزر التصفية
+/// The search row and the filter button.
+class _SearchRow extends StatelessWidget {
+  const _SearchRow({
+    required this.controller,
+    required this.filter,
+    required this.onSearch,
+    required this.onOpenFilters,
+  });
+
+  final TextEditingController controller;
+  final MessageFilter filter;
+  final ValueChanged<String> onSearch;
+  final VoidCallback onOpenFilters;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Row(
+        children: [
+          Expanded(
             child: TextField(
-              controller: _searchCtrl,
-              onChanged: (q) {
-                _debounce?.cancel();
-                _debounce = Timer(const Duration(milliseconds: 300), () => notifier.search(q));
-              },
+              controller: controller,
+              onChanged: onSearch,
               decoration: InputDecoration(
-                hintText: 'بحث باسم العميل أو الرقم...',
+                hintText: 'بحث باسم العميل أو الرقم أو النص...',
                 hintStyle: const TextStyle(fontSize: 13, color: AppColors.textMuted),
                 prefixIcon: const Icon(Icons.search_rounded, size: 20),
                 isDense: true,
@@ -124,482 +423,110 @@ class _MessageLogScreenState extends ConsumerState<MessageLogScreen> {
               ),
             ),
           ),
-          MessageStatusSegments(
-            value: state.status,
-            onChanged: notifier.setStatus,
+          const SizedBox(width: 8),
+          Badge(
+            isLabelVisible: filter.activeCount > 0,
+            label: Text('${filter.activeCount}'),
+            child: IconButton.filledTonal(
+              tooltip: 'تصفية وفرز',
+              onPressed: onOpenFilters,
+              icon: const Icon(Icons.tune_rounded, size: 20),
+            ),
           ),
-          Expanded(child: _buildBody(state, notifier)),
+        ],
+      ),
+    );
+  }
+}
+
+/// شريط التحديد المتعدد — إجراءات مشتركة فقط
+/// The multi-select bar — shared actions only.
+class _SelectionBar extends StatelessWidget {
+  const _SelectionBar({required this.state, required this.notifier});
+
+  final MessagesState state;
+  final MessagesNotifier notifier;
+
+  bool _allAllow(MessageAction action) {
+    final rows = state.rows.where((r) => state.selected.contains(r.id));
+    return rows.isNotEmpty && rows.every((r) => r.can(action));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final count = state.selected.length;
+
+    return Container(
+      color: AppColors.primary.withValues(alpha: 0.06),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: Row(
+        children: [
+          Text(
+            'محدد: $count',
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(width: 6),
+          TextButton(
+            onPressed: notifier.allOnPageSelected ? notifier.clearSelection : notifier.selectAllOnPage,
+            child: Text(
+              notifier.allOnPageSelected ? 'إلغاء الكل' : 'تحديد الصفحة',
+              style: const TextStyle(fontSize: 11.5),
+            ),
+          ),
+          const Spacer(),
+          if (_allAllow(MessageAction.resend))
+            IconButton(
+              tooltip: 'إعادة إرسال المحدد',
+              iconSize: 19,
+              onPressed: count == 0 ? null : () => notifier.bulkResend(state.selected.toList()),
+              icon: const Icon(Icons.replay_rounded, color: Color(0xFF2563EB)),
+            ),
+          if (_allAllow(MessageAction.pause))
+            IconButton(
+              tooltip: 'إيقاف المحدد',
+              iconSize: 19,
+              onPressed: count == 0 ? null : () => notifier.bulkPause(state.selected.toList()),
+              icon: const Icon(Icons.pause_circle_outline_rounded, color: AppColors.warning),
+            ),
+          if (_allAllow(MessageAction.delete))
+            IconButton(
+              tooltip: 'حذف المحدد',
+              iconSize: 19,
+              onPressed: count == 0 ? null : () => _confirmDelete(context),
+              icon: const Icon(Icons.delete_outline_rounded, color: AppColors.error),
+            ),
+          IconButton(
+            tooltip: 'إنهاء التحديد',
+            iconSize: 19,
+            onPressed: notifier.exitSelectionMode,
+            icon: const Icon(Icons.close_rounded),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildBody(MessagesState state, MessagesNotifier notifier) {
-    if (state.isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (state.error != null) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.wifi_off_rounded, size: 48, color: AppColors.error),
-            const SizedBox(height: 12),
-            Text(state.error!, style: TextStyle(color: AppColors.textSecondary)),
-            const SizedBox(height: 12),
-            ElevatedButton(onPressed: notifier.refresh, child: const Text('إعادة المحاولة')),
-          ],
-        ),
-      );
-    }
-    if (state.messages.isEmpty) {
-      return const Center(
-        child: Text('لا توجد رسائل', style: TextStyle(color: AppColors.textMuted)),
-      );
-    }
-    return RefreshIndicator(
-      onRefresh: () async => notifier.refresh(),
-      child: ListView.separated(
-        padding: const EdgeInsets.all(16),
-        itemCount: state.messages.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 8),
-        itemBuilder: (_, i) => _MessageTile(
-          message: state.messages[i],
-          showFile: _isWhatsapp,
-          onTap: () => _openDetail(context, state.messages[i]),
-        ),
-      ),
-    );
-  }
-
-  void _openDetail(BuildContext context, MessageModel message) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => _MessageDetailSheet(message: message, channel: widget.channel),
-    );
-  }
-}
-
-class _MessageTile extends StatelessWidget {
-  const _MessageTile({
-    required this.message,
-    required this.showFile,
-    required this.onTap,
-  });
-
-  final MessageModel message;
-  final bool showFile;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    message.msgText,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 13, color: AppColors.textPrimary),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${message.mobileNo ?? '—'}${message.customerName != null ? ' • ${message.customerName}' : ''}',
-                    style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
-                  ),
-                  if (showFile && message.fileName != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        '📎 ${message.fileName}',
-                        style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                      ),
-                    ),
-                  if (showFile && message.status == MessageStatus.failed && message.errorMsg != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        message.errorMsg!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11, color: AppColors.error),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            _StatusBadge(status: message.status),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({required this.status});
-
-  final MessageStatus status;
-
-  @override
-  Widget build(BuildContext context) {
-    final (label, color) = switch (status) {
-      MessageStatus.pending => ('منتظرة', AppColors.warning),
-      MessageStatus.sent => ('مُرسلة', AppColors.success),
-      MessageStatus.failed => ('فاشلة', AppColors.error),
-      MessageStatus.unknown => ('غير معروفة', AppColors.textMuted),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(label,
-          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color)),
-    );
-  }
-}
-
-/// تفاصيل الرسالة بالنص الكامل — تُجلب من الخادم عند فتحها، مع تعديل/حذف للمنتظرة فقط
-/// Message detail with full text — fetched on open, with edit/delete for pending rows only.
-///
-/// القيد: الخادم يسمح بالتعديل والحذف على صفوف الطابور (`IS_SENT='N'`) فقط؛ فالمُرسلة/الفاشلة
-/// موجودة في الأرشفة وتُعرض للقراءة. الأزرار مُقيّدة بصلاحية القناة (update/delete) على الجانبين.
-/// Constraint: the server only allows edit/delete on queue rows (IS_SENT='N'); sent/failed live in
-/// the archive and are read-only. Buttons are gated by the channel's update/delete permission.
-class _MessageDetailSheet extends ConsumerStatefulWidget {
-  const _MessageDetailSheet({required this.message, required this.channel});
-
-  final MessageModel message;
-  final MessageChannel channel;
-
-  @override
-  ConsumerState<_MessageDetailSheet> createState() => _MessageDetailSheetState();
-}
-
-class _MessageDetailSheetState extends ConsumerState<_MessageDetailSheet> {
-  late Future<MessageModel?> _future;
-
-  // وضع التحرير — الحقول مُهيّأة من الرسالة الكاملة عند الضغط على «تعديل»
-  // Edit mode — fields populated from the full message when the user taps "edit".
-  bool _editing = false;
-  bool _saving = false;
-  final TextEditingController _textCtrl = TextEditingController();
-  final TextEditingController _mobileCtrl = TextEditingController();
-  final TextEditingController _customerCtrl = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    _future = _load();
-  }
-
-  @override
-  void dispose() {
-    _textCtrl.dispose();
-    _mobileCtrl.dispose();
-    _customerCtrl.dispose();
-    super.dispose();
-  }
-
-  bool get _isWhatsapp => widget.channel == MessageChannel.whatsapp;
-
-  String get _updateCode =>
-      _isWhatsapp ? Perm.whatsappUpdate : Perm.smsUpdate;
-
-  String get _deleteCode =>
-      _isWhatsapp ? Perm.whatsappDelete : Perm.smsDelete;
-
-  // مستودع القناة الصحيح — عبر المعامل المُرر، لا باستنتاج من filePath (قد يكون فارقًا في المعاينة)
-  // The right channel repository — driven by the passed channel, not inferred from filePath.
-  MessageRepository get _repo => _isWhatsapp
-      ? ref.read(whatsappRepositoryProvider)
-      : ref.read(smsRepositoryProvider);
-
-  Future<MessageModel?> _load() => _repo.fetchMessage(widget.message.id);
-
-  void _startEdit(MessageModel m) {
-    _textCtrl.text = m.msgText;
-    _mobileCtrl.text = m.mobileNo ?? '';
-    _customerCtrl.text = m.customerName ?? '';
-    setState(() => _editing = true);
-  }
-
-  Future<void> _save(MessageModel m) async {
-    final text = _textCtrl.text.trim();
-    if (text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('نص الرسالة مطلوب')),
-      );
-      return;
-    }
-    setState(() => _saving = true);
-    final res = await ref
-        .read(messagesProvider(widget.channel).notifier)
-        .updateMessage(m.id, {
-      'msg_text': text,
-      'mobile_no': _mobileCtrl.text.trim(),
-      'customer_name': _customerCtrl.text.trim(),
-    });
-    if (!mounted) return;
-    setState(() => _saving = false);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res.message)));
-    if (res.success) {
-      setState(() => _editing = false);
-      _future = _load(); // أعِد جلب النص الكامل بعد التعديل / refetch full text after the update
-    }
-  }
-
-  Future<void> _delete(MessageModel m) async {
+  Future<void> _confirmDelete(BuildContext context) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('حذف الرسالة'),
-        content: Text('حذف الرسالة #${m.id} من الطابور؟ لا يمكن التراجع.'),
+      builder: (dialogContext) => AlertDialog(
+        title: Text('حذف ${state.selected.length} رسالة'),
+        content: const Text(
+          'سيُحذف المحدد نهائياً، ويُسجَّل أثر كل رسالة في سجل النشاط. لا يمكن التراجع.',
+        ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('إلغاء'),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('حذف', style: TextStyle(color: AppColors.error)),
           ),
         ],
       ),
     );
-    if (ok != true || !mounted) return;
-    final res = await ref
-        .read(messagesProvider(widget.channel).notifier)
-        .deleteMessage(m.id);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res.message)));
-    if (res.success) Navigator.pop(context); // أغلق الورقة بعد الحذف / close the sheet after delete
-  }
 
-  @override
-  Widget build(BuildContext context) {
-    // ورقة محّدودة الارتفاع قابلة للتمرير — تجنّب تجاوز Expanded داخل عمود غير مُقيَّد.
-    // Height-bounded scrollable sheet — avoids the Expanded-in-unbounded-Column overflow.
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.8,
-          ),
-          child: FutureBuilder<MessageModel?>(
-            future: _future,
-            builder: (_, snap) {
-              if (snap.connectionState == ConnectionState.waiting) {
-                return const SizedBox(
-                  height: 160,
-                  child: Center(child: CircularProgressIndicator()),
-                );
-              }
-              final m = snap.data ?? widget.message;
-              final isPending = m.status == MessageStatus.pending;
-              return SingleChildScrollView(
-                child: _editing
-                    ? _buildEditForm(m)
-                    : _buildReadOnly(m, isPending),
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-
-  // عرض للقراءة + أزرار التعديل/الحذف للمنتظرة فقط
-  // Read-only view plus edit/delete actions for pending rows only.
-  Widget _buildReadOnly(MessageModel m, bool isPending) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text('تفاصيل الرسالة #${m.id}',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            ),
-            _StatusBadge(status: m.status),
-          ],
-        ),
-        const SizedBox(height: 12),
-        _DetailRow('إلى', m.mobileNo ?? '—'),
-        if (m.customerName != null) _DetailRow('العميل', m.customerName!),
-        if (m.serviceId != null) _DetailRow('معرّف الخدمة', '${m.serviceId}'),
-        if (m.providerId != null) _DetailRow('معرّف المزوّد', '${m.providerId}'),
-        if (m.sendAttempt != null) _DetailRow('محاولات الإرسال', '${m.sendAttempt}'),
-        if (m.createdAt != null) _DetailRow('التاريخ', m.createdAt!),
-        if (m.fileName != null) _DetailRow('الملف', m.fileName!),
-        if (m.caption != null) _DetailRow('التعليق', m.caption!),
-        if (m.errorMsg != null) _DetailRow('خطأ', m.errorMsg!, isError: true),
-        const SizedBox(height: 8),
-        const Divider(),
-        const SizedBox(height: 6),
-        const Text('نص الرسالة', style: TextStyle(fontWeight: FontWeight.w600)),
-        const SizedBox(height: 6),
-        SelectableText(
-          m.msgText.isEmpty ? '—' : m.msgText,
-          style: const TextStyle(fontSize: 14, height: 1.5),
-        ),
-        if (isPending) ...[
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: PermissionGate(
-                  code: _updateCode,
-                  child: OutlinedButton.icon(
-                    onPressed: () => _startEdit(m),
-                    icon: const Icon(Icons.edit_rounded, size: 18),
-                    label: const Text('تعديل'),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: PermissionGate(
-                  code: _deleteCode,
-                  child: OutlinedButton.icon(
-                    onPressed: () => _delete(m),
-                    icon: const Icon(Icons.delete_outline_rounded, size: 18, color: AppColors.error),
-                    label: const Text('حذف', style: TextStyle(color: AppColors.error)),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ],
-    );
-  }
-
-  // نموذج تحرير صف منتظر — نص/رقم/عميل، مع حفظ وإلغاء
-  // Edit form for a pending row — text/mobile/customer, with save and cancel.
-  Widget _buildEditForm(MessageModel m) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text('تعديل الرسالة #${m.id}',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            ),
-            _StatusBadge(status: m.status),
-          ],
-        ),
-        const SizedBox(height: 12),
-        const Text('نص الرسالة *', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
-        const SizedBox(height: 4),
-        TextField(
-          controller: _textCtrl,
-          minLines: 3,
-          maxLines: 8,
-          decoration: const InputDecoration(isDense: true),
-        ),
-        const SizedBox(height: 12),
-        const Text('الرقم', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
-        const SizedBox(height: 4),
-        TextField(
-          controller: _mobileCtrl,
-          keyboardType: TextInputType.phone,
-          decoration: const InputDecoration(isDense: true),
-        ),
-        const SizedBox(height: 12),
-        const Text('اسم العميل', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
-        const SizedBox(height: 4),
-        TextField(
-          controller: _customerCtrl,
-          decoration: const InputDecoration(isDense: true),
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: _saving ? null : () => setState(() => _editing = false),
-                child: const Text('إلغاء'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: ElevatedButton.icon(
-                onPressed: _saving ? null : () => _save(m),
-                icon: _saving
-                    ? const SizedBox(
-                        width: 16, height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.save_rounded, size: 18),
-                label: Text(_saving ? 'جارٍ الحفظ...' : 'حفظ'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// صف معلومة/قيمة في تفاصيل الرسالة — تخطيط ثابت يمنع الالتباس والتجاوز
-/// A label/value detail row in the message sheet — stable layout, no wrapping surprises.
-class _DetailRow extends StatelessWidget {
-  const _DetailRow(this.label, this.value, {this.isError = false});
-
-  final String label;
-  final String value;
-  final bool isError;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 110,
-            child: Text(label,
-                style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: isError ? AppColors.error : AppColors.textPrimary,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+    if (ok == true) await notifier.bulkDelete(state.selected.toList());
   }
 }

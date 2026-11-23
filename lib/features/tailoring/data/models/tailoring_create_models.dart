@@ -165,6 +165,9 @@ class TailoringSpecOption {
       group: tailoringInt(json, 'group'),
     );
   }
+
+  /// النص المعروض باسمه ومعرفه كما طلب المستخدم / the display text with its PRODID.
+  String get display => prodid == null ? value : '$prodid-$value';
 }
 
 /// اقتراحات المواصفات الافتراضية لنوع معين من DEFAULT_REQUESTS.

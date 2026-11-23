@@ -373,7 +373,7 @@ void main() {
 
       for (final channel in MessageChannel.values) {
         expect(
-          container.read(messagesProvider(channel)).query,
+          container.read(messagesProvider(channel)).filter.search,
           '',
           reason: 'قناة ${channel.name} لم تُصفَّر',
         );

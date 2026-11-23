@@ -5,6 +5,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ky_apps/core/network/dio_client.dart';
 import 'package:ky_apps/core/storage/secure_storage_service.dart';
+import 'package:ky_apps/features/services/data/models/message_filter.dart';
+import 'package:ky_apps/features/services/data/models/message_model.dart';
+import 'package:ky_apps/features/services/data/models/subscription_probe_result.dart';
 import 'package:ky_apps/features/services/data/repositories/message_repository.dart';
 import 'package:ky_apps/features/services/data/repositories/provider_repository.dart';
 
@@ -112,37 +115,127 @@ void main() {
       expect(res.success, isFalse);
       expect(res.message, isNotEmpty);
     });
+
+    test('a subscription probe parses the verdict payload', () async {
+      final repo = ProviderRepository(
+        client: _client(_FakeAdapter((o) => _json({
+              'success': true,
+              'data': {
+                'service_type': 'WHATSAPP',
+                'reachable': true,
+                'http_status': 401,
+                'latency_ms': 38,
+                'verdict': 'unauthorized',
+                'detail_ar': 'المفتاح منتهٍ',
+                'checked_at': '2026-11-23 10:00:00',
+              },
+            }))),
+      );
+
+      final res = await repo.testSubscription(3);
+
+      expect(res.success, isTrue);
+      expect(res.data, isA<SubscriptionProbeResult>());
+
+      final probe = res.data as SubscriptionProbeResult;
+      expect(probe.verdict, 'unauthorized');
+      expect(probe.isReady, isFalse);
+      expect(probe.verdictLabelAr, 'المفتاح غير صالح');
+    });
   });
 
   group('MessageRepository', () {
-    test('enqueues and returns the created ids', () async {
+    test('enqueues and returns the whole response body', () async {
       final repo = MessageRepository(
         client: _client(_FakeAdapter((o) => _json({
               'success': true,
               'message': 'queued',
               'ids': [7, 8],
+              'queued': 2,
             }))),
         basePath: '/sms',
       );
       final res = await repo.enqueue({'msg_text': 'hi', 'mobile_no': '0500'});
+
       expect(res.success, isTrue);
-      expect(res.data, [7, 8]);
+      expect(res.data['ids'], [7, 8]);
+      expect(res.data['queued'], 2);
     });
 
-    test('list parses preview rows and keeps the status code', () async {
+    test('the list request carries the filter and parses counts', () async {
+      RequestOptions? captured;
+
       final repo = MessageRepository(
-        client: _client(_FakeAdapter((o) => _json({
-              'success': true,
-              'data': [
-                {'ID': 3, 'MSG_TEXT_PREVIEW': 'مرحبًا', 'IS_SENT': 'Y'},
-              ],
-            }))),
+        client: _client(_FakeAdapter((o) {
+          captured = o;
+          return _json({
+            'success': true,
+            'data': [
+              {
+                'id': 3,
+                'source': 'archive',
+                'status': 'sent',
+                'message_text': 'مرحبًا',
+                'is_sent': 'Y',
+                'actions': ['view', 'delete'],
+              },
+            ],
+            'meta': {
+              'total': 1,
+              'page': 1,
+              'limit': 50,
+              'pages': 1,
+              'counts': {'all': 1, 'sent': 1, 'pending': 0},
+            },
+          });
+        })),
         basePath: '/whatsapp',
       );
-      final list = await repo.fetchMessages(status: 'sent');
-      expect(list, hasLength(1));
-      expect(list.first.id, 3);
-      expect(list.first.isSent, 'Y');
+
+      final page = await repo.fetchPage(
+        const MessageFilter(status: 'sent', search: 'خالد', sort: 'id', dir: 'asc'),
+        page: 2,
+      );
+
+      expect(captured!.queryParameters['status'], 'sent');
+      expect(captured!.queryParameters['search'], 'خالد');
+      expect(captured!.queryParameters['sort'], 'id');
+      expect(captured!.queryParameters['dir'], 'asc');
+      expect(captured!.queryParameters['page'], 2);
+
+      expect(page.rows, hasLength(1));
+      expect(page.rows.first.id, 3);
+      expect(page.rows.first.can(MessageAction.view), isTrue);
+      expect(page.counts['sent'], 1);
+      expect(page.total, 1);
+    });
+
+    test('a bulk action posts the ids and reports per-id results', () async {
+      RequestOptions? captured;
+
+      final repo = MessageRepository(
+        client: _client(_FakeAdapter((o) {
+          captured = o;
+          return _json({
+            'success': true,
+            'message': 'نجح 2 من 2',
+            'requested': 2,
+            'done': 2,
+            'results': [
+              {'id': 1, 'status': 'ok'},
+              {'id': 2, 'status': 'ok'},
+            ],
+          });
+        })),
+        basePath: '/whatsapp',
+      );
+
+      final res = await repo.bulk('resend', [1, 2]);
+
+      expect(captured!.path, '/whatsapp/messages/bulk/resend');
+      expect(captured!.data, {'ids': [1, 2]});
+      expect(res.success, isTrue);
+      expect(res.data['done'], 2);
     });
   });
 }

@@ -219,7 +219,7 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
                             child: TextFormField(
                               controller: _urlController,
                               style: TextStyle(
-                                fontSize: textScaler.scale(7.5).clamp(7.0, 9.0),
+                                fontSize: textScaler.scale(11.5).clamp(8.0,11.0),
                                 fontFamily: 'monospace',
                                 fontWeight: FontWeight.w600,
                               ),
@@ -227,7 +227,7 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
                                 hintText: 'http://192.168.0.9:8000/api',
                                 hintStyle: TextStyle(
                                   fontFamily: 'monospace',
-                                  fontSize: textScaler.scale(7.5).clamp(7.0, 9.0),
+                                  fontSize: textScaler.scale(9.5).clamp(8.0, 11.0),
                                   color: AppColors.textMuted,
                                 ),
                                 prefixIcon: Icon(

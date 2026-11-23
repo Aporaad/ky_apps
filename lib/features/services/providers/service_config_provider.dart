@@ -40,7 +40,7 @@ class ServiceConfigState {
 class ServiceConfigNotifier extends Notifier<ServiceConfigState> {
   @override
   ServiceConfigState build() {
-    Future.microtask(() => load());
+    Future.microtask(load);
     return const ServiceConfigState(isLoading: true);
   }
 
@@ -57,7 +57,7 @@ class ServiceConfigNotifier extends Notifier<ServiceConfigState> {
       }
       state = ServiceConfigState(
         corp: data['corp'] as CorpModel?,
-        services: data['services'] as List<ServiceModel>,
+        services: (data['services'] as List).cast<ServiceModel>(),
         isLoading: false,
       );
     } catch (e) {
@@ -72,28 +72,32 @@ class ServiceConfigNotifier extends Notifier<ServiceConfigState> {
   /// حفظ صف CORP الوحيد (singleton بلا مفتاح)
   /// Save the single CORP row (a keyless singleton).
   Future<ServiceResult> saveCorp(Map<String, dynamic> payload) async {
-    final result =
-        await ref.read(serviceConfigRepositoryProvider).updateCorp(payload);
+    final result = await ref.read(serviceConfigRepositoryProvider).updateCorp(payload);
     if (result.success) await load();
     return result;
   }
 
   Future<ServiceResult> addService(Map<String, dynamic> payload) async {
-    final result =
-        await ref.read(serviceConfigRepositoryProvider).createService(payload);
+    final result = await ref.read(serviceConfigRepositoryProvider).createService(payload);
+    if (result.success) await load();
+    return result;
+  }
+
+  /// تعديل خدمة قائمة — الاسم والنوع (قائمة مغلقة)
+  /// Edit an existing service — name and type (a closed list).
+  Future<ServiceResult> updateService(int id, Map<String, dynamic> payload) async {
+    final result = await ref.read(serviceConfigRepositoryProvider).updateService(id, payload);
     if (result.success) await load();
     return result;
   }
 
   Future<ServiceResult> removeService(int id) async {
-    final result =
-        await ref.read(serviceConfigRepositoryProvider).deleteService(id);
+    final result = await ref.read(serviceConfigRepositoryProvider).deleteService(id);
     if (result.success) await load();
     return result;
   }
 }
 
-final serviceConfigProvider =
-    NotifierProvider<ServiceConfigNotifier, ServiceConfigState>(
+final serviceConfigProvider = NotifierProvider<ServiceConfigNotifier, ServiceConfigState>(
   ServiceConfigNotifier.new,
 );

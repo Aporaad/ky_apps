@@ -1,18 +1,22 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../../core/constants/permission_codes.dart';
 import '../../../../../core/theme/app_colors.dart';
-import '../../../../../core/widgets/permission_gate.dart';
 import '../../../data/models/provider_subscription_model.dart';
 import '../../../data/models/service_model.dart';
+import '../../../data/models/subscription_probe_result.dart';
+import '../../../data/repositories/provider_repository.dart';
+import '../../../data/repositories/service_result.dart';
 import '../../../providers/providers_provider.dart';
 import '../../../providers/service_config_provider.dart';
 import '../../../providers/services_providers.dart';
-import '../../widgets/credential_field.dart';
+import '../../widgets/wide_dialog.dart';
 
-/// اشتراكات مزوّد (PROVIDERS_DTL) — قائمة + إضافة/حذف خلف providers.subscriptions_manage
-/// A provider's subscriptions — list plus add/delete behind providers.subscriptions_manage.
+/// اشتراكات مزوّد — استعراض كل التفاصيل (بما فيها الأسرار)، تعديل، تفعيل/تعطيل، فحص اتصال
+/// A provider's subscriptions — full details (secrets included), edit, toggle, connection probe.
 class ProviderSubscriptionsScreen extends ConsumerWidget {
   const ProviderSubscriptionsScreen({
     required this.providerId,
@@ -26,10 +30,10 @@ class ProviderSubscriptionsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(providerSubscriptionsProvider(providerId));
-    // خريطة معرّف الخدمة => اسمها لجعل الاشتراكات مفهومة بدل عرض رقم خام
-    // id→name map from the SERVICES dictionary, so subscriptions read as names not bare ids.
     final services = ref.watch(serviceConfigProvider).services;
     final nameById = {for (final s in services) s.serviceId: s.serviceName};
+
+    void refresh() => ref.invalidate(providerSubscriptionsProvider(providerId));
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -46,36 +50,35 @@ class ProviderSubscriptionsScreen extends ConsumerWidget {
           IconButton(
             tooltip: 'تحديث',
             icon: const Icon(Icons.refresh_rounded),
-            onPressed: () => ref.invalidate(providerSubscriptionsProvider(providerId)),
+            onPressed: refresh,
           ),
         ],
       ),
-      floatingActionButton: PermissionGate(
-        code: Perm.providersSubscriptionsManage,
-        child: FloatingActionButton(
-          onPressed: () => _openAddForm(context, ref),
-          backgroundColor: AppColors.primary,
-          child: const Icon(Icons.add_rounded),
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'إضافة اشتراك',
+        onPressed: () => _openForm(
+          context,
+          ref,
+          providerId: providerId,
+          services: services,
+          onSaved: refresh,
         ),
+        backgroundColor: AppColors.primary,
+        child: const Icon(Icons.add_rounded),
       ),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.wifi_off_rounded, size: 48, color: AppColors.error),
-                const SizedBox(height: 12),
-                Text('فشل تحميل الاشتراكات', style: TextStyle(color: AppColors.textSecondary)),
-                const SizedBox(height: 12),
-                ElevatedButton(
-                  onPressed: () => ref.invalidate(providerSubscriptionsProvider(providerId)),
-                  child: const Text('إعادة المحاولة'),
-                ),
-              ],
-            ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.wifi_off_rounded, size: 48, color: AppColors.error),
+              const SizedBox(height: 12),
+              Text('فشل تحميل الاشتراكات',
+                  style: TextStyle(color: AppColors.textSecondary)),
+              const SizedBox(height: 12),
+              ElevatedButton(onPressed: refresh, child: const Text('إعادة المحاولة')),
+            ],
           ),
         ),
         data: (subs) => subs.isEmpty
@@ -84,272 +87,817 @@ class ProviderSubscriptionsScreen extends ConsumerWidget {
                     style: TextStyle(color: AppColors.textMuted)),
               )
             : RefreshIndicator(
-                onRefresh: () async =>
-                    ref.invalidate(providerSubscriptionsProvider(providerId)),
+                onRefresh: () async => refresh(),
                 child: ListView.separated(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
                   itemCount: subs.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 10),
                   itemBuilder: (_, i) => _SubscriptionCard(
+                    providerId: providerId,
                     sub: subs[i],
                     serviceName: nameById[subs[i].serviceId],
-                    onDelete: () => _confirmDelete(context, ref, subs[i]),
+                    onChanged: refresh,
+                    services: services,
                   ),
                 ),
               ),
       ),
     );
   }
-
-  Future<void> _confirmDelete(
-    BuildContext context,
-    WidgetRef ref,
-    ProviderSubscriptionModel sub,
-  ) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('حذف الاشتراك'),
-        content: const Text('حذف هذا الاشتراك نهائيًا؟'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('إلغاء'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('حذف', style: TextStyle(color: AppColors.error)),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) {
-      final res =
-          await ref.read(providerRepositoryProvider).deleteSubscription(sub.id);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res.message)));
-        if (res.success) ref.invalidate(providerSubscriptionsProvider(providerId));
-      }
-    }
-  }
-
-  void _openAddForm(BuildContext context, WidgetRef ref) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => _SubscriptionFormSheet(
-        services: ref.read(serviceConfigProvider).services,
-        onSubmit: (payload) async {
-          final res = await ref
-              .read(providerRepositoryProvider)
-              .createSubscription(providerId, payload);
-          if (res.success) {
-            if (context.mounted) Navigator.pop(context);
-            ref.invalidate(providerSubscriptionsProvider(providerId));
-          }
-          return res.message;
-        },
-      ),
-    );
-  }
 }
 
-class _SubscriptionCard extends StatelessWidget {
+/// بطاقة اشتراك واحدة
+/// One subscription card.
+class _SubscriptionCard extends ConsumerWidget {
   const _SubscriptionCard({
+    required this.providerId,
     required this.sub,
-    required this.onDelete,
+    required this.onChanged,
+    required this.services,
     this.serviceName,
   });
 
+  final int providerId;
   final ProviderSubscriptionModel sub;
-  final VoidCallback onDelete;
+  final VoidCallback onChanged;
+  final List<ServiceModel> services;
   final String? serviceName;
 
-  bool get _masked => sub.password == '***' || sub.userName == '***' || sub.token == '***';
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final repo = ref.read(providerRepositoryProvider);
+    final enabled = sub.isEnabled;
+
     return Container(
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: enabled ? AppColors.border : AppColors.error.withValues(alpha: 0.4)),
       ),
-      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              // اسم الخدمة المقروء إن توفر، وإلا رقم المعرّف كاحتياط
-              // The readable service name when known, else the id as a fallback.
               Expanded(
                 child: Text(
-                  serviceName != null
-                      ? serviceName!
-                      : 'خدمة #${sub.serviceId ?? '—'}',
-                  style: TextStyle(
-                      fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                  serviceName ?? sub.serviceName ?? 'خدمة #${sub.serviceId ?? '—'}',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: (sub.isEnabled ? AppColors.success : AppColors.error)
-                      .withValues(alpha: 0.1),
+                  color: (enabled ? AppColors.success : AppColors.error).withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  sub.isEnabled ? 'مفعّل' : 'موقوف',
+                  enabled ? 'مفعّل' : 'موقوف',
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
-                    color: sub.isEnabled ? AppColors.success : AppColors.error,
+                    color: enabled ? AppColors.success : AppColors.error,
                   ),
-                ),
-              ),
-              const Spacer(),
-              PermissionGate(
-                code: Perm.providersSubscriptionsManage,
-                child: IconButton(
-                  tooltip: 'حذف',
-                  iconSize: 20,
-                  icon: const Icon(Icons.delete_outline_rounded, color: AppColors.error),
-                  onPressed: onDelete,
                 ),
               ),
             ],
           ),
-          const Divider(height: 20),
-          CredentialField(label: 'اسم المستخدم', value: sub.userName, isMaskedFromServer: _masked),
-          CredentialField(label: 'كلمة المرور', value: sub.password, isMaskedFromServer: _masked),
-          CredentialField(label: 'Token', value: sub.token, isMaskedFromServer: _masked),
-          if (sub.url != null)
-            CredentialField(label: 'URL', value: sub.url, isMaskedFromServer: false),
+          const SizedBox(height: 6),
+          Text(
+            'الخدمة: ${sub.serviceName ?? serviceName ?? '—'}'
+            '${sub.serviceType != null ? ' · ${sub.serviceType}' : ''}'
+            ' · #${sub.serviceId ?? '—'}',
+            style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              _chip('محاولات ${sub.sendAttemptCnt ?? '—'}'),
+              _chip('أرشفة ${sub.sentArchive == 1 ? 'نعم' : 'لا'}'),
+              _chip(sub.hasToken || sub.token == '***' ? 'مفتاح ✓' : 'مفتاح —',
+                  danger: !(sub.hasToken || sub.token == '***')),
+              _chip(sub.hasSession || sub.password == '***' ? 'جلسة ✓' : 'جلسة —',
+                  danger: !(sub.hasSession || sub.password == '***')),
+            ],
+          ),
+          if (sub.url != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              sub.url!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+            ),
+          ],
+          const Divider(height: 18),
+          Wrap(
+            spacing: 4,
+            children: [
+              TextButton.icon(
+                onPressed: () => _openDetails(context, ref),
+                icon: const Icon(Icons.visibility_outlined, size: 17),
+                label: const Text('تفاصيل'),
+              ),
+              TextButton.icon(
+                onPressed: () => _openEdit(context, ref),
+                icon: const Icon(Icons.edit_outlined, size: 17),
+                label: const Text('تعديل'),
+              ),
+              TextButton.icon(
+                onPressed: () => _toggle(context, repo),
+                icon: Icon(
+                  enabled ? Icons.toggle_on_rounded : Icons.toggle_off_rounded,
+                  size: 19,
+                  color: enabled ? AppColors.success : AppColors.textMuted,
+                ),
+                label: Text(enabled ? 'تعطيل' : 'تفعيل'),
+              ),
+              TextButton.icon(
+                onPressed: () => _probe(context, repo),
+                icon: const Icon(Icons.network_check_rounded, size: 17),
+                label: const Text('فحص الاتصال'),
+              ),
+              TextButton.icon(
+                onPressed: () => _reveal(context, ref),
+                icon: const Icon(Icons.key_rounded, size: 17),
+                label: const Text('الأسرار'),
+              ),
+              TextButton.icon(
+                onPressed: () => _delete(context, repo),
+                icon: const Icon(Icons.delete_outline_rounded, size: 17, color: AppColors.error),
+                label: const Text('حذف', style: TextStyle(color: AppColors.error)),
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
+
+  Widget _chip(String text, {bool danger = false}) {
+    final color = danger ? AppColors.error : AppColors.textSecondary;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(text, style: TextStyle(fontSize: 10, color: color)),
+    );
+  }
+
+  /// تعديل: نجلب الأسرار الحقيقية أولاً لتظهر في الحقول وتُحرَّر مباشرة
+  /// Edit: fetch the real secrets first so every field is visible and directly editable.
+  Future<void> _openEdit(BuildContext context, WidgetRef ref) async {
+    final result = await ref.read(providerRepositoryProvider).revealSubscription(providerId, sub.id);
+
+    if (!context.mounted) return;
+
+    final secrets = result.success && result.data is Map
+        ? Map<String, dynamic>.from(result.data as Map)
+        : null;
+
+    if (!result.success) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.message)));
+    }
+
+    await _openForm(
+      context,
+      ref,
+      providerId: providerId,
+      services: services,
+      existing: sub,
+      secrets: secrets,
+      onSaved: onChanged,
+    );
+  }
+
+  Future<void> _toggle(BuildContext context, ProviderRepository repo) async {
+    final result = await repo.toggleSubscription(sub.id);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.message)));
+    if (result.success) onChanged();
+  }
+
+  Future<void> _delete(BuildContext context, ProviderRepository repo) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('حذف الاشتراك'),
+        content: Text('حذف الاشتراك #${sub.id} نهائياً؟'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('حذف', style: TextStyle(color: AppColors.error)),
+          ),
+        ],
+      ),
+    );
+
+    if (ok != true) return;
+
+    final result = await repo.deleteSubscription(sub.id);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.message)));
+    if (result.success) onChanged();
+  }
+
+  Future<void> _probe(BuildContext context, ProviderRepository repo) async {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+
+    final result = await repo.testSubscription(sub.id);
+
+    if (context.mounted) Navigator.pop(context); // أغلق مؤشر الانتظار
+
+    if (!context.mounted) return;
+
+    if (!result.success || result.data is! SubscriptionProbeResult) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.message)));
+      return;
+    }
+
+    final probe = result.data as SubscriptionProbeResult;
+    await showWideDialog<void>(
+      context: context,
+      title: 'فحص اتصال الاشتراك #${sub.id}',
+      icon: Icons.network_check_rounded,
+      maxWidth: 520,
+      builder: (_) => _ProbeResultView(probe: probe),
+    );
+  }
+
+  Future<void> _reveal(BuildContext context, WidgetRef ref) async {
+    final result = await ref.read(providerRepositoryProvider).revealSubscription(
+          providerId,
+          sub.id,
+        );
+
+    if (!context.mounted) return;
+
+    if (!result.success) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.message)));
+      return;
+    }
+
+    final data = result.data is Map ? Map<String, dynamic>.from(result.data as Map) : <String, dynamic>{};
+
+    await showWideDialog<void>(
+      context: context,
+      title: 'البيانات السرية للاشتراك #${sub.id}',
+      icon: Icons.key_rounded,
+      maxWidth: 620,
+      builder: (_) => _RevealDialog(data: data),
+    );
+  }
+
+  Future<void> _openDetails(BuildContext context, WidgetRef ref) async {
+    final full = await ref.read(providerRepositoryProvider).fetchSubscription(providerId, sub.id);
+
+    if (!context.mounted) return;
+
+    await showWideDialog<void>(
+      context: context,
+      title: 'تفاصيل الاشتراك #${sub.id}',
+      icon: Icons.receipt_long_rounded,
+      maxWidth: 680,
+      builder: (_) => _SubscriptionDetails(sub: full ?? sub, serviceName: serviceName),
+    );
+  }
 }
 
-/// نموذج إضافة اشتراك — يُرسل service_id (مطلوب) وباقي الحقول اختيارية
-/// Add-subscription form — sends the required service_id plus optional fields.
-class _SubscriptionFormSheet extends StatefulWidget {
-  const _SubscriptionFormSheet({required this.onSubmit, this.services = const []});
+/// تفاصيل الاشتراك — أقسام مرتّبة
+/// The subscription details — organised sections.
+class _SubscriptionDetails extends StatelessWidget {
+  const _SubscriptionDetails({required this.sub, this.serviceName});
 
-  final Future<String> Function(Map<String, dynamic> payload) onSubmit;
-  final List<ServiceModel> services;
+  final ProviderSubscriptionModel sub;
+  final String? serviceName;
 
   @override
-  State<_SubscriptionFormSheet> createState() => _SubscriptionFormSheetState();
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        DialogSection(
+          title: 'الهوية',
+          icon: Icons.badge_outlined,
+          child: Column(
+            children: [
+              DialogRow('المعرّف', '#${sub.id}'),
+              DialogRow('المزوّد', '#${sub.providerId}'),
+              DialogRow('الحالة', sub.isEnabled ? 'مفعّل' : 'موقوف'),
+            ],
+          ),
+        ),
+        DialogSection(
+          title: 'الخدمة',
+          icon: Icons.category_rounded,
+          child: Column(
+            children: [
+              DialogRow('الاسم', sub.serviceName ?? serviceName ?? '—'),
+              DialogRow('النوع', sub.serviceType ?? '—'),
+              DialogRow('المعرّف', '#${sub.serviceId ?? '—'}'),
+            ],
+          ),
+        ),
+        DialogSection(
+          title: 'الاتصال',
+          icon: Icons.link_rounded,
+          child: Column(
+            children: [
+              DialogRow('الرابط', sub.url ?? '—'),
+              DialogRow('محاولات الإرسال', '${sub.sendAttemptCnt ?? '—'}'),
+              DialogRow('أرشفة بعد الإرسال', sub.sentArchive == 1 ? 'نعم' : 'لا'),
+              DialogRow('اسم المستخدم', sub.userName ?? '—'),
+              DialogRow('معرّف الجلسة (PASSWORD)', sub.password ?? '—'),
+              DialogRow('مفتاح الـAPI (TOKEN)', sub.token ?? '—'),
+            ],
+          ),
+        ),
+        DialogSection(
+          title: 'الجسم (BODY)',
+          icon: Icons.article_outlined,
+          child: SelectableText(
+            // لا `!` بعد فحص null: القيمة الفارغة كانت تُسقط النافذة بـ«Unexpected null value»
+            // No `!` after a null check: a null body used to crash the dialog.
+            (sub.body ?? '').trim().isEmpty ? '—' : sub.body!.trim(),
+            style: const TextStyle(fontSize: 12, height: 1.5),
+          ),
+        ),
+        DialogSection(
+          title: 'التدقيق',
+          icon: Icons.history_rounded,
+          child: Column(
+            children: [
+              DialogRow('أُنشئ', '${sub.createdBy ?? '—'} · ${sub.createdAt ?? '—'}'),
+              DialogRow('عُدّل', '${sub.updatedBy ?? '—'} · ${sub.updatedAt ?? '—'}'),
+            ],
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.only(top: 4),
+          child: Text(
+            'القيم السرّية تُقنَّع في هذا العرض؛ استخدم زر «الأسرار» لكشفها (يُسجَّل كل كشف).',
+            style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
-class _SubscriptionFormSheetState extends State<_SubscriptionFormSheet> {
-  final _formKey = GlobalKey<FormState>();
-  final _urlCtrl = TextEditingController();
-  final _userCtrl = TextEditingController();
-  final _passCtrl = TextEditingController();
-  final _tokenCtrl = TextEditingController();
-  int? _serviceId;
-  int _status = 1;
-  bool _busy = false;
+/// نافذة الأسرار — تنغلق تلقائياً بعد 60 ثانية
+/// The secrets dialog — auto-closes after 60 seconds.
+class _RevealDialog extends StatefulWidget {
+  const _RevealDialog({required this.data});
+
+  final Map<String, dynamic> data;
+
+  @override
+  State<_RevealDialog> createState() => _RevealDialogState();
+}
+
+class _RevealDialogState extends State<_RevealDialog> {
+  Timer? _timer;
+  int _remaining = 60;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) return;
+      if (_remaining <= 1) {
+        timer.cancel();
+        Navigator.maybePop(context);
+        return;
+      }
+      setState(() => _remaining--);
+    });
+  }
 
   @override
   void dispose() {
-    _urlCtrl.dispose();
-    _userCtrl.dispose();
-    _passCtrl.dispose();
-    _tokenCtrl.dispose();
+    _timer?.cancel();
     super.dispose();
-  }
-
-  Future<void> _submit() async {
-    if (_serviceId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('اختر الخدمة أولاً')),
-      );
-      return;
-    }
-    setState(() => _busy = true);
-    final payload = <String, dynamic>{
-      'service_id': _serviceId,
-      'status': _status,
-      if (_urlCtrl.text.trim().isNotEmpty) 'url': _urlCtrl.text.trim(),
-      if (_userCtrl.text.trim().isNotEmpty) 'user_name': _userCtrl.text.trim(),
-      if (_passCtrl.text.trim().isNotEmpty) 'password': _passCtrl.text.trim(),
-      if (_tokenCtrl.text.trim().isNotEmpty) 'token': _tokenCtrl.text.trim(),
-    };
-    final message = await widget.onSubmit(payload);
-    if (!mounted) return;
-    setState(() => _busy = false);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        16,
-        16,
-        MediaQuery.viewInsetsOf(context).bottom + 16,
-      ),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text('إضافة اشتراك',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            // قائمة منسدلة للخدمات بدل إدخال رقم خام — أوضح وأقل عرضة للخطأ
-            // A service dropdown instead of a raw id — clearer and less error-prone.
-            DropdownButtonFormField<int>(
-              value: _serviceId,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'الخدمة *'),
-              items: [
-                for (final s in widget.services)
-                  DropdownMenuItem<int>(
-                    value: s.serviceId,
-                    child: Text('${s.serviceName}  (${s.serviceId})',
-                        overflow: TextOverflow.ellipsis),
-                  ),
-              ],
-              onChanged: (v) => setState(() => _serviceId = v),
-              validator: (v) => v == null ? 'الخدمة مطلوبة' : null,
-            ),
-            const SizedBox(height: 10),
-            TextFormField(controller: _urlCtrl, decoration: const InputDecoration(labelText: 'URL')),
-            const SizedBox(height: 10),
-            TextFormField(controller: _userCtrl, decoration: const InputDecoration(labelText: 'اسم المستخدم')),
-            const SizedBox(height: 10),
-            TextFormField(controller: _passCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'كلمة المرور')),
-            const SizedBox(height: 10),
-            TextFormField(controller: _tokenCtrl, decoration: const InputDecoration(labelText: 'Token')),
-            const SizedBox(height: 6),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('مفعّل'),
-              value: _status == 1,
-              onChanged: (v) => setState(() => _status = v ? 1 : 0),
-            ),
-            const SizedBox(height: 12),
-            ElevatedButton(
-              onPressed: _busy ? null : _submit,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
+    final entries = <MapEntry<String, String>>[
+      MapEntry('اسم المستخدم', '${widget.data['user_name'] ?? ''}'),
+      MapEntry('معرّف الجلسة (PASSWORD)', '${widget.data['password'] ?? ''}'),
+      MapEntry('مفتاح الـAPI (TOKEN)', '${widget.data['token'] ?? ''}'),
+      MapEntry('الجسم (BODY)', '${widget.data['body'] ?? ''}'),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: AppColors.warning.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.timer_outlined, size: 16, color: AppColors.warning),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'تُغلق هذه النافذة تلقائياً بعد $_remaining ثانية. كل كشف مسجَّل في سجل النشاط.',
+                  style: TextStyle(fontSize: 11.5, color: AppColors.textPrimary),
+                ),
               ),
-              child: Text(_busy ? 'جارٍ الحفظ...' : 'حفظ الاشتراك'),
-            ),
-          ],
+            ],
+          ),
         ),
+        const SizedBox(height: 10),
+        for (final entry in entries)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 150,
+                  child: Text(entry.key,
+                      style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted)),
+                ),
+                Expanded(
+                  child: SelectableText(
+                    entry.value.isEmpty ? '—' : entry.value,
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'نسخ',
+                  iconSize: 16,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: entry.value.isEmpty
+                      ? null
+                      : () {
+                          Clipboard.setData(ClipboardData(text: entry.value));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('تم النسخ')),
+                          );
+                        },
+                  icon: const Icon(Icons.copy_rounded),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// نتيجة فحص الاتصال
+/// The probe result.
+class _ProbeResultView extends StatelessWidget {
+  const _ProbeResultView({required this.probe});
+
+  final SubscriptionProbeResult probe;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = probe.isReady
+        ? AppColors.success
+        : (probe.verdict == 'unauthorized' || probe.verdict == 'session_down'
+            ? AppColors.error
+            : AppColors.warning);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: color.withValues(alpha: 0.35)),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                probe.isReady ? Icons.check_circle_rounded : Icons.error_outline_rounded,
+                color: color,
+                size: 22,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  probe.verdictLabelAr,
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: color),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(probe.detailAr, style: const TextStyle(fontSize: 12.5, height: 1.5)),
+        const SizedBox(height: 10),
+        DialogRow('النوع', probe.serviceType ?? '—'),
+        DialogRow('HTTP', probe.httpStatus?.toString() ?? '—'),
+        DialogRow('زمن الاستجابة', '${probe.latencyMs} ms'),
+        DialogRow('الوصول', probe.reachable ? 'نعم' : 'لا'),
+        DialogRow('وقت الفحص', probe.checkedAt ?? '—'),
+        const Padding(
+          padding: EdgeInsets.only(top: 8),
+          child: Text(
+            'الفحص لا يرسل أي رسالة؛ لواتساب يقرأ حالة الجلسة فقط، وللـSMS يتحقق من الوصول واكتمال القالب.',
+            style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// نموذج إضافة/تعديل اشتراك — كل الحقول، والأسرار تبقى فارغة عند التعديل
+/// The subscription add/edit form — every field; secrets stay blank while editing.
+Future<void> _openForm(
+  BuildContext context,
+  WidgetRef ref, {
+  required int providerId,
+  required List<ServiceModel> services,
+  required VoidCallback onSaved,
+  ProviderSubscriptionModel? existing,
+  Map<String, dynamic>? secrets,
+}) async {
+  final saved = await showWideDialog<bool>(
+    context: context,
+    title: existing == null ? 'إضافة اشتراك' : 'تعديل الاشتراك #${existing.id}',
+    icon: existing == null ? Icons.add_rounded : Icons.edit_outlined,
+    maxWidth: 640,
+    builder: (_) => _SubscriptionForm(
+      services: services,
+      existing: existing,
+      initialSecrets: secrets,
+      onSubmit: (payload) async {
+        final repo = ref.read(providerRepositoryProvider);
+        return existing == null
+            ? repo.createSubscription(providerId, payload)
+            : repo.updateSubscription(existing.id, payload);
+      },
+    ),
+  );
+
+  if (saved == true) onSaved();
+}
+
+class _SubscriptionForm extends StatefulWidget {
+  const _SubscriptionForm({
+    required this.services,
+    required this.onSubmit,
+    this.existing,
+    this.initialSecrets,
+  });
+
+  final List<ServiceModel> services;
+  final ProviderSubscriptionModel? existing;
+
+  /// القيم السرية الحقيقية (من مسار الكشف) — تُعبّأ الحقول بها للتحرير المباشر
+  /// The real secret values (from the reveal route) — prefilled for direct editing.
+  final Map<String, dynamic>? initialSecrets;
+
+  final Future<ServiceResult> Function(Map<String, dynamic>) onSubmit;
+
+  @override
+  State<_SubscriptionForm> createState() => _SubscriptionFormState();
+}
+
+class _SubscriptionFormState extends State<_SubscriptionForm> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _url;
+  late final TextEditingController _user;
+  late final TextEditingController _pass;
+  late final TextEditingController _token;
+  late final TextEditingController _body;
+  late final TextEditingController _attempts;
+  late int _serviceId;
+  late int _status;
+  late int _sentArchive;
+  bool _saving = false;
+
+  /// هل تعذّر كشف الأسرار؟ (صلاحية مفقودة) — يظهر تنبيه في الحقول
+  /// Did the reveal fail? (missing grant) — a hint is shown in the fields.
+  bool get _secretsUnavailable =>
+      widget.existing != null && widget.initialSecrets == null;
+
+  /// تلميح الحقول السرية: القيمة معروضة للتحرير، أو غير متاحة بسبب الصلاحية
+  /// The secret field hint: the value is shown for editing, or unavailable by grant.
+  String? get _secretHint {
+    if (widget.existing == null) return null;
+
+    return _secretsUnavailable
+        ? 'لا تملك صلاحية كشف الأسرار — اتركه فارغاً للإبقاء'
+        : 'القيمة الحالية معروضة — عدّلها مباشرة';
+  }
+
+  String _secret(String key, String? fallback) {
+    final revealed = (widget.initialSecrets?[key] ?? '').toString().trim();
+    if (revealed.isNotEmpty) return revealed;
+
+    return (fallback != null && fallback != '***') ? fallback : '';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final s = widget.existing;
+    _url = TextEditingController(text: s?.url ?? '');
+    _user = TextEditingController(text: _secret('user_name', s?.userName));
+    _pass = TextEditingController(text: _secret('password', s?.password));
+    _token = TextEditingController(text: _secret('token', s?.token));
+    _body = TextEditingController(
+      text: _secret('body', s?.body),
+    );
+    _attempts = TextEditingController(text: s?.sendAttemptCnt?.toString() ?? '3');
+    _serviceId = s?.serviceId ?? (widget.services.isNotEmpty ? widget.services.first.serviceId : 0);
+    _status = s?.status ?? 1;
+    _sentArchive = s?.sentArchive ?? 1;
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_url, _user, _pass, _token, _body, _attempts]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _saving = true);
+
+    final payload = <String, dynamic>{
+      'service_id': _serviceId,
+      'status': _status,
+      'url': _url.text.trim(),
+      'send_attempt_cnt': int.tryParse(_attempts.text.trim()) ?? 3,
+      'sent_archive': _sentArchive,
+      if (_user.text.trim().isNotEmpty) 'user_name': _user.text.trim(),
+      if (_pass.text.trim().isNotEmpty) 'password': _pass.text.trim(),
+      if (_token.text.trim().isNotEmpty) 'token': _token.text.trim(),
+      if (_body.text.trim().isNotEmpty) 'body': _body.text.trim(),
+    };
+
+    final result = await widget.onSubmit(payload);
+
+    if (!mounted) return;
+    setState(() => _saving = false);
+
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.message)));
+    if (result.success) Navigator.pop(context, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _label('الخدمة *'),
+          DropdownButtonFormField<int>(
+            value: _serviceId,
+            isExpanded: true,
+            decoration: const InputDecoration(isDense: true),
+            items: [
+              for (final s in widget.services)
+                DropdownMenuItem(
+                  value: s.serviceId,
+                  child: Text('${s.serviceName} (${s.serviceType ?? '—'})',
+                      overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (v) => setState(() => _serviceId = v ?? _serviceId),
+            validator: (v) => (v == null || v == 0) ? 'اختر الخدمة' : null,
+          ),
+          const SizedBox(height: 10),
+          _label('الرابط (URL)'),
+          TextFormField(
+            controller: _url,
+            decoration: const InputDecoration(isDense: true),
+          ),
+          const SizedBox(height: 10),
+          _label('اسم المستخدم'),
+          TextFormField(
+            controller: _user,
+            decoration: InputDecoration(
+              isDense: true,
+              helperText: _secretHint,
+            ),
+          ),
+          const SizedBox(height: 10),
+          _label('معرّف الجلسة (PASSWORD)'),
+          TextFormField(
+            controller: _pass,
+            obscureText: true,
+            decoration: InputDecoration(
+              isDense: true,
+              helperText: _secretHint,
+            ),
+          ),
+          const SizedBox(height: 10),
+          _label('مفتاح الـAPI (TOKEN)'),
+          TextFormField(
+            controller: _token,
+            obscureText: true,
+            decoration: InputDecoration(
+              isDense: true,
+              helperText: _secretHint,
+            ),
+          ),
+          const SizedBox(height: 10),
+          _label('الجسم (BODY)'),
+          TextFormField(
+            controller: _body,
+            minLines: 2,
+            maxLines: 5,
+            decoration: const InputDecoration(isDense: true),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _label('حد المحاولات'),
+                    TextFormField(
+                      controller: _attempts,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(isDense: true),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _label('أرشفة بعد الإرسال'),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('نعم', style: TextStyle(fontSize: 12)),
+                      value: _sentArchive == 1,
+                      onChanged: (v) => setState(() => _sentArchive = v ? 1 : 0),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('مفعّل'),
+            value: _status == 1,
+            activeColor: AppColors.success,
+            onChanged: (v) => setState(() => _status = v ? 1 : 0),
+          ),
+          const SizedBox(height: 10),
+          ElevatedButton(
+            onPressed: _saving ? null : _submit,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+            ),
+            child: _saving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  )
+                : Text(widget.existing == null ? 'حفظ الاشتراك' : 'حفظ التعديلات'),
+          ),
+        ],
       ),
     );
   }
+
+  Widget _label(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 3),
+        child: Text(text, style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
+      );
 }

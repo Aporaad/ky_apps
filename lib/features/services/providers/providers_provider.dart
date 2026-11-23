@@ -65,8 +65,12 @@ class ProvidersListNotifier extends Notifier<ProvidersState> {
       final list = await ref
           .read(providerRepositoryProvider)
           .fetchProviders(search: state.query, cancelToken: _cancelToken);
+      // الشاشة قد تُغادر أثناء الطلب؛ لمس `state` بعد التصفية يرمي في Riverpod 3
+      // The screen may be gone while the request is in flight; touching state after disposal throws.
+      if (!ref.mounted) return;
       state = state.copyWith(providers: list, isLoading: false);
     } catch (e) {
+      if (!ref.mounted) return;
       if (e is DioException && CancelToken.isCancel(e)) return;
       state = state.copyWith(
         isLoading: false,

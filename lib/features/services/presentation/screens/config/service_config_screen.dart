@@ -6,15 +6,17 @@ import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/widgets/permission_gate.dart';
 import '../../../data/models/corp_model.dart';
 import '../../../data/models/service_model.dart';
+import '../../../data/repositories/service_result.dart';
 import '../../../providers/service_config_provider.dart';
+import '../../widgets/wide_dialog.dart';
 
-/// شاشة إعدادات الخدمات — تحرير CORP (settings_manage) وقاموس SERVICES (update)
-/// Service-config screen — edit the CORP singleton (settings_manage) and the SERVICES dictionary.
+/// إعدادات الخدمات — تحرير CORP (settings_manage) وقاموس SERVICES (update)
+/// Service-config — editing CORP (settings_manage) and the SERVICES dictionary (update).
 ///
-/// الفصل مقصود: تحرير بيانات الشركة أخطر من عرض القاموس، لذا لكلٍ بوابته. الحقول تُعرض للقراءة
-/// لمن يملك services.view، وتصبح قابلة للتحرير فقط مع صلاحية الحفظ.
-/// Split on purpose: editing CORP is riskier than reading SERVICES, so each has its own gate. Fields
-/// are readable with services.view but only editable with the save permission.
+/// `SERVICE_TYPE` قائمة مغلقة: محرّك SMS يفرّع على القيمة الحرفية (`URL`/`FIREBASE`/`WHATSAPP`)،
+/// فأي قيمة أخرى تعني رسائل لا تُرسل بصمت. وحذف خدمة مستخدمة يمنعه الخادم بـ409 ويعرض السبب.
+/// `SERVICE_TYPE` is a closed list because the SMS engine branches on the literal value; deleting a
+/// service still in use is refused by the server with 409 and an explanation.
 class ServiceConfigScreen extends ConsumerStatefulWidget {
   const ServiceConfigScreen({super.key});
 
@@ -23,6 +25,7 @@ class ServiceConfigScreen extends ConsumerStatefulWidget {
 }
 
 class _ServiceConfigScreenState extends ConsumerState<ServiceConfigScreen> {
+  final _formKey = GlobalKey<FormState>();
   bool _initialized = false;
 
   final _corpName = TextEditingController();
@@ -34,12 +37,9 @@ class _ServiceConfigScreenState extends ConsumerState<ServiceConfigScreen> {
 
   @override
   void dispose() {
-    _corpName.dispose();
-    _corpAddr.dispose();
-    _corpTel1.dispose();
-    _corpTel2.dispose();
-    _sanfType.dispose();
-    _filePath.dispose();
+    for (final c in [_corpName, _corpAddr, _corpTel1, _corpTel2, _sanfType, _filePath]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -55,15 +55,20 @@ class _ServiceConfigScreenState extends ConsumerState<ServiceConfigScreen> {
   }
 
   Future<void> _saveCorp() async {
+    if (!_formKey.currentState!.validate()) return;
+
     final res = await ref.read(serviceConfigProvider.notifier).saveCorp({
       'corp_name': _corpName.text.trim(),
       'corp_addr': _corpAddr.text.trim(),
       if (_corpTel1.text.trim().isNotEmpty) 'corp_tel1': _corpTel1.text.trim(),
       if (_corpTel2.text.trim().isNotEmpty) 'corp_tel2': _corpTel2.text.trim(),
-      if (_sanfType.text.trim().isNotEmpty) 'sanf_type': int.tryParse(_sanfType.text.trim()),
+      'sanf_type': int.tryParse(_sanfType.text.trim()) ?? 0,
       'file_path': _filePath.text.trim(),
     });
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res.message)));
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res.message)));
+    }
   }
 
   @override
@@ -93,36 +98,42 @@ class _ServiceConfigScreenState extends ConsumerState<ServiceConfigScreen> {
       body: state.isLoading && state.corp == null
           ? const Center(child: CircularProgressIndicator())
           : state.error != null && state.corp == null
-              ? Center(child: Text(state.error!, style: TextStyle(color: AppColors.textSecondary)))
+              ? Center(
+                  child: Text(state.error!,
+                      style: TextStyle(color: AppColors.textSecondary)),
+                )
               : ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
                     _SectionCard(
                       title: 'بيانات الشركة (CORP)',
                       icon: Icons.business_rounded,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _field(_corpName, 'اسم الشركة'),
-                          _field(_corpAddr, 'العنوان'),
-                          _field(_corpTel1, 'هاتف 1', number: true),
-                          _field(_corpTel2, 'هاتف 2', number: true),
-                          _field(_sanfType, 'نوع الفوترة (SANF)', number: true),
-                          _field(_filePath, 'مسار الملفات'),
-                          const SizedBox(height: 8),
-                          PermissionGate(
-                            code: Perm.servicesSettingsManage,
-                            child: ElevatedButton.icon(
-                              onPressed: _saveCorp,
-                              icon: const Icon(Icons.save_rounded),
-                              label: const Text('حفظ بيانات الشركة'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primary,
-                                foregroundColor: Colors.white,
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _field(_corpName, 'اسم الشركة *', required: true),
+                            _field(_corpAddr, 'العنوان *', required: true),
+                            _field(_corpTel1, 'هاتف 1', number: true),
+                            _field(_corpTel2, 'هاتف 2', number: true),
+                            _field(_sanfType, 'نوع الفوترة (SANF) *', number: true, required: true),
+                            _field(_filePath, 'مسار الملفات'),
+                            const SizedBox(height: 8),
+                            PermissionGate(
+                              code: Perm.servicesSettingsManage,
+                              child: ElevatedButton.icon(
+                                onPressed: _saveCorp,
+                                icon: const Icon(Icons.save_rounded),
+                                label: const Text('حفظ بيانات الشركة'),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.primary,
+                                  foregroundColor: Colors.white,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -132,18 +143,27 @@ class _ServiceConfigScreenState extends ConsumerState<ServiceConfigScreen> {
     );
   }
 
-  Widget _field(TextEditingController c, String label, {bool number = false}) => Padding(
+  Widget _field(
+    TextEditingController c,
+    String label, {
+    bool number = false,
+    bool required = false,
+  }) =>
+      Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: TextFormField(
           controller: c,
           keyboardType: number ? TextInputType.number : TextInputType.text,
           decoration: InputDecoration(labelText: label, isDense: true),
+          validator: required
+              ? (v) => (v == null || v.trim().isEmpty) ? '$label مطلوب' : null
+              : null,
         ),
       );
 }
 
-/// لوحة قاموس SERVICES — عرض + إضافة/حذف خلف services.update
-/// The SERVICES dictionary panel — view plus add/delete behind services.update.
+/// لوحة قاموس SERVICES — عرض + إضافة/تعديل/حذف خلف services.update
+/// The SERVICES dictionary panel — view plus add/edit/delete behind services.update.
 class _ServicesPanel extends ConsumerStatefulWidget {
   const _ServicesPanel({required this.services});
 
@@ -154,21 +174,47 @@ class _ServicesPanel extends ConsumerStatefulWidget {
 }
 
 class _ServicesPanelState extends ConsumerState<_ServicesPanel> {
-  Future<void> _add() async {
-    final name = await _askText('اسم الخدمة الجديد');
-    if (name == null || name.trim().isEmpty) return;
-    final res = await ref.read(serviceConfigProvider.notifier).addService({
-      'service_name': name.trim(),
-    });
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res.message)));
+  Future<void> _openEditor({ServiceModel? existing}) async {
+    final saved = await showWideDialog<bool>(
+      context: context,
+      title: existing == null ? 'إضافة خدمة' : 'تعديل الخدمة #${existing.serviceId}',
+      icon: existing == null ? Icons.add_rounded : Icons.edit_outlined,
+      maxWidth: 520,
+      builder: (_) => _ServiceEditor(
+        existing: existing,
+        onSubmit: (payload) {
+          final notifier = ref.read(serviceConfigProvider.notifier);
+          return existing == null
+              ? notifier.addService(payload)
+              : notifier.updateService(existing.serviceId, payload);
+        },
+      ),
+    );
+
+    if (saved == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم الحفظ')),
+      );
+    }
   }
 
   Future<void> _delete(ServiceModel s) async {
+    if (s.isUsed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'الخدمة مستخدمة في ${s.usageCount} اشتراكاً — عطّل الاشتراكات أو احذفها أولاً.',
+          ),
+        ),
+      );
+      return;
+    }
+
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('حذف خدمة'),
-        content: Text('حذف «${s.serviceName}»؟'),
+        content: Text('حذف «${s.serviceName}» نهائياً؟'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
           TextButton(
@@ -178,30 +224,13 @@ class _ServicesPanelState extends ConsumerState<_ServicesPanel> {
         ],
       ),
     );
-    if (ok == true) {
-      final res = await ref.read(serviceConfigProvider.notifier).removeService(s.serviceId);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res.message)));
-    }
-  }
 
-  Future<String?> _askText(String label) async {
-    final ctrl = TextEditingController();
-    final value = await showDialog<String>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Text(label),
-        content: TextField(controller: ctrl, autofocus: true),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
-          TextButton(
-            onPressed: () => Navigator.pop(context, ctrl.text),
-            child: const Text('حفظ'),
-          ),
-        ],
-      ),
-    );
-    ctrl.dispose();
-    return value;
+    if (ok != true) return;
+
+    final res = await ref.read(serviceConfigProvider.notifier).removeService(s.serviceId);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res.message)));
+    }
   }
 
   @override
@@ -214,7 +243,7 @@ class _ServicesPanelState extends ConsumerState<_ServicesPanel> {
         child: IconButton(
           tooltip: 'إضافة خدمة',
           icon: const Icon(Icons.add_rounded),
-          onPressed: _add,
+          onPressed: () => _openEditor(),
         ),
       ),
       child: widget.services.isEmpty
@@ -231,32 +260,158 @@ class _ServicesPanelState extends ConsumerState<_ServicesPanel> {
                     leading: CircleAvatar(
                       radius: 14,
                       backgroundColor: AppColors.primary.withValues(alpha: 0.12),
-                      child: Text('${s.serviceId}',
-                          style: TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                      child: Text(
+                        '${s.serviceId}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primary,
+                        ),
+                      ),
                     ),
-                    // رقم + اسم + نوع الخدمة — تفاصيل واضحة بدل الاسم وحده
-                    // Service number + name + type — explicit details instead of name alone.
                     title: Text(
                       s.serviceName.isEmpty ? 'خدمة بلا اسم' : s.serviceName,
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     subtitle: Text(
-                      'رقم: ${s.serviceId}'
-                      '${(s.serviceType != null && s.serviceType!.isNotEmpty) ? ' • النوع: ${s.serviceType}' : ''}',
-                      style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
-                    ),
-                    trailing: PermissionGate(
-                      code: Perm.servicesUpdate,
-                      child: IconButton(
-                        icon: const Icon(Icons.delete_outline_rounded,
-                            size: 20, color: AppColors.error),
-                        onPressed: () => _delete(s),
+                      'النوع: ${s.serviceType ?? '—'} • تستخدمها ${s.usageCount} اشتراكاً',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: s.isUsed ? AppColors.textMuted : AppColors.textSecondary,
                       ),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        PermissionGate(
+                          code: Perm.servicesUpdate,
+                          child: IconButton(
+                            tooltip: 'تعديل',
+                            iconSize: 19,
+                            icon: Icon(Icons.edit_outlined, color: AppColors.accent),
+                            onPressed: () => _openEditor(existing: s),
+                          ),
+                        ),
+                        PermissionGate(
+                          code: Perm.servicesUpdate,
+                          child: IconButton(
+                            tooltip: s.isUsed ? 'مستخدمة — لا تُحذف' : 'حذف',
+                            iconSize: 19,
+                            icon: Icon(
+                              Icons.delete_outline_rounded,
+                              color: s.isUsed ? AppColors.textMuted : AppColors.error,
+                            ),
+                            onPressed: () => _delete(s),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
               ],
             ),
+    );
+  }
+}
+
+/// محرّر خدمة واحدة — الاسم والنوع من قائمة مغلقة
+/// One service editor — name and type from a closed list.
+class _ServiceEditor extends StatefulWidget {
+  const _ServiceEditor({required this.onSubmit, this.existing});
+
+  final ServiceModel? existing;
+  final Future<ServiceResult> Function(Map<String, dynamic>) onSubmit;
+
+  @override
+  State<_ServiceEditor> createState() => _ServiceEditorState();
+}
+
+class _ServiceEditorState extends State<_ServiceEditor> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _name;
+  late String _type;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _name = TextEditingController(text: widget.existing?.serviceName ?? '');
+    _type = widget.existing?.serviceType ?? 'WHATSAPP';
+    if (!ServiceModel.serviceTypes.contains(_type)) _type = 'WHATSAPP';
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+
+    final result = await widget.onSubmit({
+      'service_name': _name.text.trim(),
+      'service_type': _type,
+    });
+
+    if (!mounted) return;
+    setState(() => _saving = false);
+
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.message)));
+
+    if (result.success) Navigator.pop(context, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('اسم الخدمة *', style: TextStyle(fontSize: 12)),
+          const SizedBox(height: 4),
+          TextFormField(
+            controller: _name,
+            decoration: const InputDecoration(isDense: true),
+            validator: (v) => (v == null || v.trim().isEmpty) ? 'الاسم مطلوب' : null,
+          ),
+          const SizedBox(height: 12),
+          const Text('النوع *', style: TextStyle(fontSize: 12)),
+          const SizedBox(height: 4),
+          DropdownButtonFormField<String>(
+            value: _type,
+            isExpanded: true,
+            decoration: const InputDecoration(isDense: true),
+            items: [
+              for (final type in ServiceModel.serviceTypes)
+                DropdownMenuItem(value: type, child: Text(type)),
+            ],
+            onChanged: (v) => setState(() => _type = v ?? 'WHATSAPP'),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'النوع يحدّد محرّك الإرسال: URL وFIREBASE للرسائل النصية، WHATSAPP لواتساب.',
+            style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton(
+            onPressed: _saving ? null : _submit,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+            ),
+            child: _saving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  )
+                : Text(widget.existing == null ? 'إضافة الخدمة' : 'حفظ التعديلات'),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -291,9 +446,14 @@ class _SectionCard extends StatelessWidget {
               Icon(icon, size: 20, color: AppColors.primary),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(title,
-                    style: TextStyle(
-                        fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
               ),
               if (trailing != null) trailing!,
             ],

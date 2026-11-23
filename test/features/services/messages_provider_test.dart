@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ky_apps/core/network/dio_client.dart';
 import 'package:ky_apps/core/storage/secure_storage_service.dart';
+import 'package:ky_apps/features/services/data/models/message_filter.dart';
 import 'package:ky_apps/features/services/data/models/message_model.dart';
+import 'package:ky_apps/features/services/data/models/message_page.dart';
 import 'package:ky_apps/features/services/data/repositories/sms_repository.dart';
 import 'package:ky_apps/features/services/providers/messages_provider.dart';
 import 'package:ky_apps/features/services/providers/services_providers.dart';
@@ -15,23 +17,25 @@ import 'package:ky_apps/features/services/providers/services_providers.dart';
 /// The fake repository delays per status tab, so a stale reply can land after a newer one — and the
 /// notifier must drop it (the `_searchVersion` guard).
 class _FakeMessageRepo extends SmsRepository {
-  _FakeMessageRepo()
-      : super(client: DioClient(storage: SecureStorageService()));
+  _FakeMessageRepo() : super(client: DioClient(storage: SecureStorageService()));
 
   final List<String> searches = [];
+  final List<String> statuses = [];
   final Map<String, Duration> delayByStatus = {};
 
   @override
-  Future<List<MessageModel>> fetchMessages({
-    String status = 'all',
-    String search = '',
+  Future<MessagePage> fetchPage(
+    MessageFilter filter, {
     int page = 1,
     int limit = 50,
     CancelToken? cancelToken,
   }) async {
-    searches.add(search);
-    final delay = delayByStatus[status] ?? Duration.zero;
+    searches.add(filter.search);
+    statuses.add(filter.status);
+
+    final delay = delayByStatus[filter.status] ?? Duration.zero;
     if (delay > Duration.zero) await Future.delayed(delay);
+
     // نحترم الإلغاء كما تفعله الشبكة الحقيقية، وإلا انقلب منطق حارس التسابق
     // Honour cancellation like the real network, or the race guard would not be exercised.
     if (cancelToken?.isCancelled == true) {
@@ -40,9 +44,24 @@ class _FakeMessageRepo extends SmsRepository {
         type: DioExceptionType.cancel,
       );
     }
-    return [
-      MessageModel.fromJson({'ID': 1, 'MSG_TEXT': status, 'IS_SENT': 'Y'}),
-    ];
+
+    return MessagePage(
+      rows: [
+        MessageModel.fromJson({
+          'id': 1,
+          'source': 'archive',
+          'status': filter.status == 'sent' ? 'sent' : 'pending',
+          'message_text': filter.status,
+          'mobile_no': '967711507016',
+          'created_at': '2026-11-22 10:00:00',
+        }),
+      ],
+      total: 1,
+      page: 1,
+      limit: limit,
+      pages: 1,
+      counts: const {'all': 1},
+    );
   }
 }
 
@@ -66,8 +85,7 @@ void main() {
     await Future.delayed(const Duration(milliseconds: 30));
     repo.searches.clear();
 
-    final notifier =
-        container.read(messagesProvider(MessageChannel.sms).notifier);
+    final notifier = container.read(messagesProvider(MessageChannel.sms).notifier);
     notifier.search('a');
     notifier.search('ab');
     notifier.search('abc');
@@ -78,6 +96,7 @@ void main() {
     await Future.delayed(const Duration(milliseconds: 400));
     // استدعاء واحد فقط، بالاستعلام الأخير
     expect(repo.searches, ['abc']);
+    expect(container.read(messagesProvider(MessageChannel.sms)).filter.search, 'abc');
   });
 
   test('a stale slower reply is ignored when a newer one lands first', () async {
@@ -89,8 +108,7 @@ void main() {
 
     await Future.delayed(const Duration(milliseconds: 30));
 
-    final notifier =
-        container.read(messagesProvider(MessageChannel.sms).notifier);
+    final notifier = container.read(messagesProvider(MessageChannel.sms).notifier);
 
     // «المرسلة» بطيئة تبدأ أولًا، ثم «المنتظلة» السريعة تلغيها وتتجاوزها
     // The slow 'sent' starts first, then the fast 'pending' supersedes it.
@@ -100,7 +118,7 @@ void main() {
     // بعد وصول السريعة وقبل وصول البطيئة
     await Future.delayed(const Duration(milliseconds: 60));
     expect(
-      container.read(messagesProvider(MessageChannel.sms)).messages.single.msgText,
+      container.read(messagesProvider(MessageChannel.sms)).rows.single.messageText,
       'pending',
     );
     expect(container.read(messagesProvider(MessageChannel.sms)).isLoading, isFalse);
@@ -108,9 +126,53 @@ void main() {
     // ننتظر البطيئة لترد — فيجب أن تُتجاهل ولا تُبدّل الحالة
     await Future.delayed(const Duration(milliseconds: 200));
     expect(
-      container.read(messagesProvider(MessageChannel.sms)).messages.single.msgText,
+      container.read(messagesProvider(MessageChannel.sms)).rows.single.messageText,
       'pending',
       reason: 'a superseded reply must not overwrite the newer state',
     );
+  });
+
+  test('the filter object maps to the server query contract', () {
+    const filter = MessageFilter(
+      status: 'failed',
+      source: 'queue',
+      search: 'خالد',
+      from: '2026-11-01',
+      to: '2026-11-22',
+      providerId: 1,
+      serviceId: 3,
+      minAttempts: 2,
+      hasFile: 'yes',
+      errorCode: 'TRANSIENT',
+      sort: 'attempts',
+      dir: 'asc',
+    );
+
+    final query = filter.toQuery(page: 2, limit: 50);
+
+    expect(query['status'], 'failed');
+    expect(query['source'], 'queue');
+    expect(query['search'], 'خالد');
+    expect(query['from'], '2026-11-01');
+    expect(query['to'], '2026-11-22');
+    expect(query['provider_id'], 1);
+    expect(query['service_id'], 3);
+    expect(query['min_attempts'], 2);
+    expect(query['has_file'], 1);
+    expect(query['error_code'], 'TRANSIENT');
+    expect(query['sort'], 'attempts');
+    expect(query['dir'], 'asc');
+    expect(query['page'], 2);
+    expect(query['limit'], 50);
+  });
+
+  test('an unchanged filter is equal, so the provider is not rebuilt', () {
+    const a = MessageFilter(status: 'pending');
+    const b = MessageFilter(status: 'pending');
+
+    expect(a, b);
+    expect(a.hashCode, b.hashCode);
+    expect(a == a.copyWith(), isTrue);
+    expect(a == a.copyWith(status: 'failed'), isFalse);
   });
 }
