@@ -4349,3 +4349,34 @@ The fixes made after these probes are Flutter-only; no report SQL, schema, or bu
 - `php artisan test --filter=Finance` ⇒ 12 ناجحاً و3 متخطاة (الكتابة محجوبة).
 - **الحدود:** لا DDL · لا DML · لا commit في المخطط الحيّ. السكربتان في `kyApp_API/tools/` للقراءة فقط ويُعاد تشغيلهما بأمان.
 - **النموذج:** zai_auto • **الوقت:** 2026-11-18 04:42.
+
+## [2026-11-24 01:06] - تحقق إنشاء فاتورة التفصيل: قراءة فقط وكتابة داخل تراجع
+- **الموافقة:** المستخدم وافق صراحة على اختبار الكتابة الحقيقي داخل معاملة خارجية تُلغى في النهاية.
+- **استعلامات Preflight (قراءة فقط)** عبر `kyApp_API/storage/preflight_tailoring_create.php`:
+```sql
+SELECT SHAPE_STYLE_NO, STYLE_NAME, TYPE_NO FROM ACCOUNTS.STYLE ORDER BY TYPE_NO, SHAPE_STYLE_NO;
+SELECT SHAPE_STYLE_NO, STYLE_NAME, COUNT(*) AS C FROM ACCOUNTS.SALES_DETAILES_SHAPES WHERE YEAR >= 2023 GROUP BY SHAPE_STYLE_NO, STYLE_NAME ORDER BY COUNT(*) DESC;
+SELECT COLUMN_NAME, DATA_TYPE FROM ALL_TAB_COLUMNS WHERE OWNER = 'ACCOUNTS' AND TABLE_NAME IN ('TAILOR','TAILOR_DETAILS') ORDER BY COLUMN_ID;
+SELECT * FROM ACCOUNTS.TAILOR_DETAILS WHERE ROWNUM <= 15;
+SELECT SHAPE_STYLE_NO, STYLE_NAME, COUNT(*) AS C FROM ACCOUNTS.MULTI_CLOTHS WHERE YEAR >= 2023 GROUP BY SHAPE_STYLE_NO, STYLE_NAME ORDER BY COUNT(*) DESC;
+SELECT CUST_NO, CUST_NAME, TEL1, TEL2, ADDR, ACC_NO, STOPPING_CUST FROM ACCOUNTS.CUST WHERE CUST_NO = 26322;
+SELECT s.SANF_NO, s.SANF_NAME, s.PART_NO, s.TYPE_NO, d.SANF_DNO, d.SANF_DNAME FROM ACCOUNTS.SANFS s JOIN ACCOUNTS.SANFS_D d ON d.SANF_NO = s.SANF_NO WHERE s.SANF_NO = 1517 AND d.SANF_DNO = 10101038504;
+SELECT ACC_NO FROM ACCOUNTS.CHART_ACC WHERE ACC_NO IN (41210001, 12210002) ORDER BY ACC_NO;
+SELECT SANF_NO, SANF_NAME, PART_NO, STYL_NO, TYPE_NO, GROUPNO FROM ACCOUNTS.SANFS WHERE TYPE_NO = 301 AND STYL_NO = 30101;
+SELECT SANF_DNO FROM ACCOUNTS.SANFS_D WHERE SANF_NO = 1927 AND COLOR_NO = 0 AND ABS(LEN - 57.5) <= 0.01 AND ABS(WID - 16.5) <= 0.01 ORDER BY SANF_DNO;
+SELECT COUNT(*) AS N FROM ACCOUNTS.SALES_BILL WHERE CUST_NO = 26322 AND TOTAL = 12000 AND FIRST_TRANSFER = '155555555555555';
+```
+- **نتائج Preflight:** العميل `26322` غير موقوف · القماش `1517/10101038504` صحيح · الحسابان `41210001/12210002` موجودان · صنف النمط `1927` · صنف المقاس `3010101593` · leftover بعد التراجع = `0`.
+- **اختبار الدخان:** `TAILORING_CREATE_SMOKE=1` و`TAILORING_CREATE_REPORTED_PAYLOAD=1` شغّلا مسار `POST /api/tailoring/create/bills` داخل `BEGIN` خارجي، فُنفِّذت إدراجات `ENTRY_MAIN/ENTRY_SUB/SALES_BILL/SALES_DETAILES_SHAPES/MULTI_CLOTHS` وسجل النشاط، ثم قُرئت الصفوف للتحقق، ونُفِّذ `ROLLBACK` في `afterEach`.
+- **نتيجة الدخان:** **1 ناجح / 30 تأكيداً** · إجمالي `12000` · عربون `1000` · متبقٍ `11000` · قيد من أربعة سطور مجموعه صفر · صف `ITEM_MOVE_D` مشتق واحد · لا أثر دائم.
+- **الحدود:** لا DDL · لا `COMMIT` · لا تعديل دائم في جداول الإرث.
+- **النموذج:** zai_auto • **الوقت:** 2026-11-24 01:06.
+
+
+## [2026-11-24] - قراءة تعريفات الصناديق النقدية لبناء منتقي الصندوق الافتراضي (قراءة فقط، لا DDL/DML)
+- `SELECT COLUMN_NAME, DATA_TYPE, NULLABLE FROM ALL_TAB_COLUMNS WHERE OWNER='ACCOUNTS' AND TABLE_NAME='CASH_ACC' ORDER BY COLUMN_ID;` ⇒ `ACC_NO` (NUMBER) · `TYPE_NO` (NUMBER, NOT NULL) · `TYPE_NAME` (VARCHAR2).
+- `SELECT * FROM ACCOUNTS.CASH_ACC;` ⇒ 21 صفاً: النوع 1 «حساب النقدية» = 12110001، النوع 2 «حساب البنك» = 12210001، وبقية الأنواع مخازن/مبيعات/مردودات — أي أنه خريطة «حساب افتراضي لكل نوع عملية» لا سجل صناديق.
+- `SELECT ACC_NO, ACC_NAME, STOPPING_ACC FROM ACCOUNTS.CHART_ACC WHERE ACC_NO BETWEEN 12100000 AND 12199999 ORDER BY ACC_NO;` ⇒ 10 صناديق، منها 12130002 موقوف (`STOPPING_ACC = 1`) فلا يظهر في المنتقي.
+- `SELECT USER_ID, USER_NAME_EN, CASH_ACC_NO FROM ACCOUNTS.APP_USERS ORDER BY USER_ID;` ⇒ المستخدم 1 يحمل 12910217 (خارج نطاق الصناديق) — لذلك يعرض النموذج تحذيراً ولا يمحو القيمة تلقائياً.
+- الاستعلام الدائم الجديد لمسار `GET /api/users/cash-accounts` يقرأ `CHART_ACC` بنفس شرط النطاق/الإيقاف، قراءةً فقط.
+- **النموذج:** AutoClaw • **الوقت:** 2026-11-24.

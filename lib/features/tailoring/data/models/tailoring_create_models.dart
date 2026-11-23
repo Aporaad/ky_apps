@@ -24,11 +24,16 @@ class TailoringNextNumbers {
   final int? year;
   final int? ohidPreview;
 
+  /// معاينة تسلسل الموديل التالي (SALES_DETAILES_SHAPES.SEQ_NO) ليعرضها جدول الموديلات.
+  /// The next model-sequence preview (SALES_DETAILES_SHAPES.SEQ_NO) for the table.
+  final int? nextShapeSeq;
+
   const TailoringNextNumbers({
     this.billNo,
     this.manualBillNo,
     this.year,
     this.ohidPreview,
+    this.nextShapeSeq,
   });
 
   factory TailoringNextNumbers.fromJson(Map<String, dynamic> json) {
@@ -37,6 +42,7 @@ class TailoringNextNumbers {
       manualBillNo: tailoringInt(json, 'manual_bill_no'),
       year: tailoringInt(json, 'year'),
       ohidPreview: tailoringInt(json, 'ohid_preview'),
+      nextShapeSeq: tailoringInt(json, 'next_shape_seq'),
     );
   }
 }
@@ -63,7 +69,9 @@ class TailoringFamilyOption {
 
 /// أنماط الأساس: كل العائلات كما يقدمها المرجع — الفئة تُركَّب فوقها بالاسم.
 /// The base styles: every family as the reference serves it — the grade composes by name.
-List<TailoringFamilyOption> tailoringBaseFamilies(TailoringCreateReference? reference) {
+List<TailoringFamilyOption> tailoringBaseFamilies(
+  TailoringCreateReference? reference,
+) {
   return reference?.families ?? const [];
 }
 
@@ -151,18 +159,20 @@ String tailoringWidthDisplay(String? clothType) {
   }
 }
 
-/// قيمة مواصفة من PRO_DTYPE مع مجموعتها (تؤثر في حساب القماش).
-/// A spec value from PRO_DTYPE with its group (it affects cloth consumption).
+/// قيمة مواصفة من PRO_DTYPE بمعرفها (PRODID) ومجموعتها (تؤثر في حساب القماش).
+/// A spec value from PRO_DTYPE with its PRODID identifier and group.
 class TailoringSpecOption {
   final String value;
   final int? group;
+  final int? prodid;
 
-  const TailoringSpecOption({required this.value, this.group});
+  const TailoringSpecOption({required this.value, this.group, this.prodid});
 
   factory TailoringSpecOption.fromJson(Map<String, dynamic> json) {
     return TailoringSpecOption(
       value: tailoringText(json, 'value') ?? '',
       group: tailoringInt(json, 'group'),
+      prodid: tailoringInt(json, 'prodid'),
     );
   }
 
@@ -222,7 +232,16 @@ class TailoringDefaultMeasure {
   factory TailoringDefaultMeasure.fromJson(Map<String, dynamic> json) {
     final values = <String, double?>{};
 
-    for (final field in const ['l2', 'l3', 'l4', 'l6', 'l7', 'l8', 'l9', 'l10']) {
+    for (final field in const [
+      'l2',
+      'l3',
+      'l4',
+      'l6',
+      'l7',
+      'l8',
+      'l9',
+      'l10',
+    ]) {
       values[field] = tailoringDouble(json, field);
     }
 
@@ -341,10 +360,15 @@ class TailoringCreateReference {
     if (specsRaw is Map) {
       specsRaw.forEach((k, v) {
         if (v is List) {
-          specs[k.toString()] = v
-              .whereType<Map>()
-              .map((e) => TailoringSpecOption.fromJson(Map<String, dynamic>.from(e)))
-              .toList();
+          specs[k.toString()] =
+              v
+                  .whereType<Map>()
+                  .map(
+                    (e) => TailoringSpecOption.fromJson(
+                      Map<String, dynamic>.from(e),
+                    ),
+                  )
+                  .toList();
         }
       });
     }
@@ -356,7 +380,10 @@ class TailoringCreateReference {
       if (raw is! List) return const [];
       return raw
           .whereType<Map>()
-          .map((e) => TailoringAccountOption.fromJson(Map<String, dynamic>.from(e)))
+          .map(
+            (e) =>
+                TailoringAccountOption.fromJson(Map<String, dynamic>.from(e)),
+          )
           .toList();
     }
 
@@ -372,27 +399,38 @@ class TailoringCreateReference {
 
     final limits = tailoringField(json, 'limits');
     final limitsMap =
-        limits is Map ? Map<String, dynamic>.from(limits) : const <String, dynamic>{};
+        limits is Map
+            ? Map<String, dynamic>.from(limits)
+            : const <String, dynamic>{};
 
     final nextRaw = tailoringField(json, 'next');
 
     return TailoringCreateReference(
-      next: nextRaw is Map
-          ? TailoringNextNumbers.fromJson(Map<String, dynamic>.from(nextRaw))
-          : null,
+      next:
+          nextRaw is Map
+              ? TailoringNextNumbers.fromJson(
+                Map<String, dynamic>.from(nextRaw),
+              )
+              : null,
       families: list('model_families', TailoringFamilyOption.fromJson),
       specs: specs,
-      defaultRequests: list('default_requests', TailoringDefaultRequest.fromJson),
-      defaultMeasurements:
-          list('default_measurements', TailoringDefaultMeasure.fromJson),
+      defaultRequests: list(
+        'default_requests',
+        TailoringDefaultRequest.fromJson,
+      ),
+      defaultMeasurements: list(
+        'default_measurements',
+        TailoringDefaultMeasure.fromJson,
+      ),
       widthTypes: list('width_types', TailoringWidthOption.fromJson),
       colors: list('colors', TailoringColorOption.fromJson),
       creditAccounts: accountList('credit'),
       cashAccounts: accountList('cash'),
       bankAccounts: accountList('bank'),
-      paymentMethods: (tailoringField(json, 'payment_methods') as List? ?? const [])
-          .whereType<String>()
-          .toList(),
+      paymentMethods:
+          (tailoringField(json, 'payment_methods') as List? ?? const [])
+              .whereType<String>()
+              .toList(),
       measureLabels: measureLabels,
       maxModels: tailoringInt(limitsMap, 'max_models') ?? 20,
       maxPieces: tailoringInt(limitsMap, 'max_pieces') ?? 200,
@@ -427,8 +465,8 @@ class TailoringCustomerOption {
   final int? accNo;
   final bool stopped;
 
-  /// الرصيد المالي لحساب العميل من CHART_ACC — يُعرض في بطاقة الاختيار.
-  /// The customer's ledger balance from CHART_ACC — shown on the card.
+  /// رصيد العميل من حركات ENTRY_SUB المقيّدة بحسابه ورقمه — يُعرض في بطاقة الاختيار.
+  /// The customer's balance from ENTRY_SUB movements scoped by account and number.
   final double? accBalance;
 
   const TailoringCustomerOption({
@@ -469,10 +507,17 @@ class TailoringWorkerOption {
   final String? name;
   final int? accNo;
 
-  const TailoringWorkerOption({required this.type, this.no, this.name, this.accNo});
+  const TailoringWorkerOption({
+    required this.type,
+    this.no,
+    this.name,
+    this.accNo,
+  });
 
-  factory TailoringWorkerOption.fromJson(Map<String, dynamic> json,
-      {required String type}) {
+  factory TailoringWorkerOption.fromJson(
+    Map<String, dynamic> json, {
+    required String type,
+  }) {
     return TailoringWorkerOption(
       type: type,
       no: tailoringInt(json, 'no'),
@@ -540,11 +585,11 @@ class TailoringPreviousModelRef {
   }
 
   String get label => tailoringJoin([
-        typeName,
-        beneficiary,
-        'فاتورة ${manualBillNo ?? billNo}',
-        date,
-      ]);
+    typeName,
+    beneficiary,
+    'فاتورة ${manualBillNo ?? billNo}',
+    date,
+  ]);
 }
 
 /// تفصيل موديل سابق — المقاسات والمواصفات بلا أقمشة (تُختار من جديد).
@@ -665,7 +710,9 @@ class TailoringFabricVariant {
       name: tailoringText(json, 'sanf_dname'),
       partNo: tailoringPlainText(json, 'part_no'),
       colorNo: tailoringInt(json, 'color_no'),
-      colorText: tailoringText(json, 'color_text') ?? tailoringText(json, 'color_name'),
+      colorText:
+          tailoringText(json, 'color_text') ??
+          tailoringText(json, 'color_name'),
       available: tailoringDouble(json, 'available'),
       clothType: tailoringText(json, 'cloth_type'),
     );
@@ -675,9 +722,10 @@ class TailoringFabricVariant {
 
   /// العرض المعروض: من التاريخ أو «عرضين» الافتراضي كالنظام القديم.
   /// The displayed width: from history, falling back to the legacy عرضين default.
-  String get displayWidth => (clothType != null && clothType!.trim().isNotEmpty)
-      ? clothType!
-      : 'عرضين';
+  String get displayWidth =>
+      (clothType != null && clothType!.trim().isNotEmpty)
+          ? clothType!
+          : 'عرضين';
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -843,10 +891,12 @@ class TailoringPieceDraft {
 
   /// تسمية العرض المركبة / the composed display label.
   String get displayLabel => tailoringJoin([
-        clothName,
-        tailoringNumber(hinsh, decimals: 0).isEmpty ? null : '${tailoringNumber(hinsh)} هنش',
-        sharkh,
-      ]);
+    clothName,
+    tailoringNumber(hinsh, decimals: 0).isEmpty
+        ? null
+        : '${tailoringNumber(hinsh)} هنش',
+    sharkh,
+  ]);
 
   /// تحذير التوفر — مرئي غير مانع (الخصم مؤجل للقص بقرار معتمد).
   /// The availability warning — visible, non-blocking (deduction deferred by decision).
@@ -908,16 +958,16 @@ class TailoringPieceDraft {
   }
 
   Map<String, dynamic> toJson() => {
-        'sanf_no': sanfNo,
-        'sanf_dno': sanfDno,
-        'cloth_type': clothType,
-        'price': price,
-        'from_store': fromStore,
-        'gabzor_hand': gabzorHand,
-        'tatryz_in': tatryzIn,
-        if (tatryzNo != null) 'tatryz_no': tatryzNo,
-        'habna_duabl': habnaDuabl,
-      };
+    'sanf_no': sanfNo,
+    'sanf_dno': sanfDno,
+    'cloth_type': clothType,
+    'price': price,
+    'from_store': fromStore,
+    'gabzor_hand': gabzorHand,
+    'tatryz_in': tatryzIn,
+    if (tatryzNo != null) 'tatryz_no': tatryzNo,
+    'habna_duabl': habnaDuabl,
+  };
 }
 
 /// مواصفات موديل مسودة / a draft model's specs.
@@ -949,37 +999,48 @@ class TailoringSpecsDraft {
   }
 
   Map<String, dynamic> toJson() => {
-        'button_type': buttonType ?? '',
-        if (buttonNo != null && buttonNo!.trim().isNotEmpty) 'button_no': buttonNo!.trim(),
-        if (buttonsNum != null) 'buttons_num': buttonsNum,
-        if (comCabakType != null && comCabakType!.trim().isNotEmpty)
-          'com_cabak_type': comCabakType!.trim(),
-        if (neckType != null && neckType!.trim().isNotEmpty) 'neck_type': neckType!.trim(),
-        if (pocketOrWithout != null && pocketOrWithout!.trim().isNotEmpty)
-          'pocket_or_without': pocketOrWithout!.trim(),
-        if (gabzorType != null && gabzorType!.trim().isNotEmpty)
-          'gabzor_type': gabzorType!.trim(),
-        if (mobilePocket != null && mobilePocket!.trim().isNotEmpty)
-          'mobile_pocket': mobilePocket!.trim(),
-        if (penPocket != null && penPocket!.trim().isNotEmpty)
-          'pen_pocket': penPocket!.trim(),
-      };
+    'button_type': buttonType ?? '',
+    if (buttonNo != null && buttonNo!.trim().isNotEmpty)
+      'button_no': buttonNo!.trim(),
+    if (buttonsNum != null) 'buttons_num': buttonsNum,
+    if (comCabakType != null && comCabakType!.trim().isNotEmpty)
+      'com_cabak_type': comCabakType!.trim(),
+    if (neckType != null && neckType!.trim().isNotEmpty)
+      'neck_type': neckType!.trim(),
+    if (pocketOrWithout != null && pocketOrWithout!.trim().isNotEmpty)
+      'pocket_or_without': pocketOrWithout!.trim(),
+    if (gabzorType != null && gabzorType!.trim().isNotEmpty)
+      'gabzor_type': gabzorType!.trim(),
+    if (mobilePocket != null && mobilePocket!.trim().isNotEmpty)
+      'mobile_pocket': mobilePocket!.trim(),
+    if (penPocket != null && penPocket!.trim().isNotEmpty)
+      'pen_pocket': penPocket!.trim(),
+  };
 }
 
 /// مقاسات موديل مسودة مع تتبع الحقول المعبة آلياً (لا يمس ما كتبه المستخدم).
 /// A draft model's measurements tracking the auto-filled fields (user edits are never touched).
 class TailoringMeasurementsDraft {
   static const fields = [
-    'l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7', 'l8', 'l9', 'l10',
+    'l1',
+    'l2',
+    'l3',
+    'l4',
+    'l5',
+    'l6',
+    'l7',
+    'l8',
+    'l9',
+    'l10',
   ];
 
   final Map<String, TextEditingController> controllers;
   final Set<String> autoFilled;
 
   TailoringMeasurementsDraft({Map<String, TextEditingController>? controllers})
-      : controllers =
-            controllers ?? {for (final f in fields) f: TextEditingController()},
-        autoFilled = {};
+    : controllers =
+          controllers ?? {for (final f in fields) f: TextEditingController()},
+      autoFilled = {};
 
   /// نص قيمة مقياس / a measure's text value.
   String textOf(String field) => controllers[field]?.text ?? '';
@@ -1011,10 +1072,21 @@ class TailoringMeasurementsDraft {
 
     if (l1 >= 50 && l5 < 17) {
       final matching =
-          rows.where((r) => r.l1 != null && r.l1!.roundToDouble() == r1).toList();
+          rows
+              .where((r) => r.l1 != null && r.l1!.roundToDouble() == r1)
+              .toList();
       if (matching.isNotEmpty) {
         picked = {};
-        for (final field in const ['l2', 'l3', 'l4', 'l6', 'l7', 'l8', 'l9', 'l10']) {
+        for (final field in const [
+          'l2',
+          'l3',
+          'l4',
+          'l6',
+          'l7',
+          'l8',
+          'l9',
+          'l10',
+        ]) {
           double? min;
           for (final row in matching) {
             final v = row.values[field];
@@ -1025,30 +1097,48 @@ class TailoringMeasurementsDraft {
       }
     } else if (l1 < 50) {
       final matching =
-          rows.where((r) => r.l1 != null && r.l1!.roundToDouble() == r1).toList();
+          rows
+              .where((r) => r.l1 != null && r.l1!.roundToDouble() == r1)
+              .toList();
       if (matching.length == 1) picked = matching.first.values;
     } else {
-      final matching = rows
-          .where((r) =>
-              r.l1 != null &&
-              r.l5 != null &&
-              r.l1!.roundToDouble() == r1 &&
-              r.l5!.roundToDouble() == r5)
-          .toList();
+      final matching =
+          rows
+              .where(
+                (r) =>
+                    r.l1 != null &&
+                    r.l5 != null &&
+                    r.l1!.roundToDouble() == r1 &&
+                    r.l5!.roundToDouble() == r5,
+              )
+              .toList();
       if (matching.length == 1) picked = matching.first.values;
     }
 
     if (picked == null) return;
 
-    for (final field in const ['l2', 'l3', 'l4', 'l6', 'l7', 'l8', 'l9', 'l10']) {
+    for (final field in const [
+      'l2',
+      'l3',
+      'l4',
+      'l6',
+      'l7',
+      'l8',
+      'l9',
+      'l10',
+    ]) {
       final current = controllers[field];
       final isEmpty = current == null || current.text.trim().isEmpty;
 
       if (isEmpty && picked[field] != null) {
         final v = picked[field]!;
-        final text = v == v.roundToDouble()
-            ? v.round().toString()
-            : v.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+        final text =
+            v == v.roundToDouble()
+                ? v.round().toString()
+                : v
+                    .toStringAsFixed(2)
+                    .replaceFirst(RegExp(r'0+$'), '')
+                    .replaceFirst(RegExp(r'\.$'), '');
         controllers[field]?.text = text;
         autoFilled.add(field);
       }
@@ -1072,15 +1162,17 @@ class TailoringModelDraft {
   final List<TailoringPieceDraft> pieces = [];
 
   TailoringModelDraft({this.family})
-      : measurements = TailoringMeasurementsDraft();
+    : measurements = TailoringMeasurementsDraft();
 
   /// إجمالي القطع / the pieces' total.
-  double get total =>
-      pieces.fold(0, (sum, p) => sum + p.price);
+  double get total => pieces.fold(0, (sum, p) => sum + p.price);
 
   /// تحميل موديل سابق داخل المسودة — بلا أقمشة (تُختار من جديد).
   /// Load a previous model into the draft — no fabrics (picked fresh).
-  void loadFromPrevious(TailoringPreviousModelDetail d, TailoringCreateReference reference) {
+  void loadFromPrevious(
+    TailoringPreviousModelDetail d,
+    TailoringCreateReference reference,
+  ) {
     family = d.family;
     beneficiary = d.beneficiary ?? '';
     notes = d.notes ?? '';

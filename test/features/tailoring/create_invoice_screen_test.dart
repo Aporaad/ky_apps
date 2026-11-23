@@ -62,8 +62,8 @@ class _ScriptedAdapter implements HttpClientAdapter {
 }
 
 Widget _host(ProviderScope scope) => MaterialApp(
-      home: Directionality(textDirection: TextDirection.rtl, child: scope),
-    );
+  home: Directionality(textDirection: TextDirection.rtl, child: scope),
+);
 
 ProviderScope _scope(HttpClientAdapter adapter) {
   final client = DioClient(
@@ -84,44 +84,46 @@ ProviderScope _scope(HttpClientAdapter adapter) {
 }
 
 Map<String, dynamic> _referenceBody() => {
-      'success': true,
-      'message': 'ok',
-      'data': {
-        'next': {
-          'bill_no': '22202',
-          'manual_bill_no': '15463',
-          'year': '2026',
-          'ohid_preview': '262115463',
-        },
-        'bill_kinds': [
-          {'value': '1', 'label': 'عادية'},
-        ],
-        'model_families': [
-          {'value': '1', 'label': 'قطري', 'type_no': '301'},
-        ],
-        'specs': {
-          'button_type': [
-            {'value': 'طقطق', 'group': '11'},
-          ],
-        },
-        'default_measurements': [],
-        'accounts': {'credit': [], 'cash': []},
-        'limits': {'max_models': '20', 'max_pieces': '200'},
-      },
-    };
+  'success': true,
+  'message': 'ok',
+  'data': {
+    'next': {
+      'bill_no': '22202',
+      'manual_bill_no': '15463',
+      'year': '2026',
+      'ohid_preview': '262115463',
+    },
+    'bill_kinds': [
+      {'value': '1', 'label': 'عادية'},
+    ],
+    'model_families': [
+      {'value': '1', 'label': 'قطري', 'type_no': '301'},
+    ],
+    'specs': {
+      'button_type': [
+        {'value': 'طقطق', 'group': '11'},
+      ],
+    },
+    'default_measurements': [],
+    'accounts': {'credit': [], 'cash': []},
+    'limits': {'max_models': '20', 'max_pieces': '200'},
+  },
+};
 
 Map<String, dynamic> _numbersBody() => {
-      'success': true,
-      'data': {
-        'bill_no': '22202',
-        'manual_bill_no': '15463',
-        'year': '2026',
-        'ohid_preview': '262115463',
-      },
-    };
+  'success': true,
+  'data': {
+    'bill_no': '22202',
+    'manual_bill_no': '15463',
+    'year': '2026',
+    'ohid_preview': '262115463',
+  },
+};
 
 void main() {
-  testWidgets('a failed reference shows the error state with a retry', (tester) async {
+  testWidgets('a failed reference shows the error state with a retry', (
+    tester,
+  ) async {
     final adapter = _ScriptedAdapter([_referenceBody()], failFirst: true);
 
     await tester.pumpWidget(_host(_scope(adapter)));
@@ -138,8 +140,9 @@ void main() {
     expect(find.text('بيانات الطلب'), findsOneWidget);
   });
 
-  testWidgets('the loaded form shows the estimated numbers and locked kinds',
-      (tester) async {
+  testWidgets('the loaded form shows the estimated numbers and locked kinds', (
+    tester,
+  ) async {
     final adapter = _ScriptedAdapter([_referenceBody(), _numbersBody()]);
 
     await tester.pumpWidget(_host(_scope(adapter)));
@@ -159,8 +162,9 @@ void main() {
     expect(find.text('المال'), findsOneWidget);
   });
 
-  testWidgets('saving an empty form is refused locally with no bills request',
-      (tester) async {
+  testWidgets('saving an empty form is refused locally with no bills request', (
+    tester,
+  ) async {
     final adapter = _ScriptedAdapter([_referenceBody(), _numbersBody()]);
 
     await tester.pumpWidget(_host(_scope(adapter)));
@@ -173,14 +177,16 @@ void main() {
     expect(find.text('اختر عميلاً أو أنشئ عميلاً جديداً'), findsOneWidget);
 
     // لا طلب كتابة وصل للخادم إطلاقاً / no write request ever reached the server.
-    final writes = adapter.captured
-        .where((r) => r.method == 'POST' && r.path.contains('/bills'))
-        .length;
+    final writes =
+        adapter.captured
+            .where((r) => r.method == 'POST' && r.path.contains('/bills'))
+            .length;
     expect(writes, 0);
   });
 
-  testWidgets('a bill without a piece is refused locally with no bills request',
-      (tester) async {
+  testWidgets('a bill without a piece is refused locally with no bills request', (
+    tester,
+  ) async {
     // شاشة كبيرة لترى كل النموذج دفعة واحدة / a large viewport to see the whole form.
     tester.view.physicalSize = const Size(1200, 2600);
     tester.view.devicePixelRatio = 1.0;
@@ -205,7 +211,9 @@ void main() {
       // a single phone ⇒ adopted automatically, no phone-picker window.
       {
         'success': true,
-        'data': {'phones': ['776023621']},
+        'data': {
+          'phones': ['776023621'],
+        },
       },
     ]);
 
@@ -218,10 +226,17 @@ void main() {
     await tester.tap(find.text('خالد سالم'));
     await tester.pumpAndSettle();
 
-    // بطاقة العميل تعرض البيانات في صفوف مستقلة / the customer card shows dedicated rows.
-    expect(find.text('خالد سالم'), findsOneWidget);
-    expect(find.text('1784'), findsOneWidget);
-    expect(find.text('776023621'), findsOneWidget);
+    // بطاقة العميل تعرض البيانات في نصوص منسقة داخل نفس السطر
+    // The card shows the data as flowing rich text on the same line.
+    expect(find.textContaining('خالد سالم'), findsOneWidget);
+    expect(find.textContaining('رقم العميل: 1784'), findsOneWidget);
+
+    // الهاتف في حقل قابل للتعديل — يُبحث عنه بنصه بين كل حقول الشاشة
+    // The editable phone — found by its text among all the screen's fields.
+    final phoneFields = tester
+        .widgetList<TextField>(find.byType(TextField))
+        .where((f) => f.controller?.text == '776023621');
+    expect(phoneFields, hasLength(1));
 
     // بلا قطعة: الحفظ يُرفض محلياً بأول رسالة تحقق ولا يصل أي طلب كتابة للخادم
     // Without a piece: the save is refused locally with the first validation message and
@@ -232,9 +247,10 @@ void main() {
     // أول رسالة تحقق على نموذج فارغ المقاسات / the first model validation message.
     expect(find.text('موديل 1: الطول (L1) مطلوب'), findsOneWidget);
 
-    final writes = adapter.captured
-        .where((r) => r.method == 'POST' && r.path.contains('/bills'))
-        .length;
+    final writes =
+        adapter.captured
+            .where((r) => r.method == 'POST' && r.path.contains('/bills'))
+            .length;
     expect(writes, 0);
   });
 }

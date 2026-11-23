@@ -7,6 +7,7 @@ import 'package:ky_apps/features/admin/data/models/paged_result.dart';
 import 'package:ky_apps/features/admin/data/models/user_activity_model.dart';
 import 'package:ky_apps/features/admin/data/repositories/admin_user_repository.dart';
 import 'package:ky_apps/features/admin/presentation/providers/admin_users_provider.dart';
+import 'package:ky_apps/features/admin/presentation/providers/cash_boxes_provider.dart';
 import 'package:ky_apps/features/admin/presentation/providers/security_settings_provider.dart';
 import 'package:ky_apps/features/admin/presentation/screens/activity_log_screen.dart';
 import 'package:ky_apps/features/admin/presentation/widgets/user_form_widget.dart';
@@ -43,6 +44,10 @@ Future<void> _pumpForm(WidgetTester tester, {double textScale = 1.0}) async {
           () => _StubAuth(const AuthState(isAuthenticated: true, isAdmin: true)),
         ),
         securitySettingsProvider.overrideWith(() => _StubSecurity()),
+        // النموذج يقرأ صناديق النظام لحقل الصندوق الافتراضي: قائمة فارغة تُبقي الرسم بلا شبكة
+        // The form reads the system cash boxes for its default-box field: an empty list keeps the
+        // render off the network.
+        cashBoxesProvider.overrideWith((ref) async => const []),
       ],
       child: MaterialApp(
         locale: const Locale('ar'),
@@ -56,11 +61,12 @@ Future<void> _pumpForm(WidgetTester tester, {double textScale = 1.0}) async {
           child: child!,
         ),
         home: Scaffold(
-          body: SingleChildScrollView(
-            child: UserFormWidget(
-              onSubmit: _noop,
-              onValidationError: _ignore,
-            ),
+          // النموذج يملك تمريره وشريطه السفلي، فيحتاج ارتفاعاً محدوداً لا ScrollView خارجياً
+          // The form owns its scroll and bottom bar, so it needs a bounded height, not an outer
+          // ScrollView.
+          body: UserFormWidget(
+            onSubmit: _noop,
+            onValidationError: _ignore,
           ),
         ),
       ),
@@ -151,7 +157,9 @@ void main() {
       expect(find.text('تفاصيل المستخدم'), findsOneWidget);
       expect(find.text('الصلاحيات'), findsOneWidget);
       // حقول التفاصيل مرئية على التبويب الأول
-      expect(find.text('اسم المستخدم (لاتيني) *'), findsOneWidget);
+      // اسم الإدخال صار «انجليزي» في الواجهة بدل «لاتيني» — التحقق يتبع النصّ المعروض
+      // The login-name label is now «انجليزي»; the assertion follows the rendered text.
+      expect(find.text('اسم المستخدم (انجليزي) *'), findsOneWidget);
     });
 
     testWidgets('switching to the permissions tab hides details and shows the picker', (
@@ -164,7 +172,7 @@ void main() {
 
       // المنتقي ظاهر، وحقول التفاصيل صارت offstage فلا يلتقطها find افتراضياً
       expect(find.textContaining('اختر أفعال كل قسم'), findsOneWidget);
-      expect(find.text('اسم المستخدم (لاتيني) *'), findsNothing);
+      expect(find.text('اسم المستخدم (انجليزي) *'), findsNothing);
     });
 
     testWidgets('the tab bar does not overflow at the maximum text scale', (

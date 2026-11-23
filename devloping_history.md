@@ -7859,7 +7859,26 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
 - **البوابات:** `flutter analyze --no-pub` ⇒ **No issues found** · `flutter test --no-pub` ⇒ **1008 ناجح / 10 متجاوز / 0 فاشل**.
 - **النموذج:** AutoClaw • **الوقت:** 2026-11-23 21:53.
 
-## [2026-11-23 23:46] - تشخيص undefined_getter لحقل hinsh1 في إنشاء فاتورة التفصيل
-- **السبب الجذري:** الخطأ يحدث عند قراءة `hinsh1` من كائن نوعه `TailoringSpecsDraft`؛ هذا الصنف يعرّف مواصفات الموديل فقط (الأزرار والرقبة والجيوب...) بينما `hinsh1` بيانات استهلاك قماش يعرّفها `TailoringClothQuote` و`TailoringPieceDraft`. الإصلاح الصحيح هو توجيه القراءة إلى القطعة `piece.hinsh1` أو الاقتباس `quote.hinsh1`، لا إضافة getter إلى المواصفات.
-- **نتيجة الفحص:** البحث الكامل لم يُجد أي `specs.hinsh1` في الشيفرة الحالية؛ جميع استخدامات `hinsh1` في `create_invoice_screen.dart` تستهدف quote/piece. `flutter analyze` للشاشة والنماذج أعاد `No issues found!`؛ لذلك لم تُطبّق أي تعديلات على شيفرة التطبيق في هذه الجولة.
-- **النموذج:** Qoder • **الوقت:** 2026-11-23 23:46.
+## [2026-11-24 01:06] - إكمال إصلاح إنشاء فاتورة التفصيل والتحقق من الحفظ الحي
+- **الخطأان المبلّغ عنهما:** `Undefined array key "buttons_num"` ثم `Undefined array key "sanf_no"` من `POST /api/tailoring/create/bills`.
+- **السبب الجذري لـ`buttons_num`:** الحقل اختياري في الواجهة، وكان المتحكم يفهرس المفتاح مباشرة رغم أن `Validator::validated()` يُسقط المفاتيح الاختيارية الغائبة. تم تثبيت القراءة الآمنة `isset(...) ? (int) ... : null` وإضافة اختبار يُرسل الحمولة بلا هذا المفتاح عمداً.
+- **السبب الجذري لـ`sanf_no`:** `TailoringModelItemResolver::resolveSizeItem()` يعيد `sanf_dno/created` فقط، وكان المتحكم يضع نتيجته كلها في `model.item` فيفقد `sanf_no` الخاص بصنف النمط. أصبح `model.item` يحمل `styleItem.sanf_no` و`sizeItem.sanf_dno` معاً؛ وهما هويتان مختلفتان عن قماش القطع في `MULTI_CLOTHS`.
+- **إصلاحات مرتبطة:** استخدام `tel1/addr` بدل `phone/address` عند كتابة رأس `SALES_BILL`، وإصلاح شرط `hinsh1` في شاشة الإنشاء، وتحديث تعليق رصيد العميل ليطابق `ENTRY_SUB`.
+- **اختبارات الخادم:** أُصلح اختبار الدخان ليعمل بالحمولة المبلّغ عنها (`customer=26322`، `fabric=1517/10101038504`، `style=1927`، `size=3010101593`)، وأصبح مستقلاً بمساعد مستخدم محلي، وتُرِكت تأكيدات `BUTTONS_NUM=NULL`، هوية النمط والقماش، `VOUCHER_NO/FIRST_TRANSFER`، أربعة سطور قيد مجموعها صفر، وصف `ITEM_MOVE_D` المشتق.
+- **تصحيح سلوك مخزني موثق:** `ITEM_MOVE_D` VIEW وليس جدولاً أو زناداً؛ ظهور صف واحد للقطعة هو السلوك الصحيح، لذلك صُحّح التعليق والتأكيد من «لا صفوف» إلى «صف مشتق واحد لكل قطعة من المحل».
+- **اختبارات Flutter:** تقوية اختبار المستودع للتأكد من ثبات هوية القماش وإسقاط `buttons_num`، وتحديث اختبار بطاقة العميل، وإضافة أقواس للتحكم الأحادي، وتشغيل الملفات منفردة بـ`-j 1` لتجنب OOM.
+- **التحقق الحي:** بموافقة المستخدم شُغّل `TAILORING_CREATE_SMOKE=1` و`TAILORING_CREATE_REPORTED_PAYLOAD=1` داخل معاملة خارجية؛ نجح **1 اختبار / 30 تأكيداً**. بعد `ROLLBACK` أعادت قراءة `SALES_BILL` النتيجة `rollback_leftover_matching_bills=0`.
+- **بوابات الجودة:** `flutter analyze --no-pub` = No issues found · Flutter المركز = **36 ناجحاً** · Pest الآمن لملف الإنشاء = **7 ناجح / 1 متجاوز (69 تأكيداً)** · Pest للتفصيل والإنشاء معاً = **26 ناجح / 1 متجاوز (524 تأكيداً)** · Pint وPHP lint نظيفان.
+- **الحدود:** لا DDL · لا تعديل دائم في Oracle · لا commit. الاختبار الحي مُبطن بمعاملة تُلغى، ولا يُشغَّل تلقائياً.
+- **النموذج:** zai_auto • **الوقت:** 2026-11-24 01:06.
+
+
+## [2026-11-24] - واجهة المستخدم: اختيار الصندوق النقدي من قائمة + تثبيت زر الحفظ
+- **الطلب:** تحويل حقل «حساب الصندوق الافتراضي للمستخدم» في شاشتي إنشاء/تعديل المستخدم إلى اختيار من نافذة منبثقة تعرض الصناديق النقدية في النظام فقط، وتثبيت زر إنشاء/حفظ التعديلات في شريط سفلي.
+- **الخادم:** `UserAdminController@cashAccounts` + `GET /api/users/cash-accounts` خلف `auth:sanctum` و`permission:users.view,users.create,users.update`. المصدر `ACCOUNTS.CHART_ACC` بنطاق الصناديق `FinancePolicy::CASH_RANGE` (121) مع استثناء `NVL(STOPPING_ACC,0) <> 1`؛ لأن `CASH_ACC` خريطة «حساب افتراضي لكل نوع عملية» (21 صفاً) لا سجل صناديق. لا DDL ولا DML.
+- **العميل:** `data/models/cash_box_model.dart` + `AdminUserRepository.fetchCashBoxes()` + `cashBoxesProvider` (FutureProvider.autoDispose) + `widgets/cash_box_picker.dart` (فاتحة ببحث محلي، خيار «بدون صندوق»، حالات تحميل/خطأ بإعادة محاولة/فراغ). النموذج يحفظ `_cashAccNo` بدل حقل رقمي، ويستنتج اسم الصندوق من القائمة، ويحذر من رقم موروث غير موجود بالقائمة دون محوه تلقائياً.
+- **الحمولة:** `cash_acc_no` يُرسل عند الإنشاء إن اختير، وفي التعديل عند تغيّره فقط؛ وإرسال `null` يلغي الربط لأن الخادم يفرّق بـ `array_key_exists` على العمود.
+- **الشريط السفلي:** `UserFormWidget` صار يملك تمريره (`Expanded` + `SingleChildScrollView`) و`_SubmitBar` داخل غلاف مثبّت أسفل الشاشة (خلفية + حدّ علوي + ظل)، و`UserFormScreen` يعطي النموذج ارتفاعاً محدوداً ويُبقي بانر الخطأ أعلاه.
+- **الاختبارات:** `test/features/admin/user_form_cash_box_test.dart` (الاسم من القائمة، فتح الفاتحة، إرسال التغيير، الإلغاء بـ null، الرقم الموروث، ثبات الزر عند 360×640) + تحديث `user_form_financial_account_test.dart` و`activity_feature_ui_test.dart` و`responsive_layout_test.dart` (قائمة صناديق وهمية فلا شبكة في الاختبارات) + اختبار Pest في `kyApp_API/tests/Feature/UsersAdminTest.php`.
+- **البوابات:** `flutter analyze` ⇒ **No issues found** · `flutter test` ⇒ **1014 ناجح / 10 متجاوز / 0 فاشل** · pint (ملفات الجولة) ⇒ نظيف · Pest إدارة المستخدمين ⇒ **23 ناجح / 510 تأكيد**. فشلان سابقان مستقلان: `BusinessRoutesSealedTest` (مسار `cutters/group-work-report` يحمل كودَي صلاحية والاختبار يتوقع واحداً) و`IbacCoreTest` (عدّاد الكتالوج 217 مقابل 240) — لا علاقة لهما بهذه الجولة.
+- **النموذج:** AutoClaw • **الوقت:** 2026-11-24.

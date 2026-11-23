@@ -1,3 +1,5 @@
+// ignore_for_file: unnecessary_null_comparison
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -43,6 +45,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   // ── العميل / the customer ──
   TailoringCustomerOption? _customer;
   String? _newCustomerName;
+
   /// هاتف الفاتورة — قابل للتعديل يدوياً بعد الالتقاق التلقائي.
   /// The bill phone — editable by hand after the automatic capture.
   final TextEditingController _phoneCtl = TextEditingController();
@@ -53,14 +56,16 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   final TextEditingController _refNo = TextEditingController();
   final TextEditingController _details = TextEditingController();
   final TextEditingController _givingNote = TextEditingController();
+
   /// الساعة المختارة من منتقي الوقت — تُحوَّل لساعات عشرية في الحمولة.
   /// The picked time-of-day — converted to decimal hours in the payload.
   TimeOfDay? _givingTimeOfDay;
 
   /// \«اخذ المقاسات\» — يُكتب في SALES_BILL.VOUCHER_NO بقيمة افتراضية \«محمد السريحي\».
   /// Taken measurements — written to SALES_BILL.VOUCHER_NO, defaulting to the name.
-  final TextEditingController _measurementsBy =
-      TextEditingController(text: 'محمد السريحي');
+  final TextEditingController _measurementsBy = TextEditingController(
+    text: 'محمد السريحي',
+  );
   bool _permanent = false;
   bool _urgent = false;
   DateTime? _givingDate;
@@ -137,9 +142,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       setState(() {
         _reference = reference;
         _numbers = numbers;
-        _details.text = numbers.manualBillNo == null
-            ? ''
-            : 'عليكم فاتورة تفصيل آجلة رقم ${numbers.manualBillNo}';
+        _details.text =
+            numbers.manualBillNo == null
+                ? ''
+                : 'عليكم فاتورة تفصيل آجلة رقم ${numbers.manualBillNo}';
       });
     } on TailoringCreateException catch (e) {
       if (!mounted) return;
@@ -163,11 +169,12 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       title: 'اختيار عميل',
       icon: Icons.person_search_rounded,
       titleExtra: _workerLinkCheckbox(),
-      builder: (_) => _CustomerSearchListBody(
-        repo: ref.read(tailoringCreateRepositoryProvider),
-        cancelToken: _cancel,
-        onCustomerPicked: _applyCustomer,
-      ),
+      builder:
+          (_) => _CustomerSearchListBody(
+            repo: ref.read(tailoringCreateRepositoryProvider),
+            cancelToken: _cancel,
+            onCustomerPicked: _applyCustomer,
+          ),
     );
   }
 
@@ -279,18 +286,21 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
 
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => CustomerStatementScreen(
-          custNo: customer.custNo,
-          custName: customer.custName,
-          accNo: customer.accNo,
-        ),
+        builder:
+            (_) => CustomerStatementScreen(
+              custNo: customer.custNo,
+              custName: customer.custName,
+              accNo: customer.accNo,
+            ),
       ),
     );
   }
 
   /// أكثر من رقم ⇒ نافذة اختيار؛ رقم واحد ⇒ يُعتمد مباشرة؛ لا أرقام ⇒ يبقى فارغاً.
   /// Several numbers ⇒ a picker window; one ⇒ adopted directly; none ⇒ empty.
-  Future<void> _choosePhoneAutomatically(TailoringCustomerOption customer) async {
+  Future<void> _choosePhoneAutomatically(
+    TailoringCustomerOption customer,
+  ) async {
     List<String> phones;
 
     try {
@@ -300,12 +310,14 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     } on TailoringCreateException {
       if (!mounted) return;
       phones = [
-        if (customer.tel1 != null && customer.tel1!.trim().isNotEmpty) customer.tel1!,
+        if (customer.tel1 != null && customer.tel1!.trim().isNotEmpty)
+          customer.tel1!,
       ];
     } on DioException {
       if (!mounted) return;
       phones = [
-        if (customer.tel1 != null && customer.tel1!.trim().isNotEmpty) customer.tel1!,
+        if (customer.tel1 != null && customer.tel1!.trim().isNotEmpty)
+          customer.tel1!,
       ];
     }
 
@@ -334,10 +346,12 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   // ─────────────────────────────────────────────────────────────────────────
 
   void _addModel() {
-    if (_models.length >= (_reference?.maxModels ?? 20)) {
+    if (_models.length >= (_reference?.maxModels ?? 100)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('الحد الأقصى ${_reference?.maxModels ?? 20} موديلات للفاتورة'),
+          content: Text(
+            'الحد الأقصى ${_reference?.maxModels ?? 100} موديلات للفاتورة',
+          ),
         ),
       );
       return;
@@ -367,8 +381,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   /// save button fixed in the bottom bar, never scrolling away.
   /// رقم الموديل المعروض = معاينة SALES_DETAILES_SHAPES.SEQ_NO (طلب المستخدم الحرفي).
   /// The displayed model number = the SEQ_NO preview (literal user request).
-  int _modelSeqPreview(int index) =>
-      (_numbers?.nextShapeSeq ?? 0) + index;
+  int _modelSeqPreview(int index) => (_numbers?.nextShapeSeq ?? 0) + index;
 
   Future<void> _openModelEditor(int index) async {
     setState(() => _selectedModel = index);
@@ -387,16 +400,17 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
           label: Text('حفظ الموديل'),
         ),
       ),
-      builder: (_) => _ModelEditorBody(
-        model: _models[index],
-        reference: _reference!,
-        repo: ref.read(tailoringCreateRepositoryProvider),
-        cancelToken: _cancel,
-        custNo: _customer?.custNo,
-        onChanged: () {
-          if (mounted) setState(() {});
-        },
-      ),
+      builder:
+          (_) => _ModelEditorBody(
+            model: _models[index],
+            reference: _reference!,
+            repo: ref.read(tailoringCreateRepositoryProvider),
+            cancelToken: _cancel,
+            custNo: _customer?.custNo,
+            onChanged: () {
+              if (mounted) setState(() {});
+            },
+          ),
     );
 
     if (mounted) setState(() {});
@@ -424,13 +438,14 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
         return;
       }
 
-      final picked = await showTailoringCenteredDialog<TailoringPreviousModelRef>(
-        context: context,
-        title: 'المقاسات السابقة — ${_customer!.label}',
-        icon: Icons.history_rounded,
-        maxWidth: 620,
-        builder: (_) => _PreviousModelsBody(models: models),
-      );
+      final picked =
+          await showTailoringCenteredDialog<TailoringPreviousModelRef>(
+            context: context,
+            title: 'المقاسات السابقة — ${_customer!.label}',
+            icon: Icons.history_rounded,
+            maxWidth: 620,
+            builder: (_) => _PreviousModelsBody(models: models),
+          );
 
       if (!mounted || picked == null) return;
 
@@ -454,7 +469,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     } on TailoringCreateException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.displayMessage), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text(e.displayMessage),
+          backgroundColor: AppColors.error,
+        ),
       );
     }
   }
@@ -483,10 +501,11 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       title: 'الخطوة 1: اختيار القماش الرئيسي',
       icon: Icons.palette_rounded,
       maxWidth: 620,
-      builder: (_) => _FabricMainPickerBody(
-        repo: ref.read(tailoringCreateRepositoryProvider),
-        cancelToken: _cancel,
-      ),
+      builder:
+          (_) => _FabricMainPickerBody(
+            repo: ref.read(tailoringCreateRepositoryProvider),
+            cancelToken: _cancel,
+          ),
     );
 
     if (!mounted || fabric == null) return;
@@ -511,14 +530,15 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
           Navigator.of(context).pop();
         },
         bottomBar: _FabricBottomBar(detailKey: detailKey),
-        builder: (_) => _FabricDetailBody(
-          key: detailKey,
-          repo: ref.read(tailoringCreateRepositoryProvider),
-          cancelToken: _cancel,
-          reference: _reference!,
-          model: model,
-          fabric: stepFabric,
-        ),
+        builder:
+            (_) => _FabricDetailBody(
+              key: detailKey,
+              repo: ref.read(tailoringCreateRepositoryProvider),
+              cancelToken: _cancel,
+              reference: _reference!,
+              model: model,
+              fabric: stepFabric,
+            ),
       );
 
       if (!mounted) return;
@@ -535,10 +555,11 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
         title: 'الخطوة 1: القماش الرئيسي',
         icon: Icons.palette_rounded,
         maxWidth: 620,
-        builder: (_) => _FabricMainPickerBody(
-          repo: ref.read(tailoringCreateRepositoryProvider),
-          cancelToken: _cancel,
-        ),
+        builder:
+            (_) => _FabricMainPickerBody(
+              repo: ref.read(tailoringCreateRepositoryProvider),
+              cancelToken: _cancel,
+            ),
       );
     }
   }
@@ -548,11 +569,12 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   // ─────────────────────────────────────────────────────────────────────────
 
   Map<String, dynamic> _buildPayload() {
-    final phone = _phoneCtl.text.trim().isNotEmpty
-        ? _phoneCtl.text.trim()
-        : (_customer?.tel1 != null && _customer!.tel1!.trim().isNotEmpty
-            ? _customer!.tel1!.trim()
-            : null);
+    final phone =
+        _phoneCtl.text.trim().isNotEmpty
+            ? _phoneCtl.text.trim()
+            : (_customer?.tel1 != null && _customer!.tel1!.trim().isNotEmpty
+                ? _customer!.tel1!.trim()
+                : null);
 
     return {
       'customer': {
@@ -588,7 +610,8 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
         for (final m in _models) ...[
           {
             'shape_style_no': m.family ?? 1,
-            if (m.beneficiary.trim().isNotEmpty) 'beneficiary': m.beneficiary.trim(),
+            if (m.beneficiary.trim().isNotEmpty)
+              'beneficiary': m.beneficiary.trim(),
             if (m.notes.trim().isNotEmpty) 'notes': m.notes.trim(),
             'gabzor_hand': m.gabzorHand,
             'measurements': m.toMeasurementsJson(),
@@ -602,7 +625,8 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
         'cust_known': _custKnown,
         'credit_account': _creditAccount ?? 41210001,
         if (_paidValue > 0) 'cash_account': _depositAccount ?? 12110005,
-        if (_voucherNo.text.trim().isNotEmpty) 'transfer_no': _voucherNo.text.trim(),
+        if (_voucherNo.text.trim().isNotEmpty)
+          'transfer_no': _voucherNo.text.trim(),
       },
     };
   }
@@ -618,8 +642,12 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       final label = 'موديل ${i + 1}';
 
       if (m.family == null) return '$label: اختر نوع الموديل';
-      if (m.measurements.valueOf('l1') == null) return '$label: الطول (L1) مطلوب';
-      if (m.measurements.valueOf('l5') == null) return '$label: العرض (L5) مطلوب';
+      if (m.measurements.valueOf('l1') == null) {
+        return '$label: الطول (L1) مطلوب';
+      }
+      if (m.measurements.valueOf('l5') == null) {
+        return '$label: العرض (L5) مطلوب';
+      }
       if ((m.specs.buttonType ?? '').trim().isEmpty) {
         return '$label: نوع الأزرار مطلوب';
       }
@@ -693,8 +721,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   }
 
   Future<void> _showSuccess(TailoringCreateResult result) async {
-    final canView = ref
-            .read(authNotifierProvider.select((a) => a.can(Perm.tailoringView))) ||
+    final canView =
+        ref.read(
+          authNotifierProvider.select((a) => a.can(Perm.tailoringView)),
+        ) ||
         ref.read(authNotifierProvider.select((a) => a.isAdmin));
 
     final openView = await showTailoringCenteredDialog<bool>(
@@ -713,9 +743,13 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       navigator.pop();
       navigator.push(
         MaterialPageRoute(
-          builder: (_) => CuttingBillViewScreen(
-            billKey: CuttingBillKey(billNo: result.billNo, year: result.year),
-          ),
+          builder:
+              (_) => CuttingBillViewScreen(
+                billKey: CuttingBillKey(
+                  billNo: result.billNo,
+                  year: result.year,
+                ),
+              ),
         ),
       );
       return;
@@ -739,16 +773,18 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.error_outline_rounded,
-                  color: AppColors.error, size: 44),
+              Icon(
+                Icons.error_outline_rounded,
+                color: AppColors.error,
+                size: 44,
+              ),
               SizedBox(height: 12),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Text(
                   _error!,
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                      fontSize: 13, color: AppColors.textPrimary),
+                  style: TextStyle(fontSize: 13, color: AppColors.textPrimary),
                 ),
               ),
               SizedBox(height: 16),
@@ -769,25 +805,26 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: _buildAppBar(),
-      body: _reference == null
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 110),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildHeaderCard(),
-                  SizedBox(height: 12),
-                  _buildCustomerCard(),
-                  SizedBox(height: 12),
-                  _buildModelsSection(),
-                  SizedBox(height: 12),
-                  _buildFabricsSection(),
-                  SizedBox(height: 12),
-                  _buildFinanceCard(),
-                ],
+      body:
+          _reference == null
+              ? const Center(child: CircularProgressIndicator())
+              : SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 110),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildHeaderCard(),
+                    SizedBox(height: 12),
+                    _buildCustomerCard(),
+                    SizedBox(height: 12),
+                    _buildModelsSection(),
+                    SizedBox(height: 12),
+                    _buildFabricsSection(),
+                    SizedBox(height: 12),
+                    _buildFinanceCard(),
+                  ],
+                ),
               ),
-            ),
       bottomNavigationBar: _buildSummaryBar(),
     );
   }
@@ -805,7 +842,11 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       titleSpacing: 0,
       title: Row(
         children: [
-          Icon(Icons.add_circle_outline_rounded, color: AppColors.success, size: 21),
+          Icon(
+            Icons.add_circle_outline_rounded,
+            color: AppColors.success,
+            size: 21,
+          ),
           SizedBox(width: 9),
           Expanded(
             child: Column(
@@ -823,8 +864,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                   _numbers == null
                       ? 'جارٍ تجهيز الأرقام…'
                       : 'فاتورة ${_numbers!.billNo ?? '—'} · دفتر ${_numbers!.manualBillNo ?? '—'} · طلب ${_numbers!.ohidPreview ?? '—'}',
-                  style: TextStyle(
-                      fontSize: 11.5, color: AppColors.textMuted),
+                  style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
                 ),
               ],
             ),
@@ -901,9 +941,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                     onPressed: _pickGivingDate,
                     icon: Icon(Icons.event_rounded, size: 14),
                     label: Text(
-                      _givingDate == null
-                          ? 'الموعد'
-                          : _isoDate(_givingDate!),
+                      _givingDate == null ? 'الموعد' : _isoDate(_givingDate!),
                       style: TextStyle(fontSize: 12),
                     ),
                   ),
@@ -1067,7 +1105,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                         const TextSpan(
                           text: 'اسم العميل: ',
                           style: TextStyle(
-                              fontSize: 12.5, color: AppColors.textMuted),
+                            fontSize: 12.5,
+                            color: AppColors.textMuted,
+                          ),
                         ),
                         TextSpan(
                           text: _customer?.label ?? _newCustomerName ?? '—',
@@ -1083,64 +1123,66 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                 ),
                 Expanded(
                   flex: 3,
-                  child: _customer != null
-                      ? InkWell(
-                          borderRadius: BorderRadius.circular(6),
-                          onTap: _openCustomerStatement,
-                          child: Padding(
-                            padding:
-                                const EdgeInsets.symmetric(vertical: 2),
-                            child: Text.rich(
-                              TextSpan(
-                                children: [
-                                  const TextSpan(
-                                    text: 'رقم العميل: ',
-                                    style: TextStyle(
+                  child:
+                      _customer != null
+                          ? InkWell(
+                            borderRadius: BorderRadius.circular(6),
+                            onTap: _openCustomerStatement,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 2),
+                              child: Text.rich(
+                                TextSpan(
+                                  children: [
+                                    const TextSpan(
+                                      text: 'رقم العميل: ',
+                                      style: TextStyle(
                                         fontSize: 12.5,
-                                        color: AppColors.textMuted),
-                                  ),
-                                  TextSpan(
-                                    text: '${_customer!.custNo}',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.primary,
-                                      decoration: TextDecoration.underline,
+                                        color: AppColors.textMuted,
+                                      ),
                                     ),
-                                  ),
-                                  const WidgetSpan(
-                                      child: SizedBox(width: 4)),
-                                  WidgetSpan(
-                                    child: Icon(
+                                    TextSpan(
+                                      text: '${_customer!.custNo}',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold,
+                                        color: AppColors.primary,
+                                        decoration: TextDecoration.underline,
+                                      ),
+                                    ),
+                                    const WidgetSpan(child: SizedBox(width: 4)),
+                                    WidgetSpan(
+                                      child: Icon(
                                         Icons.receipt_long_rounded,
                                         size: 14,
-                                        color: AppColors.primary),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        )
-                      : Text.rich(
-                          TextSpan(
-                            children: [
-                              const TextSpan(
-                                text: 'رقم العميل: ',
-                                style: TextStyle(
-                                    fontSize: 12.5,
-                                    color: AppColors.textMuted),
-                              ),
-                              TextSpan(
-                                text: '_',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.textPrimary,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ],
+                            ),
+                          )
+                          : Text.rich(
+                            TextSpan(
+                              children: [
+                                const TextSpan(
+                                  text: 'رقم العميل: ',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                                TextSpan(
+                                  text: '_',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
                 ),
               ],
             ),
@@ -1158,7 +1200,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                       Text(
                         'الهاتف: ',
                         style: TextStyle(
-                            fontSize: 12.5, color: AppColors.textMuted),
+                          fontSize: 12.5,
+                          color: AppColors.textMuted,
+                        ),
                       ),
                       Expanded(
                         child: TextField(
@@ -1176,18 +1220,20 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                           decoration: InputDecoration(
                             hintText: '—',
                             hintStyle: TextStyle(
-                                fontSize: 12, color: AppColors.textMuted),
+                              fontSize: 12,
+                              color: AppColors.textMuted,
+                            ),
                             counterText: '',
                             isDense: true,
                             contentPadding: EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 6),
+                              horizontal: 8,
+                              vertical: 6,
+                            ),
                             enabledBorder: UnderlineInputBorder(
-                              borderSide:
-                                  BorderSide(color: AppColors.border),
+                              borderSide: BorderSide(color: AppColors.border),
                             ),
                             focusedBorder: UnderlineInputBorder(
-                              borderSide:
-                                  BorderSide(color: AppColors.primary),
+                              borderSide: BorderSide(color: AppColors.primary),
                             ),
                           ),
                         ),
@@ -1203,12 +1249,15 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                         const TextSpan(
                           text: 'الرصيد المالي: ',
                           style: TextStyle(
-                              fontSize: 12.5, color: AppColors.textMuted),
+                            fontSize: 12.5,
+                            color: AppColors.textMuted,
+                          ),
                         ),
                         TextSpan(
-                          text: _customer?.accBalance == null
-                              ? '—'
-                              : '${_customer!.balanceLabel} ريال',
+                          text:
+                              _customer?.accBalance == null
+                                  ? '—'
+                                  : '${_customer!.balanceLabel} ريال',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
@@ -1226,8 +1275,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
                   'العميل موقوف — لا يمكن إصدار فاتورة له',
-                  style: TextStyle(
-                      fontSize: 11.5, color: AppColors.error),
+                  style: TextStyle(fontSize: 11.5, color: AppColors.error),
                 ),
               ),
             if (_worker != null)
@@ -1318,9 +1366,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               decoration: BoxDecoration(
-                color: i == _selectedModel
-                    ? AppColors.primary.withValues(alpha: 0.06)
-                    : Colors.white,
+                color:
+                    i == _selectedModel
+                        ? AppColors.primary.withValues(alpha: 0.06)
+                        : Colors.white,
                 border: Border(
                   left: BorderSide(color: AppColors.border),
                   right: BorderSide(color: AppColors.border),
@@ -1350,21 +1399,24 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                           child: Icon(
                             Icons.edit_rounded,
                             size: 16,
-                            color: i == _selectedModel
-                                ? AppColors.primary
-                                : AppColors.textMuted,
+                            color:
+                                i == _selectedModel
+                                    ? AppColors.primary
+                                    : AppColors.textMuted,
                           ),
                         ),
                         SizedBox(width: 8),
                         InkWell(
                           borderRadius: BorderRadius.circular(6),
-                          onTap: _models.length > 1 ? () => _removeModel(i) : null,
+                          onTap:
+                              _models.length > 1 ? () => _removeModel(i) : null,
                           child: Icon(
                             Icons.delete_outline_rounded,
                             size: 16,
-                            color: _models.length > 1
-                                ? AppColors.error
-                                : AppColors.border,
+                            color:
+                                _models.length > 1
+                                    ? AppColors.error
+                                    : AppColors.border,
                           ),
                         ),
                       ],
@@ -1462,14 +1514,14 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
               _colDivider(),
               // _headerCell('اللون', flex: 3),
               // _colDivider(),
-              _headerCell('دبل هنش', flex: 2),
-              _colDivider(),
+              // model.specs.hinsh1 != null ? _headerCell('دبل هنش', flex: 2) : SizedBox.shrink(),
+              // _colDivider(),
               _headerCell('ياردة', flex: 2),
               _colDivider(),
               _headerCell('هنش', flex: 2),
               _colDivider(),
               // _headerCell('شرخ', flex: 2),
-              // _colDivider(),              
+              // _colDivider(),
               _headerCell('سعر البيع', flex: 3),
               SizedBox(width: 36),
             ],
@@ -1480,8 +1532,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius:
-                  const BorderRadius.vertical(bottom: Radius.circular(9)),
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(9),
+              ),
               border: Border.all(color: AppColors.border),
             ),
             child: Text(
@@ -1490,8 +1543,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
             ),
           )
         else
-          for (var i = 0; i < model.pieces.length; i++)
-            _fabricRow(model, i),
+          for (var i = 0; i < model.pieces.length; i++) _fabricRow(model, i),
       ],
     );
   }
@@ -1515,9 +1567,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 3),
         decoration: const BoxDecoration(
-          border: Border(
-            left: BorderSide(color: AppColors.border, width: 0.5),
-          ),
+          border: Border(left: BorderSide(color: AppColors.border, width: 0.5)),
         ),
         child: FittedBox(
           fit: BoxFit.scaleDown,
@@ -1554,18 +1604,20 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
           _fabricCell(piece.clothName, flex: 6),
           _fabricCell(piece.clothType, flex: 2),
           // _fabricCell(piece.colorText ?? '—', flex: 3),
-          _fabricCell(tailoringNumber(piece.hinsh1, decimals: 1), flex: 2),
+          // piece.hinsh1 != null ? _fabricCell(tailoringNumber(piece.hinsh1, decimals: 1), flex: 2) : SizedBox.shrink(),
           _fabricCell(tailoringNumber(piece.yards, decimals: 2), flex: 2),
-          _fabricCell(tailoringNumber(piece.hinsh, decimals: 1), flex: 2),          
+          _fabricCell(tailoringNumber(piece.hinsh, decimals: 1), flex: 2),
           Expanded(
             flex: 3,
             child: TextField(
               controller: priceCtrl,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               inputFormatters: [
                 FilteringTextInputFormatter.allow(
-                    RegExp(r'^\d{0,7}(\.\d{0,2})?$')),
+                  RegExp(r'^\d{0,7}(\.\d{0,2})?$'),
+                ),
               ],
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -1576,7 +1628,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
               decoration: InputDecoration(
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 3, vertical: 5),
+                  horizontal: 3,
+                  vertical: 5,
+                ),
                 enabledBorder: UnderlineInputBorder(
                   borderSide: BorderSide(color: AppColors.border),
                 ),
@@ -1598,15 +1652,21 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                 InkWell(
                   borderRadius: BorderRadius.circular(6),
                   onTap: () => _editPiece(model, index),
-                  child: Icon(Icons.edit_rounded,
-                      size: 14, color: AppColors.primary),
+                  child: Icon(
+                    Icons.edit_rounded,
+                    size: 14,
+                    color: AppColors.primary,
+                  ),
                 ),
                 SizedBox(width: 4),
                 InkWell(
                   borderRadius: BorderRadius.circular(6),
                   onTap: () => setState(() => model.pieces.removeAt(index)),
-                  child: Icon(Icons.delete_outline_rounded,
-                      size: 14, color: AppColors.error),
+                  child: Icon(
+                    Icons.delete_outline_rounded,
+                    size: 14,
+                    color: AppColors.error,
+                  ),
                 ),
               ],
             ),
@@ -1670,8 +1730,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
 
     setState(() {
       model.pieces[index] = updated;
-      _piecePriceControllers[piece.localId]?.text =
-          tailoringNumber(updated.price);
+      _piecePriceControllers[piece.localId]?.text = tailoringNumber(
+        updated.price,
+      );
     });
   }
 
@@ -1730,21 +1791,21 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                 width: 50,
                 child: Text(
                   'العربون',
-                  style: TextStyle(
-                      fontSize: 12, color: AppColors.textMuted),
+                  style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                 ),
               ),
               Expanded(
                 child: TextField(
                   controller: _paid,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(
-                        RegExp(r'^\d{0,7}(\.\d{0,2})?$')),
+                      RegExp(r'^\d{0,7}(\.\d{0,2})?$'),
+                    ),
                   ],
-                  style: TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.bold),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
                   decoration: _inputDecoration('0'),
                   onChanged: (_) => setState(() {}),
                 ),
@@ -1772,15 +1833,20 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                     DropdownButtonFormField<int>(
                       value: _creditAccount,
                       isExpanded: true,
-                      style:
-                          TextStyle(fontSize: 13, color: AppColors.textPrimary),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textPrimary,
+                      ),
                       decoration: _inputDecoration(null),
                       items: [
                         for (final a in _reference?.creditAccounts ?? const [])
                           DropdownMenuItem(
-                              value: a.accNo,
-                              child: Text(a.label,
-                                  overflow: TextOverflow.visible)),
+                            value: a.accNo,
+                            child: Text(
+                              a.label,
+                              overflow: TextOverflow.visible,
+                            ),
+                          ),
                       ],
                       onChanged: (v) => setState(() => _creditAccount = v),
                     ),
@@ -1802,7 +1868,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                       child: Container(
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 11),
+                          horizontal: 10,
+                          vertical: 11,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(9),
@@ -1819,8 +1887,11 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                                 ),
                               ),
                             ),
-                            Icon(Icons.arrow_drop_down_rounded,
-                                size: 20, color: AppColors.textMuted),
+                            Icon(
+                              Icons.arrow_drop_down_rounded,
+                              size: 20,
+                              color: AppColors.textMuted,
+                            ),
                           ],
                         ),
                       ),
@@ -1865,11 +1936,12 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       context: context,
       title: 'اختيار حساب العربون',
       icon: Icons.account_balance_rounded,
-      builder: (_) => _DepositAccountBody(
-        cashAccounts: _reference?.cashAccounts ?? const [],
-        bankAccounts: _reference?.bankAccounts ?? const [],
-        current: _depositAccount,
-      ),
+      builder:
+          (_) => _DepositAccountBody(
+            cashAccounts: _reference?.cashAccounts ?? const [],
+            bankAccounts: _reference?.bankAccounts ?? const [],
+            current: _depositAccount,
+          ),
     );
 
     if (!mounted || picked == null) return;
@@ -1938,7 +2010,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                         ? 'رصيد مقدم ${tailoringNumber(_remaining.abs())}'
                         : 'المتبقي ${tailoringNumber(_remaining)}',
                     style: TextStyle(
-                        fontSize: 10.5, color: AppColors.textMuted),
+                      fontSize: 10.5,
+                      color: AppColors.textMuted,
+                    ),
                   ),
                 ],
               ),
@@ -1946,14 +2020,17 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
             SizedBox(width: 10),
             FilledButton.icon(
               onPressed: _saving ? null : _save,
-              icon: _saving
-                  ? SizedBox(
-                      width: 15,
-                      height: 15,
-                      child:
-                          CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                    )
-                  : Icon(Icons.save_rounded, size: 17),
+              icon:
+                  _saving
+                      ? SizedBox(
+                        width: 15,
+                        height: 15,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                      : Icon(Icons.save_rounded, size: 17),
               label: Text('حفظ الفاتورة', style: TextStyle(fontSize: 12.5)),
             ),
           ],
@@ -1986,8 +2063,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       filled: true,
       fillColor: Colors.white,
       isDense: true,
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(9),
         borderSide: BorderSide(color: AppColors.border),
@@ -2014,9 +2090,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
               value ? AppColors.success.withValues(alpha: 0.1) : Colors.white,
           borderRadius: BorderRadius.circular(9),
           border: Border.all(
-            color: value
-                ? AppColors.success.withValues(alpha: 0.5)
-                : AppColors.border,
+            color:
+                value
+                    ? AppColors.success.withValues(alpha: 0.5)
+                    : AppColors.border,
           ),
         ),
         child: Row(
@@ -2126,13 +2203,14 @@ class _NewCustomerBodyState extends State<_NewCustomerBody> {
           onPressed: () {
             final name = _name.text.trim();
             if (name.isEmpty) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('اسم العميل مطلوب')),
-              );
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(const SnackBar(content: Text('اسم العميل مطلوب')));
               return;
             }
-            Navigator.of(context)
-                .pop(TailoringCustomerPick.newCustomer(name, _phone.text.trim()));
+            Navigator.of(
+              context,
+            ).pop(TailoringCustomerPick.newCustomer(name, _phone.text.trim()));
           },
           icon: Icon(Icons.check_rounded, size: 17),
           label: Text('إنشاء العميل'),
@@ -2190,15 +2268,19 @@ class _CustomerSearchListBodyState extends State<_CustomerSearchListBody> {
     setState(() => _loading = true);
 
     try {
-      final results =
-          await widget.repo.searchCustomers(query, cancelToken: _cancel);
+      final results = await widget.repo.searchCustomers(
+        query,
+        cancelToken: _cancel,
+      );
       if (!mounted || version != _searchVersion) return;
       setState(() {
         _results = results;
         _loading = false;
       });
     } on DioException catch (e) {
-      if (!mounted || CancelToken.isCancel(e) || version != _searchVersion) return;
+      if (!mounted || CancelToken.isCancel(e) || version != _searchVersion) {
+        return;
+      }
       setState(() => _loading = false);
     }
   }
@@ -2250,11 +2332,9 @@ class _CustomerSearchListBodyState extends State<_CustomerSearchListBody> {
                 widget.onCustomerPicked(TailoringCustomerPick.existing(c));
               },
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
                 decoration: BoxDecoration(
-                  border:
-                      Border(bottom: BorderSide(color: AppColors.border)),
+                  border: Border(bottom: BorderSide(color: AppColors.border)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -2272,25 +2352,30 @@ class _CustomerSearchListBodyState extends State<_CustomerSearchListBody> {
                     Text(
                       'رقم العميل: ${c.custNo}',
                       style: TextStyle(
-                          fontSize: 11, color: AppColors.textMuted),
+                        fontSize: 11,
+                        color: AppColors.textMuted,
+                      ),
                     ),
                     if (c.tel1 != null)
                       Text(
                         'الهاتف: ${c.tel1}',
                         style: TextStyle(
-                            fontSize: 11, color: AppColors.textMuted),
+                          fontSize: 11,
+                          color: AppColors.textMuted,
+                        ),
                       ),
                     if (c.accBalance != null)
                       Text(
                         'الرصيد المالي: ${c.balanceLabel} ريال',
                         style: TextStyle(
-                            fontSize: 11, color: AppColors.textMuted),
+                          fontSize: 11,
+                          color: AppColors.textMuted,
+                        ),
                       ),
                     if (c.stopped)
                       Text(
                         'موقوف — لا يمكن إصدار فاتورة له',
-                        style:
-                            TextStyle(fontSize: 11, color: AppColors.error),
+                        style: TextStyle(fontSize: 11, color: AppColors.error),
                       ),
                   ],
                 ),
@@ -2407,8 +2492,7 @@ class _SpecAutocompleteFieldState extends State<_SpecAutocompleteField> {
       optionsBuilder: (TextEditingValue v) {
         final q = v.text.trim().toLowerCase();
         if (q.isEmpty) return widget.options;
-        return widget.options
-            .where((o) => o.display.toLowerCase().contains(q));
+        return widget.options.where((o) => o.display.toLowerCase().contains(q));
       },
       onSelected: (o) {
         _controller.text = o.display;
@@ -2421,11 +2505,12 @@ class _SpecAutocompleteFieldState extends State<_SpecAutocompleteField> {
           style: TextStyle(fontSize: 12, color: AppColors.textPrimary),
           decoration: InputDecoration(
             hintText: widget.required ? 'اكتب للبحث…' : 'اكتب للبحث (اختياري)',
-            hintStyle: TextStyle(
-                fontSize: 11, color: AppColors.textMuted),
+            hintStyle: TextStyle(fontSize: 11, color: AppColors.textMuted),
             isDense: true,
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: 10,
+            ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(9),
               borderSide: BorderSide(color: AppColors.border),
@@ -2434,10 +2519,14 @@ class _SpecAutocompleteFieldState extends State<_SpecAutocompleteField> {
               borderRadius: BorderRadius.circular(9),
               borderSide: BorderSide(color: AppColors.primary),
             ),
-            suffixIcon: controller.text.isEmpty
-                ? const Icon(Icons.search_rounded,
-                    size: 15, color: AppColors.textMuted)
-                : null,
+            suffixIcon:
+                controller.text.isEmpty
+                    ? const Icon(
+                      Icons.search_rounded,
+                      size: 15,
+                      color: AppColors.textMuted,
+                    )
+                    : null,
           ),
           onSubmitted: (text) {
             onSubmit();
@@ -2479,7 +2568,9 @@ class _SpecAutocompleteFieldState extends State<_SpecAutocompleteField> {
                     onTap: () => onOptionSelected(o),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
                       child: Text(
                         o.display,
                         style: TextStyle(
@@ -2521,12 +2612,14 @@ class _DepositAccountBody extends StatelessWidget {
     return StatefulBuilder(
       builder: (context, setState) {
         final q = queryCtrl.text.trim().toLowerCase();
-        final cash = cashAccounts
-            .where((a) => q.isEmpty || a.label.toLowerCase().contains(q))
-            .toList();
-        final banks = bankAccounts
-            .where((a) => q.isEmpty || a.label.toLowerCase().contains(q))
-            .toList();
+        final cash =
+            cashAccounts
+                .where((a) => q.isEmpty || a.label.toLowerCase().contains(q))
+                .toList();
+        final banks =
+            bankAccounts
+                .where((a) => q.isEmpty || a.label.toLowerCase().contains(q))
+                .toList();
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2538,9 +2631,10 @@ class _DepositAccountBody extends StatelessWidget {
               decoration: InputDecoration(
                 hintText: 'ابحث باسم الصندوق أو الحساب البنكي',
                 hintStyle: const TextStyle(
-                    fontSize: 12, color: AppColors.textMuted),
-                prefixIcon:
-                    const Icon(Icons.search_rounded, size: 18),
+                  fontSize: 12,
+                  color: AppColors.textMuted,
+                ),
+                prefixIcon: const Icon(Icons.search_rounded, size: 18),
                 isDense: true,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
@@ -2621,8 +2715,7 @@ class _DepositAccountBody extends StatelessWidget {
             ),
             Text(
               'رقم الحساب: ${a.accNo} · $kind',
-              style: const TextStyle(
-                  fontSize: 11, color: AppColors.textMuted),
+              style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
             ),
           ],
         ),
@@ -2665,9 +2758,12 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
     // الفئة الافتراضية: الأولى من قائمة المستخدم (1-A) أو ما يطابق عائلة الموديل
     // The default grade: the first of the user's list (1-A), or the one matching the
     // model family.
-    final familyGrade =
-        tailoringFamilyGrade(widget.model.family, widget.reference);
-    _grade = tailoringGrades.where((g) => g.label == familyGrade).firstOrNull ??
+    final familyGrade = tailoringFamilyGrade(
+      widget.model.family,
+      widget.reference,
+    );
+    _grade =
+        tailoringGrades.where((g) => g.label == familyGrade).firstOrNull ??
         tailoringGrades.first;
     if (widget.model.tailorGrade.isEmpty) {
       widget.model.tailorGrade = _grade.display;
@@ -2677,18 +2773,25 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
   TailoringModelDraft get _model => widget.model;
 
   TextEditingController _beneficiaryCtrl() => _beneficiary.putIfAbsent(
-      _model, () => TextEditingController(text: _model.beneficiary));
+    _model,
+    () => TextEditingController(text: _model.beneficiary),
+  );
 
-  TextEditingController _notesCtrl() =>
-      _notes.putIfAbsent(_model, () => TextEditingController(text: _model.notes));
+  TextEditingController _notesCtrl() => _notes.putIfAbsent(
+    _model,
+    () => TextEditingController(text: _model.notes),
+  );
 
   TextEditingController _buttonNoCtrl() => _buttonNo.putIfAbsent(
-      _model, () => TextEditingController(text: _model.specs.buttonNo ?? ''));
+    _model,
+    () => TextEditingController(text: _model.specs.buttonNo ?? ''),
+  );
 
   TextEditingController _buttonsNumCtrl() => _buttonsNum.putIfAbsent(
-      _model,
-      () => TextEditingController(
-          text: _model.specs.buttonsNum?.toString() ?? ''));
+    _model,
+    () =>
+        TextEditingController(text: _model.specs.buttonsNum?.toString() ?? ''),
+  );
 
   Future<void> _openBeneficiaries() async {
     if (widget.custNo == null || widget.custNo! <= 0) {
@@ -2702,11 +2805,12 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
       context: context,
       title: 'المستفيدون',
       icon: Icons.people_outline_rounded,
-      builder: (_) => _BeneficiariesBody(
-        repo: widget.repo,
-        cancelToken: widget.cancelToken,
-        custNo: widget.custNo!,
-      ),
+      builder:
+          (_) => _BeneficiariesBody(
+            repo: widget.repo,
+            cancelToken: widget.cancelToken,
+            custNo: widget.custNo!,
+          ),
     );
 
     if (!mounted || picked == null) return;
@@ -2735,19 +2839,21 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                   DropdownButtonFormField<int>(
                     value: _model.family,
                     isExpanded: true,
-                    style:
-                        TextStyle(fontSize: 12.5, color: AppColors.textPrimary),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.textPrimary,
+                    ),
                     decoration: _dec(),
                     items: [
                       for (final f in widget.reference.families)
-                        DropdownMenuItem(
-                            value: f.value, child: Text(f.label2)),
+                        DropdownMenuItem(value: f.value, child: Text(f.label2)),
                     ],
                     onChanged: (v) {
                       setState(() {
                         _model.family = v;
                         _model.specs.applySuggestion(
-                            widget.reference.suggestionFor(v ?? 1));
+                          widget.reference.suggestionFor(v ?? 1),
+                        );
                       });
                       widget.onChanged();
                     },
@@ -2765,24 +2871,32 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                     value: _grade,
                     isExpanded: true,
                     isDense: true,
-                    style:
-                        TextStyle(fontSize: 12.5, color: AppColors.textPrimary),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.textPrimary,
+                    ),
                     decoration: _dec(),
                     // قائمة الفئات الصحيحة الوحيدة كما حددها المستخدم حرفياً
                     // The only correct grade list, exactly as the user defined.
                     items: [
                       for (final g in tailoringGrades)
                         DropdownMenuItem(
-                            value: g,
-                            child: Text(g.display,
-                                style: TextStyle(fontSize: 12.5))),
+                          value: g,
+                          child: Text(
+                            g.display,
+                            style: TextStyle(fontSize: 12.5),
+                          ),
+                        ),
                     ],
                     onChanged: (v) {
                       setState(() {
                         _grade = v ?? tailoringGrades.first;
                         _model.tailorGrade = _grade.display;
                         _model.family = tailoringComposeFamily(
-                            _model.family, _grade, widget.reference);
+                          _model.family,
+                          _grade,
+                          widget.reference,
+                        );
                       });
                       widget.onChanged();
                     },
@@ -2857,7 +2971,16 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
 
   Widget _buildMeasurementsGrid() {
     final slots = const [
-      'l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7', 'l8', 'l9', 'l10',
+      'l1',
+      'l2',
+      'l3',
+      'l4',
+      'l5',
+      'l6',
+      'l7',
+      'l8',
+      'l9',
+      'l10',
     ];
 
     // حقلان على الأقل في كل سطر — الصفوف تتكيف مع عرض النافذة
@@ -2907,7 +3030,7 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
           style: TextStyle(fontSize: 13),
           decoration: _dec(null),
           onChanged: (value) {
-            if ( field == 'l10') {
+            if (field == 'l10') {
               // setState(() {
               //   _model.measurements
               //       .applyDefaults(widget.reference.defaultMeasurements);
@@ -2916,24 +3039,26 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
             }
           },
           onEditingComplete: () {
-            if ( field == 'l10') {
+            if (field == 'l10') {
               setState(() {
-                _model.measurements
-                    .applyDefaults(widget.reference.defaultMeasurements);
+                _model.measurements.applyDefaults(
+                  widget.reference.defaultMeasurements,
+                );
               });
               widget.onChanged();
             }
           },
           onTap: () {
-            if ( field == 'l10') {
+            if (field == 'l10') {
               setState(() {
-                _model.measurements
-                    .applyDefaults(widget.reference.defaultMeasurements);
+                _model.measurements.applyDefaults(
+                  widget.reference.defaultMeasurements,
+                );
               });
               widget.onChanged();
             }
           },
-          textInputAction:TextInputAction.next,
+          textInputAction: TextInputAction.next,
           // onSubmitted: (_) => FocusScope.of(context).nextFocus(),
         ),
       ],
@@ -2948,7 +3073,8 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
       void Function(String?) setter, {
       bool required = false,
     }) {
-      final options = widget.reference.specs[key] ?? const <TailoringSpecOption>[];
+      final options =
+          widget.reference.specs[key] ?? const <TailoringSpecOption>[];
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3011,8 +3137,8 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 style: TextStyle(fontSize: 13),
                 decoration: _dec('عدد الأزرار'),
-                onChanged: (v) =>
-                    _model.specs.buttonsNum = int.tryParse(v.trim()),
+                onChanged:
+                    (v) => _model.specs.buttonsNum = int.tryParse(v.trim()),
               ),
             ),
           ],
@@ -3107,8 +3233,7 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
       filled: true,
       fillColor: Colors.white,
       isDense: true,
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(9),
         borderSide: BorderSide(color: AppColors.border),
@@ -3135,9 +3260,10 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
               value ? AppColors.success.withValues(alpha: 0.1) : Colors.white,
           borderRadius: BorderRadius.circular(9),
           border: Border.all(
-            color: value
-                ? AppColors.success.withValues(alpha: 0.5)
-                : AppColors.border,
+            color:
+                value
+                    ? AppColors.success.withValues(alpha: 0.5)
+                    : AppColors.border,
           ),
         ),
         child: Row(
@@ -3196,15 +3322,18 @@ class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
     final q = query.trim().toLowerCase();
 
     setState(() {
-      _filtered = q.isEmpty
-          ? widget.models
-          : widget.models
-              .where((m) =>
-                  (m.typeName ?? '').toLowerCase().contains(q) ||
-                  (m.beneficiary ?? '').toLowerCase().contains(q) ||
-                  '${m.billNo}'.contains(q) ||
-                  '${m.manualBillNo}'.contains(q))
-              .toList();
+      _filtered =
+          q.isEmpty
+              ? widget.models
+              : widget.models
+                  .where(
+                    (m) =>
+                        (m.typeName ?? '').toLowerCase().contains(q) ||
+                        (m.beneficiary ?? '').toLowerCase().contains(q) ||
+                        '${m.billNo}'.contains(q) ||
+                        '${m.manualBillNo}'.contains(q),
+                  )
+                  .toList();
     });
   }
 
@@ -3239,11 +3368,9 @@ class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
             InkWell(
               onTap: () => Navigator.of(context).pop(m),
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
                 decoration: BoxDecoration(
-                  border:
-                      Border(bottom: BorderSide(color: AppColors.border)),
+                  border: Border(bottom: BorderSide(color: AppColors.border)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -3259,13 +3386,17 @@ class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
                     Text(
                       'المستفيد: ${m.beneficiary ?? '—'}',
                       style: TextStyle(
-                          fontSize: 11.5, color: AppColors.textMuted),
+                        fontSize: 11.5,
+                        color: AppColors.textMuted,
+                      ),
                     ),
                     Text(
                       'فاتورة ${m.manualBillNo ?? m.billNo} (${m.year}) · '
                       '${m.piecesCount} قطعة · ${m.date ?? '—'}',
                       style: TextStyle(
-                          fontSize: 11, color: AppColors.textMuted),
+                        fontSize: 11,
+                        color: AppColors.textMuted,
+                      ),
                     ),
                   ],
                 ),
@@ -3336,9 +3467,10 @@ class _BeneficiariesBodyState extends State<_BeneficiariesBody> {
   @override
   Widget build(BuildContext context) {
     final query = _search.text.trim().toLowerCase();
-    final names = _names
-        ?.where((n) => query.isEmpty || n.toLowerCase().contains(query))
-        .toList();
+    final names =
+        _names
+            ?.where((n) => query.isEmpty || n.toLowerCase().contains(query))
+            .toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3386,22 +3518,26 @@ class _BeneficiariesBodyState extends State<_BeneficiariesBody> {
             height: 220,
             child: ListView.builder(
               itemCount: names.length,
-              itemBuilder: (context, index) => Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                decoration: BoxDecoration(
-                  border: Border(
-                      bottom: BorderSide(color: AppColors.border)),
-                ),
-                child: Text(
-                  names[index],
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
+              itemBuilder:
+                  (context, index) => Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(color: AppColors.border),
+                      ),
+                    ),
+                    child: Text(
+                      names[index],
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
                   ),
-                ),
-              ),
             ),
           ),
         SizedBox(height: 8),
@@ -3429,16 +3565,29 @@ class _SuccessBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TailoringDialogRow(
-            label: 'رقم الفاتورة', value: '${result.billNo}/${result.year}'),
+          label: 'رقم الفاتورة',
+          value: '${result.billNo}/${result.year}',
+        ),
         TailoringDialogRow(
-            label: 'الرقم اليدوي', value: result.manualBillNo?.toString() ?? '—'),
+          label: 'الرقم اليدوي',
+          value: result.manualBillNo?.toString() ?? '—',
+        ),
         TailoringDialogRow(
-            label: 'رقم الطلب (OHID)', value: result.ohid?.toString() ?? '—'),
+          label: 'رقم الطلب (OHID)',
+          value: result.ohid?.toString() ?? '—',
+        ),
         TailoringDialogRow(
-            label: 'رقم القيد', value: result.entryNo?.toString() ?? '—'),
+          label: 'رقم القيد',
+          value: result.entryNo?.toString() ?? '—',
+        ),
         TailoringDialogRow(
-            label: 'الإجمالي', value: tailoringNumber(result.total)),
-        TailoringDialogRow(label: 'العربون', value: tailoringNumber(result.paid)),
+          label: 'الإجمالي',
+          value: tailoringNumber(result.total),
+        ),
+        TailoringDialogRow(
+          label: 'العربون',
+          value: tailoringNumber(result.paid),
+        ),
         TailoringDialogRow(
           label: result.remaining < 0 ? 'رصيد مقدم' : 'المتبقي',
           value: tailoringNumber(result.remaining.abs()),
@@ -3463,10 +3612,7 @@ class _FabricMainPickerBody extends StatefulWidget {
   final TailoringCreateRepository repo;
   final CancelToken cancelToken;
 
-  const _FabricMainPickerBody({
-    required this.repo,
-    required this.cancelToken,
-  });
+  const _FabricMainPickerBody({required this.repo, required this.cancelToken});
 
   @override
   State<_FabricMainPickerBody> createState() => _FabricMainPickerBodyState();
@@ -3496,8 +3642,10 @@ class _FabricMainPickerBodyState extends State<_FabricMainPickerBody> {
     setState(() => _loading = true);
 
     try {
-      final results = await widget.repo
-          .searchFabrics(query, cancelToken: widget.cancelToken);
+      final results = await widget.repo.searchFabrics(
+        query,
+        cancelToken: widget.cancelToken,
+      );
       if (!mounted || version != _searchVersion) return;
       setState(() {
         _fabrics = results;
@@ -3511,7 +3659,9 @@ class _FabricMainPickerBodyState extends State<_FabricMainPickerBody> {
         _error = e.displayMessage;
       });
     } on DioException catch (e) {
-      if (!mounted || CancelToken.isCancel(e) || version != _searchVersion) return;
+      if (!mounted || CancelToken.isCancel(e) || version != _searchVersion) {
+        return;
+      }
       setState(() => _loading = false);
     }
   }
@@ -3544,10 +3694,7 @@ class _FabricMainPickerBodyState extends State<_FabricMainPickerBody> {
         ),
         SizedBox(height: 8),
         if (_error != null)
-          Text(
-            _error!,
-            style: TextStyle(fontSize: 12, color: AppColors.error),
-          )
+          Text(_error!, style: TextStyle(fontSize: 12, color: AppColors.error))
         else if (_loading)
           const Center(
             child: Padding(
@@ -3565,11 +3712,9 @@ class _FabricMainPickerBodyState extends State<_FabricMainPickerBody> {
             InkWell(
               onTap: () => Navigator.of(context).pop(f),
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
                 decoration: BoxDecoration(
-                  border:
-                      Border(bottom: BorderSide(color: AppColors.border)),
+                  border: Border(bottom: BorderSide(color: AppColors.border)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -3587,7 +3732,9 @@ class _FabricMainPickerBodyState extends State<_FabricMainPickerBody> {
                       '${f.category != null ? ' · الفئة: ${f.category}' : ''}'
                       '${f.partNo != null ? ' · رقم الصنف: ${f.partNo}' : ''}',
                       style: TextStyle(
-                          fontSize: 11, color: AppColors.textMuted),
+                        fontSize: 11,
+                        color: AppColors.textMuted,
+                      ),
                     ),
                   ],
                 ),
@@ -3607,7 +3754,9 @@ class _FabricDetailBody extends StatefulWidget {
   final TailoringModelDraft model;
   final TailoringFabricOption fabric;
 
-  const _FabricDetailBody({super.key, required this.repo,
+  const _FabricDetailBody({
+    super.key,
+    required this.repo,
     required this.cancelToken,
     required this.reference,
     required this.model,
@@ -3651,8 +3800,10 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
 
   Future<void> _loadVariants() async {
     try {
-      final variants = await widget.repo
-          .fetchFabricVariants(widget.fabric.sanfNo!, cancelToken: widget.cancelToken);
+      final variants = await widget.repo.fetchFabricVariants(
+        widget.fabric.sanfNo!,
+        cancelToken: widget.cancelToken,
+      );
       if (!mounted) return;
       setState(() {
         _variants = variants;
@@ -3683,11 +3834,15 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
       final quote = await widget.repo.quotePiece({
         'shape_style_no': m.family ?? 1,
         'l1': l1,
-        if (m.measurements.valueOf('l2') != null) 'l2': m.measurements.valueOf('l2'),
-        if (m.measurements.valueOf('l3') != null) 'l3': m.measurements.valueOf('l3'),
+        if (m.measurements.valueOf('l2') != null)
+          'l2': m.measurements.valueOf('l2'),
+        if (m.measurements.valueOf('l3') != null)
+          'l3': m.measurements.valueOf('l3'),
         'l5': l5,
-        if (m.measurements.valueOf('l8') != null) 'l8': m.measurements.valueOf('l8'),
-        if (m.specs.comCabakType != null) 'com_cabak_type': m.specs.comCabakType,
+        if (m.measurements.valueOf('l8') != null)
+          'l8': m.measurements.valueOf('l8'),
+        if (m.specs.comCabakType != null)
+          'com_cabak_type': m.specs.comCabakType,
         if (m.specs.pocketOrWithout != null)
           'pocket_or_without': m.specs.pocketOrWithout,
         // العرض يُرسل بصيغته الأساسية (عرضين) بينما العرض المعروض (عرضين/58)
@@ -3716,7 +3871,10 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
         _quote = null;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.displayMessage), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text(e.displayMessage),
+          backgroundColor: AppColors.error,
+        ),
       );
     }
   }
@@ -3736,9 +3894,10 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
       colorText: variant.colorText,
       gabzorHand: _gabzorHand,
       tatryzIn: _tatryzIn,
-      tatryzNo: _tatryzIn && _tatryzNo.text.trim().isNotEmpty
-          ? int.tryParse(_tatryzNo.text.trim())
-          : null,
+      tatryzNo:
+          _tatryzIn && _tatryzNo.text.trim().isNotEmpty
+              ? int.tryParse(_tatryzNo.text.trim())
+              : null,
       habnaDuabl: _habnaDuabl,
       hinsh: quote?.hinsh,
       yards: quote?.yards,
@@ -3759,9 +3918,9 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
     final variant = _variant;
 
     if (variant == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('اختر القماش الفرعي أولاً')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('اختر القماش الفرعي أولاً')));
       return;
     }
 
@@ -3830,14 +3989,13 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
                 _runQuote();
               },
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
                 decoration: BoxDecoration(
-                  color: _variant?.sanfDno == v.sanfDno
-                      ? AppColors.primary.withValues(alpha: 0.06)
-                      : null,
-                  border:
-                      Border(bottom: BorderSide(color: AppColors.border)),
+                  color:
+                      _variant?.sanfDno == v.sanfDno
+                          ? AppColors.primary.withValues(alpha: 0.06)
+                          : null,
+                  border: Border(bottom: BorderSide(color: AppColors.border)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -3849,9 +4007,10 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
                               ? Icons.radio_button_checked_rounded
                               : Icons.radio_button_off_rounded,
                           size: 17,
-                          color: _variant?.sanfDno == v.sanfDno
-                              ? AppColors.primary
-                              : AppColors.textMuted,
+                          color:
+                              _variant?.sanfDno == v.sanfDno
+                                  ? AppColors.primary
+                                  : AppColors.textMuted,
                         ),
                         SizedBox(width: 7),
                         Expanded(
@@ -3870,7 +4029,9 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
                       'متوفر ${tailoringNumber(v.available, decimals: 1)} ياردة'
                       '${v.colorText != null ? ' · اللون: ${v.colorText}' : ''}',
                       style: TextStyle(
-                          fontSize: 11, color: AppColors.textMuted),
+                        fontSize: 11,
+                        color: AppColors.textMuted,
+                      ),
                     ),
                   ],
                 ),
@@ -3879,19 +4040,38 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
         Divider(height: 18),
         // العرض للعرض فقط بصيغة (عرضين/58) — يُجلب من تفاصيل القماش ولا يُختار
         // The width is read-only in the (عرضين/58) form — fetched, never picked.
-        _infoLine('عرض القماش',
-            _variant == null ? '—' : tailoringWidthDisplay(_variant!.displayWidth)),
+        _infoLine(
+          'عرض القماش',
+          _variant == null
+              ? '—'
+              : tailoringWidthDisplay(_variant!.displayWidth),
+        ),
         SizedBox(height: 6),
         Row(
           children: [
-            Expanded(child: _flagChip('جبزور يد', _gabzorHand,
-                (v) => setState(() => _gabzorHand = v))),
+            Expanded(
+              child: _flagChip(
+                'جبزور يد',
+                _gabzorHand,
+                (v) => setState(() => _gabzorHand = v),
+              ),
+            ),
             SizedBox(width: 6),
-            Expanded(child: _flagChip('خبنة دبل', _habnaDuabl,
-                (v) => setState(() => _habnaDuabl = v))),
+            Expanded(
+              child: _flagChip(
+                'خبنة دبل',
+                _habnaDuabl,
+                (v) => setState(() => _habnaDuabl = v),
+              ),
+            ),
             SizedBox(width: 6),
-            Expanded(child: _flagChip('تطريز', _tatryzIn,
-                (v) => setState(() => _tatryzIn = v))),
+            Expanded(
+              child: _flagChip(
+                'تطريز',
+                _tatryzIn,
+                (v) => setState(() => _tatryzIn = v),
+              ),
+            ),
           ],
         ),
         if (_tatryzIn) ...[
@@ -3928,8 +4108,8 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
         else if (quote != null) ...[
           _infoLine(
             'الاستهلاك',
-            '${tailoringNumber(quote.hinsh1)} دبل هنش · '
-            '${tailoringNumber(quote.hinsh)} هنش · '
+            '${quote.hinsh1 != null ? '${tailoringNumber(quote.hinsh1)} دبل هنش · ' : ''}'
+                '${tailoringNumber(quote.hinsh)} هنش · '
                 '${tailoringNumber(quote.yards, decimals: 2)} ياردة'
                 '${quote.sharkh != null ? ' · ${quote.sharkh}' : ''}',
           ),
@@ -3942,14 +4122,16 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.warning_amber_rounded,
-                    size: 13, color: AppColors.warning),
+                Icon(
+                  Icons.warning_amber_rounded,
+                  size: 13,
+                  color: AppColors.warning,
+                ),
                 SizedBox(width: 4),
                 Expanded(
                   child: Text(
                     quote.availabilityWarning!,
-                    style: TextStyle(
-                        fontSize: 10.5, color: AppColors.warning),
+                    style: TextStyle(fontSize: 10.5, color: AppColors.warning),
                   ),
                 ),
               ],
@@ -3958,10 +4140,10 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
             SizedBox(height: 6),
             TextField(
               controller: _manualPrice,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              style: TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.bold),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
               decoration: InputDecoration(
                 labelText: 'السعر (إلزامي — الحساب الآلي غير متاح)',
                 labelStyle: TextStyle(fontSize: 11),
@@ -4003,11 +4185,7 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
     );
   }
 
-  Widget _flagChip(
-    String label,
-    bool value,
-    ValueChanged<bool> onChanged,
-  ) {
+  Widget _flagChip(String label, bool value, ValueChanged<bool> onChanged) {
     return InkWell(
       borderRadius: BorderRadius.circular(9),
       onTap: () => onChanged(!value),
@@ -4018,9 +4196,10 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
               value ? AppColors.success.withValues(alpha: 0.1) : Colors.white,
           borderRadius: BorderRadius.circular(9),
           border: Border.all(
-            color: value
-                ? AppColors.success.withValues(alpha: 0.5)
-                : AppColors.border,
+            color:
+                value
+                    ? AppColors.success.withValues(alpha: 0.5)
+                    : AppColors.border,
           ),
         ),
         child: Row(
@@ -4082,14 +4261,11 @@ class _FabricBottomBar extends StatelessWidget {
               children: [
                 Text(
                   'رقم الطلب الفرعي: ',
-                  style:
-                      TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                  style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
                 ),
                 Expanded(
                   child: Text(
-                    ohdid == null
-                        ? 'يُخصص عند الحفظ'
-                        : '$ohdid',
+                    ohdid == null ? 'يُخصص عند الحفظ' : '$ohdid',
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.bold,
@@ -4102,7 +4278,9 @@ class _FabricBottomBar extends StatelessWidget {
             SizedBox(height: 8),
             FilledButton.icon(
               onPressed:
-                  hasVariant ? () => detailKey.currentState?.confirmAndPop() : null,
+                  hasVariant
+                      ? () => detailKey.currentState?.confirmAndPop()
+                      : null,
               icon: Icon(Icons.add_circle_outline_rounded, size: 18),
               label: Text('إضافة القطعة'),
             ),
@@ -4117,7 +4295,6 @@ class _FabricBottomBar extends StatelessWidget {
 /// The fabric edit body — the flags and the price (the fabric itself is fixed).
 class _FabricEditBody extends StatefulWidget {
   final TailoringPieceDraft piece;
-  
 
   const _FabricEditBody({required this.piece});
 
@@ -4125,11 +4302,11 @@ class _FabricEditBody extends StatefulWidget {
   State<_FabricEditBody> createState() => _FabricEditBodyState();
 }
 
-class _FabricEditBodyState extends State<_FabricEditBody> {  
+class _FabricEditBodyState extends State<_FabricEditBody> {
   final detailKey = GlobalKey<_FabricDetailBodyState>();
   late bool _gabzorHand = widget.piece.gabzorHand;
   late bool _tatryzIn = widget.piece.tatryzIn;
-  late bool _habnaDuabl = widget.piece.habnaDuabl;  
+  late bool _habnaDuabl = widget.piece.habnaDuabl;
   late final TextEditingController _tatryzNo = TextEditingController(
     text: widget.piece.tatryzNo?.toString() ?? '',
   );
@@ -4149,86 +4326,114 @@ class _FabricEditBodyState extends State<_FabricEditBody> {
     final state = detailKey.currentState;
     return ValueListenableBuilder<TailoringClothQuote?>(
       valueListenable: state?.quoteNotifier ?? ValueNotifier(null),
-      builder: (context, quote, _) {        
+      builder: (context, quote, _) {
         final ohdid = quote?.ohdidPreview;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _infoLine('القماش الفرعي', '${widget.piece.sanfDno}'),
-        _infoLine(
-            'الاستهلاك',
-              '${tailoringNumber(widget.piece.hinsh1) != null ? '${tailoringNumber(widget.piece.hinsh1)} دبل هنش · ' : ''}'
-            '${tailoringNumber(widget.piece.hinsh)} هنش · '
-            '${tailoringNumber(widget.piece.yards, decimals: 2)} ياردة'
-            '${widget.piece.sharkh != null ? ' · ${widget.piece.sharkh}' : ''}',
-            ),
-        _infoLine('عرض القماش', tailoringWidthDisplay(widget.piece.clothType)),
-        SizedBox(height: 8),
-        Row(
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: _flagChip('جبزور يد', _gabzorHand,
-                (v) => setState(() => _gabzorHand = v))),
-            SizedBox(width: 6),
-            Expanded(child: _flagChip('خبنة دبل', _habnaDuabl,
-                (v) => setState(() => _habnaDuabl = v))),
-            SizedBox(width: 6),
-            Expanded(child: _flagChip('تطريز', _tatryzIn,
-                (v) => setState(() => _tatryzIn = v))),
-          ],
-        ),
-        if (_tatryzIn) ...[
-          SizedBox(height: 6),
-          TextField(
-            controller: _tatryzNo,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            style: TextStyle(fontSize: 13),
-            decoration: InputDecoration(
-              labelText: 'رقم التطريز',
-              labelStyle: TextStyle(fontSize: 11),
-              isDense: true,
-              border: OutlineInputBorder(),
+            _infoLine('القماش الفرعي', '${widget.piece.sanfDno}'),
+            _infoLine(
+              'الاستهلاك',
+              '${tailoringNumber(widget.piece.hinsh1) != null ? '${tailoringNumber(widget.piece.hinsh1)} دبل هنش · ' : ''}'
+                  '${tailoringNumber(widget.piece.hinsh)} هنش · '
+                  '${tailoringNumber(widget.piece.yards, decimals: 2)} ياردة'
+                  '${widget.piece.sharkh != null ? ' · ${widget.piece.sharkh}' : ''}',
             ),
-          ),
-        ],
-        SizedBox(height: 8),
-        TextField(
-          controller: _price,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'^\d{0,7}(\.\d{0,2})?$')),
-          ],
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-          decoration: InputDecoration(
-            labelText: 'سعر البيع',
-            labelStyle: TextStyle(fontSize: 11),
-            isDense: true,
-            border: OutlineInputBorder(),
-          ),
-        ),
-      ohdid != null ? Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+            _infoLine(
+              'عرض القماش',
+              tailoringWidthDisplay(widget.piece.clothType),
+            ),
+            SizedBox(height: 8),
+            Row(
               children: [
-                Text(
-                  'رقم الطلب الفرعي: ',
-                  style:
-                      TextStyle(fontSize: 11.5, color: AppColors.textMuted),
-                ),
                 Expanded(
-                  child: Text(
-                     '$ohdid',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
+                  child: _flagChip(
+                    'جبزور يد',
+                    _gabzorHand,
+                    (v) => setState(() => _gabzorHand = v),
+                  ),
+                ),
+                SizedBox(width: 6),
+                Expanded(
+                  child: _flagChip(
+                    'خبنة دبل',
+                    _habnaDuabl,
+                    (v) => setState(() => _habnaDuabl = v),
+                  ),
+                ),
+                SizedBox(width: 6),
+                Expanded(
+                  child: _flagChip(
+                    'تطريز',
+                    _tatryzIn,
+                    (v) => setState(() => _tatryzIn = v),
                   ),
                 ),
               ],
-            ):SizedBox(),
-      ],
+            ),
+            if (_tatryzIn) ...[
+              SizedBox(height: 6),
+              TextField(
+                controller: _tatryzNo,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                style: TextStyle(fontSize: 13),
+                decoration: InputDecoration(
+                  labelText: 'رقم التطريز',
+                  labelStyle: TextStyle(fontSize: 11),
+                  isDense: true,
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+            SizedBox(height: 8),
+            TextField(
+              controller: _price,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(
+                  RegExp(r'^\d{0,7}(\.\d{0,2})?$'),
+                ),
+              ],
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+              decoration: InputDecoration(
+                labelText: 'سعر البيع',
+                labelStyle: TextStyle(fontSize: 11),
+                isDense: true,
+                border: OutlineInputBorder(),
+              ),
+            ),
+            ohdid != null
+                ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'رقم الطلب الفرعي: ',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        '$ohdid',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+                : SizedBox(),
+          ],
+        );
+      },
     );
-  });}
+  }
 
   Widget _infoLine(String label, String value) {
     return Padding(
@@ -4258,11 +4463,7 @@ class _FabricEditBodyState extends State<_FabricEditBody> {
     );
   }
 
-  Widget _flagChip(
-    String label,
-    bool value,
-    ValueChanged<bool> onChanged,
-  ) {
+  Widget _flagChip(String label, bool value, ValueChanged<bool> onChanged) {
     return InkWell(
       borderRadius: BorderRadius.circular(9),
       onTap: () => onChanged(!value),
@@ -4273,9 +4474,10 @@ class _FabricEditBodyState extends State<_FabricEditBody> {
               value ? AppColors.success.withValues(alpha: 0.1) : Colors.white,
           borderRadius: BorderRadius.circular(9),
           border: Border.all(
-            color: value
-                ? AppColors.success.withValues(alpha: 0.5)
-                : AppColors.border,
+            color:
+                value
+                    ? AppColors.success.withValues(alpha: 0.5)
+                    : AppColors.border,
           ),
         ),
         child: Row(

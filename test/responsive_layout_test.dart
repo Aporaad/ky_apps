@@ -20,6 +20,7 @@ import 'package:ky_apps/features/admin/data/repositories/session_repository.dart
 import 'package:ky_apps/features/admin/presentation/providers/active_sessions_provider.dart';
 import 'package:ky_apps/features/admin/presentation/providers/admin_permissions_catalog_provider.dart';
 import 'package:ky_apps/features/admin/presentation/providers/admin_users_provider.dart';
+import 'package:ky_apps/features/admin/presentation/providers/cash_boxes_provider.dart';
 import 'package:ky_apps/features/admin/presentation/providers/security_settings_provider.dart';
 import 'package:ky_apps/features/admin/presentation/screens/active_sessions_screen.dart';
 import 'package:ky_apps/features/admin/presentation/screens/admin_users_screen.dart';
@@ -457,6 +458,11 @@ Future<void> _pumpAdmin(
         securitySettingRepositoryProvider.overrideWith(
           (ref) => _FakeSettingRepo(),
         ),
+        // نموذج المستخدم يقرأ صناديق النظام لحقل الصندوق الافتراضي: قائمة فارغة تُبقي الرسم
+        // بلا شبكة، والصفّ المحفوظ (إن وُجد) يُعرض برقمه.
+        // The user form reads the system's cash boxes for its default-box field: an empty list
+        // keeps the render off the network, and a stored row (if any) renders by its number.
+        cashBoxesProvider.overrideWith((ref) async => const []),
       ],
       child: MaterialApp(home: screen),
     ),
