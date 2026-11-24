@@ -189,6 +189,77 @@ void main() {
     });
   });
 
+  group('measurement bounds', () {
+    test('the accepted range of every measure matches the user definition', () {
+      const expected = {
+        'l1': (2.0, 70.0),
+        'l5': (10.0, 31.5),
+        'l2': (1.0, 23.0),
+        'l3': (1.0, 30.0),
+        'l4': (1.0, 23.0),
+        'l6': (1.0, 15.0),
+        'l7': (1.0, 10.0),
+        'l8': (1.0, 40.0),
+        'l9': (1.0, 20.0),
+        'l10': (1.0, 13.0),
+      };
+
+      expect(tailoringMeasureBounds, expected);
+    });
+
+    test('a value inside the range passes and an outside value is refused', () {
+      expect(tailoringMeasureError('l1', 2), isNull);
+      expect(tailoringMeasureError('l1', 70), isNull);
+      expect(tailoringMeasureError('l1', 1.5), isNotNull);
+      expect(tailoringMeasureError('l1', 71), isNotNull);
+
+      expect(tailoringMeasureError('l5', 31.5), isNull);
+      expect(tailoringMeasureError('l5', 31.6), isNotNull);
+      expect(tailoringMeasureError('l5', 9.9), isNotNull);
+
+      // الحدود العليا الحرفية للبقية / the literal upper bounds of the rest.
+      expect(tailoringMeasureError('l2', 23), isNull);
+      expect(tailoringMeasureError('l2', 24), isNotNull);
+      expect(tailoringMeasureError('l3', 30), isNull);
+      expect(tailoringMeasureError('l3', 31), isNotNull);
+      expect(tailoringMeasureError('l4', 23), isNull);
+      expect(tailoringMeasureError('l4', 24), isNotNull);
+      expect(tailoringMeasureError('l6', 15), isNull);
+      expect(tailoringMeasureError('l6', 16), isNotNull);
+      expect(tailoringMeasureError('l7', 10), isNull);
+      expect(tailoringMeasureError('l7', 11), isNotNull);
+      expect(tailoringMeasureError('l8', 40), isNull);
+      expect(tailoringMeasureError('l8', 41), isNotNull);
+      expect(tailoringMeasureError('l9', 20), isNull);
+      expect(tailoringMeasureError('l9', 21), isNotNull);
+      expect(tailoringMeasureError('l10', 13), isNull);
+      expect(tailoringMeasureError('l10', 14), isNotNull);
+    });
+
+    test('a blank value is left to the required check', () {
+      expect(tailoringMeasureError('l1', null), isNull);
+    });
+
+    test('the mandatory spec list covers the seven model fields', () {
+      final specs = TailoringSpecsDraft();
+
+      expect(specs.missingRequired(), hasLength(7));
+      expect(specs.missingRequired(), contains('نوع الأزرار'));
+      expect(specs.missingRequired(), contains('جيب الصدر'));
+
+      specs
+        ..buttonType = 'طقطق'
+        ..buttonNo = '12'
+        ..comCabakType = 'ساده'
+        ..neckType = 'قلاب'
+        ..pocketOrWithout = 'جيوب'
+        ..gabzorType = 'باين'
+        ..mobilePocket = 'عادي';
+
+      expect(specs.missingRequired(), isEmpty);
+    });
+  });
+
   group('TailoringSpecsDraft suggestions', () {
     test('suggestions fill the blanks only and never touch manual picks', () {
       final specs = TailoringSpecsDraft(buttonType: 'زرار رسمي');
@@ -286,9 +357,118 @@ void main() {
 
       expect(piece.copyWith(price: 7).localId, piece.localId);
     });
+
+    test('the previewed sub-order number survives an edit', () {
+      final piece = TailoringPieceDraft(
+        sanfNo: 1,
+        sanfDno: 2,
+        clothName: 'a',
+        clothType: 'عرضين',
+        price: 5,
+        ohdidPreview: 2621154631,
+      );
+
+      expect(piece.copyWith(price: 7).ohdidPreview, 2621154631);
+    });
+
+    test('withQuote refreshes consumption and pricing for the model fabrics', () {
+      final piece = TailoringPieceDraft(
+        sanfNo: 1,
+        sanfDno: 2,
+        clothName: 'a',
+        clothType: 'عرضين',
+        price: 11000,
+        defaultPrice: 11000,
+        hinsh: 70,
+        yards: 1.94,
+        sanfCost: 8500,
+      );
+
+      final updated = piece.withQuote(
+        const TailoringClothQuote(
+          hinsh: 78,
+          yards: 2.16,
+          sanfCost: 9200,
+          stkCost: 1200,
+          defaultPrice: 12500,
+        ),
+      );
+
+      expect(updated.localId, piece.localId);
+      expect(updated.hinsh, 78);
+      expect(updated.yards, 2.16);
+      expect(updated.sanfCost, 9200);
+
+      // السعر الذي لم يُعدّل يدوياً يتبع التسعير الجديد / an untouched price follows.
+      expect(updated.price, 12500);
+
+      // السعر اليدوي يبقى كما كتبه المستخدم / a hand-set price stays.
+      final manual = piece.copyWith(price: 9900);
+      final after = manual.withQuote(
+        const TailoringClothQuote(defaultPrice: 12500, hinsh: 78),
+      );
+
+      expect(after.price, 9900);
+      expect(after.hinsh, 78);
+    });
   });
 
   group('TailoringModelDraft', () {
+    test('copyForEdit is an independent working copy with its own controllers', () {
+      final model = TailoringModelDraft(family: 4)
+        ..tailorGrade = '2-B'
+        ..beneficiary = 'أحمد'
+        ..notes = 'ملاحظة';
+      model.measurements.controllers['l1']!.text = '38';
+      model.measurements.controllers['l5']!.text = '14';
+      model.specs
+        ..buttonType = 'طقطق'
+        ..comCabakType = 'ساده';
+      model.pieces.add(
+        TailoringPieceDraft(
+          sanfNo: 1,
+          sanfDno: 2,
+          clothName: 'قماش',
+          clothType: 'عرضين',
+          price: 11000,
+        ),
+      );
+
+      final copy = model.copyForEdit();
+
+      expect(copy.family, 4);
+      expect(copy.tailorGrade, '2-B');
+      expect(copy.beneficiary, 'أحمد');
+      expect(copy.measurements.controllers['l1']!.text, '38');
+      expect(copy.specs.buttonType, 'طقطق');
+      expect(copy.pieces, hasLength(1));
+
+      // الكتابة في النسخة لا تمس الأصل (الخروج بلا حفظ يترك الموديل كما هو)
+      // Writing the copy never touches the original (closing without save discards it).
+      copy.measurements.controllers['l1']!.text = '60';
+      copy.specs.buttonType = 'رسمي';
+      copy.pieces.add(model.pieces.first);
+
+      expect(model.measurements.textOf('l1'), '38');
+      expect(model.specs.buttonType, 'طقطق');
+      expect(model.pieces, hasLength(1));
+    });
+
+    test('measurementsError rejects the missing and the out-of-bounds values', () {
+      final model = TailoringModelDraft(family: 1);
+      String label(String key) => key.toUpperCase();
+
+      expect(model.measurementsError(label), 'L1 مطلوب');
+
+      model.measurements.controllers['l1']!.text = '38';
+      model.measurements.controllers['l5']!.text = '14';
+      expect(model.measurementsError(label), isNull);
+
+      model.measurements.controllers['l1']!.text = '80';
+      expect(model.measurementsError(label), contains('L1'));
+      expect(model.measurementsError(label), contains('70'));
+    });
+
     test('loading a previous model fills measurements and specs without fabrics', () {
       final model = TailoringModelDraft(family: 1);
       final reference = TailoringCreateReference.fromJson({

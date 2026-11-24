@@ -49,6 +49,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   /// هاتف الفاتورة — قابل للتعديل يدوياً بعد الالتقاق التلقائي.
   /// The bill phone — editable by hand after the automatic capture.
   final TextEditingController _phoneCtl = TextEditingController();
+
+  /// عنوان الفاتورة — يُحفظ في SALES_BILL.ADDRESS (قابل للتعديل بعد الالتقاط التلقائي).
+  /// The bill address — saved to SALES_BILL.ADDRESS (editable after the automatic capture).
+  final TextEditingController _addressCtl = TextEditingController();
   String? _workerType;
   TailoringWorkerOption? _worker;
 
@@ -71,8 +75,25 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   DateTime? _givingDate;
 
   // ── الموديلات / the models ──
-  final List<TailoringModelDraft> _models = [TailoringModelDraft(family: 1)];
+  /// لا موديل عند الفتح — يُنشئ المستخدم الموديل بنفسه من «موديل جديد» ولا يُعتمد
+  /// إلا بالنقر على «حفظ الموديل» داخل النافذة (طلب المستخدم الحرفي).
+  /// No model on open — the user creates it from "new model", and it is adopted only
+  /// by "save model" inside the window (the user's literal request).
+  final List<TailoringModelDraft> _models = [];
   int _selectedModel = 0;
+
+  // ── سلسلة التنقل بين الحقول / the field-navigation chain ──
+  /// زر الحفظ — آخر محطة في السلسلة: Enter/Tab في آخر حقل ينقل التركيز إليه.
+  /// The save button — the chain's last stop: Enter/Tab on the last field focuses it.
+  final FocusNode _saveFocus = FocusNode();
+
+  /// عقد تركيز الحقول الثابتة باسمها / the fixed fields' focus nodes by name.
+  final Map<String, FocusNode> _fieldFocus = {};
+
+  /// عقد تركيز أسعار القطع بحسب القطعة / the piece-price focus nodes by piece.
+  final Map<int, FocusNode> _piecePriceFocus = {};
+
+  FocusNode _focusOf(String key) => _fieldFocus.putIfAbsent(key, FocusNode.new);
 
   // ── المال / the money ──
   final TextEditingController _paid = TextEditingController(text: '0');
@@ -87,7 +108,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   TailoringCreateReference? _reference;
   TailoringNextNumbers? _numbers;
 
-  TailoringModelDraft get _model => _models[_selectedModel];
+  /// الموديل المختار أو null إذا لم يُنشأ بعد / the selected model, or null before any.
+  TailoringModelDraft? get _model =>
+      _models.isEmpty ? null : _models[_selectedModel];
 
   /// هل حساب العربون المختار من المحافظ/البنوك؟ اختيار بنك يُظهر رقم الحوالة.
   /// Is the chosen deposit account a wallet/bank one? Picking a bank reveals the
@@ -121,15 +144,76 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     _details.dispose();
     _givingNote.dispose();
     _measurementsBy.dispose();
+    _phoneCtl.dispose();
+    _addressCtl.dispose();
     _paid.dispose();
     _voucherNo.dispose();
+    for (final n in _fieldFocus.values) {
+      n.dispose();
+    }
+    for (final n in _piecePriceFocus.values) {
+      n.dispose();
+    }
+    for (final c in _piecePriceControllers.values) {
+      c.dispose();
+    }
+    _saveFocus.dispose();
     for (final m in _models) {
-      for (final c in m.measurements.controllers.values) {
-        c.dispose();
-      }
+      m.dispose();
     }
     super.dispose();
   }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // التنقل بين الحقول: Enter/Tab ينقل إلى الحقل التالي حتى زر الحفظ
+  // Field navigation: Enter/Tab moves to the next field, up to the save button.
+  // ─────────────────────────────────────────────────────────────────────────
+
+  /// سلسلة الحقول بترتيبها المرئي — تُبنى عند كل انتقال لتتبع الحقول الشرطية
+  /// (الاستعجال، الحوالة البنكية، أسعار القطع).
+  /// The fields' chain in visual order — built on every move so it follows the
+  /// conditional fields (urgent, bank transfer, piece prices).
+  List<FocusNode> _currentChain() {
+    final selected = _model;
+
+    return [
+      _focusOf('refNo'),
+      if (_urgent) _focusOf('givingNote'),
+      _focusOf('details'),
+      _focusOf('measurementsBy'),
+      _focusOf('phone'),
+      _focusOf('address'),
+      if (selected != null)
+        for (final p in selected.pieces)
+          _piecePriceFocus.putIfAbsent(p.localId, FocusNode.new),
+      _focusOf('paid'),
+      _focusOf('creditAccount'),
+      if (_depositIsBank) _focusOf('voucherNo'),
+    ];
+  }
+
+  /// الانتقال إلى الحقل التالي في السلسلة — ومن آخر حقل إلى زر الحفظ.
+  /// Move to the next field in the chain — and from the last field to the save button.
+  void _focusNextNode(FocusNode node) {
+    final chain = _currentChain();
+    final index = chain.indexOf(node);
+
+    if (index >= 0 && index < chain.length - 1) {
+      chain[index + 1].requestFocus();
+      return;
+    }
+
+    // آخر حقل — التركيز ينتقل إلى زر الحفظ / the last field hands focus to the save button.
+    FocusScope.of(context).unfocus();
+    _saveFocus.requestFocus();
+  }
+
+  /// الانتقال من حقل ثابت باسمه / move on from a named fixed field.
+  void _focusNext(String key) => _focusNextNode(_focusOf(key));
+
+  /// خصائص التنقل الموحدة لكل حقل نصي في النموذج: Enter/Tab = الحقل التالي.
+  /// The shared navigation props for every form text field: Enter/Tab = next field.
+  void _chainComplete(String key) => _focusNext(key);
 
   Future<void> _bootstrap() async {
     try {
@@ -251,6 +335,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
         _customer = null;
         _newCustomerName = pick.newName;
         _phoneCtl.text = pick.newPhone ?? '';
+        _addressCtl.clear();
         _workerType = null;
         _worker = null;
       });
@@ -263,6 +348,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       _customer = customer;
       _newCustomerName = null;
       _phoneCtl.clear();
+      // العنوان يُلتقط من ملف العميل ويبقى قابلاً للتعديل — يُحفظ في SALES_BILL.ADDRESS
+      // The address is captured from the customer's file and stays editable — saved to
+      // SALES_BILL.ADDRESS.
+      // _addressCtl.text = customer.address ?? '';
     });
 
     if (customer.stopped) {
@@ -345,82 +434,205 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   // The models: the table, the editor and the previous measurements.
   // ─────────────────────────────────────────────────────────────────────────
 
-  void _addModel() {
+  /// رقم الموديل المعروض = معاينة SALES_DETAILES_SHAPES.SEQ_NO (طلب المستخدم الحرفي).
+  /// The displayed model number = the SEQ_NO preview (literal user request).
+  int _modelSeqPreview(int index) => (_numbers?.nextShapeSeq ?? 1) + index;
+
+  void _toast(String message, {bool error = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: error ? AppColors.error : null,
+      ),
+    );
+  }
+
+  /// لا موديل بلا عميل — تحقق قبل فتح نافذة الموديل (طلب المستخدم الحرفي).
+  /// No model without a customer — checked before the model window opens (literal request).
+  bool _ensureCustomerForModel() {
+    final hasCustomer =
+        _customer != null ||
+        (_newCustomerName?.trim().isNotEmpty ?? false);
+
+    if (!hasCustomer) {
+      _toast('اختر العميل أولاً قبل إنشاء موديل', error: true);
+    }
+
+    return hasCustomer;
+  }
+
+  /// «موديل جديد» — يفتح النافذة على نسخة عمل فارغة؛ لا شيء يُضاف للفاتورة إلا بالنقر
+  /// على «حفظ الموديل»، والخروج من النافذة بلا حفظ لا ينشئ شيئاً.
+  /// "New model" — opens the window on a blank working copy; nothing joins the bill
+  /// except through "save model", and leaving without saving creates nothing.
+  Future<void> _addModel() async {
     if (_models.length >= (_reference?.maxModels ?? 100)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'الحد الأقصى ${_reference?.maxModels ?? 100} موديلات للفاتورة',
-          ),
-        ),
-      );
+      _toast('الحد الأقصى ${_reference?.maxModels ?? 100} موديلات للفاتورة');
       return;
     }
 
-    setState(() {
-      _models.add(TailoringModelDraft(family: 1));
-      _selectedModel = _models.length - 1;
-    });
-    _openModelEditor(_models.length - 1);
+    if (!_ensureCustomerForModel()) return;
+
+    await _openModelEditor(isNew: true);
   }
 
-  void _removeModel(int index) {
-    if (_models.length <= 1) return;
-    setState(() {
-      for (final c in _models[index].measurements.controllers.values) {
-        c.dispose();
-      }
-      _models.removeAt(index);
-      if (_selectedModel >= _models.length) _selectedModel = _models.length - 1;
-    });
-  }
+  /// محرر الموديل داخل نافذة وسطية — يعمل دائماً على نسخة عمل مستقلة:
+  /// • «حفظ الموديل» يتحقق من المقاسات الإلزامية وحدودها ومن المواصفات الإلزامية ثم
+  ///   يعتمد النسخة.
+  /// • الإغلاق أو الخروج بلا حفظ يهمل النسخة بالكامل — لا يُنشأ ولا يُعدّل أي موديل.
+  /// • تعديل المقاسات أو المواصفات يعيد حساب استهلاك وتكلفة وسعر أقمشة الموديل.
+  /// The model editor in a centred window — always on an independent working copy:
+  /// • "save model" validates the mandatory measurements and their bounds and the
+  ///   mandatory specs, then adopts the copy.
+  /// • closing or leaving without saving discards the copy — no model is created/edited.
+  /// • editing measurements or specs recomputes the model fabrics' consumption, cost
+  ///   and price.
+  Future<void> _openModelEditor({
+    bool isNew = false,
+    int? index,
+    TailoringModelDraft? seed,
+  }) async {
+    final at = index ?? _selectedModel;
+    final working =
+        seed ??
+        (isNew ? TailoringModelDraft(family: 1) : _models[at].copyForEdit());
+    final existing = isNew ? null : _models[at];
+    final editorKey = GlobalKey<_ModelEditorBodyState>();
+    final barKey = GlobalKey<_SaveModelBarState>();
 
-  /// محرر الموديل داخل نافذة وسطية — حقلان على الأقل في كل سطر، وزر الحفظ ثابت
-  /// في الشريط السفلي لا يختفي.
-  /// The model editor inside a centred window — at least two fields per row, and the
-  /// save button fixed in the bottom bar, never scrolling away.
-  /// رقم الموديل المعروض = معاينة SALES_DETAILES_SHAPES.SEQ_NO (طلب المستخدم الحرفي).
-  /// The displayed model number = the SEQ_NO preview (literal user request).
-  int _modelSeqPreview(int index) => (_numbers?.nextShapeSeq ?? 0) + index;
-
-  Future<void> _openModelEditor(int index) async {
-    setState(() => _selectedModel = index);
-
-    await showTailoringCenteredDialog<void>(
+    final saved = await showTailoringCenteredDialog<bool>(
       context: context,
-      title: 'موديل رقم ${_modelSeqPreview(index)}',
+      title:
+          isNew
+              ? 'موديل جديد'
+              : 'تعديل الموديل رقم ${_modelSeqPreview(at)}',
       icon: Icons.checkroom_rounded,
       maxWidth: 640,
       maxHeightFactor: 0.9,
-      bottomBar: SizedBox(
-        width: double.infinity,
-        child: FilledButton.icon(
-          onPressed: () => Navigator.of(context).pop(),
-          icon: Icon(Icons.check_rounded, size: 17),
-          label: Text('حفظ الموديل'),
-        ),
-      ),
+      bottomBar: _SaveModelBar(key: barKey, editorKey: editorKey),
       builder:
           (_) => _ModelEditorBody(
-            model: _models[index],
+            key: editorKey,
+            model: working,
             reference: _reference!,
             repo: ref.read(tailoringCreateRepositoryProvider),
             cancelToken: _cancel,
             custNo: _customer?.custNo,
-            onChanged: () {
-              if (mounted) setState(() {});
-            },
+            onChainEnd: () => barKey.currentState?.focus(),
           ),
     );
 
-    if (mounted) setState(() {});
+    if (!mounted) return;
+
+    // خروج بلا حفظ — النسخة تُهمل ولا يُنشأ الموديل / left without saving — discarded.
+    if (saved != true) {
+      working.dispose();
+      return;
+    }
+
+    final oldPieces = existing?.pieces.toList() ?? const <TailoringPieceDraft>[];
+    final inputsChanged =
+        existing != null && existing.quoteKey != working.quoteKey;
+
+    setState(() {
+      if (existing == null) {
+        _models.add(working);
+        _selectedModel = _models.length - 1;
+      } else {
+        _models[_models.indexOf(existing)] = working;
+        _selectedModel = _models.indexOf(working);
+        existing.dispose();
+      }
+    });
+
+    if (inputsChanged && working.pieces.isNotEmpty) {
+      await _requotePieces(working, oldPieces);
+    }
   }
 
+  /// إعادة اقتباس أقمشة الموديل بعد تعديل المقاسات/المواصفات — الاستهلاك والتكلفة
+  /// والتسعير من الخادم، والسعر اليدوي الذي عدّله المستخدم يبقى كما هو.
+  /// Re-quote the model's fabrics after a measurements/specs edit — consumption, cost
+  /// and pricing from the server; a price the user overrode by hand stays.
+  Future<void> _requotePieces(
+    TailoringModelDraft model,
+    List<TailoringPieceDraft> before,
+  ) async {
+    final repo = ref.read(tailoringCreateRepositoryProvider);
+    var changed = 0;
+
+    for (var i = 0; i < model.pieces.length && i < before.length; i++) {
+      final old = before[i];
+
+      try {
+        final quote = await repo.quotePiece(
+          model.quotePayloadFor(old),
+          cancelToken: _cancel,
+        );
+
+        if (!mounted) return;
+
+        final updated = old.withQuote(quote);
+        model.pieces[i] = updated;
+        _piecePriceControllers[old.localId]?.text = tailoringNumber(
+          updated.price,
+        );
+        changed++;
+      } on TailoringCreateException catch (e) {
+        if (!mounted) return;
+        _toast(
+          'تعذّر إعادة حساب ${old.clothName}: ${e.displayMessage}',
+          error: true,
+        );
+      } on DioException catch (e) {
+        if (!mounted || CancelToken.isCancel(e)) return;
+        _toast('تعذّر إعادة حساب ${old.clothName}', error: true);
+      }
+    }
+
+    if (!mounted || changed == 0) return;
+
+    setState(() {});
+    _toast('أُعيد حساب الاستهلاك والتكلفة والسعر لـ $changed قطعة تابعة للموديل');
+  }
+
+  void _removeModel(int index) {
+    final model = _models[index];
+
+    setState(() {
+      for (final p in model.pieces) {
+        _piecePriceFocus.remove(p.localId)?.dispose();
+        _piecePriceControllers.remove(p.localId)?.dispose();
+      }
+      model.dispose();
+      _models.removeAt(index);
+
+      // الحفاظ على المحدد على نفس الموديل بعد الحذف / keep the selection on the same model.
+      if (_selectedModel > index) {
+        _selectedModel--;
+      } else if (_selectedModel >= _models.length) {
+        _selectedModel = _models.isEmpty ? 0 : _models.length - 1;
+      }
+    });
+  }
+
+  /// «مقاسات سابقة» — موديل **جديد** يحمل مقاسات ومواصفات موديل سابق للعميل: يفتح
+  /// محرراً على نسخة جديدة، فلا يستبدل الموديل الذي أُنشئ للتو ولا أي موديل قائم.
+  /// "Previous measurements" — a **new** model carrying a previous model's measurements
+  /// and specs: it opens the editor on a fresh copy, replacing neither a just-created
+  /// model nor any existing one.
   Future<void> _openPreviousModels() async {
+    if (!_ensureCustomerForModel()) return;
+
+    // المقاسات السابقة تُجلب لعميل موجود فعلاً — الاسم الجديد لم يُنشأ بعد.
+    // Previous measurements belong to an existing customer — a new name is not created yet.
     if (_customer == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('اختر العميل أولاً لجلب مقاساته السابقة')),
-      );
+      _toast('اختر عميلاً موجوداً لجلب مقاساته السابقة', error: true);
+      return;
+    }
+
+    if (_models.length >= (_reference?.maxModels ?? 100)) {
+      _toast('الحد الأقصى ${_reference?.maxModels ?? 100} موديلات للفاتورة');
       return;
     }
 
@@ -432,9 +644,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       if (!mounted) return;
 
       if (models.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('لا مقاسات سابقة لهذا العميل')),
-        );
+        _toast('لا مقاسات سابقة لهذا العميل');
         return;
       }
 
@@ -461,19 +671,18 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
 
       if (!mounted) return;
 
-      setState(() {
-        _model.loadFromPrevious(detail, _reference!);
-      });
+      final seed = TailoringModelDraft(family: detail.family)
+        ..loadFromPrevious(detail, _reference!);
 
-      _openModelEditor(_selectedModel);
+      // موديل جديد من مقاسات سابقة — لا يستبدل أي موديل قائم (طلب المستخدم الحرفي)
+      // A new model from previous measurements — it replaces no existing model.
+      await _openModelEditor(seed: seed, isNew: true);
     } on TailoringCreateException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.displayMessage),
-          backgroundColor: AppColors.error,
-        ),
-      );
+      _toast(e.displayMessage, error: true);
+    } on DioException catch (e) {
+      if (!mounted || CancelToken.isCancel(e)) return;
+      _toast('تعذّر جلب المقاسات السابقة', error: true);
     }
   }
 
@@ -483,13 +692,25 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   // ─────────────────────────────────────────────────────────────────────────
 
   Future<void> _addPiece(TailoringModelDraft model) async {
-    if (model.measurements.valueOf('l1') == null ||
-        model.measurements.valueOf('l5') == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('أدخل الطول (L1) والعرض (L5) في الموديل أولاً'),
-          backgroundColor: AppColors.error,
-        ),
+    // لا قماش بلا مقاسات إلزامية صحيحة وبلا مواصفات كاملة (طلب المستخدم الحرفي).
+    // No fabric without valid mandatory measurements and complete specs (literal request).
+    final measureError = model.measurementsError(_measureLabel);
+
+    if (measureError != null) {
+      _toast(
+        'موديل ${_modelSeqPreview(_models.indexOf(model))}: $measureError',
+        error: true,
+      );
+      return;
+    }
+
+    final missing = model.specs.missingRequired();
+
+    if (missing.isNotEmpty) {
+      _toast(
+        'موديل ${_modelSeqPreview(_models.indexOf(model))}: المواصفات الإلزامية الناقصة: '
+        '${missing.join('، ')}',
+        error: true,
       );
       return;
     }
@@ -576,16 +797,27 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                 ? _customer!.tel1!.trim()
                 : null);
 
+    // العنوان المكتوب في حقل الفاتورة أو عنوان ملف العميل — يُحفظ في SALES_BILL.ADDRESS
+    // The typed bill address or the customer file's — saved to SALES_BILL.ADDRESS.
+    // final address =
+    //     _addressCtl.text.trim().isNotEmpty
+    //         ? _addressCtl.text.trim()
+    //         : (_customer?.address ?? '');
+
     return {
       'customer': {
         if (_customer != null) ...{
           'mode': 'existing',
           'cust_no': _customer!.custNo,
+          // الهاتف يُحفظ في SALES_BILL.TEL_NO1 (طلب المستخدم الحرفي)
+          // The phone is saved to SALES_BILL.TEL_NO1 (the user's literal request).
           if (phone != null) 'phone': phone,
+          // if (address.trim().isNotEmpty) 'address': address.trim(),
         } else ...{
           'mode': 'new',
           'name': _newCustomerName?.trim() ?? '',
           if (phone != null) 'phone': phone,
+          // if (address.trim().isNotEmpty) 'address': address.trim(),
         },
         if (_workerType != null && _worker?.no != null) ...{
           'worker_type': _workerType,
@@ -631,26 +863,40 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     };
   }
 
+  /// تسمية مقياس للرسائل: «الطول (L1)» / a measure's message label.
+  String _measureLabel(String key) {
+    final upper = key.toUpperCase();
+    final label = _reference?.labelFor(upper) ?? upper;
+
+    return '$label ($upper)';
+  }
+
   String? _validationError() {
     if (_customer == null &&
         (_newCustomerName == null || _newCustomerName!.trim().isEmpty)) {
       return 'اختر عميلاً أو أنشئ عميلاً جديداً';
     }
 
+    if (_models.isEmpty) {
+      return 'أضف موديلاً واحداً على الأقل من زر «موديل جديد»';
+    }
+
     for (var i = 0; i < _models.length; i++) {
       final m = _models[i];
-      final label = 'موديل ${i + 1}';
+      final label = 'موديل ${_modelSeqPreview(i)}';
 
       if (m.family == null) return '$label: اختر نوع الموديل';
-      if (m.measurements.valueOf('l1') == null) {
-        return '$label: الطول (L1) مطلوب';
+
+      // المقاسات الإلزامية وحدودها الحرفية / the mandatory measurements and bounds.
+      final measureError = m.measurementsError(_measureLabel);
+      if (measureError != null) return '$label: $measureError';
+
+      // المواصفات الإلزامية / the mandatory specs.
+      final missing = m.specs.missingRequired();
+      if (missing.isNotEmpty) {
+        return '$label: المواصفات الإلزامية الناقصة: ${missing.join('، ')}';
       }
-      if (m.measurements.valueOf('l5') == null) {
-        return '$label: العرض (L5) مطلوب';
-      }
-      if ((m.specs.buttonType ?? '').trim().isEmpty) {
-        return '$label: نوع الأزرار مطلوب';
-      }
+
       if (m.pieces.isEmpty) return '$label: أضف قطعة واحدة على الأقل';
       for (var j = 0; j < m.pieces.length; j++) {
         if (m.pieces[j].price <= 0) {
@@ -903,6 +1149,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                 flex: 2,
                 child: TextField(
                   controller: _refNo,
+                  focusNode: _focusOf('refNo'),
+                  textInputAction: TextInputAction.next,
+                  onEditingComplete: () => _chainComplete('refNo'),
                   maxLength: 20,
                   style: TextStyle(fontSize: 12),
                   decoration: _inputDecoration('رقم المرجع'),
@@ -965,6 +1214,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                   flex: 5,
                   child: TextField(
                     controller: _givingNote,
+                    focusNode: _focusOf('givingNote'),
+                    textInputAction: TextInputAction.next,
+                    onEditingComplete: () => _chainComplete('givingNote'),
                     maxLength: 100,
                     style: TextStyle(fontSize: 12),
                     decoration: _inputDecoration('ملاحظة الاستعجال'),
@@ -986,6 +1238,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                 flex: 5,
                 child: TextField(
                   controller: _details,
+                  focusNode: _focusOf('details'),
+                  textInputAction: TextInputAction.next,
+                  onEditingComplete: () => _chainComplete('details'),
                   maxLength: 180,
                   style: TextStyle(fontSize: 13),
                   decoration: _inputDecoration('عليكم فاتورة تفصيل آجلة رقم …'),
@@ -996,6 +1251,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                 flex: 4,
                 child: TextField(
                   controller: _measurementsBy,
+                  focusNode: _focusOf('measurementsBy'),
+                  textInputAction: TextInputAction.next,
+                  onEditingComplete: () => _chainComplete('measurementsBy'),
                   maxLength: 20,
                   style: TextStyle(fontSize: 13),
                   decoration: _inputDecoration('اخذ المقاسات'),
@@ -1207,6 +1465,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                       Expanded(
                         child: TextField(
                           controller: _phoneCtl,
+                          focusNode: _focusOf('phone'),
+                          textInputAction: TextInputAction.next,
+                          onEditingComplete: () => _chainComplete('phone'),
                           maxLength: 15,
                           keyboardType: TextInputType.phone,
                           inputFormatters: [
@@ -1254,14 +1515,15 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                           ),
                         ),
                         TextSpan(
-                          text:
-                              _customer?.accBalance == null
-                                  ? '—'
+                          text: _customer?.accBalance == null
+                              ? '—'
+                              : _customer!.accBalance! > 0
+                                  ? 'عليه ${_customer!.balanceLabel} ريال'
                                   : '${_customer!.balanceLabel} ريال',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
+                            color:_customer!.accBalance! > 0 ? AppColors.error: AppColors.textPrimary,
                           ),
                         ),
                       ],
@@ -1270,6 +1532,53 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                 ),
               ],
             ),
+            // الصف الثالث: عنوان الفاتورة — يُحفظ في SALES_BILL.ADDRESS (طلب المستخدم الحرفي)
+            // Row three: the bill address — saved to SALES_BILL.ADDRESS (literal request).
+            // Row(
+            //   crossAxisAlignment: CrossAxisAlignment.center,
+            //   children: [
+            //     Text(
+            //       'العنوان: ',
+            //       style: TextStyle(
+            //         fontSize: 12.5,
+            //         color: AppColors.textMuted,
+            //       ),
+            //     ),
+            //     Expanded(
+            //       child: TextField(
+            //         controller: _addressCtl,
+            //         focusNode: _focusOf('address'),
+            //         textInputAction: TextInputAction.next,
+            //         onEditingComplete: () => _chainComplete('address'),
+            //         maxLength: 120,
+            //         style: TextStyle(
+            //           fontSize: 13,
+            //           fontWeight: FontWeight.bold,
+            //           color: AppColors.textPrimary,
+            //         ),
+            //         decoration: InputDecoration(
+            //           hintText: '—',
+            //           hintStyle: TextStyle(
+            //             fontSize: 12,
+            //             color: AppColors.textMuted,
+            //           ),
+            //           counterText: '',
+            //           isDense: true,
+            //           contentPadding: EdgeInsets.symmetric(
+            //             horizontal: 8,
+            //             vertical: 6,
+            //           ),
+            //           enabledBorder: UnderlineInputBorder(
+            //             borderSide: BorderSide(color: AppColors.border),
+            //           ),
+            //           focusedBorder: UnderlineInputBorder(
+            //             borderSide: BorderSide(color: AppColors.primary),
+            //           ),
+            //         ),
+            //       ),
+            //     ),
+            //   ],
+            // ),
             if (_customer?.stopped ?? false)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -1351,8 +1660,8 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
           child: Row(
             children: [
               _headerCell('التسلسل', flex: 2),
-              _headerCell('نوع الموديل', flex: 3),
-              _headerCell('المستفيد', flex: 3),
+              _headerCell('نوع الموديل', flex: 2),
+              _headerCell('المستفيد', flex: 4),
               _headerCell('فئة الخياط', flex: 2),
               SizedBox(width: 64),
             ],
@@ -1380,12 +1689,12 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   _dataCell('${_modelSeqPreview(i)}', flex: 2),
-                  _dataCell(_familyLabel(_models[i].family), flex: 3),
+                  _dataCell(_familyLabel(_models[i].family), flex: 2),
                   _dataCell(
                     _models[i].beneficiary.trim().isEmpty
                         ? 'العميل'
                         : _models[i].beneficiary,
-                    flex: 3,
+                    flex: 4,
                   ),
                   _dataCell(_models[i].tailorGrade, flex: 2),
                   SizedBox(
@@ -1395,7 +1704,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                       children: [
                         InkWell(
                           borderRadius: BorderRadius.circular(6),
-                          onTap: () => _openModelEditor(i),
+                          onTap: () => _openModelEditor(index: i),
                           child: Icon(
                             Icons.edit_rounded,
                             size: 16,
@@ -1408,15 +1717,11 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                         SizedBox(width: 8),
                         InkWell(
                           borderRadius: BorderRadius.circular(6),
-                          onTap:
-                              _models.length > 1 ? () => _removeModel(i) : null,
+                          onTap: () => _removeModel(i),
                           child: Icon(
                             Icons.delete_outline_rounded,
                             size: 16,
-                            color:
-                                _models.length > 1
-                                    ? AppColors.error
-                                    : AppColors.border,
+                            color: AppColors.error,
                           ),
                         ),
                       ],
@@ -1424,6 +1729,23 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                   ),
                 ],
               ),
+            ),
+          ),
+        // لا موديل عند فتح الشاشة — يُنشئه المستخدم بنفسه (طلب المستخدم الحرفي)
+        // No model on open — the user creates it (the user's literal request).
+        if (_models.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(9),
+              ),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Text(
+              'لا موديلات بعد — أنشئ الموديل من زر «موديل جديد» أو اجلبه من «مقاسات سابقة»',
+              style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
             ),
           ),
       ],
@@ -1467,13 +1789,33 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     return 'موديل $family';
   }
 
-  /// قسم أقمشة الموديل المختار — العنوان وزر الإضافة الصغير في نفس الصف.
-  /// The selected-model fabrics section — the title and the small add button on one row.
+  /// قسم أقمشة الموديل المختار — رقم الموديل في العنوان وزر الإضافة الصغير في نفس الصف.
+  /// The selected-model fabrics section — the model number in the title and the small add
+  /// button on the same row.
   Widget _buildFabricsSection() {
     final model = _model;
 
+    if (model == null) {
+      return TailoringSectionCard(
+        title: 'الأقمشة',
+        icon: Icons.palette_rounded,
+        accent: AppColors.accent,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Text(
+            'لا موديل بعد — أنشئ موديلاً أولاً لتُضاف أقمشته هنا',
+            style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+          ),
+        ),
+      );
+    }
+
     return TailoringSectionCard(
-      title: 'أقمشة الموديل المختار (${model.pieces.length} قطعة)',
+      // عنوان القسم يحمل رقم الموديل المختار بدل النص العام (طلب المستخدم الحرفي)
+      // The section title carries the selected model's number instead of the generic text.
+      title:
+          'أقمشة الموديل ${_modelSeqPreview(_selectedModel)} '
+          '(${model.pieces.length} قطعة)',
       icon: Icons.palette_rounded,
       accent: AppColors.accent,
       trailing: FilledButton(
@@ -1611,6 +1953,15 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
             flex: 3,
             child: TextField(
               controller: priceCtrl,
+              // سعر القطعة محطة في سلسلة التنقل بين الحقول / the piece price is a chain stop.
+              focusNode: _piecePriceFocus.putIfAbsent(
+                piece.localId,
+                FocusNode.new,
+              ),
+              textInputAction: TextInputAction.next,
+              onEditingComplete: () => _focusNextNode(
+                _piecePriceFocus[piece.localId] ?? _focusOf('paid'),
+              ),
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
@@ -1685,10 +2036,12 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     );
   }
 
-  /// نافذة تعديل قماش — الأعلام والسعر، والحذف متاح منها.
-  /// The fabric edit window — the flags and the price, with delete.
+  /// نافذة تعديل قماش — الأعلام والسعر ورقم الطلب الفرعي (OHDID)، والحذف متاح منها.
+  /// The fabric edit window — the flags, the price and the sub-order number (OHDID), with
+  /// delete.
   Future<void> _editPiece(TailoringModelDraft model, int index) async {
     final piece = model.pieces[index];
+    final editKey = GlobalKey<_FabricEditBodyState>();
 
     final updated = await showTailoringCenteredDialog<TailoringPieceDraft>(
       context: context,
@@ -1715,7 +2068,11 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
             SizedBox(width: 8),
             Expanded(
               child: FilledButton.icon(
-                onPressed: () => Navigator.of(context).pop(piece),
+                // تُعاد القطعة بعدّل قيمها الحقيقية لا نسختها الأصلية
+                // The piece returns with its real edited values, not the original copy.
+                onPressed: () => Navigator.of(
+                  context,
+                ).pop(editKey.currentState?.edited() ?? piece),
                 icon: Icon(Icons.check_rounded, size: 17),
                 label: Text('حفظ التعديل'),
               ),
@@ -1723,7 +2080,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
           ],
         ),
       ),
-      builder: (_) => _FabricEditBody(piece: piece),
+      builder: (_) => _FabricEditBody(key: editKey, piece: piece),
     );
 
     if (!mounted || updated == null) return;
@@ -1797,6 +2154,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
               Expanded(
                 child: TextField(
                   controller: _paid,
+                  focusNode: _focusOf('paid'),
+                  textInputAction: TextInputAction.next,
+                  onEditingComplete: () => _chainComplete('paid'),
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
@@ -1833,6 +2193,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                     DropdownButtonFormField<int>(
                       value: _creditAccount,
                       isExpanded: true,
+                      focusNode: _focusOf('creditAccount'),
                       style: TextStyle(
                         fontSize: 13,
                         color: AppColors.textPrimary,
@@ -1907,6 +2268,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
             SizedBox(height: 8),
             TextField(
               controller: _voucherNo,
+              focusNode: _focusOf('voucherNo'),
+              textInputAction: TextInputAction.next,
+              onEditingComplete: () => _chainComplete('voucherNo'),
               maxLength: 15,
               style: TextStyle(fontSize: 13),
               decoration: _inputDecoration('رقم الحوالة البنكية'),
@@ -2019,6 +2383,8 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
             ),
             SizedBox(width: 10),
             FilledButton.icon(
+              // آخر محطة في سلسلة التنقل — زر حفظ الفاتورة / the chain's last stop.
+              focusNode: _saveFocus,
               onPressed: _saving ? null : _save,
               icon:
                   _saving
@@ -2161,10 +2527,18 @@ class _NewCustomerBodyState extends State<_NewCustomerBody> {
   final TextEditingController _name = TextEditingController();
   final TextEditingController _phone = TextEditingController();
 
+  /// سلسلة التنقل: الاسم ثم الهاتف ثم زر الإنشاء / name, phone, then the button.
+  final FocusNode _nameFocus = FocusNode();
+  final FocusNode _phoneFocus = FocusNode();
+  final FocusNode _saveFocus = FocusNode();
+
   @override
   void dispose() {
     _name.dispose();
     _phone.dispose();
+    _nameFocus.dispose();
+    _phoneFocus.dispose();
+    _saveFocus.dispose();
     super.dispose();
   }
 
@@ -2176,6 +2550,9 @@ class _NewCustomerBodyState extends State<_NewCustomerBody> {
         TextField(
           controller: _name,
           autofocus: true,
+          focusNode: _nameFocus,
+          textInputAction: TextInputAction.next,
+          onEditingComplete: () => _phoneFocus.requestFocus(),
           maxLength: 150,
           style: TextStyle(fontSize: 13),
           decoration: InputDecoration(
@@ -2188,6 +2565,9 @@ class _NewCustomerBodyState extends State<_NewCustomerBody> {
         SizedBox(height: 10),
         TextField(
           controller: _phone,
+          focusNode: _phoneFocus,
+          textInputAction: TextInputAction.next,
+          onEditingComplete: () => _saveFocus.requestFocus(),
           maxLength: 15,
           keyboardType: TextInputType.phone,
           style: TextStyle(fontSize: 13),
@@ -2200,6 +2580,7 @@ class _NewCustomerBodyState extends State<_NewCustomerBody> {
         ),
         SizedBox(height: 12),
         FilledButton.icon(
+          focusNode: _saveFocus,
           onPressed: () {
             final name = _name.text.trim();
             if (name.isEmpty) {
@@ -2427,11 +2808,24 @@ class _SpecAutocompleteField extends StatefulWidget {
   final ValueChanged<String?> onSelected;
   final bool required;
 
+  /// عقد التركيز المشترك مع سلسلة تنقل النافذة / the shared chain focus node.
+  final FocusNode focusNode;
+
+  /// Enter يسلّم التركيز إلى الحقل التالي / Enter hands focus to the next field.
+  final VoidCallback? onNext;
+
+  /// خطأ الحقل الإلزامي (يُعرض بعد محاولة الحفظ) / the mandatory-field error.
+  final String? errorText;
+
   const _SpecAutocompleteField({
+    super.key,
     required this.options,
     required this.value,
     required this.onSelected,
     required this.required,
+    required this.focusNode,
+    this.onNext,
+    this.errorText,
   });
 
   @override
@@ -2440,14 +2834,12 @@ class _SpecAutocompleteField extends StatefulWidget {
 
 class _SpecAutocompleteFieldState extends State<_SpecAutocompleteField> {
   late final TextEditingController _controller;
-  late final FocusNode _focus;
   String? _lastPushed;
 
   @override
   void initState() {
     super.initState();
     _controller = TextEditingController(text: _displayOf(widget.value));
-    _focus = FocusNode();
     _lastPushed = widget.value;
   }
 
@@ -2457,7 +2849,7 @@ class _SpecAutocompleteFieldState extends State<_SpecAutocompleteField> {
 
     // مزامنة التغيير الخارجي (اقتراحات النوع) مع النص المعروض دون مقاطعة الكتابة
     // Sync external changes (type suggestions) without interrupting active typing.
-    if (widget.value != _lastPushed && !_focus.hasFocus) {
+    if (widget.value != _lastPushed && !widget.focusNode.hasFocus) {
       _controller.text = _displayOf(widget.value);
       _lastPushed = widget.value;
     }
@@ -2466,7 +2858,6 @@ class _SpecAutocompleteFieldState extends State<_SpecAutocompleteField> {
   @override
   void dispose() {
     _controller.dispose();
-    _focus.dispose();
     super.dispose();
   }
 
@@ -2483,11 +2874,57 @@ class _SpecAutocompleteFieldState extends State<_SpecAutocompleteField> {
     widget.onSelected(value);
   }
 
+  /// الخيارات المطابقة للنص الحالي / the options matching the current text.
+  List<TailoringSpecOption> _filtered() {
+    final q = _controller.text.trim().toLowerCase();
+    if (q.isEmpty) return widget.options;
+    return widget.options
+        .where((o) => o.display.toLowerCase().contains(q))
+        .toList();
+  }
+
+  /// التنقل بين الخيارات بسهم أعلى/أسفل: الخيار التالي أو السابق يُعتمد فوراً
+  /// (طلب المستخدم الحرفي: التنقل بين الخيارات بالأسهم أعلى وأسفل).
+  /// Cycle the options with the up/down arrows, adopting the next/previous one
+  /// immediately (the user's literal request).
+  KeyEventResult _onArrowKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+
+    final key = event.logicalKey;
+    final down = key == LogicalKeyboardKey.arrowDown;
+    final up = key == LogicalKeyboardKey.arrowUp;
+
+    if (!down && !up) return KeyEventResult.ignored;
+
+    final options = _filtered();
+
+    if (options.isEmpty) return KeyEventResult.ignored;
+
+    final current = options.indexWhere((o) => o.value == _lastPushed);
+    var next = down
+        ? (current < 0 ? 0 : current + 1)
+        : (current <= 0 ? options.length - 1 : current - 1);
+
+    if (next >= options.length) next = 0;
+    if (next < 0) next = options.length - 1;
+
+    final option = options[next];
+    _controller.text = option.display;
+    _controller.selection = TextSelection.collapsed(
+      offset: _controller.text.length,
+    );
+    _push(option.value);
+
+    return KeyEventResult.handled;
+  }
+
   @override
   Widget build(BuildContext context) {
     return RawAutocomplete<TailoringSpecOption>(
       textEditingController: _controller,
-      focusNode: _focus,
+      focusNode: widget.focusNode,
       displayStringForOption: (o) => o.display,
       optionsBuilder: (TextEditingValue v) {
         final q = v.text.trim().toLowerCase();
@@ -2499,54 +2936,68 @@ class _SpecAutocompleteFieldState extends State<_SpecAutocompleteField> {
         _push(o.value);
       },
       fieldViewBuilder: (context, controller, focusNode, onSubmit) {
-        return TextField(
-          controller: controller,
-          focusNode: focusNode,
-          style: TextStyle(fontSize: 12, color: AppColors.textPrimary),
-          decoration: InputDecoration(
-            hintText: widget.required ? 'اكتب للبحث…' : 'اكتب للبحث (اختياري)',
-            hintStyle: TextStyle(fontSize: 11, color: AppColors.textMuted),
-            isDense: true,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 10,
-              vertical: 10,
+        return Focus(
+          // سلسلة الأسهم قبل اختصارات الإكمال التلقائي / arrows before the autocomplete keys.
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: _onArrowKey,
+          child: TextField(
+            controller: controller,
+            focusNode: focusNode,
+            textInputAction: TextInputAction.next,
+            // منع الانتقال الافتراضي قبل onSubmitted حتى لا يُتخطى حقل في السلسلة
+            // Block the default traversal before onSubmitted so no field is skipped.
+            onEditingComplete: () {},
+            style: TextStyle(fontSize: 12, color: AppColors.textPrimary),
+            decoration: InputDecoration(
+              hintText:
+                  widget.required ? 'اكتب للبحث…' : 'اكتب للبحث (اختياري)',
+              hintStyle: TextStyle(fontSize: 11, color: AppColors.textMuted),
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 10,
+              ),
+              errorText: widget.errorText,
+              errorStyle: TextStyle(fontSize: 9.5, height: 1.1),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(9),
+                borderSide: BorderSide(color: AppColors.border),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(9),
+                borderSide: BorderSide(color: AppColors.primary),
+              ),
+              suffixIcon:
+                  controller.text.isEmpty
+                      ? const Icon(
+                        Icons.search_rounded,
+                        size: 15,
+                        color: AppColors.textMuted,
+                      )
+                      : null,
             ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(9),
-              borderSide: BorderSide(color: AppColors.border),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(9),
-              borderSide: BorderSide(color: AppColors.primary),
-            ),
-            suffixIcon:
-                controller.text.isEmpty
-                    ? const Icon(
-                      Icons.search_rounded,
-                      size: 15,
-                      color: AppColors.textMuted,
-                    )
-                    : null,
+            onSubmitted: (text) {
+              onSubmit();
+              final t = text.trim();
+
+              // كتابة الاسم كاملاً تختاره مباشرة؛ النص غير المطابق يُرجع لآخر اختيار صحيح
+              // Typing an exact name selects it; unmatched text reverts to the last pick.
+              final exact = widget.options.where((o) => o.value == t).toList();
+
+              if (t.isEmpty) {
+                _push(null);
+              } else if (exact.isNotEmpty) {
+                _push(exact.first.value);
+                controller.text = exact.first.display;
+              } else {
+                controller.text = _displayOf(_lastPushed);
+              }
+
+              // Enter = الحقل التالي في سلسلة النافذة / Enter = the next field in the chain.
+              widget.onNext?.call();
+            },
           ),
-          onSubmitted: (text) {
-            onSubmit();
-            final t = text.trim();
-
-            if (t.isEmpty) {
-              _push(null);
-              return;
-            }
-
-            // كتابة الاسم كاملاً تختاره مباشرة؛ النص غير المطابق يُرجع لآخر اختيار صحيح
-            // Typing an exact name selects it; unmatched text reverts to the last pick.
-            final exact = widget.options.where((o) => o.value == t).toList();
-            if (exact.isNotEmpty) {
-              _push(exact.first.value);
-              controller.text = exact.first.display;
-            } else {
-              controller.text = _displayOf(_lastPushed);
-            }
-          },
         );
       },
       optionsViewBuilder: (context, onOptionSelected, options) {
@@ -2724,21 +3175,64 @@ class _DepositAccountBody extends StatelessWidget {
   }
 }
 
+/// شريط «حفظ الموديل» الثابت أسفل نافذة الموديل — يملك عقدة تركيزه الخاصة به
+/// (تٌنشأ وتُحرّر مع النافذة) فيكون آخر محطة في سلسلة Enter/Tab.
+/// The fixed "save model" bar under the model window — it owns its focus node (created
+/// and disposed with the window) so it is the chain's last stop.
+class _SaveModelBar extends StatefulWidget {
+  final GlobalKey<_ModelEditorBodyState> editorKey;
+
+  const _SaveModelBar({super.key, required this.editorKey});
+
+  @override
+  State<_SaveModelBar> createState() => _SaveModelBarState();
+}
+
+class _SaveModelBarState extends State<_SaveModelBar> {
+  final FocusNode _focus = FocusNode();
+
+  /// تركيز زر الحفظ — يُطلبه آخر حقل في النافذة / focus the save button.
+  void focus() => _focus.requestFocus();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton.icon(
+        focusNode: _focus,
+        onPressed: () => widget.editorKey.currentState?.submit(),
+        icon: Icon(Icons.check_rounded, size: 17),
+        label: Text('حفظ الموديل'),
+      ),
+    );
+  }
+}
+
 class _ModelEditorBody extends StatefulWidget {
   final TailoringModelDraft model;
   final TailoringCreateReference reference;
   final TailoringCreateRepository repo;
   final CancelToken cancelToken;
   final int? custNo;
-  final VoidCallback onChanged;
+
+  /// زر «حفظ الموديل» — آخر محطة في سلسلة التنقل داخل النافذة.
+  /// The "save model" button — the window chain's last stop.
+  final VoidCallback onChainEnd;
 
   const _ModelEditorBody({
+    super.key,
     required this.model,
     required this.reference,
     required this.repo,
     required this.cancelToken,
     required this.custNo,
-    required this.onChanged,
+    required this.onChainEnd,
   });
 
   @override
@@ -2751,6 +3245,123 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
   final Map<TailoringModelDraft, TextEditingController> _notes = {};
   final Map<TailoringModelDraft, TextEditingController> _buttonNo = {};
   final Map<TailoringModelDraft, TextEditingController> _buttonsNum = {};
+
+  /// عقد تركيز حقول النافذة — سلسلة Enter/Tab من أول حقل حتى زر الحفظ.
+  /// The window fields' focus nodes — the Enter/Tab chain from the first field to save.
+  final Map<String, FocusNode> _focus = {};
+
+  /// إظهار أخطاء الحقول الإلزامية بعد محاولة الحفظ / reveal the mandatory-field errors.
+  bool _showErrors = false;
+
+  FocusNode _focusOf(String key) => _focus.putIfAbsent(key, FocusNode.new);
+
+  /// ترتيب حقول المواصفات كما تُعرض / the spec fields in their visual order.
+  static const _specOrder = [
+    'button_type',
+    'button_no',
+    'com_cabak_type',
+    'neck_type',
+    'pocket_or_without',
+    'gabzor_type',
+    'mobile_pocket',
+  ];
+
+  /// قيمة مواصفة بمعرفها / a spec value by its key.
+  String? _specValue(String key) {
+    switch (key) {
+      case 'button_type':
+        return _model.specs.buttonType;
+      case 'button_no':
+        return _model.specs.buttonNo;
+      case 'com_cabak_type':
+        return _model.specs.comCabakType;
+      case 'neck_type':
+        return _model.specs.neckType;
+      case 'pocket_or_without':
+        return _model.specs.pocketOrWithout;
+      case 'gabzor_type':
+        return _model.specs.gabzorType;
+      case 'mobile_pocket':
+        return _model.specs.mobilePocket;
+      default:
+        return null;
+    }
+  }
+
+  /// سلسلة التنقل داخل النافذة بترتيبها المرئي: المستفيد ثم المقاسات ثم المواصفات ثم
+  /// الملاحظة ثم زر حفظ الموديل.
+  /// The window chain in visual order: beneficiary, measurements, specs, notes, then save.
+  List<FocusNode> _chain() => [
+    _focusOf('beneficiary'),
+    for (final f in TailoringMeasurementsDraft.fields) _focusOf(f),
+    for (final s in _specOrder) _focusOf(s),
+    _focusOf('notes'),
+  ];
+
+  /// الانتقال من حقل إلى التالي — وآخر حقل يسلّم التركيز إلى زر الحفظ.
+  /// Move to the next field — the last one hands focus to the save button.
+  void _next(String key) {
+    final chain = _chain();
+    final index = chain.indexOf(_focusOf(key));
+
+    if (index >= 0 && index < chain.length - 1) {
+      chain[index + 1].requestFocus();
+      return;
+    }
+
+    widget.onChainEnd();
+  }
+
+  /// خطأ حقل مقياس: الإلزامي الناقص يُظهر بعد محاولة الحفظ، والخارج عن الحدود فوراً.
+  /// A measure's error: a missing mandatory one shows after a save attempt, an
+  /// out-of-bounds value immediately.
+  String? _measureErrorText(String field) {
+    final value = _model.measurements.valueOf(field);
+
+    if (value == null) {
+      final mandatory = field == 'l1' || field == 'l5';
+      return mandatory && _showErrors ? 'مطلوب' : null;
+    }
+
+    return tailoringMeasureError(field, value);
+  }
+
+  /// خطأ حقل مواصفة إلزامية (يُظهر بعد محاولة الحفظ فقط).
+  /// A mandatory spec's error — revealed only after a save attempt.
+  String? _specErrorText(String key) {
+    if (!_showErrors) return null;
+    if (!TailoringSpecsDraft.requiredFields.containsKey(key)) return null;
+
+    final value = _specValue(key)?.trim() ?? '';
+
+    return value.isEmpty ? 'مطلوب' : null;
+  }
+
+  /// «حفظ الموديل»: التحقق من المقاسات الإلزامية وحدودها ومن المواصفات الإلزامية، ثم
+  /// إغلاق النافذة باعتماد النسخة — ولا يُعتمد شيء عند الإغلاق بأي طريق آخر.
+  /// "Save model": validate the mandatory measurements and their bounds and the mandatory
+  /// specs, then close adopting the copy — any other close adopts nothing.
+  void submit() {
+    final measureError = _model.measurementsError(
+      (key) => widget.reference.labelFor(key.toUpperCase()),
+    );
+    final missing = _model.specs.missingRequired();
+
+    if (measureError != null || missing.isNotEmpty) {
+      setState(() => _showErrors = true);
+
+      final message =
+          measureError ??
+          'المواصفات الإلزامية الناقصة: ${missing.join('، ')}';
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), backgroundColor: AppColors.error),
+      );
+      return;
+    }
+
+    Navigator.of(context).pop(true);
+  }
 
   @override
   void initState() {
@@ -2768,9 +3379,37 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
     if (widget.model.tailorGrade.isEmpty) {
       widget.model.tailorGrade = _grade.display;
     }
+
+    // اقتراحات النوع الافتراضية تكمل المواصفات الفارغة عند فتح النافذة كما في النموذج
+    // القديم (DEFAULT_REQUESTS) — والمختار يدوياً لا يُمس.
+    // The type's default suggestions fill the blank specs on open like the legacy form;
+    // a manual pick is never touched.
+    widget.model.specs.applySuggestion(
+      widget.reference.suggestionFor(widget.model.family ?? 1),
+    );
   }
 
   TailoringModelDraft get _model => widget.model;
+
+  @override
+  void dispose() {
+    for (final c in _beneficiary.values) {
+      c.dispose();
+    }
+    for (final c in _notes.values) {
+      c.dispose();
+    }
+    for (final c in _buttonNo.values) {
+      c.dispose();
+    }
+    for (final c in _buttonsNum.values) {
+      c.dispose();
+    }
+    for (final n in _focus.values) {
+      n.dispose();
+    }
+    super.dispose();
+  }
 
   TextEditingController _beneficiaryCtrl() => _beneficiary.putIfAbsent(
     _model,
@@ -2785,12 +3424,6 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
   TextEditingController _buttonNoCtrl() => _buttonNo.putIfAbsent(
     _model,
     () => TextEditingController(text: _model.specs.buttonNo ?? ''),
-  );
-
-  TextEditingController _buttonsNumCtrl() => _buttonsNum.putIfAbsent(
-    _model,
-    () =>
-        TextEditingController(text: _model.specs.buttonsNum?.toString() ?? ''),
   );
 
   Future<void> _openBeneficiaries() async {
@@ -2839,6 +3472,7 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                   DropdownButtonFormField<int>(
                     value: _model.family,
                     isExpanded: true,
+                    focusNode: _focusOf('family'),
                     style: TextStyle(
                       fontSize: 12.5,
                       color: AppColors.textPrimary,
@@ -2855,7 +3489,6 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                           widget.reference.suggestionFor(v ?? 1),
                         );
                       });
-                      widget.onChanged();
                     },
                   ),
                 ],
@@ -2871,6 +3504,7 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                     value: _grade,
                     isExpanded: true,
                     isDense: true,
+                    focusNode: _focusOf('grade'),
                     style: TextStyle(
                       fontSize: 12.5,
                       color: AppColors.textPrimary,
@@ -2898,7 +3532,6 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                           widget.reference,
                         );
                       });
-                      widget.onChanged();
                     },
                   ),
                 ],
@@ -2918,6 +3551,9 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
               flex: 6,
               child: TextField(
                 controller: _beneficiaryCtrl(),
+                focusNode: _focusOf('beneficiary'),
+                textInputAction: TextInputAction.next,
+                onEditingComplete: () => _next('beneficiary'),
                 maxLength: 100,
                 style: TextStyle(fontSize: 13),
                 decoration: _dec('المستفيد (اختياري)'),
@@ -2933,7 +3569,6 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
               value: _model.gabzorHand,
               onChanged: (v) {
                 setState(() => _model.gabzorHand = v);
-                widget.onChanged();
               },
             ),
             SizedBox(width: 4),
@@ -2960,6 +3595,9 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
         SizedBox(height: 8),
         TextField(
           controller: _notesCtrl(),
+          focusNode: _focusOf('notes'),
+          textInputAction: TextInputAction.next,
+          onEditingComplete: () => _next('notes'),
           maxLength: 150,
           style: TextStyle(fontSize: 13),
           decoration: _dec('ملاحظة الموديل (اختيارية)'),
@@ -2987,13 +3625,13 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
     // At least two fields per row — the rows adapt to the window width.
     return Column(
       children: [
-        for (var row = 0; row < slots.length; row += 2)
+        for (var row = 0; row < slots.length; row += 4)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (var col = row; col < row + 2 && col < slots.length; col++)
+                for (var col = row; col < row + 4 && col < slots.length; col++)
                   Expanded(child: _measureField(slots[col])),
                 if (slots.length - row == 1) Spacer(flex: 1),
               ],
@@ -3023,20 +3661,16 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
         SizedBox(height: 3),
         TextField(
           controller: _model.measurements.controllers[field],
+          focusNode: _focusOf(field),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters: [
             FilteringTextInputFormatter.allow(RegExp(r'^\d{0,3}(\.\d{0,2})?$')),
           ],
           style: TextStyle(fontSize: 13),
-          decoration: _dec(null),
+          decoration: _dec(null, _measureErrorText(field)),
           onChanged: (value) {
-            if (field == 'l10') {
-              // setState(() {
-              //   _model.measurements
-              //       .applyDefaults(widget.reference.defaultMeasurements);
-              // });
-              widget.onChanged();
-            }
+            // التحقق الفوري من حدود المقياس المعتمدة / live bounds validation.
+            setState(() {});
           },
           onEditingComplete: () {
             if (field == 'l10') {
@@ -3045,8 +3679,10 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                   widget.reference.defaultMeasurements,
                 );
               });
-              widget.onChanged();
             }
+
+            // Enter/Tab = الحقل التالي في السلسلة / the next field in the chain.
+            _next(field);
           },
           onTap: () {
             if (field == 'l10') {
@@ -3055,11 +3691,9 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                   widget.reference.defaultMeasurements,
                 );
               });
-              widget.onChanged();
             }
           },
           textInputAction: TextInputAction.next,
-          // onSubmitted: (_) => FocusScope.of(context).nextFocus(),
         ),
       ],
     );
@@ -3094,13 +3728,16 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
           ),
           SizedBox(height: 3),
           _SpecAutocompleteField(
+            key: ValueKey('spec-$key'),
             options: options,
             value: getter(),
+            focusNode: _focusOf(key),
             onSelected: (v) {
               setState(() => setter(v));
-              widget.onChanged();
             },
+            onNext: () => _next(key),
             required: required,
+            errorText: _specErrorText(key),
           ),
         ],
       );
@@ -3124,23 +3761,29 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
             Expanded(
               child: TextField(
                 controller: _buttonNoCtrl(),
+                focusNode: _focusOf('button_no'),
+                textInputAction: TextInputAction.next,
+                onEditingComplete: () => _next('button_no'),
                 style: TextStyle(fontSize: 13),
-                decoration: _dec('رقم الزر'),
+                decoration: _dec(
+                  'رقم الزر *',
+                  _specErrorText('button_no'),
+                ),
                 onChanged: (v) => _model.specs.buttonNo = v,
               ),
             ),
-            SizedBox(width: 8),
-            Expanded(
-              child: TextField(
-                controller: _buttonsNumCtrl(),
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                style: TextStyle(fontSize: 13),
-                decoration: _dec('عدد الأزرار'),
-                onChanged:
-                    (v) => _model.specs.buttonsNum = int.tryParse(v.trim()),
-              ),
-            ),
+            // SizedBox(width: 8),
+            // Expanded(
+            //   child: TextField(
+            //     controller: _buttonsNumCtrl(),
+            //     keyboardType: TextInputType.number,
+            //     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            //     style: TextStyle(fontSize: 13),
+            //     decoration: _dec('عدد الأزرار'),
+            //     onChanged:
+            //         (v) => _model.specs.buttonsNum = int.tryParse(v.trim()),
+            //   ),
+            // ),
           ],
         ),
         SizedBox(height: 8),
@@ -3153,6 +3796,7 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                 'نوع الكم',
                 () => _model.specs.comCabakType,
                 (v) => _model.specs.comCabakType = v,
+                required: true,
               ),
             ),
             SizedBox(width: 8),
@@ -3162,6 +3806,7 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                 'نوع الرقبة',
                 () => _model.specs.neckType,
                 (v) => _model.specs.neckType = v,
+                required: true,
               ),
             ),
           ],
@@ -3176,6 +3821,7 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                 'الجيب الجانبي',
                 () => _model.specs.pocketOrWithout,
                 (v) => _model.specs.pocketOrWithout = v,
+                required: true,
               ),
             ),
             SizedBox(width: 8),
@@ -3185,6 +3831,7 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                 'نوع الجبزور',
                 () => _model.specs.gabzorType,
                 (v) => _model.specs.gabzorType = v,
+                required: true,
               ),
             ),
           ],
@@ -3199,6 +3846,7 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                 'جيب الصدر',
                 () => _model.specs.mobilePocket,
                 (v) => _model.specs.mobilePocket = v,
+                required: true,
               ),
             ),
             // «جيب قلم» حُذف نهائياً بقرار المستخدم — يبقى الصف بحقل واحد.
@@ -3225,10 +3873,12 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
     );
   }
 
-  InputDecoration _dec([String? hint]) {
+  InputDecoration _dec([String? hint, String? errorText]) {
     return InputDecoration(
       hintText: hint,
       hintStyle: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+      errorText: errorText,
+      errorStyle: TextStyle(fontSize: 9.5, height: 1.1),
       counterText: '',
       filled: true,
       fillColor: Colors.white,
@@ -3519,22 +4169,41 @@ class _BeneficiariesBodyState extends State<_BeneficiariesBody> {
             child: ListView.builder(
               itemCount: names.length,
               itemBuilder:
-                  (context, index) => Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(color: AppColors.border),
+                  (context, index) => InkWell(
+                    // النقر على المستفيد يختاره ويغلق النافذة (طلب المستخدم الحرفي:
+                    // القائمة كانت غير قابلة للنقر).
+                    // Tapping a beneficiary picks it and closes the window (literal request:
+                    // the list used to be unclickable).
+                    onTap: () => Navigator.of(context).pop(names[index]),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 8,
                       ),
-                    ),
-                    child: Text(
-                      names[index],
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(color: AppColors.border),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.person_outline_rounded,
+                            size: 16,
+                            color: AppColors.accent,
+                          ),
+                          SizedBox(width: 7),
+                          Expanded(
+                            child: Text(
+                              names[index],
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -3909,6 +4578,9 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
       stkCost: quote?.stkCost,
       available: quote?.available,
       defaultPrice: quote?.defaultPrice,
+      // رقم الطلب الفرعي المعاين يُحفظ مع القطعة ليظهر في نافذة التعديل
+      // The previewed sub-order number is kept with the piece for the edit window.
+      ohdidPreview: quote?.ohdidPreview,
     );
   }
 
@@ -4296,14 +4968,13 @@ class _FabricBottomBar extends StatelessWidget {
 class _FabricEditBody extends StatefulWidget {
   final TailoringPieceDraft piece;
 
-  const _FabricEditBody({required this.piece});
+  const _FabricEditBody({super.key, required this.piece});
 
   @override
   State<_FabricEditBody> createState() => _FabricEditBodyState();
 }
 
 class _FabricEditBodyState extends State<_FabricEditBody> {
-  final detailKey = GlobalKey<_FabricDetailBodyState>();
   late bool _gabzorHand = widget.piece.gabzorHand;
   late bool _tatryzIn = widget.piece.tatryzIn;
   late bool _habnaDuabl = widget.piece.habnaDuabl;
@@ -4321,17 +4992,29 @@ class _FabricEditBodyState extends State<_FabricEditBody> {
     super.dispose();
   }
 
+  /// القطعة بعد تعديل الأعلام والسعر — هي التي تُعتمد في الجدول، لا النسخة الأصلية.
+  /// The piece after the flags and price edits — it replaces the original in the table.
+  TailoringPieceDraft edited() => widget.piece.copyWith(
+    gabzorHand: _gabzorHand,
+    tatryzIn: _tatryzIn,
+    tatryzNo: _tatryzIn ? int.tryParse(_tatryzNo.text.trim()) : null,
+    clearTatryzNo: !_tatryzIn,
+    habnaDuabl: _habnaDuabl,
+    price: double.tryParse(_price.text.trim()) ?? widget.piece.price,
+  );
+
   @override
   Widget build(BuildContext context) {
-    final state = detailKey.currentState;
-    return ValueListenableBuilder<TailoringClothQuote?>(
-      valueListenable: state?.quoteNotifier ?? ValueNotifier(null),
-      builder: (context, quote, _) {
-        final ohdid = quote?.ohdidPreview;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _infoLine('القماش الفرعي', '${widget.piece.sanfDno}'),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // رقم الطلب الفرعي (OHDID) كما يعيده اقتياس الخادم عند إضافة القطعة
+        // The sub-order number (OHDID) as the server's quote returned it when added.
+        _infoLine(
+          'رقم الطلب الفرعي',
+          widget.piece.ohdidPreview?.toString() ?? 'يُخصص عند الحفظ',
+        ),
+        _infoLine('القماش الفرعي', '${widget.piece.sanfDno}'),
             _infoLine(
               'الاستهلاك',
               '${tailoringNumber(widget.piece.hinsh1) != null ? '${tailoringNumber(widget.piece.hinsh1)} دبل هنش · ' : ''}'
@@ -4405,33 +5088,7 @@ class _FabricEditBodyState extends State<_FabricEditBody> {
                 border: OutlineInputBorder(),
               ),
             ),
-            ohdid != null
-                ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'رقم الطلب الفرعي: ',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                    Expanded(
-                      child: Text(
-                        '$ohdid',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ),
-                  ],
-                )
-                : SizedBox(),
-          ],
-        );
-      },
+      ],
     );
   }
 

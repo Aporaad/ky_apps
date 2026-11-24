@@ -184,6 +184,68 @@ void main() {
     expect(writes, 0);
   });
 
+  testWidgets('the model window adopts nothing when it is closed without saving', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final adapter = _ScriptedAdapter([
+      _referenceBody(),
+      _numbersBody(),
+      {
+        'success': true,
+        'data': [
+          {
+            'CUST_NO': '1784',
+            'CUST_NAME': 'خالد سالم',
+            'TEL1': '776023621',
+            'ACC_NO': '12311783',
+            'STOPPING_CUST': '0',
+          },
+        ],
+      },
+      {
+        'success': true,
+        'data': {
+          'phones': ['776023621'],
+        },
+      },
+    ]);
+
+    await tester.pumpWidget(_host(_scope(adapter)));
+    await tester.pumpAndSettle();
+
+    // لا موديل عند الفتح / no model on open.
+    expect(find.textContaining('لا موديلات بعد'), findsOneWidget);
+
+    await tester.tap(find.text('اختيار'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('خالد سالم'));
+    await tester.pumpAndSettle();
+
+    // فتح نافذة موديل جديد ثم إغلاقها بلا حفظ لا ينشئ موديلاً (طلب المستخدم الحرفي)
+    // Opening the new-model window and closing it without saving creates no model.
+    await tester.tap(find.text('موديل جديد'));
+    await tester.pumpAndSettle();
+    expect(find.text('حفظ الموديل'), findsOneWidget);
+
+    // الحفظ بلا مقاسات إلزامية ولا مواصفات مرفوض — النافذة تبقى مفتوحة
+    // Saving without the mandatory measurements and specs is refused — the window stays.
+    await tester.tap(find.text('حفظ الموديل'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('حفظ الموديل'), findsOneWidget);
+    expect(find.text('L1 مطلوب'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
+
+    expect(find.text('حفظ الموديل'), findsNothing);
+    expect(find.textContaining('لا موديلات بعد'), findsOneWidget);
+  });
+
   testWidgets('a bill without a piece is refused locally with no bills request', (
     tester,
   ) async {
@@ -238,14 +300,19 @@ void main() {
         .where((f) => f.controller?.text == '776023621');
     expect(phoneFields, hasLength(1));
 
-    // بلا قطعة: الحفظ يُرفض محلياً بأول رسالة تحقق ولا يصل أي طلب كتابة للخادم
-    // Without a piece: the save is refused locally with the first validation message and
+    // بلا موديل: الحفظ يُرفض محلياً بأول رسالة تحقق ولا يصل أي طلب كتابة للخادم
+    // Without a model: the save is refused locally with the first validation message and
     // no write request reaches the server.
     await tester.tap(find.text('حفظ الفاتورة'));
     await tester.pumpAndSettle();
 
-    // أول رسالة تحقق على نموذج فارغ المقاسات / the first model validation message.
-    expect(find.text('موديل 1: الطول (L1) مطلوب'), findsOneWidget);
+    // لا موديل يُنشأ تلقائياً عند فتح الشاشة (طلب المستخدم الحرفي)
+    // No model is created automatically when the screen opens (the user's literal request).
+    expect(
+      find.text('أضف موديلاً واحداً على الأقل من زر «موديل جديد»'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('لا موديلات بعد'), findsOneWidget);
 
     final writes =
         adapter.captured

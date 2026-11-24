@@ -253,6 +253,46 @@ class TailoringDefaultMeasure {
   }
 }
 
+/// حدود حقول المقاسات المقبولة (أدنى – أعلى) كما حددها المستخدم حرفياً.
+/// The accepted bounds (min – max) of the measurement fields, exactly as the user defined.
+const Map<String, (double, double)> tailoringMeasureBounds = {
+  'l1': (2, 70), // الطول / the length
+  'l5': (10, 31.5), // العرض / the width
+  'l2': (1, 23), // الكتف / the shoulder
+  'l3': (1, 30), // طول اليد / the sleeve
+  'l4': (1, 23), // الرقبه / the neck
+  'l6': (1, 15), // تنزيله اليد / the cuff drop
+  'l7': (1, 10), // وسط اليد / the wrist
+  'l8': (1, 40), // الخطوه / the step
+  'l9': (1, 20), // طول الجبزور / the gabzor length
+  'l10': (1, 13), // طول الكبك / the clasp length
+};
+
+/// حدود مقياس أو null / a measure's bounds or null.
+(double, double)? tailoringBoundsOf(String field) => tailoringMeasureBounds[field];
+
+/// تحقق من قيمة مقياس: يُعيد نص الخطأ أو null عند الصحة — الحقل الفارغ يُترك لفحص
+/// الإلزامية.
+/// Validate one measure value: the error text, or null when valid — a blank is left
+/// to the required-check.
+String? tailoringMeasureError(String field, double? value) {
+  final bounds = tailoringBoundsOf(field);
+
+  if (value == null || bounds == null) return null;
+
+  final (min, max) = bounds;
+
+  if (value < min || value > max) {
+    return 'يجب أن يكون بين ${tailoringNumberText(min)} و ${tailoringNumberText(max)}';
+  }
+
+  return null;
+}
+
+/// رقم بلا أصفار زائدة للعرض / a number without trailing zeros, for display.
+String tailoringNumberText(double v) =>
+    v == v.roundToDouble() ? v.round().toString() : v.toString();
+
 /// حساب مرجعي من الحمولة / a reference account.
 class TailoringAccountOption {
   final int accNo;
@@ -865,6 +905,11 @@ class TailoringPieceDraft {
   /// The computed default price — the "restore" button's reference.
   final double? defaultPrice;
 
+  /// معاينة رقم الطلب الفرعي لحظة إضافة القطعة — تُعرض في نافذة تعديل القماش.
+  /// The sub-order number (OHDID) preview captured when the piece was added — shown in
+  /// the fabric edit window.
+  final int? ohdidPreview;
+
   TailoringPieceDraft({
     int? localId,
     required this.sanfNo,
@@ -887,7 +932,44 @@ class TailoringPieceDraft {
     this.stkCost,
     this.available,
     this.defaultPrice,
+    this.ohdidPreview,
   }) : localId = localId ?? ++_nextLocalId;
+
+  /// القطعة بعد إعادة اقتباسها — الاستهلاك والتكلفة من الاقتباس الجديد، والسعر يتبع
+  /// التسعير الجديد ما لم يكن المستخدم قد عدّله يدوياً (طلب المستخدم: تعديل المقاسات
+  /// أو المواصفات يعيد حساب التكلفة والتسعيرة للأقمشة التابعة للموديل).
+  /// The piece after a re-quote — consumption and cost from the new quote; the price
+  /// follows the new pricing unless the user had overridden it by hand (user request:
+  /// editing measurements or specs recomputes the model's fabrics).
+  TailoringPieceDraft withQuote(TailoringClothQuote quote) {
+    final priceWasDefault = defaultPrice == null || price == defaultPrice;
+    final newPrice = quote.defaultPrice ?? defaultPrice;
+
+    return TailoringPieceDraft(
+      localId: localId,
+      sanfNo: sanfNo,
+      sanfDno: sanfDno,
+      clothName: clothName,
+      clothType: clothType,
+      colorNo: colorNo,
+      colorText: colorText,
+      gabzorHand: gabzorHand,
+      tatryzIn: tatryzIn,
+      tatryzNo: tatryzNo,
+      habnaDuabl: habnaDuabl,
+      hinsh: quote.hinsh ?? hinsh,
+      yards: quote.yards ?? yards,
+      hinsh1: quote.hinsh1 ?? hinsh1,
+      sharkh: quote.sharkh ?? sharkh,
+      price: priceWasDefault && newPrice != null ? newPrice : price,
+      fromStore: fromStore,
+      sanfCost: quote.sanfCost ?? sanfCost,
+      stkCost: quote.stkCost ?? stkCost,
+      available: quote.available ?? available,
+      defaultPrice: quote.defaultPrice ?? defaultPrice,
+      ohdidPreview: ohdidPreview,
+    );
+  }
 
   /// تسمية العرض المركبة / the composed display label.
   String get displayLabel => tailoringJoin([
@@ -922,6 +1004,7 @@ class TailoringPieceDraft {
     bool? gabzorHand,
     bool? tatryzIn,
     int? tatryzNo,
+    bool clearTatryzNo = false,
     bool? habnaDuabl,
     double? hinsh,
     double? yards,
@@ -942,7 +1025,7 @@ class TailoringPieceDraft {
       colorText: colorText ?? this.colorText,
       gabzorHand: gabzorHand ?? this.gabzorHand,
       tatryzIn: tatryzIn ?? this.tatryzIn,
-      tatryzNo: tatryzNo ?? this.tatryzNo,
+      tatryzNo: clearTatryzNo ? null : (tatryzNo ?? this.tatryzNo),
       habnaDuabl: habnaDuabl ?? this.habnaDuabl,
       hinsh: hinsh ?? this.hinsh,
       yards: yards ?? this.yards,
@@ -954,6 +1037,7 @@ class TailoringPieceDraft {
       stkCost: stkCost ?? this.stkCost,
       available: available,
       defaultPrice: defaultPrice,
+      ohdidPreview: ohdidPreview,
     );
   }
 
@@ -996,6 +1080,48 @@ class TailoringSpecsDraft {
     gabzorType ??= r.gabzorType;
     mobilePocket ??= r.mobilePocket;
     penPocket ??= r.penPocket;
+  }
+
+  /// نسخة مستقلة من المواصفات / an independent copy of the specs.
+  TailoringSpecsDraft copy() => TailoringSpecsDraft()
+    ..buttonType = buttonType
+    ..buttonNo = buttonNo
+    ..buttonsNum = buttonsNum
+    ..comCabakType = comCabakType
+    ..neckType = neckType
+    ..pocketOrWithout = pocketOrWithout
+    ..gabzorType = gabzorType
+    ..mobilePocket = mobilePocket
+    ..penPocket = penPocket;
+
+  /// الحقول الإلزامية في المواصفات: الاسم العربي لكل حقل ناقص أو فارغ.
+  /// The mandatory spec fields: the Arabic name of each missing or blank one.
+  static const requiredFields = <String, String>{
+    'button_type': 'نوع الأزرار',
+    'button_no': 'رقم الزر',
+    'com_cabak_type': 'نوع الكم',
+    'neck_type': 'نوع الرقبة',
+    'pocket_or_without': 'الجيب الجانبي',
+    'gabzor_type': 'نوع الجبزور',
+    'mobile_pocket': 'جيب الصدر',
+  };
+
+  /// أسماء الحقول الإلزامية غير المعبأة / the names of the blank mandatory fields.
+  List<String> missingRequired() {
+    final values = <String, String?>{
+      'button_type': buttonType,
+      'button_no': buttonNo,
+      'com_cabak_type': comCabakType,
+      'neck_type': neckType,
+      'pocket_or_without': pocketOrWithout,
+      'gabzor_type': gabzorType,
+      'mobile_pocket': mobilePocket,
+    };
+
+    return [
+      for (final e in requiredFields.entries)
+        if (values[e.key] == null || values[e.key]!.trim().isEmpty) e.value,
+    ];
   }
 
   Map<String, dynamic> toJson() => {
@@ -1166,6 +1292,100 @@ class TailoringModelDraft {
 
   /// إجمالي القطع / the pieces' total.
   double get total => pieces.fold(0, (sum, p) => sum + p.price);
+
+  /// نسخة عمل مستقلة (بمتحكمات نصية خاصة بها) للتحرير في النافذة — لا تُعتمد إلا
+  /// عند النقر على «حفظ الموديل»، والخروج منها يترك الأصل كما هو.
+  /// An independent working copy (with its own text controllers) for the editor window —
+  /// adopted only on "save model"; leaving the window leaves the original untouched.
+  TailoringModelDraft copyForEdit() {
+    final copy = TailoringModelDraft(family: family)
+      ..tailorGrade = tailorGrade
+      ..beneficiary = beneficiary
+      ..notes = notes
+      ..gabzorHand = gabzorHand;
+
+    for (final f in TailoringMeasurementsDraft.fields) {
+      copy.measurements.controllers[f]?.text = measurements.textOf(f);
+      if (measurements.autoFilled.contains(f)) {
+        copy.measurements.autoFilled.add(f);
+      }
+    }
+
+    copy.specs
+      ..buttonType = specs.buttonType
+      ..buttonNo = specs.buttonNo
+      ..buttonsNum = specs.buttonsNum
+      ..comCabakType = specs.comCabakType
+      ..neckType = specs.neckType
+      ..pocketOrWithout = specs.pocketOrWithout
+      ..gabzorType = specs.gabzorType
+      ..mobilePocket = specs.mobilePocket
+      ..penPocket = specs.penPocket;
+
+    // القطع تُنسخ كمراجع: التعديل يستبدل القطعة بموقعها ولا يمس الأصل قبل الحفظ.
+    // The pieces are copied by reference: an edit replaces one in place and leaves the
+    // original untouched until the model is saved.
+    copy.pieces.addAll(pieces);
+
+    return copy;
+  }
+
+  /// أخطاء المقاسات: الحقل الإلزامي الناقص أو القيمة خارج الحدود — نص الخطأ الأول أو null.
+  /// The measurement errors: a missing mandatory field or an out-of-bounds value — the
+  /// first error text, or null.
+  String? measurementsError(String Function(String key) labelOf) {
+    for (final field in const ['l1', 'l5']) {
+      if (measurements.valueOf(field) == null) {
+        return '${labelOf(field)} مطلوب';
+      }
+    }
+
+    for (final field in TailoringMeasurementsDraft.fields) {
+      final error = tailoringMeasureError(field, measurements.valueOf(field));
+
+      if (error != null) return '${labelOf(field)} $error';
+    }
+
+    return null;
+  }
+
+  /// مدخلات الاقتباس التي تتغير بتعديل المقاسات والمواصفات — تُقارن قبل وبعد الحفظ.
+  /// The quote inputs that change with measurements and specs — compared before and
+  /// after saving the model.
+  String get quoteKey => [
+    family,
+    measurements.valueOf('l1'),
+    measurements.valueOf('l2'),
+    measurements.valueOf('l3'),
+    measurements.valueOf('l5'),
+    measurements.valueOf('l8'),
+    specs.comCabakType,
+    specs.pocketOrWithout,
+  ].join('|');
+
+  /// حملة اقتباس قطعة من الموديل — نفس الحمولة التي ترسلها نافذة اختيار القماش.
+  /// A piece's quote payload from the model — the same one the fabric window sends.
+  Map<String, dynamic> quotePayloadFor(TailoringPieceDraft piece) => {
+    'shape_style_no': family ?? 1,
+    'l1': measurements.valueOf('l1'),
+    if (measurements.valueOf('l2') != null) 'l2': measurements.valueOf('l2'),
+    if (measurements.valueOf('l3') != null) 'l3': measurements.valueOf('l3'),
+    'l5': measurements.valueOf('l5'),
+    if (measurements.valueOf('l8') != null) 'l8': measurements.valueOf('l8'),
+    if (specs.comCabakType != null) 'com_cabak_type': specs.comCabakType,
+    if (specs.pocketOrWithout != null) 'pocket_or_without': specs.pocketOrWithout,
+    'cloth_type': piece.clothType.split('/').first,
+    'sanf_no': piece.sanfNo,
+    'sanf_dno': piece.sanfDno,
+    'from_store': piece.fromStore,
+    'qty': 1,
+  };
+
+  void dispose() {
+    for (final c in measurements.controllers.values) {
+      c.dispose();
+    }
+  }
 
   /// تحميل موديل سابق داخل المسودة — بلا أقمشة (تُختار من جديد).
   /// Load a previous model into the draft — no fabrics (picked fresh).
