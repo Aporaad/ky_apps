@@ -456,53 +456,82 @@ class _SelectionBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final count = state.selected.length;
 
+    // شريط أفقي قابل للتمرير بدل Row ثابت: عدد الأيقونات يتغيّر حسب الحالة وكان يتجاوز عرض الجوال
+    // A horizontally scrollable bar instead of a fixed Row: the icon count varies by status and used
+    // to overflow the phone width.
     return Container(
       color: AppColors.primary.withValues(alpha: 0.06),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: Row(
-        children: [
-          Text(
-            'محدد: $count',
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(width: 6),
-          TextButton(
-            onPressed: notifier.allOnPageSelected ? notifier.clearSelection : notifier.selectAllOnPage,
-            child: Text(
-              notifier.allOnPageSelected ? 'إلغاء الكل' : 'تحديد الصفحة',
-              style: const TextStyle(fontSize: 11.5),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            const SizedBox(width: 6),
+            Text(
+              'محدد: $count',
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
             ),
-          ),
-          const Spacer(),
-          if (_allAllow(MessageAction.resend))
-            IconButton(
-              tooltip: 'إعادة إرسال المحدد',
-              iconSize: 19,
-              onPressed: count == 0 ? null : () => notifier.bulkResend(state.selected.toList()),
-              icon: const Icon(Icons.replay_rounded, color: Color(0xFF2563EB)),
+            TextButton(
+              onPressed:
+                  notifier.allOnPageSelected ? notifier.clearSelection : notifier.selectAllOnPage,
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                minimumSize: const Size(0, 30),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              child: Text(
+                notifier.allOnPageSelected ? 'إلغاء الكل' : 'تحديد الصفحة',
+                style: const TextStyle(fontSize: 11),
+              ),
             ),
-          if (_allAllow(MessageAction.pause))
-            IconButton(
-              tooltip: 'إيقاف المحدد',
-              iconSize: 19,
-              onPressed: count == 0 ? null : () => notifier.bulkPause(state.selected.toList()),
-              icon: const Icon(Icons.pause_circle_outline_rounded, color: AppColors.warning),
+            if (_allAllow(MessageAction.resend))
+              _barIcon(
+                tooltip: 'إعادة إرسال المحدد',
+                icon: Icons.replay_rounded,
+                color: const Color(0xFF2563EB),
+                onPressed: count == 0 ? null : () => notifier.bulkResend(state.selected.toList()),
+              ),
+            if (_allAllow(MessageAction.pause))
+              _barIcon(
+                tooltip: 'إيقاف المحدد',
+                icon: Icons.pause_circle_outline_rounded,
+                color: AppColors.warning,
+                onPressed: count == 0 ? null : () => notifier.bulkPause(state.selected.toList()),
+              ),
+            if (_allAllow(MessageAction.delete))
+              _barIcon(
+                tooltip: 'حذف المحدد',
+                icon: Icons.delete_outline_rounded,
+                color: AppColors.error,
+                onPressed: count == 0 ? null : () => _confirmDelete(context),
+              ),
+            _barIcon(
+              tooltip: 'إنهاء التحديد',
+              icon: Icons.close_rounded,
+              color: AppColors.textSecondary,
+              onPressed: notifier.exitSelectionMode,
             ),
-          if (_allAllow(MessageAction.delete))
-            IconButton(
-              tooltip: 'حذف المحدد',
-              iconSize: 19,
-              onPressed: count == 0 ? null : () => _confirmDelete(context),
-              icon: const Icon(Icons.delete_outline_rounded, color: AppColors.error),
-            ),
-          IconButton(
-            tooltip: 'إنهاء التحديد',
-            iconSize: 19,
-            onPressed: notifier.exitSelectionMode,
-            icon: const Icon(Icons.close_rounded),
-          ),
-        ],
+            const SizedBox(width: 4),
+          ],
+        ),
       ),
+    );
+  }
+
+  Widget _barIcon({
+    required String tooltip,
+    required IconData icon,
+    required Color color,
+    required VoidCallback? onPressed,
+  }) {
+    return IconButton(
+      tooltip: tooltip,
+      iconSize: 18,
+      visualDensity: VisualDensity.compact,
+      padding: const EdgeInsets.all(4),
+      constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+      onPressed: onPressed,
+      icon: Icon(icon, color: color),
     );
   }
 

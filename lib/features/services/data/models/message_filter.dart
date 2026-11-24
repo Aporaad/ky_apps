@@ -13,8 +13,17 @@ class MessageFilter {
   final String source;
 
   final String search;
+
+  /// نطاق تاريخ الإنشاء
+  /// The creation-date range.
   final String from;
   final String to;
+
+  /// نطاق تاريخ التعديل/الإرسال (عمود UPDATED_AT في الطابور والأرشيف)
+  /// The update/send date range (UPDATED_AT in both tables).
+  final String updatedFrom;
+  final String updatedTo;
+
   final int providerId;
   final int serviceId;
   final int minAttempts;
@@ -35,12 +44,14 @@ class MessageFilter {
     this.search = '',
     this.from = '',
     this.to = '',
+    this.updatedFrom = '',
+    this.updatedTo = '',
     this.providerId = 0,
     this.serviceId = 0,
     this.minAttempts = 0,
     this.hasFile = 'all',
     this.errorCode = '',
-    this.sort = 'created_at',
+    this.sort = 'updated_at',
     this.dir = 'desc',
   });
 
@@ -51,13 +62,15 @@ class MessageFilter {
     if (search.trim().isNotEmpty) count++;
     if (from.isNotEmpty) count++;
     if (to.isNotEmpty) count++;
+    if (updatedFrom.isNotEmpty) count++;
+    if (updatedTo.isNotEmpty) count++;
     if (providerId > 0) count++;
     if (serviceId > 0) count++;
     if (minAttempts > 0) count++;
     if (hasFile != 'all') count++;
     if (errorCode.trim().isNotEmpty) count++;
     if (source != 'all') count++;
-    if (sort != 'created_at' || dir != 'desc') count++;
+    if (sort != 'updated_at' || dir != 'desc') count++;
 
     return count;
   }
@@ -68,6 +81,8 @@ class MessageFilter {
     String? search,
     String? from,
     String? to,
+    String? updatedFrom,
+    String? updatedTo,
     int? providerId,
     int? serviceId,
     int? minAttempts,
@@ -82,6 +97,8 @@ class MessageFilter {
       search: search ?? this.search,
       from: from ?? this.from,
       to: to ?? this.to,
+      updatedFrom: updatedFrom ?? this.updatedFrom,
+      updatedTo: updatedTo ?? this.updatedTo,
       providerId: providerId ?? this.providerId,
       serviceId: serviceId ?? this.serviceId,
       minAttempts: minAttempts ?? this.minAttempts,
@@ -108,8 +125,10 @@ class MessageFilter {
       'status': status,
       'source': source,
       if (search.trim().isNotEmpty) 'search': search.trim(),
-      if (from.isNotEmpty) 'from': from,
-      if (to.isNotEmpty) 'to': to,
+      if (from.isNotEmpty) 'created_from': from,
+      if (to.isNotEmpty) 'created_to': to,
+      if (updatedFrom.isNotEmpty) 'updated_from': updatedFrom,
+      if (updatedTo.isNotEmpty) 'updated_to': updatedTo,
       if (providerId > 0) 'provider_id': providerId,
       if (serviceId > 0) 'service_id': serviceId,
       if (minAttempts > 0) 'min_attempts': minAttempts,
@@ -130,6 +149,8 @@ class MessageFilter {
       other.search == search &&
       other.from == from &&
       other.to == to &&
+      other.updatedFrom == updatedFrom &&
+      other.updatedTo == updatedTo &&
       other.providerId == providerId &&
       other.serviceId == serviceId &&
       other.minAttempts == minAttempts &&
@@ -145,6 +166,8 @@ class MessageFilter {
         search,
         from,
         to,
+        updatedFrom,
+        updatedTo,
         providerId,
         serviceId,
         minAttempts,

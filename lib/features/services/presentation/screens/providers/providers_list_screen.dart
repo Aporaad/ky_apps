@@ -200,7 +200,10 @@ class _ProviderCard extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 10),
-          Row(
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               // تعديل خلف providers.update، والاشتراكات خلف providers.subscriptions_manage
               // Edit under providers.update; subscriptions under providers.subscriptions_manage.
@@ -217,7 +220,6 @@ class _ProviderCard extends ConsumerWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
               PermissionGate(
                 code: Perm.providersSubscriptionsManage,
                 child: _Action(
@@ -234,7 +236,6 @@ class _ProviderCard extends ConsumerWidget {
                   ),
                 ),
               ),
-              const Spacer(),
               PermissionGate(
                 code: Perm.providersToggle,
                 child: IconButton(

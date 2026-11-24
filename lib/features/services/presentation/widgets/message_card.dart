@@ -69,13 +69,19 @@ class MessageCard extends StatelessWidget {
                   ],
                   MessageStatusBadge(status: message.status),
                   const SizedBox(width: 6),
-                  Text(
-                    '#${message.id}',
-                    style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                  Expanded(
+                    child: Text(
+                      '#${message.id}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                    ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 6),
+                  // التاريخ المعروض هو **وقت الإرسال/التعديل** لا وقت الإنشاء
+                  // The date shown is the send/update time, never the creation time.
                   Text(
-                    message.createdAt ?? '',
+                    message.updatedAt ?? message.createdAt ?? '',
                     style: const TextStyle(fontSize: 10.5, color: AppColors.textMuted),
                   ),
                 ],
@@ -122,8 +128,11 @@ class MessageCard extends StatelessWidget {
                 ),
               if (message.actions.isNotEmpty) ...[
                 const Divider(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+                // Wrap لا Row: عدد الأيقونات يختلف حسب الحالة، والصف الواحد كان يتجاوز العرض على الجوال
+                // Wrap, not Row: the icon count varies by status and a single row overflowed on phones.
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 2,
                   children: [
                     for (final action in message.actions)
                       _ActionIcon(

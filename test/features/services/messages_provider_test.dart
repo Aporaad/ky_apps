@@ -139,6 +139,8 @@ void main() {
       search: 'خالد',
       from: '2026-11-01',
       to: '2026-11-22',
+      updatedFrom: '2026-11-10',
+      updatedTo: '2026-11-24',
       providerId: 1,
       serviceId: 3,
       minAttempts: 2,
@@ -153,8 +155,10 @@ void main() {
     expect(query['status'], 'failed');
     expect(query['source'], 'queue');
     expect(query['search'], 'خالد');
-    expect(query['from'], '2026-11-01');
-    expect(query['to'], '2026-11-22');
+    expect(query['created_from'], '2026-11-01');
+    expect(query['created_to'], '2026-11-22');
+    expect(query['updated_from'], '2026-11-10');
+    expect(query['updated_to'], '2026-11-24');
     expect(query['provider_id'], 1);
     expect(query['service_id'], 3);
     expect(query['min_attempts'], 2);
