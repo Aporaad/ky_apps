@@ -90,7 +90,7 @@ class HomeHeader extends StatelessWidget {
 
     final greeting = greetingForHour(moment.hour);
     final date = arabicDate(moment);
-    final subtitle = branchNo == null ? date : '$date · فرع $branchNo';
+    // final subtitle = branchNo == null ? date : '$date · فرع $branchNo';
 
     final titleSize = textScaler.scale(compact ? 17.0 : 19.0).clamp(13.0, 24.0);
     final subtitleSize = textScaler
@@ -152,7 +152,7 @@ class HomeHeader extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  subtitle,
+                  date,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(

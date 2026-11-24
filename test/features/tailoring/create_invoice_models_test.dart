@@ -11,6 +11,23 @@ import 'package:ky_apps/features/tailoring/data/models/tailoring_create_models.d
 ///    rule and the untouched hand-typed fields.
 void main() {
   group('TailoringCreateReference parsing', () {
+    test('parses the default cash account of the reference', () {
+      final ref = TailoringCreateReference.fromJson({
+        'default_cash_account': '12110001',
+        'accounts': {
+          'cash': [
+            {'acc_no': '12110001', 'name': 'الصندوق الرئيسي ريال يمني'},
+          ],
+        },
+      });
+
+      expect(ref.defaultCashAccount, 12110001);
+      expect(
+        TailoringCreateReference.fromJson({}).defaultCashAccount,
+        isNull,
+      );
+    });
+
     test('parses the full payload with string numbers as Oracle sends them', () {
       final ref = TailoringCreateReference.fromJson({
         'next': {
@@ -240,16 +257,18 @@ void main() {
       expect(tailoringMeasureError('l1', null), isNull);
     });
 
-    test('the mandatory spec list covers the seven model fields', () {
+    test('the mandatory spec list covers the six model fields without button no', () {
       final specs = TailoringSpecsDraft();
 
-      expect(specs.missingRequired(), hasLength(7));
+      expect(specs.missingRequired(), hasLength(6));
       expect(specs.missingRequired(), contains('نوع الأزرار'));
       expect(specs.missingRequired(), contains('جيب الصدر'));
+      // «رقم الزر» اختياري — لا يظهر ضمن الإلزامي (طلب المستخدم الحرفي)
+      // Button No is optional — it is not among the mandatory fields.
+      expect(specs.missingRequired(), isNot(contains('رقم الزر')));
 
       specs
         ..buttonType = 'طقطق'
-        ..buttonNo = '12'
         ..comCabakType = 'ساده'
         ..neckType = 'قلاب'
         ..pocketOrWithout = 'جيوب'

@@ -87,15 +87,15 @@ class _ModelMeasurementsGridState extends State<ModelMeasurementsGrid> {
                     size: 12,
                     color: AppColors.info,
                   ),
-                  const SizedBox(width: 3),
-                  Text(
-                    _showAll ? 'إخفاء الفراغ' : 'إظهار الكل',
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.info,
-                    ),
-                  ),
+                  // const SizedBox(width: 3),
+                  // Text(
+                  //   _showAll ? 'إخفاء الفراغ' : 'إظهار الكل',
+                  //   style: const TextStyle(
+                  //     fontSize: 10,
+                  //     fontWeight: FontWeight.w800,
+                  //     color: AppColors.info,
+                  //   ),
+                  // ),
                 ],
               ),
             ),

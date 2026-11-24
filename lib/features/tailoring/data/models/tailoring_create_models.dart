@@ -362,6 +362,11 @@ class TailoringCreateReference {
   final List<TailoringAccountOption> bankAccounts;
   final List<String> paymentMethods;
   final Map<String, String> measureLabels;
+
+  /// حساب العربون الافتراضي — صندوق المستخدم (APP_USERS.CASH_ACC_NO) أو الصندوق الرئيسي.
+  /// The default deposit account — the user's cash account or the main cash box.
+  final int? defaultCashAccount;
+
   final int maxModels;
   final int maxPieces;
   final int maxText;
@@ -379,6 +384,7 @@ class TailoringCreateReference {
     this.bankAccounts = const [],
     this.paymentMethods = const [],
     this.measureLabels = const {},
+    this.defaultCashAccount,
     this.maxModels = 20,
     this.maxPieces = 200,
     this.maxText = 180,
@@ -472,6 +478,7 @@ class TailoringCreateReference {
               .whereType<String>()
               .toList(),
       measureLabels: measureLabels,
+      defaultCashAccount: tailoringInt(json, 'default_cash_account'),
       maxModels: tailoringInt(limitsMap, 'max_models') ?? 20,
       maxPieces: tailoringInt(limitsMap, 'max_pieces') ?? 200,
       maxText: tailoringInt(limitsMap, 'max_text') ?? 180,
@@ -1095,10 +1102,11 @@ class TailoringSpecsDraft {
     ..penPocket = penPocket;
 
   /// الحقول الإلزامية في المواصفات: الاسم العربي لكل حقل ناقص أو فارغ.
+  /// «رقم الزر» اختياري — يمكن حفظ الموديل بدونه (طلب المستخدم الحرفي).
   /// The mandatory spec fields: the Arabic name of each missing or blank one.
+  /// "Button No" is optional — the model saves without it (the user's literal request).
   static const requiredFields = <String, String>{
     'button_type': 'نوع الأزرار',
-    'button_no': 'رقم الزر',
     'com_cabak_type': 'نوع الكم',
     'neck_type': 'نوع الرقبة',
     'pocket_or_without': 'الجيب الجانبي',
@@ -1110,7 +1118,6 @@ class TailoringSpecsDraft {
   List<String> missingRequired() {
     final values = <String, String?>{
       'button_type': buttonType,
-      'button_no': buttonNo,
       'com_cabak_type': comCabakType,
       'neck_type': neckType,
       'pocket_or_without': pocketOrWithout,
