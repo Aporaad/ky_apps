@@ -239,11 +239,71 @@ void main() {
     expect(find.text('حفظ الموديل'), findsOneWidget);
     expect(find.text('L1 مطلوب'), findsOneWidget);
 
+    // الإشعار فوق النافذة يُزال بمؤقته — نُمرّر زمنه فلا يبقى مؤقت معلّق
+    // The above-window notice removes itself on a timer — advance it so none is pending.
+    await tester.pump(const Duration(seconds: 4));
+
     await tester.tap(find.byIcon(Icons.close_rounded));
     await tester.pumpAndSettle();
 
     expect(find.text('حفظ الموديل'), findsNothing);
     expect(find.textContaining('لا موديلات بعد'), findsOneWidget);
+  });
+
+  testWidgets('the model window rises above the keyboard', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final adapter = _ScriptedAdapter([
+      _referenceBody(),
+      _numbersBody(),
+      {
+        'success': true,
+        'data': [
+          {
+            'CUST_NO': '1784',
+            'CUST_NAME': 'خالد سالم',
+            'TEL1': '776023621',
+            'ACC_NO': '12311783',
+            'STOPPING_CUST': '0',
+          },
+        ],
+      },
+      {
+        'success': true,
+        'data': {
+          'phones': ['776023621'],
+        },
+      },
+    ]);
+
+    await tester.pumpWidget(_host(_scope(adapter)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('اختيار'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('خالد سالم'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('موديل جديد'));
+    await tester.pumpAndSettle();
+
+    // لوحة مفاتيح بارتفاع 300dp: نافذة الموديل كلها — وزر حفظها — تبقى فوقها
+    // A 300dp keyboard: the whole model window — save button included — stays above it.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+
+    final save = tester.getRect(find.text('حفظ الموديل'));
+    expect(save.bottom, lessThanOrEqualTo(1600 - 300));
+
+    final close = tester.getRect(find.byIcon(Icons.close_rounded));
+    expect(close.top, greaterThanOrEqualTo(0));
+
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('a bill without a piece is refused locally with no bills request', (

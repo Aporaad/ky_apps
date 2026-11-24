@@ -1092,8 +1092,16 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   // The build — order data first, then customer, models, money.
   // ─────────────────────────────────────────────────────────────────────────
 
+  /// واجهة كثيفة الحقول: لا تتضخم نصوصها بنمط الخط الكبير فتنقسم إلى أسطر وتُقصّ
+  /// A dense form: its texts never inflate with the large-font mode and wrap or clip.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    minScaleFactor: 0.85,
+    maxScaleFactor: 1.0,
+    child: _buildScreen(context),
+  );
+
+  Widget _buildScreen(BuildContext context) {
     if (_error != null && _reference == null) {
       return Scaffold(
         backgroundColor: AppColors.background,
@@ -1911,9 +1919,15 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   Widget _dataCell(String text, {int flex = 1}) {
     return Expanded(
       flex: flex,
-      child: Text(
-        text,
-        style: TextStyle(fontSize: 12, color: AppColors.textPrimary),
+      // سطر واحد دائمًا: النص يتقلص ليتسع بدل الالتفاف إلى سطرين
+      // Always one line: the text shrinks to fit instead of wrapping to two lines.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerRight,
+        child: Text(
+          text,
+          style: TextStyle(fontSize: 12, color: AppColors.textPrimary),
+        ),
       ),
     );
   }
@@ -2480,12 +2494,16 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
           ),
           Spacer(),
           Flexible(
-            child: Text(
-              value,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                ),
               ),
             ),
           ),
@@ -2735,9 +2753,7 @@ class _NewCustomerBodyState extends State<_NewCustomerBody> {
           onPressed: () {
             final name = _name.text.trim();
             if (name.isEmpty) {
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(const SnackBar(content: Text('اسم العميل مطلوب')));
+              showTailoringDialogMessage(context, 'اسم العميل مطلوب');
               return;
             }
             Navigator.of(
@@ -3518,12 +3534,10 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
     if (measureError != null || missing.isNotEmpty) {
       setState(() => _showErrors = true);
 
-      final message =
-          measureError ??
-          'المواصفات الإلزامية الناقصة: ${missing.join('، ')}';
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message), backgroundColor: AppColors.error),
+      showTailoringDialogMessage(
+        context,
+        measureError ??
+            'المواصفات الإلزامية الناقصة: ${missing.join('، ')}',
       );
       return;
     }
@@ -3596,9 +3610,7 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
 
   Future<void> _openBeneficiaries() async {
     if (widget.custNo == null || widget.custNo! <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('اختر العميل أولاً لجلب مستفيده')),
-      );
+      showTailoringDialogMessage(context, 'اختر العميل أولاً لجلب مستفيده');
       return;
     }
 
@@ -4737,12 +4749,7 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
         _quoting = false;
         _quote = null;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.displayMessage),
-          backgroundColor: AppColors.error,
-        ),
-      );
+      showTailoringDialogMessage(context, e.displayMessage);
     }
   }
 
@@ -4788,15 +4795,15 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
     final variant = _variant;
 
     if (variant == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('اختر القماش الفرعي أولاً')));
+      showTailoringDialogMessage(context, 'اختر القماش الفرعي أولاً');
       return;
     }
 
     if (_quoting) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('جارٍ حساب الاستهلاك والسعر…')),
+      showTailoringDialogMessage(
+        context,
+        'جارٍ حساب الاستهلاك والسعر…',
+        error: false,
       );
       return;
     }
@@ -4806,11 +4813,9 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
         quote?.defaultPrice ?? double.tryParse(_manualPrice.text.trim()) ?? 0;
 
     if (price <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(quote?.statusMessage ?? 'السعر مطلوب وأكبر من صفر'),
-          backgroundColor: AppColors.error,
-        ),
+      showTailoringDialogMessage(
+        context,
+        quote?.statusMessage ?? 'السعر مطلوب وأكبر من صفر',
       );
       return;
     }

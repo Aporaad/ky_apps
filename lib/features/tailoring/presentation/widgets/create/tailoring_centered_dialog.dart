@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../../core/theme/app_colors.dart';
@@ -38,31 +40,73 @@ Future<T?> showTailoringCenteredDialog<T>({
     barrierDismissible: barrierDismissible,
     barrierColor: Colors.black45,
     builder: (dialogContext) {
-      final size = MediaQuery.sizeOf(dialogContext);
+      final media = MediaQuery.of(dialogContext);
+      final size = media.size;
+      // الفتحة السفلية للكيبورد — النافذة تُرفع فوقه فلا يُغطى أي حقل
+      // The keyboard's bottom inset — the window rises above it so no field is hidden.
+      final bottomInset = media.viewInsets.bottom;
+      final available = size.height - bottomInset;
+      final verticalPad = available < 460 ? 14.0 : 44.0;
 
-      return Center(
-        child: Padding(
-          // المسافة الفارغة أعلى وأسفل تفصل النافذة عن الشاشة الأساسية
-          // The empty margins above and below separate the window from the base screen.
-          padding: EdgeInsets.symmetric(
-            horizontal: size.width < 500 ? 14 : 24,
-            vertical: 44,
-          ),
-          child: Material(
-            color: Colors.white,
-            elevation: 12,
-            shadowColor: Colors.black26,
-            borderRadius: BorderRadius.circular(14),
-            clipBehavior: Clip.antiAlias,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth:
-                    maxWidth > size.width * 0.94 ? size.width * 0.94 : maxWidth,
-                maxHeight: size.height * maxHeightFactor,
-              ),
-              child: Directionality(
-                textDirection: TextDirection.rtl,
-                child: Column(
+      // بعد فتح الكيبورد: مرّر الحقل المركّز إلى الظهور داخل النافذة
+      // After the keyboard opens: scroll the focused field into view inside the window.
+      if (bottomInset > 0) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final focusContext = FocusManager.instance.primaryFocus?.context;
+
+          if (focusContext != null && focusContext.mounted) {
+            Scrollable.ensureVisible(
+              focusContext,
+              duration: const Duration(milliseconds: 160),
+              alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+            );
+          }
+        });
+      }
+
+      return AnimatedPadding(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+        padding: EdgeInsets.only(bottom: bottomInset),
+        child: Center(
+          child: Padding(
+            // المسافة الفارغة أعلى وأسفل تفصل النافذة عن الشاشة الأساسية
+            // The empty margins above and below separate the window from the base screen.
+            padding: EdgeInsets.symmetric(
+              horizontal: size.width < 500 ? 14 : 24,
+              vertical: verticalPad,
+            ),
+            child: Material(
+              color: Colors.white,
+              elevation: 12,
+              shadowColor: Colors.black26,
+              borderRadius: BorderRadius.circular(14),
+              clipBehavior: Clip.antiAlias,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth:
+                      maxWidth > size.width * 0.94
+                          ? size.width * 0.94
+                          : maxWidth,
+                  // أقصى ارتفاع = المتاح فوق الكيبورد، وبلا تجاوز نسبة الشاشة
+                  // Max height = what is available above the keyboard, capped by the screen ratio.
+                  maxHeight: () {
+                    final computed = available - verticalPad * 2;
+                    final hardMax = size.height * maxHeightFactor;
+                    final chosen = computed < hardMax ? computed : hardMax;
+
+                    return chosen < 80 ? 80.0 : chosen;
+                  }(),
+                ),
+                // نص النافذة لا يتضخم بنمط الخط الكبير — يبقى بسطر واحد في مكانه
+                // The window text never inflates with the large-font mode — it stays
+                // on one line in place.
+                child: MediaQuery.withClampedTextScaling(
+                  minScaleFactor: 0.85,
+                  maxScaleFactor: 1.0,
+                  child: Directionality(
+                    textDirection: TextDirection.rtl,
+                    child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -96,12 +140,17 @@ Future<T?> showTailoringCenteredDialog<T>({
                             const SizedBox(width: 8),
                           ],
                           Expanded(
-                            child: Text(
-                              title,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.textPrimary,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                title,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.textPrimary,
+                                ),
                               ),
                             ),
                           ),
@@ -138,12 +187,89 @@ Future<T?> showTailoringCenteredDialog<T>({
                   ],
                 ),
               ),
+                ),
+              ),
             ),
           ),
         ),
       );
     },
   );
+}
+
+/// آخر إشعار معروض فوق نافذة — يُمزق عند إشعار جديد فلا تتراكم الرسائل
+/// The last notice shown above a dialog — dismissed when a new one arrives.
+OverlayEntry? _activeDialogMessage;
+
+/// إشعار يظهر **فوق** النافذة المنبثقة: SnackBar الجذر يرسم خلف حاجز النافذة فلا يُرى
+/// A notice **above** the open dialog: the root SnackBar draws behind the barrier, unseen.
+void showTailoringDialogMessage(
+  BuildContext context,
+  String message, {
+  bool error = true,
+}) {
+  final overlay = Overlay.maybeOf(context, rootOverlay: true);
+
+  if (overlay == null) return;
+
+  if (_activeDialogMessage != null && _activeDialogMessage!.mounted) {
+    _activeDialogMessage!.remove();
+  }
+
+  late final OverlayEntry entry;
+  var removed = false;
+
+  void remove() {
+    if (removed) return;
+    removed = true;
+
+    if (identical(_activeDialogMessage, entry)) {
+      _activeDialogMessage = null;
+    }
+
+    if (entry.mounted) entry.remove();
+  }
+
+  entry = OverlayEntry(
+    builder: (ctx) => Positioned(
+      left: 16,
+      right: 16,
+      // فوق الكيبورد إن كان مفتوحاً / above the keyboard when it is open.
+      bottom: MediaQuery.viewInsetsOf(ctx).bottom + 18,
+      child: IgnorePointer(
+        child: Material(
+          color: Colors.transparent,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(
+              color: error ? AppColors.error : AppColors.warning,
+              borderRadius: BorderRadius.circular(10),
+              boxShadow: const [
+                BoxShadow(
+                  color: Colors.black26,
+                  blurRadius: 10,
+                  offset: Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  overlay.insert(entry);
+  _activeDialogMessage = entry;
+  Timer(const Duration(seconds: 3), remove);
 }
 
 /// صف تسمية-قيمة داخل النوافذ — النص كامل يلتف ولا يُخفى أبداً.
@@ -175,13 +301,19 @@ class TailoringDialogRow extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.left,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-                color: valueColor ?? AppColors.textPrimary,
+            // سطر واحد: النص يتقلص ليتسع ولا ينقسم إلى أسطر
+            // One line: the value shrinks to fit and never wraps.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                textAlign: TextAlign.left,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: valueColor ?? AppColors.textPrimary,
+                ),
               ),
             ),
           ),
