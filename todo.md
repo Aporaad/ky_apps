@@ -4121,3 +4121,11 @@ the root scope, and the portal's `IndexedStack` keeps sections mounted across ta
 - [x] اختبار واجهة جديد: «the model window rises above the keyboard» يفتح لوحة مفاتيح 300dp ويتحقق أن نافذة الموديل وزر حفظها فوقها.
 - [x] **البوابات**: `flutter analyze` = No issues found · `flutter test` = **1025 ناجح / 10 متجاوز / 0 فاشل** · `pint --dirty` نظيف · `pest TailoringCreate` = 9 ناجح / 1 متجاوز.
 - **النموذج:** AutoClaw • **الوقت:** 2026-11-24 22:10.
+
+## [2026-11-26 18:28] - ربط رقم القيد في واجهة عرض فاتورة التفصيل
+- [x] إضافة `entry_no` إلى كتلة الدفع من `SALES_BILL.ENTRY_NO` مع الحفاظ على حجب `tailoring.payments_view`.
+- [x] تغيير حقل «رقم السند» إلى «رقم القيد» وعرض `entryNo` بدلاً من `voucherNo`.
+- [x] جعل رقم القيد رابطاً إلى `EntryViewScreen` المرحل عند توفر صلاحية `journal.view`، وتركه نصاً عادياً عند غياب الرقم أو الصلاحية.
+- [x] إضافة اختبارات قراءة الرقم، والصلاحية، والتنقل، وتحديث اختبارات تخطيط بطاقة الدفع.
+- [x] **البوابات:** `flutter analyze --no-pub` = No issues found · `flutter test test/features/tailoring --concurrency=1` = **152 ناجحاً** · Pest `TailoringTest` = **19 ناجحاً / 471 تأكيداً** · Pint نظيف · لا DDL أو DML.
+- **النموذج:** zai_auto • **الوقت:** 2026-11-26 18:28.

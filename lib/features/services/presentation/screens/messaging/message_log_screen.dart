@@ -74,6 +74,16 @@ class _MessageLogScreenState extends ConsumerState<MessageLogScreen> {
     }
   }
 
+  /// تسمية التبويبة كما تظهر في الشرائح — تُستخدم في رسالة الفراغ
+  /// The tab label as shown in the chips — used by the empty state.
+  String _statusLabel(String key) => switch (key) {
+        'sent' => 'المرسلة',
+        'pending' => 'المنتظرة',
+        'failed' => 'الفاشلة',
+        'invalid' => 'ليست على واتساب',
+        _ => 'الكل',
+      };
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(messagesProvider(widget.channel));
@@ -142,6 +152,10 @@ class _MessageLogScreenState extends ConsumerState<MessageLogScreen> {
             isWhatsapp: _isWhatsapp,
             onChanged: _notifier.setStatus,
           ),
+          if (state.filter.activeCount > 0) _ActiveFilterBar(
+            filter: state.filter,
+            onClear: () => _notifier.applyFilter(state.filter.clearedAdvanced()),
+          ),
           if (state.selectionMode) _SelectionBar(state: state, notifier: _notifier),
           Expanded(child: _buildBody(state)),
         ],
@@ -174,27 +188,52 @@ class _MessageLogScreenState extends ConsumerState<MessageLogScreen> {
     }
 
     if (state.rows.isEmpty) {
+      final hasFilter = state.filter.activeCount > 0 || state.filter.status != 'all';
+
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.inbox_outlined, size: 54, color: AppColors.textMuted),
-            const SizedBox(height: 12),
-            Text(
-              state.filter.activeCount > 0 || state.filter.status != 'all'
-                  ? 'لا رسائل تطابق هذه التصفية'
-                  : 'لا توجد رسائل',
-              style: const TextStyle(color: AppColors.textMuted),
-            ),
-            if (state.filter.activeCount > 0) ...[
-              const SizedBox(height: 10),
-              OutlinedButton(
-                onPressed: () => _notifier
-                    .applyFilter(state.filter.clearedAdvanced().copyWith(status: 'all')),
-                child: const Text('مسح الفلاتر'),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.inbox_outlined, size: 54, color: AppColors.textMuted),
+              const SizedBox(height: 12),
+              Text(
+                hasFilter
+                    ? 'لا رسائل في تبويب «${_statusLabel(state.filter.status)}» بهذه التصفية.'
+                    : 'لا توجد رسائل',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppColors.textMuted),
+              ),
+              if (state.filter.activeCount > 0) ...[
+                const SizedBox(height: 4),
+                const Text(
+                  'التصفية مطبَّقة على كل التبويبات.',
+                  style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+                ),
+              ],
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  if (state.filter.activeCount > 0)
+                    OutlinedButton.icon(
+                      onPressed: () => _notifier.applyFilter(state.filter.clearedAdvanced()),
+                      icon: const Icon(Icons.filter_alt_off_rounded, size: 17),
+                      label: const Text('مسح التصفية'),
+                    ),
+                  if (state.filter.status != 'all')
+                    OutlinedButton.icon(
+                      onPressed: () => _notifier.setStatus('all'),
+                      icon: const Icon(Icons.tab_rounded, size: 17),
+                      label: const Text('عرض كل التبويبات'),
+                    ),
+                ],
               ),
             ],
-          ],
+          ),
         ),
       );
     }
@@ -232,6 +271,20 @@ class _MessageLogScreenState extends ConsumerState<MessageLogScreen> {
 
   // ── الفلاتر / filters ───────────────────────────────────────────────────────
 
+  /// هل تغيّر الجزء «الفلترة» دون ترتيب/فرز؟ (الفرز لا يغيّر نطاق العرض)
+  /// Did the filter part change, excluding sort/direction? (sort does not change scope.)
+  bool _sameScope(MessageFilter a, MessageFilter b) =>
+      a.source == b.source &&
+      a.from == b.from &&
+      a.to == b.to &&
+      a.updatedFrom == b.updatedFrom &&
+      a.updatedTo == b.updatedTo &&
+      a.providerId == b.providerId &&
+      a.serviceId == b.serviceId &&
+      a.minAttempts == b.minAttempts &&
+      a.hasFile == b.hasFile &&
+      a.errorCode == b.errorCode;
+
   Future<void> _openFilters(MessageFilter current) async {
     final providers = ref.read(providersListProvider).providers;
     // خدمات القناة فقط: النصية URL/FIREBASE وواتساب WHATSAPP — لا قائمة موحّدة
@@ -259,7 +312,22 @@ class _MessageLogScreenState extends ConsumerState<MessageLogScreen> {
       ),
     );
 
-    if (result != null) _notifier.applyFilter(result);
+    if (result == null) return;
+
+    final changedScope = !_sameScope(current, result);
+
+    // تصفية جديدة ⇒ تُعرض نتائجها من كل التبويبات فوراً (الحالة = الكل)
+    // A new filter ⇒ its results are shown across every tab immediately (status = all).
+    _notifier.applyFilter(result, acrossAllTabs: changedScope);
+
+    if (changedScope && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('طُبِّقت التصفية على كل التبويبات'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
   }
 
   // ── الإجراءات / actions ─────────────────────────────────────────────────────
@@ -380,6 +448,70 @@ class _MessageLogScreenState extends ConsumerState<MessageLogScreen> {
     final result = await action();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.message)));
+  }
+}
+
+/// شريط التصفية النشطة — يبقى فوق كل تبويبة ويذكّر أن التصفية عامة
+/// The active-filter bar — stays above every tab and states that the filter is global.
+class _ActiveFilterBar extends StatelessWidget {
+  const _ActiveFilterBar({required this.filter, required this.onClear});
+
+  final MessageFilter filter;
+  final VoidCallback onClear;
+
+  String get _summary {
+    final parts = <String>[];
+
+    if (filter.source != 'all') {
+      parts.add(filter.source == 'queue' ? 'الطابور' : 'الأرشيف');
+    }
+    if (filter.from.isNotEmpty || filter.to.isNotEmpty) {
+      parts.add('إنشاء ${filter.from.isEmpty ? '…' : filter.from} → ${filter.to.isEmpty ? '…' : filter.to}');
+    }
+    if (filter.updatedFrom.isNotEmpty || filter.updatedTo.isNotEmpty) {
+      parts.add(
+        'إرسال ${filter.updatedFrom.isEmpty ? '…' : filter.updatedFrom} → ${filter.updatedTo.isEmpty ? '…' : filter.updatedTo}',
+      );
+    }
+    if (filter.providerId > 0) parts.add('مزوّد #${filter.providerId}');
+    if (filter.serviceId > 0) parts.add('خدمة #${filter.serviceId}');
+    if (filter.minAttempts > 0) parts.add('محاولات ≥ ${filter.minAttempts}');
+    if (filter.hasFile != 'all') parts.add(filter.hasFile == 'yes' ? 'بمرفق' : 'نصّي');
+    if (filter.errorCode.isNotEmpty) parts.add('خطأ: ${filter.errorCode}');
+    if (filter.dir != 'desc') parts.add('تصاعدي');
+
+    return parts.join(' · ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: AppColors.surfaceSubtle,
+      padding: const EdgeInsets.only(right: 12, left: 4),
+      child: Row(
+        children: [
+          Icon(Icons.filter_alt_rounded, size: 14, color: AppColors.primary),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              '${_summary.isEmpty ? 'تصفية نشطة' : _summary} · على كل التبويبات',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary),
+            ),
+          ),
+          IconButton(
+            tooltip: 'مسح التصفية',
+            iconSize: 15,
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.all(4),
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+            onPressed: onClear,
+            icon: const Icon(Icons.filter_alt_off_rounded, color: AppColors.error),
+          ),
+        ],
+      ),
+    );
   }
 }
 

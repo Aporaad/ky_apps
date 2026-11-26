@@ -314,8 +314,18 @@ class _MessageFilterSheetState extends State<MessageFilterSheet> {
           Icon(Icons.tune_rounded, size: 17, color: AppColors.primary),
           const SizedBox(width: 6),
           const Expanded(
-            child: Text('تصفية وفرز',
-                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('تصفية وفرز',
+                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold)),
+                Text(
+                  'تُطبَّق على كل التبويبات — العدّادات تتغيّر معها جميعاً',
+                  style: TextStyle(fontSize: 10, color: AppColors.textMuted),
+                ),
+              ],
+            ),
           ),
           TextButton(
             onPressed: () => setState(() {

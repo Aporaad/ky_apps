@@ -696,6 +696,11 @@ class _SubscriptionFormState extends State<_SubscriptionForm> {
   late int _sentArchive;
   bool _saving = false;
 
+  /// إخفاء السرّين: الافتراضي صريح، والزر في آخر كل حقل يخفيه
+  /// Secret hiding: plain by default; each field's end button hides it.
+  bool _hidePassword = false;
+  bool _hideToken = false;
+
   /// هل تعذّر كشف الأسرار؟ (صلاحية مفقودة) — يظهر تنبيه في الحقول
   /// Did the reveal fail? (missing grant) — a hint is shown in the fields.
   bool get _secretsUnavailable =>
@@ -812,20 +817,38 @@ class _SubscriptionFormState extends State<_SubscriptionForm> {
           _label('معرّف الجلسة (PASSWORD)'),
           TextFormField(
             controller: _pass,
-            obscureText: true,
+            // النص صريح افتراضياً (كما هو مخزّن) وزر الإخفاء في آخر الحقل
+            // Plain by default (the stored value itself) with a hide button at the field's end.
+            obscureText: _hidePassword,
             decoration: InputDecoration(
               isDense: true,
               helperText: _secretHint,
+              suffixIcon: IconButton(
+                tooltip: _hidePassword ? 'إظهار' : 'إخفاء',
+                icon: Icon(
+                  _hidePassword ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                  size: 18,
+                ),
+                onPressed: () => setState(() => _hidePassword = !_hidePassword),
+              ),
             ),
           ),
           const SizedBox(height: 10),
           _label('مفتاح الـAPI (TOKEN)'),
           TextFormField(
             controller: _token,
-            obscureText: true,
+            obscureText: _hideToken,
             decoration: InputDecoration(
               isDense: true,
               helperText: _secretHint,
+              suffixIcon: IconButton(
+                tooltip: _hideToken ? 'إظهار' : 'إخفاء',
+                icon: Icon(
+                  _hideToken ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                  size: 18,
+                ),
+                onPressed: () => setState(() => _hideToken = !_hideToken),
+              ),
             ),
           ),
           const SizedBox(height: 10),

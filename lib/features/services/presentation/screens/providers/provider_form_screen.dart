@@ -36,6 +36,10 @@ class _ProviderFormScreenState extends ConsumerState<ProviderFormScreen> {
   late int _status;
   bool _saving = false;
 
+  /// كلمة المرور صريحة افتراضياً وزر الإخفاء في آخر الحقل
+  /// The password is plain by default with a hide button at the field's end.
+  bool _hidePassword = false;
+
   @override
   void initState() {
     super.initState();
@@ -191,11 +195,19 @@ class _ProviderFormScreenState extends ConsumerState<ProviderFormScreen> {
               const SizedBox(height: 8),
               TextFormField(
                 controller: _passCtrl,
-                obscureText: true,
+                obscureText: _hidePassword,
                 decoration: InputDecoration(
                   labelText: 'كلمة المرور',
                   isDense: true,
                   helperText: widget.isEdit ? 'اتركها فارغة للإبقاء على الحالية' : null,
+                  suffixIcon: IconButton(
+                    tooltip: _hidePassword ? 'إظهار' : 'إخفاء',
+                    icon: Icon(
+                      _hidePassword ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                      size: 18,
+                    ),
+                    onPressed: () => setState(() => _hidePassword = !_hidePassword),
+                  ),
                 ),
               ),
               const SizedBox(height: 8),

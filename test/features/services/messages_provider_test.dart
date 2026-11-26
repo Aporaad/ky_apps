@@ -21,6 +21,7 @@ class _FakeMessageRepo extends SmsRepository {
 
   final List<String> searches = [];
   final List<String> statuses = [];
+  final List<MessageFilter> filters = [];
   final Map<String, Duration> delayByStatus = {};
 
   @override
@@ -32,6 +33,7 @@ class _FakeMessageRepo extends SmsRepository {
   }) async {
     searches.add(filter.search);
     statuses.add(filter.status);
+    filters.add(filter);
 
     final delay = delayByStatus[filter.status] ?? Duration.zero;
     if (delay > Duration.zero) await Future.delayed(delay);
@@ -130,6 +132,58 @@ void main() {
       'pending',
       reason: 'a superseded reply must not overwrite the newer state',
     );
+  });
+
+  test('an advanced filter survives switching tabs', () async {
+    final repo = _FakeMessageRepo();
+    final container = _container(repo);
+    container.listen(messagesProvider(MessageChannel.sms), (_, __) {});
+
+    await Future.delayed(const Duration(milliseconds: 30));
+
+    final notifier = container.read(messagesProvider(MessageChannel.sms).notifier);
+
+    notifier.applyFilter(const MessageFilter(
+      updatedFrom: '2026-11-01',
+      providerId: 1,
+      minAttempts: 2,
+    ));
+    await Future.delayed(const Duration(milliseconds: 30));
+
+    expect(repo.filters.last.updatedFrom, '2026-11-01');
+
+    notifier.setStatus('sent');
+    await Future.delayed(const Duration(milliseconds: 30));
+
+    final last = repo.filters.last;
+    expect(last.status, 'sent');
+    expect(last.updatedFrom, '2026-11-01',
+        reason: 'تبديل التبويبة لا يجوز أن يُسقط فلتر التاريخ');
+    expect(last.providerId, 1);
+    expect(last.minAttempts, 2);
+  });
+
+  test('applying a new filter shows its results across every tab', () async {
+    final repo = _FakeMessageRepo();
+    final container = _container(repo);
+    container.listen(messagesProvider(MessageChannel.sms), (_, __) {});
+
+    await Future.delayed(const Duration(milliseconds: 30));
+
+    final notifier = container.read(messagesProvider(MessageChannel.sms).notifier);
+    notifier.setStatus('pending');
+    await Future.delayed(const Duration(milliseconds: 30));
+
+    // تصفية جديدة من داخل تبويبة «المنتظرة» ⇒ تُعرض على كل التبويبات
+    // A new filter raised inside the pending tab ⇒ shown across every tab.
+    notifier.applyFilter(
+      const MessageFilter(status: 'pending', updatedFrom: '2026-11-01'),
+      acrossAllTabs: true,
+    );
+    await Future.delayed(const Duration(milliseconds: 30));
+
+    expect(repo.filters.last.status, 'all');
+    expect(repo.filters.last.updatedFrom, '2026-11-01');
   });
 
   test('the filter object maps to the server query contract', () {

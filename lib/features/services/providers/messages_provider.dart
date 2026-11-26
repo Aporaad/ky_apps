@@ -183,9 +183,16 @@ class MessagesNotifier extends Notifier<MessagesState> {
 
   /// تطبيق فلتر كامل من نافذة الفلاتر
   /// Apply a complete filter from the filter sheet.
-  void applyFilter(MessageFilter filter) {
-    if (filter == state.filter) return;
-    state = state.copyWith(filter: filter);
+  ///
+  /// `acrossAllTabs` — بعد تطبيق تصفية جديدة نعرض نتائجها من **كل التبويبات** (الحالة = الكل)،
+  /// فيظهر أثرها فوراً على كل الحالات لا على التبويبة التي فُتحت منها النافذة؛ ثم يستطيع المستخدم
+  /// النزول إلى تبويبة بعينها والتصفية تبقى مطبَّقة عليها.
+  /// After a *new* filter the results are shown across every status, so its effect is visible on all
+  /// tabs at once; narrowing to a tab afterwards keeps the filter applied.
+  void applyFilter(MessageFilter filter, {bool acrossAllTabs = false}) {
+    final next = acrossAllTabs ? filter.copyWith(status: 'all') : filter;
+    if (next == state.filter) return;
+    state = state.copyWith(filter: next);
     load();
   }
 
