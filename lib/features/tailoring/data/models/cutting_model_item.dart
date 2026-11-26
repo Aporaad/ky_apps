@@ -83,8 +83,7 @@ class CuttingModelSpecs {
       if (mobilePocket != null) ('جيب الصدر ', mobilePocket!),
       if (buttonType != null) ('نوع الأزرار', buttonType!),
       if (buttonNo != null) ('رقم الأزرار', buttonNo!),    
-      if (shapeGabzorNo != null && shapeGabzorNo==1) ('جبزور يد', '✔️'),
-      if (tipperType != null) (' فئة الخياط', tipperType!),      
+      if (shapeGabzorNo != null && shapeGabzorNo==1) ('جبزور يد', '✔️'),        
       
         
       // if (penPocket != null) ('جيب القلم', penPocket!),  // لايوجد حاليا 

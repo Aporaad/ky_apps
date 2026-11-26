@@ -37,8 +37,8 @@ class ModelSelectorStrip extends StatelessWidget {
 
   /// أوزان الأعمدة: علامة الاختيار 22px · الموديل 2.4 · المستفيد 4 · القطع 1.4 · الملاحظة 4.2
   /// Column weights: a 22px selection mark · model 2.4 · beneficiary 4 · pieces 1.4 · note 4.2
-  static const List<double> _weights = [2.4, 4.0, 1.4, 4.2];
-  static const List<String> _headings = ['الموديل', 'المستفيد', 'القطع', 'الملاحظة'];
+  static const List<double> _weights = [1.8,2, 4.2, 1.4, 2.2];
+  static const List<String> _headings = ['الرقم','الموديل', 'المستفيد', 'القطع', 'فئة الخياط'];
 
   /// عرض عمود علامة الصح في بداية السطر
   /// The width of the leading check-mark column.
@@ -96,6 +96,12 @@ class ModelSelectorStrip extends StatelessWidget {
               _checkCell(i == selectedIndex),
               _valueCell(
                 i,
+                _clean(models[i].seqNo.toString()) ?? '—',
+                color: AppColors.primary,
+                weight: FontWeight.w800,
+              ),
+              _valueCell(
+                i,
                 _clean(models[i].typeName) ?? '—',
                 color: AppColors.primary,
                 weight: FontWeight.w800,
@@ -113,7 +119,7 @@ class ModelSelectorStrip extends StatelessWidget {
               // ملاحظة الموديل من `MODEL_NOTES` في العرض فقط، وإن غابت تبقى الخلية فارغة
               // The model note comes from the view's `MODEL_NOTES` only; when absent the cell
               // stays empty (no placeholder, no bill note).
-              _valueCell(i, _clean(models[i].specs.notes) ?? ''),
+              _valueCell(i, _clean(models[i].specs.tipperType) ?? ''),
             ],
           ),
       ],

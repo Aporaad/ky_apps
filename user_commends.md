@@ -4149,3 +4149,8 @@ Resumed the existing goal at Flutter phase 3. Preserved unrelated working-tree c
 - **ما نُفِّذ:** إضافة `entry_no` الحقيقي من `SALES_BILL.ENTRY_NO` إلى استجابة فاتورة التفصيل، وتغيير الحقل إلى «رقم القيد»، وجعله رابطاً إلى شاشة القيد المرحل لمن يملك `journal.view`، مع اختبارات للقراءة والتنقل والصلاحية.
 - **البوابات:** `flutter analyze --no-pub` بلا ملاحظات · اختبارات التفصيل **152 ناجحاً** · Pest التفصيل **19 ناجحاً / 471 تأكيداً** · Pint نظيف · لا DDL أو DML.
 - **النموذج:** zai_auto • **الوقت:** 2026-11-26 18:28.
+
+## [2026-11-26 20:26] - الأمر المنفذ
+> Implement the plan as specified, it is attached for your reference. Do NOT edit the plan file itself.
+- **ما نُفّذ:** بدء تنفيذ خطة تفعيل تعديل فاتورة التفصيل اعتماداً على النسخة المحدّثة في `docs/Tailoring_Invoice_Edit_Activation.md`، والتي تتضمن قرار المستخدم الأخير: التعديل الكامل قبل «تسليم للقص» (`ORDSID = 2`)، وإتاحة جميع الحقول المالية في جميع الحالات. لم يُعدّل ملف الخطة في الذاكرة المؤقتة.
+- **النموذج:** HungerG • **الوقت:** 2026-11-26 20:26.
