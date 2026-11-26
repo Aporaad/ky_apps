@@ -12,6 +12,8 @@ import '../../../../core/widgets/permission_gate.dart';
 import '../../../app_config/presentation/providers/app_config_notifier.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../../customers/presentation/screens/customer_statement_screen.dart';
+import '../../../finance/data/models/finance_document_key.dart';
+import '../../../finance/presentation/screens/finance_links.dart';
 import '../../data/models/cutting_bill_detail_model.dart';
 import '../../data/models/cutting_bill_summary_model.dart';
 import '../../data/repositories/tailoring_repository.dart';
@@ -132,7 +134,7 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
                   detail == null
                       ? 'فاتورة تفصيل'
                       : 'فاتورة تفصيل ${detail.header.referenceLabel}',
-                  style:  TextStyle(
+                  style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.bold,
                     color: AppColors.textPrimary,
@@ -144,7 +146,10 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
                   detail == null
                       ? widget.billKey.id
                       : tailoringHeaderSubtitle(detail),
-                  style: const TextStyle(fontSize: 10.5, color: AppColors.textMuted),
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    color: AppColors.textMuted,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -214,9 +219,10 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
 
   Widget _buildError(Object error) {
     final isNotFound = error is TailoringException && error.notFoundInView;
-    final message = error is TailoringException
-        ? error.displayMessage
-        : 'تعذّر تحميل فاتورة التفصيل';
+    final message =
+        error is TailoringException
+            ? error.displayMessage
+            : 'تعذّر تحميل فاتورة التفصيل';
 
     return Center(
       child: Padding(
@@ -234,7 +240,7 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
             const SizedBox(height: 14),
             Text(
               isNotFound ? 'الفاتورة غير متاحة للعرض' : 'تعذّر تحميل الفاتورة',
-              style:  TextStyle(
+              style: TextStyle(
                 fontSize: 15.5,
                 fontWeight: FontWeight.bold,
                 color: AppColors.textPrimary,
@@ -244,15 +250,16 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
             Text(
               isNotFound
                   ? 'هذه الفاتورة ليست ضمن الفواتير المُسندة إلى قصّاص وخيّاط، وهي الفواتير '
-                        'التي يعرضها مصدر البيانات. الرقم قد يكون صحيحاً لكن الفاتورة خارج نطاق العرض.'
+                      'التي يعرضها مصدر البيانات. الرقم قد يكون صحيحاً لكن الفاتورة خارج نطاق العرض.'
                   : message,
               textAlign: TextAlign.center,
-              style:  TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 16),
             ElevatedButton.icon(
-              onPressed: () =>
-                  ref.invalidate(cuttingBillDetailProvider(widget.billKey)),
+              onPressed:
+                  () =>
+                      ref.invalidate(cuttingBillDetailProvider(widget.billKey)),
               icon: const Icon(Icons.refresh_rounded),
               label: const Text('إعادة المحاولة'),
               style: ElevatedButton.styleFrom(
@@ -301,9 +308,19 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
     );
     // 3 · تفاصيل الدفع — الصلاحية تُغلّف البطاقة، والخادم يحجبها أصلاً
     // The gate wraps the card and the server blocks it anyway — both layers.
+    final canViewEntry = ref.watch(
+      authNotifierProvider.select((auth) => auth.can(Perm.journalView)),
+    );
+    final entryNo = detail.payment?.entryNo;
     final paymentCard = PermissionGate(
       code: Perm.tailoringPaymentsView,
-      child: BillPaymentCard(payment: detail.payment),
+      child: BillPaymentCard(
+        payment: detail.payment,
+        onEntryTap:
+            canViewEntry && entryNo != null && entryNo > 0
+                ? () => _openEntry(entryNo)
+                : null,
+      ),
     );
     // 4 · الموديلات والمستفيدون
     final modelsCard = TailoringSectionCard(
@@ -449,6 +466,12 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
         printedBy: _printedBy(),
       ),
     };
+  }
+
+  /// فتح القيد المرحل المرتبط بالفاتورة عبر نفس طبقة تنقّل القيود والسندات
+  /// Open the bill's posted entry through the shared entries & vouchers navigation layer.
+  void _openEntry(int entryNo) {
+    openEntryView(context, (status: EntryStatus.posted, entryNo: entryNo));
   }
 
   /// فتح كشف حساب العميل من اسم الفاتورة — الشاشة موجودة أصلاً وتقرأ من `/customers/{no}/statement`

@@ -15,6 +15,10 @@ class TailoringCell extends StatelessWidget {
   final IconData? icon;
   final Color? valueColor;
 
+  /// فتح المستند المرتبط عند النقر على القيمة — `null` يُبقيها نصاً عادياً
+  /// Opens the linked document when the value is tapped; `null` keeps it plain text.
+  final VoidCallback? onValueTap;
+
   /// محاذاة الأرقام إلى نهاية الخانة حتى تُقرأ الأعمدة تقميماً
   /// Numbers align to the cell's end so a column of figures reads like a column.
   final bool numeric;
@@ -31,6 +35,7 @@ class TailoringCell extends StatelessWidget {
     required this.value,
     this.icon,
     this.valueColor,
+    this.onValueTap,
     this.numeric = false,
     this.compact = false,
   });
@@ -39,6 +44,21 @@ class TailoringCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = (value == null || value!.trim().isEmpty) ? '—' : value!.trim();
     final isBlank = text == '—';
+    final valueText = Text(
+      text,
+      style: TextStyle(
+        fontSize: compact ? 12 : 13,
+        fontWeight: FontWeight.w900,
+        color:
+            isBlank
+                ? AppColors.textMuted
+                : (valueColor ??
+                    (onValueTap == null
+                        ? AppColors.textPrimary
+                        : AppColors.primary)),
+        decoration: onValueTap == null ? null : TextDecoration.underline,
+      ),
+    );
 
     return Padding(
       padding: EdgeInsets.symmetric(
@@ -93,16 +113,23 @@ class TailoringCell extends StatelessWidget {
               fit: BoxFit.scaleDown,
               alignment:
                   numeric ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
-              child: Text(
-                text,
-                style: TextStyle(
-                  fontSize: compact ? 12 : 13,
-                  fontWeight: FontWeight.w900,
-                  color: isBlank
-                      ? AppColors.textMuted
-                      : (valueColor ?? AppColors.textPrimary),
-                ),
-              ),
+              child:
+                  onValueTap == null
+                      ? valueText
+                      : Semantics(
+                        button: true,
+                        child: InkWell(
+                          onTap: onValueTap,
+                          borderRadius: BorderRadius.circular(4),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 3,
+                            ),
+                            child: valueText,
+                          ),
+                        ),
+                      ),
             ),
           ),
         ],

@@ -6,9 +6,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ky_apps/core/network/dio_client.dart';
 import 'package:ky_apps/core/storage/secure_storage_service.dart';
-import 'package:ky_apps/features/tailoring/presentation/utils/cutting_bill_official_receipt_pdf_builder.dart';
+import 'package:ky_apps/features/app_config/data/models/app_config_model.dart';
+import 'package:ky_apps/features/app_config/presentation/providers/app_config_notifier.dart';
 import 'package:ky_apps/features/auth/data/models/permission_snapshot_model.dart';
 import 'package:ky_apps/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:ky_apps/features/finance/data/models/journal_entry_model.dart';
+import 'package:ky_apps/features/finance/presentation/providers/finance_providers.dart';
+import 'package:ky_apps/features/finance/presentation/screens/entry_view_screen.dart';
+import 'package:ky_apps/features/tailoring/presentation/utils/cutting_bill_official_receipt_pdf_builder.dart';
 import 'package:ky_apps/features/tailoring/data/models/cutting_bill_detail_model.dart';
 import 'package:ky_apps/features/tailoring/data/models/cutting_bill_summary_model.dart';
 import 'package:ky_apps/features/tailoring/data/models/cutting_movement_model.dart';
@@ -27,10 +32,17 @@ class _StubAuthNotifier extends AuthNotifier {
   AuthState build() => _initial;
 }
 
-AuthState _adminState() =>
-    const AuthState(isAuthenticated: true).withPermissions(
-      const PermissionSnapshot(userId: 1, isAdmin: true, permissions: <String>[]),
-    );
+class _StubAppConfigNotifier extends AppConfigNotifier {
+  @override
+  AppConfigState build() =>
+      AppConfigState(config: AppConfigModel.defaults(), loading: false);
+}
+
+AuthState _adminState() => const AuthState(
+  isAuthenticated: true,
+).withPermissions(
+  const PermissionSnapshot(userId: 1, isAdmin: true, permissions: <String>[]),
+);
 
 /// حالة محدودة المنح: تُستخدم لإثبات أن الأزرار تختفي بلا صلاحية
 /// A narrowly-granted state, used to prove a button disappears without its grant.
@@ -38,6 +50,42 @@ AuthState _grantedState(List<String> grants) =>
     const AuthState(isAuthenticated: true).withPermissions(
       PermissionSnapshot(userId: 1, isAdmin: false, permissions: grants),
     );
+
+JournalEntryDetail _entryDetail(int entryNo) => JournalEntryDetail.fromJson({
+  'entry_no': entryNo,
+  'status': 'posted',
+  'date': '2026-03-11',
+  'details': 'قيد فاتورة تفصيل',
+  'type_no': 6,
+  'type_name': 'تفصيل',
+  'source_name': 'التفصيل',
+  'editable': false,
+  'lines': const [
+    {
+      'acc_no': 12110001,
+      'acc_name': 'الصندوق الرئيسي',
+      'cur_no': 1,
+      'cur_name': 'ريال يمني',
+      'debit': 500,
+      'credit': 0,
+      'price': 1,
+      'sub_details': 'العربون',
+    },
+    {
+      'acc_no': 12310001,
+      'acc_name': 'عميل تجريبي',
+      'cur_no': 1,
+      'cur_name': 'ريال يمني',
+      'debit': 0,
+      'credit': 500,
+      'price': 1,
+      'sub_details': 'فاتورة تفصيل',
+    },
+  ],
+  'totals': {'debit': 500, 'credit': 500},
+  'amount_words': 'خمسمائة ريالاً يمنياً فقط',
+  'audit': const {},
+});
 
 /// مستودع وهمي يخدم الشاشة وحدها: التفصيل والحركة
 /// A fake repository serving this screen only: the detail and the movement log.
@@ -48,11 +96,11 @@ class _FakeRepo extends TailoringRepository {
     this.detailGate,
     this.movements = const [],
   }) : super(
-          client: DioClient(
-            storage: SecureStorageService(),
-            baseUrl: 'http://127.0.0.1',
-          ),
-        );
+         client: DioClient(
+           storage: SecureStorageService(),
+           baseUrl: 'http://127.0.0.1',
+         ),
+       );
 
   final CuttingBillDetail? detail;
   final Object? detailError;
@@ -85,8 +133,7 @@ class _FakeRepo extends TailoringRepository {
     int year,
     List<int> seqNos, {
     CancelToken? cancelToken,
-  }) async =>
-      movements;
+  }) async => movements;
 
   @override
   Future<TailoringReference> fetchReference({CancelToken? cancelToken}) async =>
@@ -101,6 +148,7 @@ Future<void> _pumpScreen(
   Size size = const Size(1200, 900),
   List<String>? grants,
   double textScale = 1.0,
+  ValueChanged<EntryKey>? onEntryRequested,
 }) async {
   // سطح العرض افتراضياً عريض كالحاسب، والشاشة الضيقة تُمرَّر صراحةً لاختبار التجاوب
   // The surface is desktop-wide by default; a narrow screen is passed in for the responsive check.
@@ -118,17 +166,24 @@ Future<void> _pumpScreen(
           ),
         ),
         tailoringRepositoryProvider.overrideWithValue(repo),
+        appConfigNotifierProvider.overrideWith(_StubAppConfigNotifier.new),
+        entryDetailProvider.overrideWith((ref, key) async {
+          onEntryRequested?.call(key);
+          return _entryDetail(key.entryNo);
+        }),
       ],
       child: MaterialApp(
         locale: const Locale('ar'),
         home: const CuttingBillViewScreen(billKey: _billKey),
         // تكبير الخط يُمرَّر عبر MediaQuery كي يقيس الاختبار نفس ما يراه المستخدم
         // The text scale goes through MediaQuery so the test measures what the user sees.
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.linear(textScale)),
-          child: child!,
-        ),
+        builder:
+            (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(textScale)),
+              child: child!,
+            ),
       ),
     ),
   );
@@ -136,8 +191,9 @@ Future<void> _pumpScreen(
 
 void main() {
   group('CuttingBillViewScreen', () {
-    testWidgets('shows the loading state before the detail arrives',
-        (tester) async {
+    testWidgets('shows the loading state before the detail arrives', (
+      tester,
+    ) async {
       final gate = Completer<void>();
       await _pumpScreen(tester, _FakeRepo(detailGate: gate, detail: _detail()));
       // إطارات بلا زمن: المؤقّتات المصطنعة قد تُنهي الحالة قبل أن نراها
@@ -151,8 +207,9 @@ void main() {
       expect(find.text('جارٍ تحميل فاتورة التفصيل...'), findsNothing);
     });
 
-    testWidgets('asks for the composite identity and renders the eight sections',
-        (tester) async {
+    testWidgets('asks for the composite identity and renders the eight sections', (
+      tester,
+    ) async {
       final repo = _FakeRepo(
         detail: _detail(),
         movements: const [
@@ -201,8 +258,55 @@ void main() {
       expect(find.text('مدفوعات أخرى'), findsNothing);
     });
 
-    testWidgets('choosing another model switches measurements, specs and fabrics',
-        (tester) async {
+    testWidgets('shows the accounting entry and opens its posted view', (
+      tester,
+    ) async {
+      EntryKey? requestedEntry;
+      await _pumpScreen(
+        tester,
+        _FakeRepo(detail: _detail()),
+        onEntryRequested: (key) => requestedEntry = key,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('رقم القيد'), findsOneWidget);
+      expect(find.text('رقم السند'), findsNothing);
+      expect(find.text('5260007860'), findsOneWidget);
+      expect(find.text('9001'), findsNothing);
+
+      await tester.tap(find.text('5260007860'));
+      await tester.pumpAndSettle();
+
+      expect(requestedEntry, (status: EntryStatus.posted, entryNo: 5260007860));
+      expect(find.byType(EntryViewScreen), findsOneWidget);
+      expect(find.text('القيد 5260007860'), findsOneWidget);
+    });
+
+    testWidgets('the entry number stays plain without the journal view grant', (
+      tester,
+    ) async {
+      EntryKey? requestedEntry;
+      await _pumpScreen(
+        tester,
+        _FakeRepo(detail: _detail()),
+        grants: const ['tailoring.view', 'tailoring.payments_view'],
+        onEntryRequested: (key) => requestedEntry = key,
+      );
+      await tester.pumpAndSettle();
+
+      final value = tester.widget<Text>(find.text('5260007860'));
+      expect(value.style?.decoration, isNull);
+
+      await tester.tap(find.text('5260007860'));
+      await tester.pump();
+
+      expect(requestedEntry, isNull);
+      expect(find.byType(EntryViewScreen), findsNothing);
+    });
+
+    testWidgets('choosing another model switches measurements, specs and fabrics', (
+      tester,
+    ) async {
       await _pumpScreen(tester, _FakeRepo(detail: _detail()));
       await tester.pumpAndSettle();
 
@@ -223,8 +327,9 @@ void main() {
       expect(find.textContaining('الطول'), findsWidgets);
     });
 
-    testWidgets('a blocked payment block shows a note instead of figures',
-        (tester) async {
+    testWidgets('a blocked payment block shows a note instead of figures', (
+      tester,
+    ) async {
       await _pumpScreen(tester, _FakeRepo(detail: _detail(withPayment: false)));
       await tester.pumpAndSettle();
 
@@ -237,33 +342,39 @@ void main() {
       expect(find.textContaining('الصافي'), findsNothing);
     });
 
-    testWidgets('a bill outside the view is explained, not reported as a fault',
-        (tester) async {
-      await _pumpScreen(
-        tester,
-        _FakeRepo(
-          detailError: const TailoringException(
-            'الفاتورة غير موجودة في مصدر بيانات التفصيل',
-            notFoundInView: true,
+    testWidgets(
+      'a bill outside the view is explained, not reported as a fault',
+      (tester) async {
+        await _pumpScreen(
+          tester,
+          _FakeRepo(
+            detailError: const TailoringException(
+              'الفاتورة غير موجودة في مصدر بيانات التفصيل',
+              notFoundInView: true,
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('الفاتورة غير متاحة للعرض'), findsOneWidget);
-      expect(find.textContaining('ليست ضمن الفواتير المُسندة'), findsOneWidget);
-      expect(find.text('إعادة المحاولة'), findsOneWidget);
-      expect(find.text('تعذّر تحميل الفاتورة'), findsNothing);
+        expect(find.text('الفاتورة غير متاحة للعرض'), findsOneWidget);
+        expect(
+          find.textContaining('ليست ضمن الفواتير المُسندة'),
+          findsOneWidget,
+        );
+        expect(find.text('إعادة المحاولة'), findsOneWidget);
+        expect(find.text('تعذّر تحميل الفاتورة'), findsNothing);
 
-      // الأزرار المتعلقة بالمحتوى معطّلة لأن لا تفصيل محمّلاً
-      final printButton = tester.widget<IconButton>(
-        find.widgetWithIcon(IconButton, Icons.print_rounded),
-      );
-      expect(printButton.onPressed, isNull);
-    });
+        // الأزرار المتعلقة بالمحتوى معطّلة لأن لا تفصيل محمّلاً
+        final printButton = tester.widget<IconButton>(
+          find.widgetWithIcon(IconButton, Icons.print_rounded),
+        );
+        expect(printButton.onPressed, isNull);
+      },
+    );
 
-    testWidgets('a network failure reads as a failure, not as a missing bill',
-        (tester) async {
+    testWidgets('a network failure reads as a failure, not as a missing bill', (
+      tester,
+    ) async {
       await _pumpScreen(
         tester,
         _FakeRepo(detailError: const TailoringException('انتهت مهلة الاتصال')),
@@ -275,21 +386,25 @@ void main() {
       expect(find.text('الفاتورة غير متاحة للعرض'), findsNothing);
     });
 
-    testWidgets('a bill with no models still renders header, customer and payment',
-        (tester) async {
-      await _pumpScreen(tester, _FakeRepo(detail: _detail(models: false)));
-      await tester.pumpAndSettle();
+    testWidgets(
+      'a bill with no models still renders header, customer and payment',
+      (tester) async {
+        await _pumpScreen(tester, _FakeRepo(detail: _detail(models: false)));
+        await tester.pumpAndSettle();
 
-      expect(find.text('بيانات الفاتورة والطلب'), findsOneWidget);
-      expect(find.text('تفاصيل الدفع'), findsOneWidget);
-      expect(find.text('لا توجد موديلات في هذه الفاتورة'), findsOneWidget);
-      expect(find.text('0 موديل · 0 قطعة'), findsOneWidget);
-      // لا مقاسات ولا أقمشة لقسم بلا موديل مختار
-      expect(find.textContaining('تفاصيل المقاسات —'), findsNothing);
-      expect(find.textContaining('الأقمشة —'), findsNothing);
-    });
+        expect(find.text('بيانات الفاتورة والطلب'), findsOneWidget);
+        expect(find.text('تفاصيل الدفع'), findsOneWidget);
+        expect(find.text('لا توجد موديلات في هذه الفاتورة'), findsOneWidget);
+        expect(find.text('0 موديل · 0 قطعة'), findsOneWidget);
+        // لا مقاسات ولا أقمشة لقسم بلا موديل مختار
+        expect(find.textContaining('تفاصيل المقاسات —'), findsNothing);
+        expect(find.textContaining('الأقمشة —'), findsNothing);
+      },
+    );
 
-    testWidgets('every section keeps its fields on one aligned row', (tester) async {
+    testWidgets('every section keeps its fields on one aligned row', (
+      tester,
+    ) async {
       await _pumpScreen(
         tester,
         _FakeRepo(detail: _detail()),
@@ -321,7 +436,7 @@ void main() {
 
       // وحقول الدفع في سطر واحد
       // And so do the payment figures.
-      expect(topOf('الإجمالي'), closeTo(topOf('رقم السند'), 1.5));
+      expect(topOf('الإجمالي'), closeTo(topOf('رقم القيد'), 1.5));
 
       // الصفوف الثلاثة مختلفة رأسياً: كل قسم سطره
       // The three rows are vertically distinct: each section owns its line.
@@ -329,8 +444,9 @@ void main() {
       expect((topOf('الهاتف') - topOf('الإجمالي')).abs(), greaterThan(10));
     });
 
-    testWidgets('print and export are hidden without their grants',
-        (tester) async {
+    testWidgets('print and export are hidden without their grants', (
+      tester,
+    ) async {
       // بلا صلاحية الطباعة/التصدير: الزرّان غير موجودين أصلاً
       // Without the print/export grants neither button exists at all.
       await _pumpScreen(
@@ -362,32 +478,39 @@ void main() {
       expect(find.byIcon(Icons.picture_as_pdf_rounded), findsOneWidget);
     });
 
-    testWidgets('the print menu offers the official receipt template beside the current one',
-        (tester) async {
-      await _pumpScreen(
-        tester,
-        _FakeRepo(detail: _detail()),
-        grants: const ['tailoring.view', 'tailoring.print', 'tailoring.export'],
-      );
-      await tester.pumpAndSettle();
+    testWidgets(
+      'the print menu offers the official receipt template beside the current one',
+      (tester) async {
+        await _pumpScreen(
+          tester,
+          _FakeRepo(detail: _detail()),
+          grants: const [
+            'tailoring.view',
+            'tailoring.print',
+            'tailoring.export',
+          ],
+        );
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.byIcon(Icons.print_rounded));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.print_rounded));
+        await tester.pumpAndSettle();
 
-      // خياران لا ثالث لهما، واسماهما من نفس تعداد القالب
-      // Exactly two choices, labelled from the template enum itself.
-      expect(
-        find.text(CuttingBillPdfTemplate.detailed.label),
-        findsOneWidget,
-      );
-      expect(
-        find.text(CuttingBillPdfTemplate.officialReceipt.label),
-        findsOneWidget,
-      );
-    });
+        // خياران لا ثالث لهما، واسماهما من نفس تعداد القالب
+        // Exactly two choices, labelled from the template enum itself.
+        expect(
+          find.text(CuttingBillPdfTemplate.detailed.label),
+          findsOneWidget,
+        );
+        expect(
+          find.text(CuttingBillPdfTemplate.officialReceipt.label),
+          findsOneWidget,
+        );
+      },
+    );
 
-    testWidgets('a model without a beneficiary shows no placeholder text',
-        (tester) async {
+    testWidgets('a model without a beneficiary shows no placeholder text', (
+      tester,
+    ) async {
       await _pumpScreen(
         tester,
         _FakeRepo(detail: _detail()),
@@ -404,8 +527,9 @@ void main() {
       expect(find.text('المستفيد'), findsOneWidget);
     });
 
-    testWidgets('the whole bill fits in one short column on a wide screen',
-        (tester) async {
+    testWidgets('the whole bill fits in one short column on a wide screen', (
+      tester,
+    ) async {
       await _pumpScreen(
         tester,
         _FakeRepo(detail: _detail()),
@@ -424,8 +548,9 @@ void main() {
       expect(bottom - top, lessThan(860));
     });
 
-    testWidgets('choosing a fabric switches the movement log to that fabric',
-        (tester) async {
+    testWidgets('choosing a fabric switches the movement log to that fabric', (
+      tester,
+    ) async {
       await _pumpScreen(
         tester,
         _FakeRepo(detail: _detail()),
@@ -447,8 +572,9 @@ void main() {
       expect(find.textContaining('سجل الحركة — صوف'), findsNothing);
     });
 
-    testWidgets('a large text scale keeps customer and payment on one row',
-        (tester) async {
+    testWidgets('a large text scale keeps customer and payment on one row', (
+      tester,
+    ) async {
       await _pumpScreen(
         tester,
         _FakeRepo(detail: _detail()),
@@ -467,15 +593,16 @@ void main() {
 
       // تفاصيل الدفع: كل الأرقام في سطر واحد كذلك
       // Payment details: every figure on one row as well.
-      expect(topOf('الإجمالي'), closeTo(topOf('رقم السند'), 1.5));
+      expect(topOf('الإجمالي'), closeTo(topOf('رقم القيد'), 1.5));
 
       // ولا قصّ ولا تجاوز: النصوص تُصغَّر لتبقى كاملة
       // No clipping and no overflow: texts shrink to stay complete.
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('payment and fabric rows hug their content height',
-        (tester) async {
+    testWidgets('payment and fabric rows hug their content height', (
+      tester,
+    ) async {
       await _pumpScreen(
         tester,
         _FakeRepo(detail: _detail()),
@@ -486,20 +613,25 @@ void main() {
       // صف الدفع: ارتفاعه بقدر تسمية + قيمة فقط (لا فراغ أسفل الخلايا)
       // The payment row is as tall as a label plus a value (no empty band under the cells).
       final paymentRow = tester.getSize(
-        find.ancestor(of: find.text('الإجمالي'), matching: find.byType(Table)).first,
+        find
+            .ancestor(of: find.text('الإجمالي'), matching: find.byType(Table))
+            .first,
       );
       expect(paymentRow.height, lessThan(64));
 
       // صف بيانات القماش: نفس القاعدة بعد الوضع المدمج
       // The fabric data row follows the same rule after the compact mode.
       final fabricRow = tester.getSize(
-        find.ancestor(of: find.text('القماش'), matching: find.byType(Table)).first,
+        find
+            .ancestor(of: find.text('القماش'), matching: find.byType(Table))
+            .first,
       );
       expect(fabricRow.height, lessThan(56));
     });
 
-    testWidgets('a model with no beneficiary shows the customer name',
-        (tester) async {
+    testWidgets('a model with no beneficiary shows the customer name', (
+      tester,
+    ) async {
       await _pumpScreen(
         tester,
         _FakeRepo(detail: _detail(withBeneficiary: false)),
@@ -521,8 +653,9 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a phone width stacks the sections without overflowing',
-        (tester) async {
+    testWidgets('a phone width stacks the sections without overflowing', (
+      tester,
+    ) async {
       await _pumpScreen(
         tester,
         _FakeRepo(detail: _detail()),
@@ -544,52 +677,55 @@ void main() {
     // ── الخصائص الجديدة: نوع الفاتورة · ملاحظة المستعجل · سطر الطباعة ──────────
     // The new features: bill kind, the urgent note and the print line.
 
-    testWidgets('bill kind, urgent note and the print line render with their values',
-        (tester) async {
-      await _pumpScreen(
-        tester,
-        _FakeRepo(
-          detail: _detail(
-            details: 'مرجع خزانه 14849',
-            billKind: 3,
-            urgentNote: 'التطريز يوم الخميس',
-            createdBy: 'AHMED',
-            printedAt: '23/05/2026 10:25',
-            printedBy: 'HOSAM',
+    testWidgets(
+      'bill kind, urgent note and the print line render with their values',
+      (tester) async {
+        await _pumpScreen(
+          tester,
+          _FakeRepo(
+            detail: _detail(
+              details: 'مرجع خزانه 14849',
+              billKind: 3,
+              urgentNote: 'التطريز يوم الخميس',
+              createdBy: 'AHMED',
+              printedAt: '23/05/2026 10:25',
+              printedBy: 'HOSAM',
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      double topOf(String label) =>
-          tester.getTopLeft(find.textContaining(label).first).dy;
+        double topOf(String label) =>
+            tester.getTopLeft(find.textContaining(label).first).dy;
 
-      // نوع الفاتورة في شريط الهوية بجانب التاريخ، باسمه من خريطة الأكواد (3 ⇒ ملغية)
-      // The bill kind sits beside the date, named through the code map (3 means ملغية).
-      expect(find.textContaining('فاتورة ملغية'), findsOneWidget);
-      expect(topOf('فاتورة ملغية'), closeTo(topOf('11/03/2026'), 1.5));
+        // نوع الفاتورة في شريط الهوية بجانب التاريخ، باسمه من خريطة الأكواد (3 ⇒ ملغية)
+        // The bill kind sits beside the date, named through the code map (3 means ملغية).
+        expect(find.textContaining('فاتورة ملغية'), findsOneWidget);
+        expect(topOf('فاتورة ملغية'), closeTo(topOf('11/03/2026'), 1.5));
 
-      // ملاحظة المستعجل في نفس سطر البيان، لا سطر جديد تحتها
-      // The urgent note shares the note's row instead of starting a new one.
-      expect(find.text('البيان'), findsOneWidget);
-      expect(find.text('مرجع خزانه 14849'), findsOneWidget);
-      expect(find.text('ملاحظة المستعجل'), findsOneWidget);
-      expect(find.text('التطريز يوم الخميس'), findsOneWidget);
-      expect(topOf('ملاحظة المستعجل'), closeTo(topOf('البيان'), 1.5));
+        // ملاحظة المستعجل في نفس سطر البيان، لا سطر جديد تحتها
+        // The urgent note shares the note's row instead of starting a new one.
+        expect(find.text('البيان'), findsOneWidget);
+        expect(find.text('مرجع خزانه 14849'), findsOneWidget);
+        expect(find.text('ملاحظة المستعجل'), findsOneWidget);
+        expect(find.text('التطريز يوم الخميس'), findsOneWidget);
+        expect(topOf('ملاحظة المستعجل'), closeTo(topOf('البيان'), 1.5));
 
-      // وسطر الطباعة يلحق «أنشأها» في السطر نفسه
-      // And the print text joins the creator line on the same row.
-      expect(find.textContaining('أنشأها: AHMED'), findsOneWidget);
-      expect(
-        find.textContaining('تم الطباعه في :23/05/2026 10:25'),
-        findsOneWidget,
-      );
-      expect(find.textContaining('من قبل :HOSAM'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        // وسطر الطباعة يلحق «أنشأها» في السطر نفسه
+        // And the print text joins the creator line on the same row.
+        expect(find.textContaining('أنشأها: AHMED'), findsOneWidget);
+        expect(
+          find.textContaining('تم الطباعه في :23/05/2026 10:25'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('من قبل :HOSAM'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
-    testWidgets('the new fields stay hidden when they carry no value',
-        (tester) async {
+    testWidgets('the new fields stay hidden when they carry no value', (
+      tester,
+    ) async {
       await _pumpScreen(tester, _FakeRepo(detail: _detail()));
       await tester.pumpAndSettle();
 
@@ -600,8 +736,9 @@ void main() {
       expect(find.textContaining('تم الطباعه'), findsNothing);
     });
 
-    testWidgets('the fabric card adds preparation, embroidery and habna on row two',
-        (tester) async {
+    testWidgets('the fabric card adds preparation, embroidery and habna on row two', (
+      tester,
+    ) async {
       await _pumpScreen(
         tester,
         _FakeRepo(
@@ -635,21 +772,20 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a zero habna hides the whole column, and empty fabrics fields too',
-        (tester) async {
-      await _pumpScreen(
-        tester,
-        _FakeRepo(detail: _detail(habnaDuabl: 0)),
-      );
-      await tester.pumpAndSettle();
+    testWidgets(
+      'a zero habna hides the whole column, and empty fabrics fields too',
+      (tester) async {
+        await _pumpScreen(tester, _FakeRepo(detail: _detail(habnaDuabl: 0)));
+        await tester.pumpAndSettle();
 
-      // صفر ⇒ العمود كله مختفٍ، والحقول الفارغة لا تظهر
-      // Zero hides the entire column, and blank fabric fields never appear.
-      expect(find.text('خبنة دبل'), findsNothing);
-      expect(find.text('نوع التجهيز'), findsNothing);
-      expect(find.text('رقم التطريز'), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
+        // صفر ⇒ العمود كله مختفٍ، والحقول الفارغة لا تظهر
+        // Zero hides the entire column, and blank fabric fields never appear.
+        expect(find.text('خبنة دبل'), findsNothing);
+        expect(find.text('نوع التجهيز'), findsNothing);
+        expect(find.text('رقم التطريز'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     // ── اختبار مباشر لاختصار الاسم: البطاقة وحدها بلا شاشة ولا شبكة ────────────
     // A direct test of the name shortcut: the card alone, with no screen and no table.
@@ -666,8 +802,9 @@ void main() {
 
       final header = _detail().header;
 
-      testWidgets('the name is plain text when no callback is given',
-          (tester) async {
+      testWidgets('the name is plain text when no callback is given', (
+        tester,
+      ) async {
         await wrapCard(tester, BillCustomerCard(header: header));
 
         expect(
@@ -679,8 +816,9 @@ void main() {
         );
       });
 
-      testWidgets('tapping the name fires the statement callback once',
-          (tester) async {
+      testWidgets('tapping the name fires the statement callback once', (
+        tester,
+      ) async {
         var taps = 0;
         await wrapCard(
           tester,
@@ -711,6 +849,8 @@ CuttingBillDetail _detail({
   String? createdBy,
   String? printedAt,
   String? printedBy,
+  int? entryNo = 5260007860,
+  String? voucherNo = '9001',
   String? fixType,
   int? habnaDuabl,
   int? embroideryNo,
@@ -740,51 +880,65 @@ CuttingBillDetail _detail({
       'printed_at': printedAt,
       'printed_by': printedBy,
     },
-    'payment': withPayment
-        ? {
-            'total': '1500',
-            'paid': '500',
-            'remaining': '1000',
-            'payment_method': 'نقداً',
-          }
-        : null,
-    'models': !models
-        ? const []
-        : [
-            {
-              'seq_no': '1',
-              'beneficiary': withBeneficiary ? 'محمد الأهدل' : null,
-              'type_name': 'قميص',
-              'shape_name': 'كلاسيكي',
-              'qty': '2',
-              'measurements': {'L1': '58', 'L2': '42'},
-              'neck_type': 'كلاسيك',
-              'pieces': [
-                {
-                  'seq_no1': '5001',
-                  'ohdid': '262133',
-                  'cloth_name': 'صوف',
-                  'cutting_done': '1',
-                  // أعمدة الصف الثاني الجديدة — اختيارية مثل بقية الحقول
-                  // The new second-row columns — optional like every other field.
-                  'fix_type': fixType,
-                  'habna_duabl': habnaDuabl,
-                  'embroidery_no': embroideryNo,
-                },
-                {'seq_no1': '5002', 'ohdid': '262134', 'cloth_name': 'قطن', 'cutting_done': '1'},
-              ],
-            },
-            {
-              'seq_no': '2',
-              'beneficiary': withBeneficiary ? 'سالم' : null,
-              'type_name': 'قميص',
-              'shape_name': 'كلاسيكي',
-              'measurements': {'L1': '61', 'L3': '60'},
-              'pieces': [
-                {'seq_no1': '5003', 'ohdid': '262135', 'cloth_name': 'كتان', 'cutting_done': '0'},
-              ],
-            },
-          ],
+    'payment':
+        withPayment
+            ? {
+              'total': '1500',
+              'paid': '500',
+              'remaining': '1000',
+              'payment_method': 'نقداً',
+              'entry_no': entryNo,
+              'voucher_no': voucherNo,
+            }
+            : null,
+    'models':
+        !models
+            ? const []
+            : [
+              {
+                'seq_no': '1',
+                'beneficiary': withBeneficiary ? 'محمد الأهدل' : null,
+                'type_name': 'قميص',
+                'shape_name': 'كلاسيكي',
+                'qty': '2',
+                'measurements': {'L1': '58', 'L2': '42'},
+                'neck_type': 'كلاسيك',
+                'pieces': [
+                  {
+                    'seq_no1': '5001',
+                    'ohdid': '262133',
+                    'cloth_name': 'صوف',
+                    'cutting_done': '1',
+                    // أعمدة الصف الثاني الجديدة — اختيارية مثل بقية الحقول
+                    // The new second-row columns — optional like every other field.
+                    'fix_type': fixType,
+                    'habna_duabl': habnaDuabl,
+                    'embroidery_no': embroideryNo,
+                  },
+                  {
+                    'seq_no1': '5002',
+                    'ohdid': '262134',
+                    'cloth_name': 'قطن',
+                    'cutting_done': '1',
+                  },
+                ],
+              },
+              {
+                'seq_no': '2',
+                'beneficiary': withBeneficiary ? 'سالم' : null,
+                'type_name': 'قميص',
+                'shape_name': 'كلاسيكي',
+                'measurements': {'L1': '61', 'L3': '60'},
+                'pieces': [
+                  {
+                    'seq_no1': '5003',
+                    'ohdid': '262135',
+                    'cloth_name': 'كتان',
+                    'cutting_done': '0',
+                  },
+                ],
+              },
+            ],
     'measure_labels': {'L1': 'الطول', 'L2': 'الكتف', 'L3': 'طول اليد'},
   });
 }

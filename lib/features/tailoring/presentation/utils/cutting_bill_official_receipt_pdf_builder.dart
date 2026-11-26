@@ -189,7 +189,7 @@ pw.Widget _card(
       // ── العدّادان ──
       _cell(context, 281.9, 58.2, 341.9, 83.2, model == null ? '' : '${model.qty}', size: 14.72),
       _cap(353.92, 71.84, 'العدد للمستفيد'),
-      _cell(context, 281.9, 83.2, 341.9, 107.2, model == null ? '' : '${model.piecesCount}', size: 14.72),
+      _cell(context, 281.9, 83.2, 341.9, 107.2, model == null ? '' : '${header.piecesCount}', size: 14.72),
       _cap(350.88, 94.24, 'العدد الكلي'),
 
       // ── اسم القصاص وتسميته فوق صندوقه، والمرجع وفئة الخياط ──
@@ -215,10 +215,10 @@ pw.Widget _card(
 
       // ── عمود المواصفات الأوسط: خمس خانات لخصائص القطعة، بالترتيب الذي تصل به ──
       // الخانات بلا تسميات في الأصل، فتُملأ من مواصفات الموديل نفسها لا من تقدير حر.
-      _cell(context, 533.9, 110.9, 653.9, 131.2, _clean(model?.typeName) ?? ''),
-      _cell(context, 533.9, 137.3, 653.9, 155.2, _clean(specs.neckType) ?? ''),
-      _cell(context, 533.9, 161.3, 653.9, 179.2, _clean(specs.comCabakType) ?? ''),
+      _cell(context, 533.9, 110.9, 653.9, 131.2, _clean(model?.typeName) ?? ''),      
       _cell(context, 533.9, 185.3, 653.9, 203.2, _clean(specs.gabzorType) ?? ''),
+      _cell(context, 533.9, 161.3, 653.9, 179.2, _clean(specs.comCabakType) ?? ''),      
+      _cell(context, 533.9, 137.3, 653.9, 155.2, _clean(specs.neckType) ?? ''),
       _cell(context, 533.9, 209.3, 653.9, 227.2, _clean(specs.pocketOrWithout) ?? ''),
 
       // ── جيب الصدر، تطريز، جبزور يد ──
@@ -271,7 +271,7 @@ pw.Widget _card(
       _rect(23.8, 224.0, 245.9, 260.0, fill: PdfColors.white),
       if (orderNo != null) _barcode(51.36, 226.0, 160.0, 258.0, '$orderNo$index'),
       _cap(93.60, 288.48, '$orderNo$index', size: 16, bold: true),
-      _cell(context, 296.6, 272.3, 759.7, 292.3, _clean(header.details) ?? '',
+      _cell(context, 296.6, 272.3, 759.7, 292.3, _clean(specs.notes) ?? '',
           fill: _yellow, align: pw.TextAlign.right),
 
       // ── صندوقا أسفل البطاقة: ملاحظة المستعجل وشريط «مستعجل» ──

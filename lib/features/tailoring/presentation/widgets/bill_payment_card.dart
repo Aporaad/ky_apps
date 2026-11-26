@@ -22,7 +22,11 @@ import 'tailoring_section_card.dart';
 class BillPaymentCard extends StatelessWidget {
   final CuttingBillPayment? payment;
 
-  const BillPaymentCard({super.key, required this.payment});
+  /// فتح القيد المرحل عند النقر على رقمه — `null` عند غياب الرقم أو الصلاحية
+  /// Opens the posted entry when its number is tapped; `null` when missing or ungranted.
+  final VoidCallback? onEntryTap;
+
+  const BillPaymentCard({super.key, required this.payment, this.onEntryTap});
 
   @override
   Widget build(BuildContext context) {
@@ -55,8 +59,8 @@ class BillPaymentCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           TailoringCellGrid(
-            // سطر واحد: ثلاثة حقول مالية فقط — الإجمالي · العربون · المتبقي (+ رقم السند)
-            // One row: three money fields only — total · deposit · remaining (+ voucher no).
+            // سطر واحد: ثلاثة حقول مالية + رقم القيد المرحل المرتبط بالفاتورة
+            // One row: three money fields plus the bill's posted accounting entry number.
             rows: 1,
             minCellWidth: 80,
             cells: [
@@ -85,15 +89,16 @@ class BillPaymentCard extends StatelessWidget {
                     : AppColors.error,
               ),
               TailoringCell(
-                label: 'رقم السند',
-                value: data.voucherNo,
+                label: 'رقم القيد',
+                value: data.entryNo?.toString(),
                 numeric: true,
+                onValueTap: onEntryTap,
               ),
             ],
           ),
+
           // إشارة الرصيد السالب تُشرح صراحةً بدل ترك المستخدم يقرأ السالب خطأ
           // The negative balance is explained instead of leaving the sign to be misread.
-          
         ],
       ),
     );

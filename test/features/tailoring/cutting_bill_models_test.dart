@@ -47,24 +47,30 @@ void main() {
 
     test('repairs CP1256 mojibake and drops blanks to null', () {
       // بايتات cp1256 لـ «محمد» كما تخزّنها القاعدة فعلاً
-      expect(tailoringText({'cust_name': '\u00E3\u00CD\u00E3\u00CF'}, 'cust_name'),
-          'محمد');
+      expect(
+        tailoringText({'cust_name': '\u00E3\u00CD\u00E3\u00CF'}, 'cust_name'),
+        'محمد',
+      );
       // النص السليم يمرّ كما هو بلا لمس
       expect(tailoringText({'cust_name': 'محمد'}, 'cust_name'), 'محمد');
       // الفراغ ليس نصاً فارغاً بل غياب
       expect(tailoringText({'cust_name': '   '}, 'cust_name'), isNull);
       expect(tailoringText({'x': 1}, 'cust_name'), isNull);
       // النص اللاتيني (الهاتف) بلا تصحيح ترميز
-      expect(tailoringPlainText({'tel_no1': ' 777123456 '}, 'tel_no1'),
-          '777123456');
+      expect(
+        tailoringPlainText({'tel_no1': ' 777123456 '}, 'tel_no1'),
+        '777123456',
+      );
     });
 
     test('reads ISO dates carrying Z and formats them for display', () {
       final json = <String, dynamic>{'raw_date': '2026-03-11T00:00:00Z'};
 
       expect(tailoringDate(json, 'raw_date'), isNotNull);
-      expect(tailoringDisplayDate(json, 'date', rawKey: 'raw_date'),
-          '11/03/2026');
+      expect(
+        tailoringDisplayDate(json, 'date', rawKey: 'raw_date'),
+        '11/03/2026',
+      );
       // التاريخ الجاهز من الخادم يتقدّم على الخام
       expect(
         tailoringDisplayDate(
@@ -74,8 +80,14 @@ void main() {
         ),
         '05/01/2025',
       );
-      expect(tailoringDisplayDate({'raw_date': 'garbage'}, 'date',
-          rawKey: 'raw_date'), isNull);
+      expect(
+        tailoringDisplayDate(
+          {'raw_date': 'garbage'},
+          'date',
+          rawKey: 'raw_date',
+        ),
+        isNull,
+      );
     });
 
     test('formats numbers with thousands separators and keeps the sign', () {
@@ -176,21 +188,27 @@ void main() {
     // الرصيد تظل «المتبقي» والقيمة تُعرض مطلقة. (لا فرع «رصيد مقدم» في balanceLabel الآن.)
     // Current intended behaviour: a negative balance is still flagged by isAdvance, but the
     // balance label stays «المتبقي» and the value shows absolute (no advance branch now).
-    test('a negative balance is flagged as an advance but keeps the due label', () {
-      const payment = CuttingBillPayment(
-        total: 1500,
-        paid: 2000,
-        remaining: -500,
-      );
+    test(
+      'a negative balance is flagged as an advance but keeps the due label',
+      () {
+        const payment = CuttingBillPayment(
+          total: 1500,
+          paid: 2000,
+          remaining: -500,
+        );
 
-      expect(payment.isAdvance, isTrue);
-      expect(payment.balanceLabel, 'المتبقي');
-      // القيمة تُعرض مطلقة
-      expect(payment.balanceValue, '500');
-    });
+        expect(payment.isAdvance, isTrue);
+        expect(payment.balanceLabel, 'المتبقي');
+        // القيمة تُعرض مطلقة
+        expect(payment.balanceValue, '500');
+      },
+    );
 
     test('zero balance is settled and a positive one is due', () {
-      expect(const CuttingBillPayment(remaining: 0).balanceLabel, 'مسدَّد بالكامل');
+      expect(
+        const CuttingBillPayment(remaining: 0).balanceLabel,
+        'مسدَّد بالكامل',
+      );
       expect(const CuttingBillPayment(remaining: 120).balanceLabel, 'المتبقي');
       expect(const CuttingBillPayment().balanceLabel, '—');
     });
@@ -202,6 +220,16 @@ void main() {
       expect(payment.paidTotal, 500);
     });
 
+    test('reads the accounting entry number separately from the voucher', () {
+      final payment = CuttingBillPayment.fromJson({
+        'ENTRY_NO': '5260007860',
+        'voucher_no': '9001',
+      });
+
+      expect(payment.entryNo, 5260007860);
+      expect(payment.voucherNo, '9001');
+    });
+
     test('settlement label joins the method with the voucher number', () {
       const payment = CuttingBillPayment(
         paymentMethod: 'نقداً',
@@ -209,8 +237,10 @@ void main() {
       );
 
       expect(payment.settlementLabel, 'نقداً · سند 9001');
-      expect(const CuttingBillPayment(paymentMethod: 'نقداً').settlementLabel,
-          'نقداً');
+      expect(
+        const CuttingBillPayment(paymentMethod: 'نقداً').settlementLabel,
+        'نقداً',
+      );
     });
   });
 
@@ -259,7 +289,8 @@ void main() {
       expect(
         const CuttingModelItem(seqNo: 4).displayName,
         'موديل 4',
-        reason: 'بلا نوع ولا شكل يبقى رقم الموديل هو الاسم / '
+        reason:
+            'بلا نوع ولا شكل يبقى رقم الموديل هو الاسم / '
             'with no type or shape the number is the name',
       );
     });
@@ -296,8 +327,18 @@ void main() {
       final model = CuttingModelItem.fromJson(<String, dynamic>{
         'seq_no': 1,
         'pieces': [
-          {'seq_no1': 1, 'cutting_done': 1, 'tailor_done': 1, 'handing_done': 1},
-          {'seq_no1': 2, 'cutting_done': 1, 'tailor_done': 0, 'handing_done': 0},
+          {
+            'seq_no1': 1,
+            'cutting_done': 1,
+            'tailor_done': 1,
+            'handing_done': 1,
+          },
+          {
+            'seq_no1': 2,
+            'cutting_done': 1,
+            'tailor_done': 0,
+            'handing_done': 0,
+          },
         ],
       });
 
@@ -356,23 +397,25 @@ void main() {
   });
 
   group('CuttingPieceItem', () {
-    test('the unassigned tailor has no name, and the stage follows the flags',
-        () {
-      final piece = CuttingPieceItem.fromJson(<String, dynamic>{
-        'seq_no1': '5001',
-        'cloth_name': '\u00E3\u00CD\u00E3\u00CF',
-        'color_text': 'أزرق',
-        'tailor_name': null,
-        'cutting_done': '1',
-      });
+    test(
+      'the unassigned tailor has no name, and the stage follows the flags',
+      () {
+        final piece = CuttingPieceItem.fromJson(<String, dynamic>{
+          'seq_no1': '5001',
+          'cloth_name': '\u00E3\u00CD\u00E3\u00CF',
+          'color_text': 'أزرق',
+          'tailor_name': null,
+          'cutting_done': '1',
+        });
 
-      expect(piece.seqNo1, 5001);
-      expect(piece.clothName, 'محمد');
-      expect(piece.hasTailor, isFalse);
-      expect(piece.stage, CuttingPieceStage.cut);
-      expect(piece.label, 'محمد — أزرق');
-      expect(const CuttingPieceItem(seqNo1: 3).label, 'قطعة 3');
-    });
+        expect(piece.seqNo1, 5001);
+        expect(piece.clothName, 'محمد');
+        expect(piece.hasTailor, isFalse);
+        expect(piece.stage, CuttingPieceStage.cut);
+        expect(piece.label, 'محمد — أزرق');
+        expect(const CuttingPieceItem(seqNo1: 3).label, 'قطعة 3');
+      },
+    );
 
     test('reads the fabric source and the piece price', () {
       final local = CuttingPieceItem.fromJson(<String, dynamic>{
@@ -493,8 +536,14 @@ void main() {
 
     test('payment status keys map to their Arabic labels', () {
       expect(CuttingPaymentStatus.fromKey('paid'), CuttingPaymentStatus.paid);
-      expect(CuttingPaymentStatus.fromKey('partial'), CuttingPaymentStatus.partial);
-      expect(CuttingPaymentStatus.fromKey('unpaid'), CuttingPaymentStatus.unpaid);
+      expect(
+        CuttingPaymentStatus.fromKey('partial'),
+        CuttingPaymentStatus.partial,
+      );
+      expect(
+        CuttingPaymentStatus.fromKey('unpaid'),
+        CuttingPaymentStatus.unpaid,
+      );
       expect(CuttingPaymentStatus.fromKey('nonsense'), isNull);
       expect(CuttingPaymentStatus.paid.label, 'مدفوعة');
     });
@@ -535,10 +584,19 @@ void main() {
 
     test('sort field keys are the server whitelist with a date fallback', () {
       expect(CuttingBillSortField.fromKey('net'), CuttingBillSortField.net);
-      expect(CuttingBillSortField.fromKey('bill_no'), CuttingBillSortField.billNo);
-      expect(CuttingBillSortField.fromKey('unknown'), CuttingBillSortField.date);
+      expect(
+        CuttingBillSortField.fromKey('bill_no'),
+        CuttingBillSortField.billNo,
+      );
+      expect(
+        CuttingBillSortField.fromKey('unknown'),
+        CuttingBillSortField.date,
+      );
       expect(CuttingBillSortField.customer.label, 'اسم العميل');
-      expect(CuttingDeliveryFilter.fromKey('delivered'), CuttingDeliveryFilter.delivered);
+      expect(
+        CuttingDeliveryFilter.fromKey('delivered'),
+        CuttingDeliveryFilter.delivered,
+      );
       expect(CuttingDeliveryFilter.fromKey(null), isNull);
     });
   });
@@ -547,65 +605,65 @@ void main() {
 /// فاتورة كاملة من صفوف الـ VIEW: موديلان، الأول بقطعتين
 /// A whole bill out of view rows: two models, the first with two pieces.
 Map<String, dynamic> _detailJson() => <String, dynamic>{
-      'header': {
-        'bill_no': '12345',
-        'year': '2026',
-        'manual_bill_no': '778',
-        'date': '11/03/2026',
-        'cust_no': '4102',
-        'cust_name': '\u00E3\u00CD\u00E3\u00CF',
-        'tel_no1': '777123456',
-        'urgent': '1',
-        'branch_no': '2',
-        'ordsdid': '3',
-        'ords_name': 'تسليم للخياط',
-        'handing_done': '0',
-        'models_count': '2',
-        'pieces_count': '3',
-      },
-      'payment': {
-        'total': '1500',
-        'discount': '0',
-        'net': '1500',
-        'paid': '500',
-        'remaining': '1000',
-      },
-      'models': [
+  'header': {
+    'bill_no': '12345',
+    'year': '2026',
+    'manual_bill_no': '778',
+    'date': '11/03/2026',
+    'cust_no': '4102',
+    'cust_name': '\u00E3\u00CD\u00E3\u00CF',
+    'tel_no1': '777123456',
+    'urgent': '1',
+    'branch_no': '2',
+    'ordsdid': '3',
+    'ords_name': 'تسليم للخياط',
+    'handing_done': '0',
+    'models_count': '2',
+    'pieces_count': '3',
+  },
+  'payment': {
+    'total': '1500',
+    'discount': '0',
+    'net': '1500',
+    'paid': '500',
+    'remaining': '1000',
+  },
+  'models': [
+    {
+      'seq_no': '1',
+      'beneficiary': '\u00E3\u00CD\u00E3\u00CF',
+      'type_name': 'قميص',
+      'shape_name': 'كلاسيكي',
+      'qty': '2',
+      'measurements': {'L1': '58', 'L2': '42'},
+      'neck_type': 'كلاسيك',
+      'pieces': [
         {
-          'seq_no': '1',
-          'beneficiary': '\u00E3\u00CD\u00E3\u00CF',
-          'type_name': 'قميص',
-          'shape_name': 'كلاسيكي',
-          'qty': '2',
-          'measurements': {'L1': '58', 'L2': '42'},
-          'neck_type': 'كلاسيك',
-          'pieces': [
-            {
-              'seq_no1': '5001',
-              'cloth_name': '\u00E3\u00CD\u00E3\u00CF',
-              'tailor_name': null,
-              'cutting_done': '1',
-              'tailor_done': '1',
-            },
-            {
-              'seq_no1': '5002',
-              'cloth_name': 'صوف',
-              'tailor_name': 'خالد',
-              'cutting_done': '1',
-              'tailor_done': '0',
-            },
-          ],
+          'seq_no1': '5001',
+          'cloth_name': '\u00E3\u00CD\u00E3\u00CF',
+          'tailor_name': null,
+          'cutting_done': '1',
+          'tailor_done': '1',
         },
         {
-          'seq_no': '2',
-          'beneficiary': 'سالم',
-          'type_name': 'قميص',
-          'shape_name': 'كلاسيكي',
-          'measurements': {'L1': '61'},
-          'pieces': [
-            {'seq_no1': '5003', 'cutting_done': '0'},
-          ],
+          'seq_no1': '5002',
+          'cloth_name': 'صوف',
+          'tailor_name': 'خالد',
+          'cutting_done': '1',
+          'tailor_done': '0',
         },
       ],
-      'measure_labels': {'L1': 'الطول', 'L2': 'الكتف'},
-    };
+    },
+    {
+      'seq_no': '2',
+      'beneficiary': 'سالم',
+      'type_name': 'قميص',
+      'shape_name': 'كلاسيكي',
+      'measurements': {'L1': '61'},
+      'pieces': [
+        {'seq_no1': '5003', 'cutting_done': '0'},
+      ],
+    },
+  ],
+  'measure_labels': {'L1': 'الطول', 'L2': 'الكتف'},
+};

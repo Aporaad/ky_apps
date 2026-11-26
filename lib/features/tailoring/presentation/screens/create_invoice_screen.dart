@@ -534,25 +534,40 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       icon: Icons.checkroom_rounded,
       maxWidth: 640,
       maxHeightFactor: 0.9,
-      // «تأجيل الطلبات» و«مقاسات سابقة» — زران صغيران في الشريط العلوي للنافذة
-      // "Postpone orders" and "previous measurements" — two small title-bar buttons.
+      // «تأجيل الطلبات» مربع تحديد صغير و«مقاسات سابقة» زر صغير في الشريط العلوي
+      // "Postpone orders" is a small checkbox; "previous measurements" a small button.
       titleExtra: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           ValueListenableBuilder<bool>(
             valueListenable: deferredFlag,
-            builder: (_, on, _) => on
-                ? FilledButton(
-                    onPressed: () =>
-                        editorKey.currentState?.setDeferred(false),
-                    style: _smallTitleButtonStyle,
-                    child: Text('تأجيل الطلبات', style: TextStyle(fontSize: 11)),
-                  )
-                : OutlinedButton(
-                    onPressed: () => editorKey.currentState?.setDeferred(true),
-                    style: _smallTitleButtonStyle,
-                    child: Text('تأجيل الطلبات', style: TextStyle(fontSize: 11)),
-                  ),
+            builder: (_, on, _) => InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => editorKey.currentState?.setDeferred(!on),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      on
+                          ? Icons.check_box_rounded
+                          : Icons.check_box_outline_blank_rounded,
+                      size: 17,
+                      color: on ? AppColors.success : AppColors.textMuted,
+                    ),
+                    SizedBox(width: 5),
+                    Text(
+                      'تأجيل الطلبات',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: on ? AppColors.success : AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
           SizedBox(width: 6),
           OutlinedButton(
@@ -3641,13 +3656,8 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
     // The grade letter rides with the specs into TIPPER_TYPE, as the legacy does.
     widget.model.specs.tipperType = _grade.label;
 
-    // اقتراحات النوع الافتراضية تكمل المواصفات الفارغة عند فتح النافذة كما في النموذج
-    // القديم (DEFAULT_REQUESTS) — والمختار يدوياً لا يُمس.
-    // The type's default suggestions fill the blank specs on open like the legacy form;
-    // a manual pick is never touched.
-    widget.model.specs.applySuggestion(
-      widget.reference.suggestionFor(widget.model.family ?? 1),
-    );
+    // بلا تعبئة تلقائية للمواصفات — يملؤها المستخدم بنفسه (طلب المستخدم الحرفي)
+    // No automatic spec fill — the user fills them himself (literal request).
   }
 
   /// «مقاسات سابقة» من داخل محرر الموديل — نافذة الاختيار ثم تحميل ما اختير في
@@ -3839,10 +3849,9 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                     ],
                     onChanged: (v) {
                       setState(() {
+                        // تغيير النوع لا يملأ المواصفات تلقائياً (طلب المستخدم الحرفي)
+                        // Changing the type never auto-fills the specs (literal request).
                         _model.family = v;
-                        _model.specs.applySuggestion(
-                          widget.reference.suggestionFor(v ?? 1),
-                        );
                       });
                     },
                     ),
@@ -4139,16 +4148,7 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                 required: true,
               ),
             ),
-            // «رقم الزر» انتقل إلى نافذة القماش — فهو لكل قماش لا لكل موديل.
-            // "Button No" moved to the fabric window — it is per fabric, not per model.
             const SizedBox(width: 8),
-            const Spacer(),
-          ],
-        ),
-        SizedBox(height: 8),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
             Expanded(
               child: specField(
                 'com_cabak_type',
@@ -4157,8 +4157,13 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                 (v) => _model.specs.comCabakType = v,
                 required: true,
               ),
-            ),
-            SizedBox(width: 8),
+            ),            
+          ],
+        ),
+        SizedBox(height: 8),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Expanded(
               child: specField(
                 'neck_type',
@@ -4168,12 +4173,7 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                 required: true,
               ),
             ),
-          ],
-        ),
-        SizedBox(height: 8),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+            SizedBox(height: 8),
             Expanded(
               child: specField(
                 'pocket_or_without',
@@ -4182,8 +4182,13 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                 (v) => _model.specs.pocketOrWithout = v,
                 required: true,
               ),
-            ),
-            SizedBox(width: 8),
+            ),            
+          ],
+        ),
+        SizedBox(height: 8),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Expanded(
               child: specField(
                 'gabzor_type',
@@ -4193,12 +4198,7 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                 required: true,
               ),
             ),
-          ],
-        ),
-        SizedBox(height: 8),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+            SizedBox(height: 8),
             Expanded(
               child: specField(
                 'mobile_pocket',
@@ -4209,9 +4209,7 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
               ),
             ),
             // «جيب قلم» حُذف نهائياً بقرار المستخدم — يبقى الصف بحقل واحد.
-            // "Pen pocket" is deleted for good per the user — the row keeps one field.
-            const SizedBox(width: 8),
-            const Spacer(),
+            // "Pen pocket" is deleted for good per the user — the row keeps one field.            
           ],
         ),
       ],

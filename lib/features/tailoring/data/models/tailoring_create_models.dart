@@ -1486,8 +1486,9 @@ class TailoringModelDraft {
       }
     });
 
-    // اقتراحات الخادم تكمل ما نقص من المقاس السابق / the suggestions fill the gaps.
-    specs.applySuggestion(reference.suggestionFor(d.family ?? 1));
+    // بلا تعبئة تلقائية من اقتراحات الخادم — قيم المقاس السابق كما هي حرفياً
+    // (طلب المستخدم الحرفي: لا تعبئة تلقائية للمواصفات).
+    // No auto-fill from the server suggestions — the previous model's values land as-is.
   }
 
   static String _numText(double v) =>

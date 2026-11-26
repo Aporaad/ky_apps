@@ -144,7 +144,7 @@ class CuttingBillHeader {
   /// اسم الفرع مُقروءاً — يُترك الرقم عند غياب التسمية بدل اختراعها
   /// The branch label, falling back to the number rather than inventing a name.
   String get branchLabel => branchNo == null ? '—' : '$branchNo';
-  
+
   /// هل الفاتورة منتهية التسليم؟ / is the bill fully delivered?
   bool get delivered => handingDone;
 }
@@ -168,6 +168,10 @@ class CuttingBillPayment {
   final int? isGiving;
   final String? givingDate;
   final String? paymentMethod;
+
+  /// رقم القيد المحاسبي المرتبط بالفاتورة (`SALES_BILL.ENTRY_NO`)
+  /// The bill's accounting entry number (`SALES_BILL.ENTRY_NO`).
+  final int? entryNo;
   final String? voucherNo;
   final int? currencyNo;
   final double? currencyPrice;
@@ -182,6 +186,7 @@ class CuttingBillPayment {
     this.isGiving,
     this.givingDate,
     this.paymentMethod,
+    this.entryNo,
     this.voucherNo,
     this.currencyNo,
     this.currencyPrice,
@@ -198,6 +203,7 @@ class CuttingBillPayment {
       isGiving: tailoringInt(json, 'is_giving'),
       givingDate: tailoringPlainText(json, 'giving_date'),
       paymentMethod: tailoringText(json, 'payment_method'),
+      entryNo: tailoringInt(json, 'entry_no'),
       voucherNo: tailoringText(json, 'voucher_no'),
       currencyNo: tailoringInt(json, 'currency_no'),
       currencyPrice: tailoringDouble(json, 'currency_price'),
@@ -210,12 +216,12 @@ class CuttingBillPayment {
 
   /// المدفوع كاملاً (مع المدفوعات الأخرى)
   /// The full paid amount, including the other payments.
-  double get paidTotal => (paid ?? 0) ;//+ (othersPayments ?? 0);
+  double get paidTotal => (paid ?? 0); //+ (othersPayments ?? 0);
 
   /// تسمية الرصيد: متبقٍّ / رصيد مقدم / مسدَّد
   /// The balance label: due / advance / settled.
   String get balanceLabel {
-    if (remaining == null) return '—';    
+    if (remaining == null) return '—';
     if (remaining == 0) return 'مسدَّد بالكامل';
     return 'المتبقي';
   }
