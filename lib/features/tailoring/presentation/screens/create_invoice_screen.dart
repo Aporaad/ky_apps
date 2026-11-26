@@ -523,6 +523,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     final existing = isNew ? null : _models[at];
     final editorKey = GlobalKey<_ModelEditorBodyState>();
     final barKey = GlobalKey<_SaveModelBarState>();
+    final deferredFlag = ValueNotifier<bool>(working.deferred);
 
     final saved = await showTailoringCenteredDialog<bool>(
       context: context,
@@ -533,6 +534,34 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       icon: Icons.checkroom_rounded,
       maxWidth: 640,
       maxHeightFactor: 0.9,
+      // «تأجيل الطلبات» و«مقاسات سابقة» — زران صغيران في الشريط العلوي للنافذة
+      // "Postpone orders" and "previous measurements" — two small title-bar buttons.
+      titleExtra: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ValueListenableBuilder<bool>(
+            valueListenable: deferredFlag,
+            builder: (_, on, _) => on
+                ? FilledButton(
+                    onPressed: () =>
+                        editorKey.currentState?.setDeferred(false),
+                    style: _smallTitleButtonStyle,
+                    child: Text('تأجيل الطلبات', style: TextStyle(fontSize: 11)),
+                  )
+                : OutlinedButton(
+                    onPressed: () => editorKey.currentState?.setDeferred(true),
+                    style: _smallTitleButtonStyle,
+                    child: Text('تأجيل الطلبات', style: TextStyle(fontSize: 11)),
+                  ),
+          ),
+          SizedBox(width: 6),
+          OutlinedButton(
+            onPressed: () => editorKey.currentState?.openPreviousMeasurements(),
+            style: _smallTitleButtonStyle,
+            child: Text('مقاسات سابقة', style: TextStyle(fontSize: 11)),
+          ),
+        ],
+      ),
       bottomBar: _SaveModelBar(key: barKey, editorKey: editorKey),
       builder:
           (_) => FocusTraversalGroup(
@@ -544,10 +573,13 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
             repo: ref.read(tailoringCreateRepositoryProvider),
             cancelToken: _cancel,
             custNo: _customer?.custNo,
+            deferred: deferredFlag,
             onChainEnd: () => barKey.currentState?.focus(),
           ),
           ),
     );
+
+    deferredFlag.dispose();
 
     if (!mounted) return;
 
@@ -683,13 +715,22 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
         return;
       }
 
+      final listKey = GlobalKey<_PreviousModelsBodyState>();
+
       final picked =
           await showTailoringCenteredDialog<TailoringPreviousModelRef>(
             context: context,
             title: 'المقاسات السابقة — ${_customer!.label}',
             icon: Icons.history_rounded,
             maxWidth: 620,
-            builder: (_) => _PreviousModelsBody(models: models),
+            bottomBar: _PreviousModelsBottomBar(bodyKey: listKey),
+            builder: (_) => _PreviousModelsBody(
+              key: listKey,
+              models: models,
+              repo: ref.read(tailoringCreateRepositoryProvider),
+              cancelToken: _cancel,
+              custNo: _customer!.custNo,
+            ),
           );
 
       if (!mounted || picked == null) return;
@@ -697,7 +738,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       final detail = await ref
           .read(tailoringCreateRepositoryProvider)
           .fetchPreviousModel(
-            _customer!.custNo,
+            // صاحب الموديل المختار — قد يكون من «كل المقاسات» لعميل آخر
+            // The picked model's owner — "all measurements" may cross customers.
+            picked.custNo ?? _customer!.custNo,
             picked.billNo!,
             picked.year!,
             picked.seqNo!,
@@ -729,7 +772,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   Future<void> _addPiece(TailoringModelDraft model) async {
     // لا قماش بلا مقاسات إلزامية صحيحة وبلا مواصفات كاملة (طلب المستخدم الحرفي).
     // No fabric without valid mandatory measurements and complete specs (literal request).
-    final measureError = model.measurementsError(_measureLabel);
+    // الموديل المؤجَّل يتجاوز فحص الحقول الإلزامية / a deferred model skips it.
+    final measureError = model.deferred
+        ? model.measurementsBoundsError(_measureLabel)
+        : model.measurementsError(_measureLabel);
 
     if (measureError != null) {
       _toast(
@@ -739,7 +785,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       return;
     }
 
-    final missing = model.specs.missingRequired();
+    final missing = model.deferred
+        ? const <String>[]
+        : model.specs.missingRequired();
 
     if (missing.isNotEmpty) {
       _toast(
@@ -878,6 +926,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
               'beneficiary': m.beneficiary.trim(),
             if (m.notes.trim().isNotEmpty) 'notes': m.notes.trim(),
             'gabzor_hand': m.gabzorHand,
+            'deferred': m.deferred,
             'measurements': m.toMeasurementsJson(),
             'specs': m.specs.toJson(),
             'pieces': [for (final p in m.pieces) p.toJson()],
@@ -922,11 +971,16 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       if (m.family == null) return '$label: اختر نوع الموديل';
 
       // المقاسات الإلزامية وحدودها الحرفية / the mandatory measurements and bounds.
-      final measureError = m.measurementsError(_measureLabel);
+      // الموديل المؤجَّل يُحفظ بلا الحقول الإلزامية / a deferred model skips them.
+      final measureError = m.deferred
+          ? m.measurementsBoundsError(_measureLabel)
+          : m.measurementsError(_measureLabel);
       if (measureError != null) return '$label: $measureError';
 
       // المواصفات الإلزامية / the mandatory specs.
-      final missing = m.specs.missingRequired();
+      final missing = m.deferred
+          ? const <String>[]
+          : m.specs.missingRequired();
       if (missing.isNotEmpty) {
         return '$label: المواصفات الإلزامية الناقصة: ${missing.join('، ')}';
       }
@@ -1366,7 +1420,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   /// The delivery-date picker: a date then a time, producing a single field.
   Future<void> _pickGivingDate() async {
     final now = DateTime.now();
-    final base = _givingAt ?? now.add(const Duration(days: 7));
+    final base = _givingAt ?? now.add(const Duration(days: 0));
 
     final pickedDate = await showDatePicker(
       context: context,
@@ -3342,6 +3396,14 @@ class _DepositAccountBody extends StatelessWidget {
   }
 }
 
+/// نمط الزر الصغير في الشريط العلوي لنافذة الموديل / a small title-bar button style.
+final ButtonStyle _smallTitleButtonStyle = OutlinedButton.styleFrom(
+  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+  minimumSize: Size.zero,
+  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+  visualDensity: VisualDensity.compact,
+);
+
 /// شريط «حفظ الموديل» الثابت أسفل نافذة الموديل — يملك عقدة تركيزه الخاصة به
 /// (تٌنشأ وتُحرّر مع النافذة) فيكون آخر محطة في سلسلة Enter/Tab.
 /// The fixed "save model" bar under the model window — it owns its focus node (created
@@ -3388,6 +3450,10 @@ class _ModelEditorBody extends StatefulWidget {
   final CancelToken cancelToken;
   final int? custNo;
 
+  /// علم «تأجيل الطلبات» — مشترك مع زر الشريط العلوي كي يعكس حالته.
+  /// The "postpone orders" flag — shared with the title-bar button so it reflects it.
+  final ValueNotifier<bool> deferred;
+
   /// زر «حفظ الموديل» — آخر محطة في سلسلة التنقل داخل النافذة.
   /// The "save model" button — the window chain's last stop.
   final VoidCallback onChainEnd;
@@ -3399,6 +3465,7 @@ class _ModelEditorBody extends StatefulWidget {
     required this.repo,
     required this.cancelToken,
     required this.custNo,
+    required this.deferred,
     required this.onChainEnd,
   });
 
@@ -3410,7 +3477,6 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
   late TailoringGradeOption _grade;
   final Map<TailoringModelDraft, TextEditingController> _beneficiary = {};
   final Map<TailoringModelDraft, TextEditingController> _notes = {};
-  final Map<TailoringModelDraft, TextEditingController> _buttonNo = {};
   final Map<TailoringModelDraft, TextEditingController> _buttonsNum = {};
 
   /// عقد تركيز حقول النافذة — سلسلة Enter/Tab من أول حقل حتى زر الحفظ.
@@ -3422,9 +3488,7 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
 
   FocusNode _focusOf(String key) => _focus.putIfAbsent(
     key,
-    // «رقم الزر» اختياري وخارج تسلسل Tab (طلب المستخدم الحرفي)
-    // "Button No" is optional and outside the Tab chain (the user's literal request).
-    () => FocusNode(skipTraversal: key == 'button_no'),
+    () => FocusNode(),
   );
 
   /// تغليف حقل بترتيب تنقل صريح داخل النافذة / an explicit in-window traversal order.
@@ -3434,7 +3498,6 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
   /// ترتيب حقول المواصفات كما تُعرض / the spec fields in their visual order.
   static const _specOrder = [
     'button_type',
-    'button_no',
     'com_cabak_type',
     'neck_type',
     'pocket_or_without',
@@ -3447,8 +3510,6 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
     switch (key) {
       case 'button_type':
         return _model.specs.buttonType;
-      case 'button_no':
-        return _model.specs.buttonNo;
       case 'com_cabak_type':
         return _model.specs.comCabakType;
       case 'neck_type':
@@ -3485,15 +3546,23 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
       return;
     }
 
-    for (var i = index + 1; i < chain.length; i++) {
-      // الحقول المستبعدة من السلسلة تُتخطى (رقم الزر)
-      // Fields excluded from the chain are skipped (button No).
-      if (chain[i].skipTraversal) continue;
-      chain[i].requestFocus();
+    if (index + 1 < chain.length) {
+      chain[index + 1].requestFocus();
       return;
     }
 
     widget.onChainEnd();
+  }
+
+  /// «تأجيل الطلبات»: تشغيله يسمح بحفظ الموديل بلا المقاسات والمواصفات الإلزامية،
+  /// وحدود المقاسات تبقى فارسة على ما كُتب فقط.
+  /// "Postpone orders": on, the model saves without the mandatory measurements and
+  /// specs; the bounds still apply to whatever was typed.
+  bool get _deferred => widget.deferred.value;
+
+  void setDeferred(bool value) {
+    widget.deferred.value = value;
+    setState(() => _showErrors = false);
   }
 
   /// خطأ حقل مقياس: الإلزامي الناقص يُظهر بعد محاولة الحفظ، والخارج عن الحدود فوراً.
@@ -3526,10 +3595,15 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
   /// "Save model": validate the mandatory measurements and their bounds and the mandatory
   /// specs, then close adopting the copy — any other close adopts nothing.
   void submit() {
-    final measureError = _model.measurementsError(
-      (key) => widget.reference.labelFor(key.toUpperCase()),
-    );
-    final missing = _model.specs.missingRequired();
+    // الموديل المؤجَّل يتجاوز الإلزامي / a deferred model skips the mandatory checks.
+    final measureError = _deferred
+        ? _model.measurementsBoundsError(
+            (key) => widget.reference.labelFor(key.toUpperCase()),
+          )
+        : _model.measurementsError(
+            (key) => widget.reference.labelFor(key.toUpperCase()),
+          );
+    final missing = _deferred ? const <String>[] : _model.specs.missingRequired();
 
     if (measureError != null || missing.isNotEmpty) {
       setState(() => _showErrors = true);
@@ -3542,6 +3616,7 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
       return;
     }
 
+    _model.deferred = _deferred;
     Navigator.of(context).pop(true);
   }
 
@@ -3562,6 +3637,10 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
       widget.model.tailorGrade = _grade.display;
     }
 
+    // حرف الفئة يُرسل مع المواصفات ليُخزَّن في TIPPER_TYPE كما في النظام القديم
+    // The grade letter rides with the specs into TIPPER_TYPE, as the legacy does.
+    widget.model.specs.tipperType = _grade.label;
+
     // اقتراحات النوع الافتراضية تكمل المواصفات الفارغة عند فتح النافذة كما في النموذج
     // القديم (DEFAULT_REQUESTS) — والمختار يدوياً لا يُمس.
     // The type's default suggestions fill the blank specs on open like the legacy form;
@@ -3569,6 +3648,105 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
     widget.model.specs.applySuggestion(
       widget.reference.suggestionFor(widget.model.family ?? 1),
     );
+  }
+
+  /// «مقاسات سابقة» من داخل محرر الموديل — نافذة الاختيار ثم تحميل ما اختير في
+  /// الموديل المفتوح نفسه. إن كان للموديل مستفيد تُعرض مقاسات ذلك المستفيد لا العميل.
+  /// "Previous measurements" inside the model editor — the picker, then the pick loads
+  /// into the open model itself. With a beneficiary set, his models show, not the customer's.
+  Future<void> openPreviousMeasurements() async {
+    final beneficiary = _beneficiaryCtrl().text.trim();
+    final byBeneficiary = beneficiary.isNotEmpty;
+    final custNo = widget.custNo ?? 0;
+
+    if (!byBeneficiary && custNo <= 0) {
+      showTailoringDialogMessage(context, 'اختر العميل أولاً لجلب مقاساته السابقة');
+      return;
+    }
+
+    try {
+      final repo = widget.repo;
+      final models = await repo.fetchPreviousModels(
+        custNo,
+        beneficiary: byBeneficiary ? beneficiary : null,
+        cancelToken: widget.cancelToken,
+      );
+
+      if (!mounted) return;
+
+      if (models.isEmpty) {
+        showTailoringDialogMessage(
+          context,
+          byBeneficiary ? 'لا مقاسات سابقة لهذا المستفيد' : 'لا مقاسات سابقة لهذا العميل',
+        );
+        return;
+      }
+
+      final listKey = GlobalKey<_PreviousModelsBodyState>();
+
+      final picked = await showTailoringCenteredDialog<TailoringPreviousModelRef>(
+        context: context,
+        title: byBeneficiary ? 'المقاسات السابقة — $beneficiary' : 'المقاسات السابقة',
+        icon: Icons.history_rounded,
+        maxWidth: 620,
+        bottomBar: _PreviousModelsBottomBar(bodyKey: listKey),
+        builder: (_) => _PreviousModelsBody(
+          key: listKey,
+          models: models,
+          repo: repo,
+          cancelToken: widget.cancelToken,
+          custNo: 0,
+        ),
+      );
+
+      if (!mounted || picked == null) return;
+
+      final detail = await repo.fetchPreviousModel(
+        picked.custNo ?? custNo,
+        picked.billNo!,
+        picked.year!,
+        picked.seqNo!,
+        cancelToken: widget.cancelToken,
+      );
+
+      if (!mounted) return;
+      loadPrevious(detail);
+    } on TailoringCreateException catch (e) {
+      if (!mounted) return;
+      showTailoringDialogMessage(context, e.displayMessage);
+    } on DioException catch (e) {
+      if (!mounted || CancelToken.isCancel(e)) return;
+      showTailoringDialogMessage(context, 'تعذّر جلب المقاسات السابقة');
+    }
+  }
+
+  /// تحميل موديل سابق في الموديل المفتوح: النوع والفئة والمقاسات والمواصفات.
+  /// المستفيد المكتوب لا يُستبدل إن كان موجوداً، وكذلك الملاحظة.
+  /// Loading a previous model into the open one: type, grade, measurements and specs.
+  /// A typed beneficiary and a typed note are kept.
+  void loadPrevious(TailoringPreviousModelDetail d) {
+    final typedBeneficiary = _beneficiaryCtrl().text.trim();
+    final typedNotes = _notesCtrl().text;
+
+    _model.loadFromPrevious(d, widget.reference);
+
+    if (typedBeneficiary.isNotEmpty) _model.beneficiary = typedBeneficiary;
+    if (typedNotes.trim().isNotEmpty) _model.notes = typedNotes;
+
+    _beneficiaryCtrl().text = _model.beneficiary;
+    _notesCtrl().text = _model.notes;
+
+    final gradeLetter =
+        _model.specs.tipperType ??
+        tailoringFamilyGrade(_model.family, widget.reference);
+
+    _grade =
+        tailoringGrades.where((g) => g.label == gradeLetter).firstOrNull ??
+        tailoringGrades.first;
+    _model.tailorGrade = _grade.display;
+    _model.specs.tipperType = _grade.label;
+
+    setState(() => _showErrors = false);
   }
 
   TailoringModelDraft get _model => widget.model;
@@ -3579,9 +3757,6 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
       c.dispose();
     }
     for (final c in _notes.values) {
-      c.dispose();
-    }
-    for (final c in _buttonNo.values) {
       c.dispose();
     }
     for (final c in _buttonsNum.values) {
@@ -3601,11 +3776,6 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
   TextEditingController _notesCtrl() => _notes.putIfAbsent(
     _model,
     () => TextEditingController(text: _model.notes),
-  );
-
-  TextEditingController _buttonNoCtrl() => _buttonNo.putIfAbsent(
-    _model,
-    () => TextEditingController(text: _model.specs.buttonNo ?? ''),
   );
 
   Future<void> _openBeneficiaries() async {
@@ -3714,6 +3884,7 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                       setState(() {
                         _grade = v ?? tailoringGrades.first;
                         _model.tailorGrade = _grade.display;
+                        _model.specs.tipperType = _grade.label;
                         _model.family = tailoringComposeFamily(
                           _model.family,
                           _grade,
@@ -3968,36 +4139,10 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                 required: true,
               ),
             ),
-            SizedBox(width: 8),
-            Expanded(
-              child: _ordered(
-                41,
-                TextField(
-                controller: _buttonNoCtrl(),
-                focusNode: _focusOf('button_no'),
-                textInputAction: TextInputAction.next,
-                onEditingComplete: () => _next('button_no'),
-                style: TextStyle(fontSize: 13),
-                decoration: _dec(
-                    'رقم الزر (اختياري)',
-                  _specErrorText('button_no'),
-                ),
-                onChanged: (v) => _model.specs.buttonNo = v,
-                ),
-              ),
-            ),
-            // SizedBox(width: 8),
-            // Expanded(
-            //   child: TextField(
-            //     controller: _buttonsNumCtrl(),
-            //     keyboardType: TextInputType.number,
-            //     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            //     style: TextStyle(fontSize: 13),
-            //     decoration: _dec('عدد الأزرار'),
-            //     onChanged:
-            //         (v) => _model.specs.buttonsNum = int.tryParse(v.trim()),
-            //   ),
-            // ),
+            // «رقم الزر» انتقل إلى نافذة القماش — فهو لكل قماش لا لكل موديل.
+            // "Button No" moved to the fabric window — it is per fabric, not per model.
+            const SizedBox(width: 8),
+            const Spacer(),
           ],
         ),
         SizedBox(height: 8),
@@ -4159,8 +4304,20 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
 /// The previous-models body — a search plus every item's full details, nothing hidden.
 class _PreviousModelsBody extends StatefulWidget {
   final List<TailoringPreviousModelRef> models;
+  final TailoringCreateRepository repo;
+  final CancelToken cancelToken;
 
-  const _PreviousModelsBody({required this.models});
+  /// العميل صاحب القائمة — والصفر يعني «بلا عميل» (قائمة مستفيد عبر كل العملاء).
+  /// The list's customer — zero means "no customer" (a beneficiary's list across all).
+  final int custNo;
+
+  const _PreviousModelsBody({
+    super.key,
+    required this.models,
+    required this.repo,
+    required this.cancelToken,
+    this.custNo = 0,
+  });
 
   @override
   State<_PreviousModelsBody> createState() => _PreviousModelsBodyState();
@@ -4168,19 +4325,32 @@ class _PreviousModelsBody extends StatefulWidget {
 
 class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
   final TextEditingController _search = TextEditingController();
-  late List<TailoringPreviousModelRef> _filtered;
 
-  @override
-  void initState() {
-    super.initState();
-    _filtered = widget.models;
-  }
+  /// نبضة إعادة بناء للشريط السفلي الثابت — يُقرأ عبره حالة القائمة.
+  /// A rebuild pulse for the fixed bottom bar — it reads the list state through it.
+  final ValueNotifier<int> tick = ValueNotifier<int>(0);
+
+  late List<TailoringPreviousModelRef> _models = widget.models;
+  late List<TailoringPreviousModelRef> _filtered = widget.models;
+  bool _all = false;
+  bool _loading = false;
+  String? _error;
 
   @override
   void dispose() {
     _search.dispose();
+    tick.dispose();
     super.dispose();
   }
+
+  /// تسمية النطاق المعروض / the shown scope's caption.
+  String get scopeLabel =>
+      _all ? 'كل مقاسات النظام' : 'مقاسات هذا العميل';
+
+  /// «كل المقاسات» متاح دائماً، والعودة لمقاسات العميل تتطلب عميلاً محدداً.
+  /// "All measurements" is always available; returning to the customer's needs one.
+  bool get canToggleScope =>
+      !_loading && (_all ? widget.custNo > 0 : true);
 
   void _applySearch(String query) {
     final q = query.trim().toLowerCase();
@@ -4188,17 +4358,61 @@ class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
     setState(() {
       _filtered =
           q.isEmpty
-              ? widget.models
-              : widget.models
+              ? _models
+              : _models
                   .where(
                     (m) =>
                         (m.typeName ?? '').toLowerCase().contains(q) ||
                         (m.beneficiary ?? '').toLowerCase().contains(q) ||
+                        (m.custName ?? '').toLowerCase().contains(q) ||
                         '${m.billNo}'.contains(q) ||
                         '${m.manualBillNo}'.contains(q),
                   )
                   .toList();
     });
+    tick.value++;
+  }
+
+  /// التبديل بين مقاسات العميل وكل مقاسات النظام لكل العملاء والمستفيدين.
+  /// Switch between the customer's models and every model in the system.
+  Future<void> toggleScope() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    tick.value++;
+
+    final all = !_all;
+
+    try {
+      final models = await widget.repo.fetchPreviousModels(
+        widget.custNo,
+        all: all,
+        cancelToken: widget.cancelToken,
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _models = models;
+        _all = all;
+        _loading = false;
+      });
+      _applySearch(_search.text);
+    } on TailoringCreateException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.displayMessage;
+        _loading = false;
+      });
+      tick.value++;
+    } on DioException catch (e) {
+      if (!mounted || CancelToken.isCancel(e)) return;
+      setState(() {
+        _error = 'تعذّر جلب كل المقاسات';
+        _loading = false;
+      });
+      tick.value++;
+    }
   }
 
   @override
@@ -4210,7 +4424,9 @@ class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
           controller: _search,
           style: TextStyle(fontSize: 13),
           decoration: InputDecoration(
-            hintText: 'ابحث بالنوع أو المستفيد أو رقم الفاتورة',
+            hintText: _all
+                ? 'ابحث بالنوع أو المستفيد أو العميل أو رقم الفاتورة'
+                : 'ابحث بالنوع أو المستفيد أو رقم الفاتورة',
             hintStyle: TextStyle(fontSize: 12),
             prefixIcon: Icon(Icons.search_rounded, size: 18),
             isDense: true,
@@ -4222,9 +4438,25 @@ class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
           onChanged: _applySearch,
         ),
         SizedBox(height: 8),
-        if (_filtered.isEmpty)
+        if (_error != null)
           Text(
-            'لا نتائج مطابقة',
+            _error!,
+            style: TextStyle(fontSize: 12.5, color: AppColors.error),
+          )
+        else if (_loading)
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.all(18),
+              child: CircularProgressIndicator(),
+            ),
+          )
+        else if (_filtered.isEmpty)
+          Text(
+            _models.isEmpty && _all
+                ? 'لا مقاسات سابقة في النظام'
+                : _models.isEmpty
+                    ? 'لا مقاسات سابقة'
+                    : 'لا نتائج مطابقة',
             style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
           )
         else
@@ -4254,6 +4486,14 @@ class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
                         color: AppColors.textMuted,
                       ),
                     ),
+                    if (_all)
+                      Text(
+                        'العميل: ${m.custName ?? '—'}',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
                     Text(
                       'فاتورة ${m.manualBillNo ?? m.billNo} (${m.year}) · '
                       '${m.piecesCount} قطعة · ${m.date ?? '—'}',
@@ -4267,6 +4507,58 @@ class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
               ),
             ),
       ],
+    );
+  }
+}
+
+/// الشريط السفلي الثابت لنافذة المقاسات السابقة — زر «كل المقاسات» الصغير.
+/// The fixed bottom bar of the previous-measurements window — the small "all
+/// measurements" button.
+class _PreviousModelsBottomBar extends StatelessWidget {
+  final GlobalKey<_PreviousModelsBodyState> bodyKey;
+
+  const _PreviousModelsBottomBar({required this.bodyKey});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: bodyKey.currentState!.tick,
+      builder: (context, _, _) {
+        final body = bodyKey.currentState!;
+
+        return SizedBox(
+          width: double.infinity,
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  body.scopeLabel,
+                  style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                ),
+              ),
+              SizedBox(
+                height: 18,
+                width: 18,
+                child: body._loading
+                    ? const CircularProgressIndicator(strokeWidth: 2)
+                    : null,
+              ),
+              SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: body.canToggleScope ? body.toggleScope : null,
+                style: _smallTitleButtonStyle,
+                icon: Icon(Icons.public_outlined, size: 15),
+                // بعد «كل المقاسات» يعود الزر إلى مقاسات العميل إن وُجد عميل
+                // After "all", the button returns to the customer's when there is one.
+                label: Text(
+                  body._all ? 'مقاسات العميل' : 'كل المقاسات',
+                  style: TextStyle(fontSize: 11),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -4653,6 +4945,14 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
   bool _tatryzIn = false;
   bool _habnaDuabl = false;
   final TextEditingController _tatryzNo = TextEditingController();
+
+  /// «رقم الزر» لكل قماش على حدة — يُمهَّد من آخر قطعة في الموديل إن وُجدت.
+  /// The per-fabric "button number" — seeded from the model's last piece, if any.
+  late final TextEditingController _buttonNo = TextEditingController(
+    text: widget.model.pieces.isNotEmpty
+        ? (widget.model.pieces.last.buttonNo ?? '')
+        : '',
+  );
   final TextEditingController _manualPrice = TextEditingController();
 
   /// إشعار الشريط السفلي بتغير الاقتباس كي يتحدث رقم الطلب الفرعي وزر الإضافة.
@@ -4673,6 +4973,7 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
   void dispose() {
     quoteNotifier.dispose();
     _tatryzNo.dispose();
+    _buttonNo.dispose();
     _manualPrice.dispose();
     super.dispose();
   }
@@ -4702,10 +5003,12 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
     if (variant == null) return;
 
     final m = widget.model;
+    // بلا الطول والعرض لا اقتباس — السعر يُدخل يدوياً (الموديل المؤجَّل)
+    // Without the length and width there is no quote — the price is manual (deferred).
+    if (!m.hasCoreMeasurements) return;
+
     final l1 = m.measurements.valueOf('l1');
     final l5 = m.measurements.valueOf('l5');
-
-    if (l1 == null || l5 == null) return;
 
     setState(() => _quoting = true);
 
@@ -4772,6 +5075,7 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
           _tatryzIn && _tatryzNo.text.trim().isNotEmpty
               ? int.tryParse(_tatryzNo.text.trim())
               : null,
+      buttonNo: _buttonNo.text.trim(),
       habnaDuabl: _habnaDuabl,
       hinsh: quote?.hinsh,
       yards: quote?.yards,
@@ -4964,6 +5268,23 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
             ),
           ),
         ],
+        SizedBox(height: 6),
+        // «رقم الزر» هنا لا في الموديل — فهو تابع لكل قماش (كما في النظام القديم)
+        // "Button number" lives here, not in the model — it belongs to each fabric.
+        TextField(
+          controller: _buttonNo,
+          // رقم الزر رقم صحيح في النظام القديم (MULTI_CLOTHS.BUTTONNO)
+          // The button number is a whole number in the legacy (MULTI_CLOTHS.BUTTONNO).
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          style: TextStyle(fontSize: 13),
+          decoration: InputDecoration(
+            labelText: 'رقم الزر (اختياري)',
+            labelStyle: TextStyle(fontSize: 11),
+            isDense: true,
+            border: OutlineInputBorder(),
+          ),
+        ),
         SizedBox(height: 10),
         if (_quoting)
           Row(
@@ -5027,6 +5348,24 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
               ),
             ),
           ],
+        ]
+        // موديل مؤجَّل بلا طول وعرض: لا اقتباس، فالسعر إلزامي يدوياً
+        // A deferred model without length and width: no quote, so the price is manual.
+        else if (_variant != null && !widget.model.hasCoreMeasurements) ...[
+          SizedBox(height: 6),
+          TextField(
+            controller: _manualPrice,
+            keyboardType: const TextInputType.numberWithOptions(
+              decimal: true,
+            ),
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+            decoration: InputDecoration(
+              labelText: 'السعر (إلزامي — يُدخل يدوياً للموديل المؤجَّل)',
+              labelStyle: TextStyle(fontSize: 11),
+              isDense: true,
+              border: OutlineInputBorder(),
+            ),
+          ),
         ],
       ],
     );
@@ -5187,11 +5526,15 @@ class _FabricEditBodyState extends State<_FabricEditBody> {
   late final TextEditingController _price = TextEditingController(
     text: tailoringNumber(widget.piece.price),
   );
+  late final TextEditingController _buttonNo = TextEditingController(
+    text: widget.piece.buttonNo ?? '',
+  );
 
   @override
   void dispose() {
     _tatryzNo.dispose();
     _price.dispose();
+    _buttonNo.dispose();
     super.dispose();
   }
 
@@ -5202,6 +5545,8 @@ class _FabricEditBodyState extends State<_FabricEditBody> {
     tatryzIn: _tatryzIn,
     tatryzNo: _tatryzIn ? int.tryParse(_tatryzNo.text.trim()) : null,
     clearTatryzNo: !_tatryzIn,
+    // الفراغ يمسح الرقم / blank clears the number.
+    buttonNo: _buttonNo.text.trim(),
     habnaDuabl: _habnaDuabl,
     price: double.tryParse(_price.text.trim()) ?? widget.piece.price,
   );
@@ -5272,6 +5617,20 @@ class _FabricEditBodyState extends State<_FabricEditBody> {
                 ),
               ),
             ],
+            // «رقم الزر» لكل قماش على حدة / the per-fabric "button number".
+            SizedBox(height: 6),
+            TextField(
+              controller: _buttonNo,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              style: TextStyle(fontSize: 13),
+              decoration: InputDecoration(
+                labelText: 'رقم الزر (اختياري)',
+                labelStyle: TextStyle(fontSize: 11),
+                isDense: true,
+                border: OutlineInputBorder(),
+              ),
+            ),
             SizedBox(height: 8),
             TextField(
               controller: _price,

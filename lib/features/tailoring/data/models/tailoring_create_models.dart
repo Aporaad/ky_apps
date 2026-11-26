@@ -604,6 +604,8 @@ class TailoringPreviousModelRef {
   final int? manualBillNo;
   final String? date;
   final int piecesCount;
+  final int? custNo;
+  final String? custName;
 
   const TailoringPreviousModelRef({
     this.billNo,
@@ -615,6 +617,8 @@ class TailoringPreviousModelRef {
     this.manualBillNo,
     this.date,
     this.piecesCount = 0,
+    this.custNo,
+    this.custName,
   });
 
   factory TailoringPreviousModelRef.fromJson(Map<String, dynamic> json) {
@@ -628,6 +632,8 @@ class TailoringPreviousModelRef {
       manualBillNo: tailoringInt(json, 'manual_bill_no'),
       date: tailoringPlainText(json, 'date'),
       piecesCount: tailoringInt(json, 'pieces_count') ?? 0,
+      custNo: tailoringInt(json, 'cust_no'),
+      custName: tailoringText(json, 'cust_name'),
     );
   }
 
@@ -894,6 +900,12 @@ class TailoringPieceDraft {
   final bool gabzorHand;
   final bool tatryzIn;
   final int? tatryzNo;
+
+  /// رقم الزر — لكل قماش على حدة كما يخزنه القديم في MULTI_CLOTHS.BUTTONNO،
+  /// ونص في المسودة لأن الحقل يُكتب فيه، ويُرسل عدداً صحيحاً.
+  /// The button number — per fabric, as the legacy stores it in MULTI_CLOTHS.BUTTONNO;
+  /// draft text because it is typed, sent as a whole number.
+  final String? buttonNo;
   final bool habnaDuabl;
   final double? hinsh;
   final double? yards;
@@ -928,6 +940,7 @@ class TailoringPieceDraft {
     this.gabzorHand = false,
     this.tatryzIn = false,
     this.tatryzNo,
+    this.buttonNo,
     this.habnaDuabl = false,
     this.hinsh,
     this.yards,
@@ -963,6 +976,7 @@ class TailoringPieceDraft {
       gabzorHand: gabzorHand,
       tatryzIn: tatryzIn,
       tatryzNo: tatryzNo,
+      buttonNo: buttonNo,
       habnaDuabl: habnaDuabl,
       hinsh: quote.hinsh ?? hinsh,
       yards: quote.yards ?? yards,
@@ -1012,6 +1026,7 @@ class TailoringPieceDraft {
     bool? tatryzIn,
     int? tatryzNo,
     bool clearTatryzNo = false,
+    String? buttonNo,
     bool? habnaDuabl,
     double? hinsh,
     double? yards,
@@ -1033,6 +1048,7 @@ class TailoringPieceDraft {
       gabzorHand: gabzorHand ?? this.gabzorHand,
       tatryzIn: tatryzIn ?? this.tatryzIn,
       tatryzNo: clearTatryzNo ? null : (tatryzNo ?? this.tatryzNo),
+      buttonNo: buttonNo ?? this.buttonNo,
       habnaDuabl: habnaDuabl ?? this.habnaDuabl,
       hinsh: hinsh ?? this.hinsh,
       yards: yards ?? this.yards,
@@ -1057,6 +1073,9 @@ class TailoringPieceDraft {
     'gabzor_hand': gabzorHand,
     'tatryz_in': tatryzIn,
     if (tatryzNo != null) 'tatryz_no': tatryzNo,
+    // رقم الزر لكل قطعة على حدة — عدداً صحيحاً / the per-piece button number, whole.
+    if (int.tryParse((buttonNo ?? '').trim()) case final int buttonNoValue)
+      'button_no': buttonNoValue,
     'habna_duabl': habnaDuabl,
   };
 }
@@ -1072,6 +1091,10 @@ class TailoringSpecsDraft {
   String? gabzorType;
   String? mobilePocket;
   String? penPocket;
+
+  /// حرف فئة الخياط كما يخزنه النظام القديم في TIPPER_TYPE (A/B/AA/BB).
+  /// The tailor-grade letter the legacy stores in TIPPER_TYPE (A/B/AA/BB).
+  String? tipperType;
 
   TailoringSpecsDraft({this.buttonType});
 
@@ -1099,7 +1122,8 @@ class TailoringSpecsDraft {
     ..pocketOrWithout = pocketOrWithout
     ..gabzorType = gabzorType
     ..mobilePocket = mobilePocket
-    ..penPocket = penPocket;
+    ..penPocket = penPocket
+    ..tipperType = tipperType;
 
   /// الحقول الإلزامية في المواصفات: الاسم العربي لكل حقل ناقص أو فارغ.
   /// «رقم الزر» اختياري — يمكن حفظ الموديل بدونه (طلب المستخدم الحرفي).
@@ -1133,8 +1157,6 @@ class TailoringSpecsDraft {
 
   Map<String, dynamic> toJson() => {
     'button_type': buttonType ?? '',
-    if (buttonNo != null && buttonNo!.trim().isNotEmpty)
-      'button_no': buttonNo!.trim(),
     if (buttonsNum != null) 'buttons_num': buttonsNum,
     if (comCabakType != null && comCabakType!.trim().isNotEmpty)
       'com_cabak_type': comCabakType!.trim(),
@@ -1148,6 +1170,8 @@ class TailoringSpecsDraft {
       'mobile_pocket': mobilePocket!.trim(),
     if (penPocket != null && penPocket!.trim().isNotEmpty)
       'pen_pocket': penPocket!.trim(),
+    if (tipperType != null && tipperType!.trim().isNotEmpty)
+      'tipper_type': tipperType!.trim(),
   };
 }
 
@@ -1290,6 +1314,10 @@ class TailoringModelDraft {
   String beneficiary = '';
   String notes = '';
   bool gabzorHand = false;
+
+  /// موديل مؤجَّل («تأجيل الطلبات»): يُحفظ بلا المقاسات والمواصفات الإلزامية.
+  /// A deferred model ("postpone orders"): saved without the mandatory measurements and specs.
+  bool deferred = false;
   final TailoringMeasurementsDraft measurements;
   final TailoringSpecsDraft specs = TailoringSpecsDraft();
   final List<TailoringPieceDraft> pieces = [];
@@ -1309,7 +1337,8 @@ class TailoringModelDraft {
       ..tailorGrade = tailorGrade
       ..beneficiary = beneficiary
       ..notes = notes
-      ..gabzorHand = gabzorHand;
+      ..gabzorHand = gabzorHand
+      ..deferred = deferred;
 
     for (final f in TailoringMeasurementsDraft.fields) {
       copy.measurements.controllers[f]?.text = measurements.textOf(f);
@@ -1355,6 +1384,22 @@ class TailoringModelDraft {
 
     return null;
   }
+
+  /// خطأ حدود المقاسات المدخلة فقط — بلا فحص الإلزامي (للموديل المؤجَّل).
+  /// Only the bounds of the typed measurements — no mandatory check (deferred models).
+  String? measurementsBoundsError(String Function(String key) labelOf) {
+    for (final field in TailoringMeasurementsDraft.fields) {
+      final error = tailoringMeasureError(field, measurements.valueOf(field));
+
+      if (error != null) return '${labelOf(field)} $error';
+    }
+
+    return null;
+  }
+
+  /// الطول والعرض موجودان معاً — شرط الاقتباس / both length and width — the quote's need.
+  bool get hasCoreMeasurements =>
+      measurements.valueOf('l1') != null && measurements.valueOf('l5') != null;
 
   /// مدخلات الاقتباس التي تتغير بتعديل المقاسات والمواصفات — تُقارن قبل وبعد الحفظ.
   /// The quote inputs that change with measurements and specs — compared before and
@@ -1436,6 +1481,8 @@ class TailoringModelDraft {
           specs.mobilePocket = v;
         case 'pen_pocket':
           specs.penPocket = v;
+        case 'tipper_type':
+          specs.tipperType = v;
       }
     });
 

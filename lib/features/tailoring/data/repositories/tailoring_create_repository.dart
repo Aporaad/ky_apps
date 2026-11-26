@@ -129,14 +129,24 @@ class TailoringCreateRepository {
     }
   }
 
-  /// المقاسات السابقة للعميل / the customer's previous models.
+  /// المقاسات السابقة للعميل، أو كل مقاسات النظام بـ all=true، أو مقاسات مستفيد
+  /// باسمه بـ beneficiary (عبر كل العملاء).
+  /// The customer's previous models, or every model in the system with all=true, or one
+  /// beneficiary's models by name (across all customers).
   Future<List<TailoringPreviousModelRef>> fetchPreviousModels(
     int custNo, {
+    bool all = false,
+    String? beneficiary,
     CancelToken? cancelToken,
   }) async {
     try {
       final resp = await client.dio.get(
         ApiConstants.tailoringCreatePreviousModels(custNo),
+        queryParameters: {
+          if (all) 'scope': 'all',
+          if (beneficiary != null && beneficiary.trim().isNotEmpty)
+            'beneficiary': beneficiary.trim(),
+        },
         cancelToken: cancelToken,
       );
 
