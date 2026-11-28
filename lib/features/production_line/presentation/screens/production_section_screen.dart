@@ -10,6 +10,7 @@ import '../../domain/production_sections.dart';
 import '../providers/production_line_providers.dart';
 import '../widgets/production_widgets.dart';
 import '../widgets/section_picker_dialog.dart';
+import 'approval/approval_list_screen.dart';
 import 'production_pieces_sheet.dart';
 
 /// شاشة محطة إنتاج — قائمة فواتير، عاملون، تحديد، وعملية واحدة
@@ -44,6 +45,10 @@ class _ProductionSectionScreenState
 
   @override
   Widget build(BuildContext context) {
+    // الاعتماد له شاشته الجديدة (قائمة + مراجعة على نموذج التعديل)، فلا يمر من هنا.
+    // Approval has its own list/review screen, so this generic shell never renders it.
+    if (section.id == 'approval') return const ApprovalListScreen();
+
     final auth = ref.watch(authNotifierProvider);
 
     if (!auth.can(section.viewCode)) {
@@ -753,7 +758,9 @@ class _ProductionSectionScreenState
 
     await Navigator.of(context).pushReplacement(
       MaterialPageRoute(
-        builder: (_) => ProductionSectionScreen(section: picked),
+        builder: (_) => picked.id == 'approval'
+            ? const ApprovalListScreen()
+            : ProductionSectionScreen(section: picked),
       ),
     );
   }

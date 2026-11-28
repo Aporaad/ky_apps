@@ -208,30 +208,32 @@ void main() {
 
   group('measurement bounds', () {
     test('the accepted range of every measure matches the user definition', () {
+      // الحدود المحدّثة بقرار المستخدم (أدنى الطول 15 وأعلى العرض 40…)
+      // The updated bounds per the user's decision (length min 15, width max 40…).
       const expected = {
-        'l1': (2.0, 70.0),
-        'l5': (10.0, 31.5),
-        'l2': (1.0, 23.0),
-        'l3': (1.0, 30.0),
-        'l4': (1.0, 23.0),
-        'l6': (1.0, 15.0),
-        'l7': (1.0, 10.0),
-        'l8': (1.0, 40.0),
-        'l9': (1.0, 20.0),
-        'l10': (1.0, 13.0),
+        'l1': (15.0, 70.0),
+        'l5': (10.0, 40.0),
+        'l2': (8.0, 23.0),
+        'l3': (7.0, 30.0),
+        'l4': (8.0, 23.0),
+        'l6': (4.0, 15.0),
+        'l7': (3.0, 10.0),
+        'l8': (10.0, 40.0),
+        'l9': (8.0, 20.0),
+        'l10': (5.0, 13.0),
       };
 
       expect(tailoringMeasureBounds, expected);
     });
 
     test('a value inside the range passes and an outside value is refused', () {
-      expect(tailoringMeasureError('l1', 2), isNull);
+      expect(tailoringMeasureError('l1', 15), isNull);
       expect(tailoringMeasureError('l1', 70), isNull);
-      expect(tailoringMeasureError('l1', 1.5), isNotNull);
+      expect(tailoringMeasureError('l1', 14.5), isNotNull);
       expect(tailoringMeasureError('l1', 71), isNotNull);
 
-      expect(tailoringMeasureError('l5', 31.5), isNull);
-      expect(tailoringMeasureError('l5', 31.6), isNotNull);
+      expect(tailoringMeasureError('l5', 40), isNull);
+      expect(tailoringMeasureError('l5', 40.1), isNotNull);
       expect(tailoringMeasureError('l5', 9.9), isNotNull);
 
       // الحدود العليا الحرفية للبقية / the literal upper bounds of the rest.

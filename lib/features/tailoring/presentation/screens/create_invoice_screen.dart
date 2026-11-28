@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/permission_codes.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/permission_gate.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../data/models/cutting_bill_summary_model.dart';
 import '../../data/models/tailoring_create_models.dart';
@@ -22,6 +23,7 @@ import '../widgets/tailoring_section_card.dart';
 import '../../../customers/presentation/screens/customer_statement_screen.dart';
 import '../../../finance/data/models/finance_document_key.dart';
 import '../../../finance/presentation/screens/entry_view_screen.dart';
+import '../../../production_line/presentation/screens/approval/approval_pieces_dialog.dart';
 import 'cutting_bill_view_screen.dart';
 
 /// شاشة إنشاء فاتورة تفصيل — بيانات الطلب أولاً ثم العميل ثم الموديلات ثم المال،
@@ -41,10 +43,17 @@ class CreateInvoiceScreen extends ConsumerStatefulWidget {
   final TailoringInvoiceMode mode;
   final CuttingBillKey? billKey;
 
+  /// وضع مراجعة الاعتماد: يعرض زر «اعتماد» بجانب الحفظ، ويستخدم OHID لاختيار القطع.
+  /// Approval-review mode: shows an approve button beside save and uses OHID for pieces.
+  final bool approvalMode;
+  final int? approvalOhid;
+
   const CreateInvoiceScreen({
     super.key,
     this.mode = TailoringInvoiceMode.create,
     this.billKey,
+    this.approvalMode = false,
+    this.approvalOhid,
   });
 
   @override
@@ -163,6 +172,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       _editSnapshot?.capability.locksContent ?? false;
   bool get _contentLocked => _serverLocksContent || _financialOnly;
   bool get _isReadOnly => _editSnapshot?.capability.isReadOnly ?? false;
+
+  /// لا اعتماد لفاتورة موقوفة/ملغية/معلقة — الفئة العادية وحدها قابلة للاعتماد.
+  /// Only a normal bill (kind 1) is approvable; stopped/cancelled/pending are not.
+  bool get _canApprove => _billKind == 1;
 
   /// إجمالي الأقمشة قبل الخصم / gross fabric total before discount.
   double get _gross => _models.fold(0, (sum, m) => sum + m.total);
@@ -1451,7 +1464,12 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
         },
       },
       'header': {
-        'bill_kind': _isEdit ? _billKind : 1,
+        // الفاتورة بلا عربون وبلا «عميل معروف» وبلا ربط عامل تُرسل معلقة (4)
+        // No deposit, no known customer and no worker link sends the bill suspended (4).
+        'bill_kind':
+            _isEdit
+            ? _billKind
+            : (_paidValue == 0 && !_custKnown && _workerType == null ? 4 : 1),
         if (_isEdit) 'manual_bill_no': int.tryParse(_manualNo.text.trim()),
         if (_isEdit) 'date': _date.text.trim(),
         'ref_no': _refNo.text.trim(),
@@ -1623,9 +1641,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       return 'حساب العربون مطلوب عند وجود عربون';
     }
 
-    if (!_isEdit && _paidValue == 0 && !_custKnown && _workerType == null) {
-      return 'عربون صفر يتطلب «عميل معروف» أو ربط بجاري العاملين';
-    }
+    // بلا عربون وبلا «عميل معروف» وبلا ربط عامل يُسمح بالحفظ — الفاتورة تُحفظ
+    // معلقة (BILLS_KINDS=4) بدل المنع (طلب المستخدم الحرفي).
+    // Saving with no deposit, no known customer and no worker link is allowed — the
+    // bill saves suspended (BILLS_KINDS=4) instead of being blocked (literal).
 
     if (_gross > 0 && _lineDiscountValue + _headerDiscountValue > _gross) {
       return 'الخصم أكبر من إجمالي الأقمشة';
@@ -1647,7 +1666,15 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       return;
     }
 
-    if (_isEdit && !await _confirmEditSummary()) return;
+    // واجهة التعديل تعرض ملخصاً تفصيلياً، وواجهة الإنشاء تعرض نافذة تأكيد الحفظ
+    // قبل أي كتابة (طلب المستخدم الحرفي).
+    // The edit screen shows its detailed summary; the creation screen shows a save
+    // confirmation window before any write (literal request).
+    if (_isEdit) {
+      if (!await _confirmEditSummary()) return;
+    } else if (!await _confirmCreateSave()) {
+      return;
+    }
 
     setState(() => _saving = true);
 
@@ -1733,6 +1760,50 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
         ),
       );
     }
+  }
+
+  /// نافذة تأكيد الحفظ لواجهة الإنشاء — ملخص الفاتورة قبل الكتابة.
+  /// The creation screen's save-confirmation window — a bill summary before writing.
+  Future<bool> _confirmCreateSave() async {
+    final lines = [
+      'الإجمالي: ${tailoringNumber(_total)}',
+      'الموديلات: ${_models.length} · القطع: $_piecesCount',
+      'العربون: ${tailoringNumber(_paidValue)}',
+      'المتبقي: ${tailoringNumber(_remaining.abs())}${_remaining < 0 ? ' (رصيد مقدم)' : ''}',
+      if (_paidValue == 0 && !_custKnown && _workerType == null)
+        'سيتم حفظ الفاتورة بحالة معلقة',
+    ];
+
+    return await showDialog<bool>(
+          context: context,
+          builder:
+              (dialogContext) => AlertDialog(
+                title: const Text('تأكيد حفظ الفاتورة'),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final line in lines)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(line),
+                      ),
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(false),
+                    child: const Text('مراجعة'),
+                  ),
+                  FilledButton.icon(
+                    onPressed: () => Navigator.of(dialogContext).pop(true),
+                    icon: const Icon(Icons.save_rounded, size: 16),
+                    label: const Text('حفظ الفاتورة'),
+                  ),
+                ],
+              ),
+        ) ??
+        false;
   }
 
   /// ملخص ما سيُحفظ: الإضافات والحذف والتعديلات قبل أي طلب كتابة.
@@ -2246,7 +2317,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       title: Row(
         children: [
           Icon(
-            _isEdit
+            widget.approvalMode
+                ? Icons.fact_check_outlined
+                : _isEdit
                 ? Icons.edit_note_rounded
                 : Icons.add_circle_outline_rounded,
             color: _isEdit ? AppColors.info : AppColors.success,
@@ -2263,7 +2336,11 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      _isEdit ? 'تعديل فاتورة تفصيل' : 'إضافة فاتورة تفصيل',
+                      widget.approvalMode
+                          ? 'مراجعة واعتماد فاتورة'
+                          : _isEdit
+                          ? 'تعديل فاتورة تفصيل'
+                          : 'إضافة فاتورة تفصيل',
                       style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.bold,
@@ -2281,7 +2358,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                   ],
                 ),
                 Text(
-                  _isEdit
+                  widget.approvalMode
+                      ? 'راجع التفاصيل وعدّلها ثم اعتمد القطع'
+                      : _isEdit
                       ? (_contentLocked
                           ? 'تعديل مالي وآمن — المحتوى مقفل بعد «تسليم للقص»'
                           : 'تعديل كامل — قبل «تسليم للقص»')
@@ -2346,8 +2425,8 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                     onEditingComplete: () => _chainComplete('refNo'),
                     // كيبورد أرقام لحقل رقم المرجع (طلب المستخدم الحرفي)
                     // A numeric keyboard for the reference number (literal request).
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    keyboardType: TextInputType.numberWithOptions(decimal: true, signed: true),
+                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9\p{P}\p{S}]', unicode: true))],
                     maxLength: 20,
                     style: TextStyle(fontSize: 12),
                     decoration: _inputDecoration('رقم المرجع'),
@@ -2923,7 +3002,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
               decoration: BoxDecoration(
                 color:
                     i == _selectedModel
-                        ? AppColors.primary.withValues(alpha: 0.06)
+                        ? AppColors.primary.withValues(alpha: .36)
                         : Colors.white,
                 border: Border(
                   left: BorderSide(color: AppColors.border),
@@ -3796,6 +3875,95 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
 
   // ── شريط الملخص / the summary bar ──
 
+  /// اعتماد الفاتورة بعد المراجعة: حفظ أي تعديل، ثم اختيار القطع وتأكيد الاعتماد.
+  /// Approve after review: persist edits, then pick the pieces and confirm.
+  Future<void> _approve() async {
+    if (_saving) return;
+
+    final ohid = widget.approvalOhid;
+
+    if (ohid == null) {
+      _toast('رقم الطلب غير متوفر للمراجعة', error: true);
+      return;
+    }
+
+    if (_dirty) {
+      final saved = await _persistBeforeApproval();
+      if (!saved || !mounted) return;
+    }
+
+    final approved = await showApprovalPiecesDialog(
+      context,
+      ohid: ohid,
+      billNo: widget.billKey?.billNo,
+    );
+
+    if (approved == true && mounted) {
+      setState(() => _allowPop = true);
+      Navigator.of(context).pop(true);
+    }
+  }
+
+  /// حفظ التعديلات قبل الاعتماد بلا نافذة نجاح — نجاح الاعتماد هو الإشعار.
+  /// Save edits before approving without the success dialog — the approval is the signal.
+  Future<bool> _persistBeforeApproval() async {
+    final error = _validationError();
+
+    if (error != null) {
+      _toast(error, error: true);
+      return false;
+    }
+
+    setState(() => _saving = true);
+
+    try {
+      final repo = ref.read(tailoringCreateRepositoryProvider);
+      final key = widget.billKey!;
+      final snapshot = _contentLocked
+          ? await repo.patchBillFinancial(
+              key.billNo,
+              key.year,
+              _buildFinancialPayload(),
+              cancelToken: _cancel,
+            )
+          : await repo.updateBillFull(
+              key.billNo,
+              key.year,
+              _buildPayload(),
+              cancelToken: _cancel,
+            );
+
+      if (!mounted) return false;
+
+      setState(() {
+        _applyEditSnapshot(snapshot);
+        _dirty = false;
+        _saving = false;
+      });
+      ref.invalidate(cuttingBillDetailProvider(key));
+      ref.invalidate(cuttingBillsListProvider);
+      ref.invalidate(tailoringEditBillsListProvider);
+      return true;
+    } on TailoringCreateException catch (e) {
+      if (!mounted) return false;
+      setState(() => _saving = false);
+      _toast(e.displayMessage, error: true);
+      return false;
+    } on DioException catch (e) {
+      if (!mounted) return false;
+      setState(() => _saving = false);
+      if (!CancelToken.isCancel(e)) {
+        _toast('تعذّر حفظ التعديلات قبل الاعتماد', error: true);
+      }
+      return false;
+    } catch (_) {
+      if (!mounted) return false;
+      setState(() => _saving = false);
+      _toast('تعذّر حفظ التعديلات قبل الاعتماد', error: true);
+      return false;
+    }
+  }
+
   Widget _buildSummaryBar() {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
@@ -3829,35 +3997,62 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                       color: AppColors.textMuted,
                     ),
                   ),
+                  if (widget.approvalMode && !_canApprove)
+                    Text(
+                      'الفاتورة $_billKindLabel — غير قابلة للاعتماد',
+                      style: TextStyle(fontSize: 10, color: AppColors.error),
+                    ),
                 ],
               ),
             ),
             SizedBox(width: 10),
-            FilledButton.icon(
-              // آخر محطة في سلسلة التنقل — زر حفظ الفاتورة / the chain's last stop.
-              focusNode: _saveFocus,
-              onPressed: _saving || _isReadOnly ? null : _save,
-              icon:
-                  _saving
-                      ? SizedBox(
-                        width: 15,
-                        height: 15,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                      : Icon(Icons.save_rounded, size: 17),
-              label: Text(
-                _isReadOnly
-                    ? 'قراءة فقط'
-                    : _isEdit
-                    ? (_contentLocked
-                        ? 'حفظ التعديلات المالية والآمنة'
-                        : 'حفظ التعديلات')
-                    : 'حفظ الفاتورة',
-                style: const TextStyle(fontSize: 12.5),
-              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              alignment: WrapAlignment.end,
+              children: [
+                if (widget.approvalMode)
+                  PermissionGate(
+                    code: Perm.prodApprovalApprove,
+                    child: FilledButton.icon(
+                      onPressed: _saving || !_canApprove ? null : _approve,
+                      icon: const Icon(Icons.fact_check_outlined, size: 17),
+                      label: const Text(
+                        'اعتماد',
+                        style: TextStyle(fontSize: 12.5),
+                      ),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                FilledButton.icon(
+                  // آخر محطة في سلسلة التنقل — زر حفظ الفاتورة / the chain's last stop.
+                  focusNode: _saveFocus,
+                  onPressed: _saving || _isReadOnly ? null : _save,
+                  icon:
+                      _saving
+                          ? SizedBox(
+                            width: 15,
+                            height: 15,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                          : Icon(Icons.save_rounded, size: 17),
+                  label: Text(
+                    _isReadOnly
+                        ? 'قراءة فقط'
+                        : _isEdit
+                        ? (_contentLocked
+                            ? 'حفظ التعديلات المالية والآمنة'
+                            : 'حفظ التعديلات')
+                        : 'حفظ الفاتورة',
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -5098,6 +5293,13 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
 
     // بلا تعبئة تلقائية للمواصفات — يملؤها المستخدم بنفسه (طلب المستخدم الحرفي)
     // No automatic spec fill — the user fills them himself (literal request).
+
+    // فتح نافذة الموديل يوجه المؤشر تلقائياً إلى حقل «المستفيد» (طلب المستخدم الحرفي).
+    // Opening the model window lands the caret in the beneficiary field automatically
+    // (literal request).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focusOf('beneficiary').requestFocus();
+    });
   }
 
   /// «مقاسات سابقة» من داخل محرر الموديل — نافذة الاختيار ثم تحميل ما اختير في

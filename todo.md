@@ -4206,3 +4206,10 @@ the root scope, and the portal's `IndexedStack` keeps sections mounted across ta
 - [x] إضافة اختبار Pest يقارن مفاتيح الروابط أسماءً بأسماء مع Placeholders جملة التحديث ويمنع تكرار العطب.
 - [x] التحقق: Pest `TailoringEditTest` = **14 ناجحاً / 101 تأكيداً** · `flutter analyze` = No issues found · PHP lint وPint و`git diff --check` نظيفة.
 - **النموذج:** HungerG • **الوقت:** 2026-11-28 06:04.
+
+## [2026-11-28 20:11] - إصلاح `ORA-01036` في تحديث قطعة فاتورة التفصيل
+- [x] تحديد أربع روابط زائدة في `pieceBindings()` كانت تُرسل إلى `UPDATE MULTI_CLOTHS`: `seq_no` و`ohid` و`ohdid` و`created_by_name`.
+- [x] إزالة هذه الروابط من مسار التحديث فقط مع إبقائها في مسار الإدراج.
+- [x] إضافة اختبار Pest يطابق مفاتيح روابط تحديث القطعة مع Placeholders جملة Oracle.
+- [x] التحقق: Pest `TailoringEditTest` = **15 ناجحاً / 103 تأكيداً** · `flutter analyze` = No issues found · PHP lint وPint و`git diff --check` نظيفة.
+- **النموذج:** HungerG • **الوقت:** 2026-11-28 20:11.

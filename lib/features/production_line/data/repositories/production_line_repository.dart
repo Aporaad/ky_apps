@@ -54,6 +54,9 @@ class ProductionLineRepository {
     String search = '',
     int? workerNo,
     String kind = 'active',
+    String status = 'unapproved',
+    String classification = 'all',
+    String sort = 'asc',
     int page = 1,
     int limit = 20,
     CancelToken? cancelToken,
@@ -63,7 +66,11 @@ class ProductionLineRepository {
       query: {
         if (search.trim().isNotEmpty) 'search': search.trim(),
         if (workerNo != null) 'cutter_no': workerNo,
-        if (section == 'approval') 'kind': kind,
+        if (section == 'approval') ...{
+          'status': status,
+          'classification': classification,
+          'sort': sort,
+        },
         'page': page,
         'limit': limit,
       },

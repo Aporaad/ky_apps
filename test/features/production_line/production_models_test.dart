@@ -55,6 +55,31 @@ void main() {
       expect(invoice.isBlocked, isTrue);
       expect(invoice.kindLabel, 'موقفة');
     });
+
+    test('reads the approval money, classification and pending pieces', () {
+      final invoice = ProductionInvoice.fromJson({
+        'ohid': '262115408',
+        'bill_no': '22140',
+        'year': '2026',
+        'manual_bill_no': '15408',
+        'cust_name': 'محمد محمد دغفل',
+        'pieces': '1',
+        'pending_pieces': '1',
+        'total': '14000',
+        'net': '14000',
+        'amount_paid': '2000',
+        'bill_type': '2',
+        'bills_kinds': '1',
+        'ordsid': '0',
+      });
+
+      expect(invoice.total, 14000);
+      expect(invoice.amountPaid, 2000);
+      expect(invoice.pendingPieces, 1);
+      expect(invoice.billType, 2);
+      expect(invoice.classificationLabel, 'طلبات');
+      expect(invoice.approvalStatusLabel, 'غير معتمدة');
+    });
   });
 
   group('ProductionPiece', () {

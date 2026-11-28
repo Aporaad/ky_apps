@@ -7997,3 +7997,11 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
 - **التحقق:** `TailoringEditTest` = **14 ناجحاً / 101 تأكيداً** · `flutter analyze` = No issues found · PHP lint وPint و`git diff --check` نظيفة.
 - **الحدود:** لا DDL ولا DML دائم؛ لم تُنفّذ كتابة على الفاتورة الحية 22213/2026، ولم يُنفّذ commit.
 - **النموذج:** HungerG • **الوقت:** 2026-11-28 06:04.
+
+## [2026-11-28 20:11] - إصلاح `ORA-01036` في تحديث قطع `MULTI_CLOTHS`
+- **السبب:** `pieceBindings()` مشتركة بين الإدراج والتحديث، وتضيف `seq_no` و`ohid` و`ohdid` و`created_by_name`؛ جملة `UPDATE ACCOUNTS.MULTI_CLOTHS` لا تحتوي على Placeholders لهذه المفاتيح، فيرفضها OCI8.
+- **الإصلاح:** ينسخ `updatePiece()` مجموعة الروابط ويحذف المفاتيح الأربعة قبل الربط؛ يبقى `insertPiece()` كما هو ويستمر في كتابة جميع الحقول.
+- **الاختبار:** أضيف اختبار Pest يحاكي Oracle ويطابق مفاتيح الروابط مع Placeholders جملة تحديث القطعة، إلى جانب اختبار تحديث الموديل الموجود.
+- **التحقق:** `TailoringEditTest` = **15 ناجحاً / 103 تأكيداً** · `flutter analyze` = No issues found · PHP lint وPint و`git diff --check` نظيفة.
+- **الحدود:** لا DDL ولا DML دائم؛ لم تُنفّذ كتابة على الفاتورة الحية 22213/2026، ولم يُنفّذ commit.
+- **النموذج:** HungerG • **الوقت:** 2026-11-28 20:11.

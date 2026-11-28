@@ -52,11 +52,17 @@ class ProductionListArgs {
   final String section;
   final int? workerNo;
   final String kind;
+  final String status;
+  final String classification;
+  final String sort;
 
   const ProductionListArgs({
     required this.section,
     this.workerNo,
     this.kind = 'active',
+    this.status = 'unapproved',
+    this.classification = 'all',
+    this.sort = 'asc',
   });
 
   @override
@@ -64,10 +70,14 @@ class ProductionListArgs {
       other is ProductionListArgs &&
       other.section == section &&
       other.workerNo == workerNo &&
-      other.kind == kind;
+      other.kind == kind &&
+      other.status == status &&
+      other.classification == classification &&
+      other.sort == sort;
 
   @override
-  int get hashCode => Object.hash(section, workerNo, kind);
+  int get hashCode =>
+      Object.hash(section, workerNo, kind, status, classification, sort);
 }
 
 class ProductionListState {
@@ -192,6 +202,9 @@ class ProductionListNotifier extends Notifier<ProductionListState> {
             search: searchAtRequest,
             workerNo: args.workerNo,
             kind: args.kind,
+            status: args.status,
+            classification: args.classification,
+            sort: args.sort,
             page: page,
             limit: pageSize,
             cancelToken: token,

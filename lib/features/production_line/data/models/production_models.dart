@@ -56,8 +56,13 @@ class ProductionInvoice {
   final int billsKinds;
   final int ordsid;
   final int pieces;
+  final int pendingPieces;
   final int gabzorCount;
   final int tatryzCount;
+  final double total;
+  final double net;
+  final double amountPaid;
+  final int billType;
   final String? deliveredIso;
   final int? oldestDays;
   final int? cutterNo;
@@ -77,8 +82,13 @@ class ProductionInvoice {
     this.billsKinds = 1,
     this.ordsid = 0,
     this.pieces = 0,
+    this.pendingPieces = 0,
     this.gabzorCount = 0,
     this.tatryzCount = 0,
+    this.total = 0,
+    this.net = 0,
+    this.amountPaid = 0,
+    this.billType = 2,
     this.deliveredIso,
     this.oldestDays,
     this.cutterNo,
@@ -101,8 +111,13 @@ class ProductionInvoice {
       billsKinds: _int(json['bills_kinds'] ?? json['BILLS_KINDS'], fallback: 1),
       ordsid: _int(json['ordsid'] ?? json['ORDSID']),
       pieces: _int(json['pieces'] ?? json['PIECES']),
+      pendingPieces: _int(json['pending_pieces'] ?? json['PENDING_PIECES']),
       gabzorCount: _int(json['gabzor_count'] ?? json['GABZOR_COUNT']),
       tatryzCount: _int(json['tatryz_count'] ?? json['TATRYZ_COUNT']),
+      total: _double(json['total'] ?? json['TOTAL']) ?? 0,
+      net: _double(json['net'] ?? json['NET']) ?? 0,
+      amountPaid: _double(json['amount_paid'] ?? json['AMOUNT_PAID']) ?? 0,
+      billType: _int(json['bill_type'] ?? json['BILL_TYPE'], fallback: 2),
       deliveredIso: _textOrNull(json['delivered_iso'] ?? json['DELIVERED_ISO']),
       oldestDays: _intOrNull(json['oldest_days'] ?? json['OLDEST_DAYS']),
       cutterNo: _intOrNull(json['cutter_no'] ?? json['CUTTER_NO']),
@@ -119,6 +134,21 @@ class ProductionInvoice {
     3 => 'ملغية',
     4 => 'معلقة',
     _ => 'غير محدد',
+  };
+
+  /// حالة الطلب كما يطلبها فلتر الاعتماد — تجمع نوع الفاتورة وحالة الاعتماد
+  /// The order state the approval filter asks for — bill kind plus approval state.
+  String get approvalStatusLabel {
+    if (billsKinds == 2) return 'موقفة';
+    if (billsKinds == 3) return 'ملغية';
+    if (billsKinds == 4) return 'معلقة';
+    return ordsid == 0 ? 'غير معتمدة' : 'معتمدة';
+  }
+
+  String get classificationLabel => switch (billType) {
+    1 => 'جاهز',
+    2 => 'طلبات',
+    _ => '—',
   };
 
   String get displayBillNo => manualBillNo == null

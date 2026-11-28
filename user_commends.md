@@ -4253,3 +4253,45 @@ Resumed the existing goal at Flutter phase 3. Preserved unrelated working-tree c
 - **النتيجة:** Pest `TailoringEditTest` = **14 ناجحاً / 101 تأكيداً** · `flutter analyze` = No issues found · PHP lint وPint و`git diff --check` نظيفة.
 - **الحدود:** لا DDL ولا DML دائم؛ لم تُنفّذ كتابة على الفاتورة الحية، ولم يُنفّذ commit.
 - **النموذج:** HungerG • **الوقت:** 2026-11-28 06:04.
+
+## [2026-11-28 20:11] - إصلاح خطأ تعديل الفاتورة `ORA-01036` في `MULTI_CLOTHS`
+> هناك مشكله في تعديل الفاتوره قم بحلها I/IMM_LC  ( 8577): hsifw() - flag : 0
+> I/IMM_LC  ( 8577): hideSoftInputFromWindow - mService.hideSoftInput
+> D/InputMethodManager( 8577): startInputInner - Id : 0
+> I/InputMethodManager( 8577): startInputInner - mService.startInputOrWindowGainedFocus
+> I/IMM_LC  ( 8577): showSoftInput(View,I)
+> I/IMM_LC  ( 8577): ssi() - flag : 0 view : com.alkaboudy.app reason = SHOW_SOFT_INPUT
+> I/IMM_LC  ( 8577): ssi() view is not EditText
+> I/flutter ( 8577): *** Request ***
+> I/flutter ( 8577): uri: http://192.168.0.11:8000/api/tailoring/edit/bills/22213/2026
+> I/flutter ( 8577): method: PUT
+> I/flutter ( 8577): responseType: ResponseType.json
+> I/flutter ( 8577): followRedirects: true
+> I/flutter ( 8577): persistentConnection: true
+> I/flutter ( 8577): connectTimeout: 0:00:15.000000
+> I/flutter ( 8577): sendTimeout: null
+> I/flutter ( 8577): receiveTimeout: 0:00:15.000000
+> I/flutter ( 8577): transformTimeout: null
+> I/flutter ( 8577): receiveDataWhenStatusError: true
+> I/flutter ( 8577): extra: {}
+> I/flutter ( 8577): data:
+> I/flutter ( 8577): {expected_revision: 317d2bfdc9cd58167fd0f65dae27e42cbe8dc3134f2aa0b9bb0fb5365d5bacca, customer: {mode: existing, cust_no: 26328, phone: 776422777}, header: {bill_kind: 1, manual_bill_no: 15474, date: 2026-11-28, ref_no: 282828, permanent_cust: false, urgent: false, giving_note: null, measurements_by: محمد السريحي, details: عليكم فاتورة تفصيل آجلة رقم 15474ح}, models: [{seq_no: 86106, shape_style_no: 2, notes: مريح, gabzor_hand: false, deferred: false, measurements: {l1: 51.0, l2: 16.5, l3: 24.0, l4: 15.0, l5: 18.0, l6: 9.0, l7: 5.75, l8: 28.0, l9: 16.0, l10: 8.5}, specs: {button_type: طقطق, button_no: 3, com_cabak_type: كبك قماش, neck_type: قلاب, pocket_or_without: جيوب, gabzor_type: باين حشوة, mobile_pocket: عادي+قلم, tipper_type: A}, pieces: [{seq_no1: 139282, sanf_no: 2024, sanf_dno: 10101055007, cloth_type: عرضين, price: 16000.0, from_store: 1, gabzor_hand: false, tatryz_in: false, habna_duabl: false}]}], finance: {paid: 10000.
+> I/flutter ( 8577):
+> D/InputConnectionAdaptor( 8577): The input method toggled cursor monitoring on
+> D/InsetsController( 8577): show(ime(), fromIme=true)
+> D/InsetsSourceConsumer( 8577): setRequestedVisible: visible=true, type=19, host=com.alkaboudy.app/com.alkaboudy.app.MainActivity, from=android.view.InsetsSourceConsumer.show:235 android.view.InsetsController.showDirectly:1488 android.view.InsetsController.controlAnimationUnchecked:1136 android.view.InsetsController.applyAnimation:1455 android.view.InsetsController.applyAnimation:1436 android.view.InsetsController.show:975 android.view.ViewRootImpl$ViewRootHandler.handleMessageImpl:6344 android.view.ViewRootImpl$ViewRootHandler.handleMessage:6269 android.os.Handler.dispatchMessage:6269 android.os.Looper.loopOnce:226
+> I/flutter ( 8577): *** DioException ***:
+> I/flutter ( 8577): uri: http://192.168.0.11:8000/api/tailoring/edit/bills/22213/2026
+> I/flutter ( 8577): DioException [bad response]: This exception was thrown because the response has a status code of 500 and RequestOptions.validateStatus was configured to throw for this status code.
+> I/flutter ( 8577): The status code of 500 has the following meaning: "Server error - the server failed to fulfil an apparently valid request"
+> I/flutter ( 8577): Read more about status codes at https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/500
+> I/flutter ( 8577): In order to resolve this exception you typically need to either verify your request code or fix the server code.
+> I/flutter ( 8577): *** Response ***
+> I/flutter ( 8577): uri: http://192.168.0.11:8000/api/tailoring/edit/bills/22213/2026
+> I/flutter ( 8577): Response Text:
+> I/flutter ( 8577): {"success":false,"message":"خطأ في تعديل فاتورة التفصيل / Failed to update the cutting bill / Database error.","error":"oci_bind_by_name(): ORA-01036: illegal variable name/number (Connection: oracle, Host: localhost, Port: 1521, Database: orcl, SQL: UPDATE ACCOUNTS.MULTI_CLOTHS\n                SET SANF_NO = :sanf_no, SANF_DNO = :sanf_dno, PROD_NO = :prod_no,\n                    CLOTH_NAME = :cloth_name, CLOTH_TYPE = :cloth_type, CLOTHS_COLOR = :color_no,\n                    CONSUMED_CLOTH_QTY_HINSH = :hinsh, CONSUMED_CLOTH_QTY_YARDS = :yards,\n                    CONSUMED_CLOTH_QTY_HINSH1 = :hinsh1, SHARKH = :sharkh,\n                    GABZOR_HAND = :gabzor_hand, TATRYZ_IN = :tatryz_in, TATRYZ_NO = :tatryz_no,\n                    HABNA_DUABL = :habna_duabl, BUTTONNO = :button_no, SANFPRICE = :price, SANF_COST = :sanf_cost,\n                    STK_COST = :stk_cost, SHAPE_STYLE_NO = :family, STYLE_NAME = :style_name,\n                    CLOTH_FRM_LOCAL_STORE = :from_store\n> I/flutter ( 8577): 
+> I/flutter ( 8577):
+- **ما نُفّذ:** إزالة روابط `seq_no` و`ohid` و`ohdid` و`created_by_name` الزائدة من تحديث القطعة، وإضافة اختبار Pest يطابق روابط التحديث مع Placeholders.
+- **النتيجة:** Pest `TailoringEditTest` = **15 ناجحاً / 103 تأكيداً** · `flutter analyze` = No issues found · PHP lint وPint و`git diff --check` نظيفة.
+- **الحدود:** لا DDL ولا DML دائم؛ لم تُنفّذ كتابة على الفاتورة الحية، ولم يُنفّذ commit.
+- **النموذج:** HungerG • **الوقت:** 2026-11-28 20:11.
