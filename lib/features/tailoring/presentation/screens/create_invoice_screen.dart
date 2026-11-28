@@ -4427,10 +4427,18 @@ class _SpecAutocompleteFieldState extends State<_SpecAutocompleteField> {
   void didUpdateWidget(covariant _SpecAutocompleteField oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    // مزامنة التغيير الخارجي (اقتراحات النوع) مع النص المعروض دون مقاطعة الكتابة
-    // Sync external changes (type suggestions) without interrupting active typing.
+    // مزامنة التغيير الخارجي (اقتراحات النوع أو تحميل مقاس سابق) مع النص المعروض —
+    // مكتوماً وبلا إشعار للأب: الأب هو مصدر القيمة أصلاً فلا يحتاج إشعاراً، والإشعار
+    // أثناء البناء يستدعي setState في طور البناء وينهار (المشكلة المرصودة عند اختيار
+    // مقاس سابق).
+    // Sync external changes (type suggestions or a loaded previous model) into the
+    // displayed text — suppressed and without notifying the parent: the parent IS the
+    // value's source so it needs no callback, and a push during build would call
+    // setState mid-build and crash (observed when picking a previous model).
     if (widget.value != _lastPushed && !widget.focusNode.hasFocus) {
+      _suppressCommit = true;
       _controller.text = _displayOf(widget.value);
+      _suppressCommit = false;
       _lastPushed = widget.value;
     }
   }
@@ -5972,56 +5980,75 @@ class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
             style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
           )
         else
-          for (final m in _filtered)
-            InkWell(
-              onTap: () => Navigator.of(context).pop(m),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-                decoration: BoxDecoration(
-                  border: Border(bottom: BorderSide(color: AppColors.border)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'النوع: ${m.typeName ?? '—'}',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
+          // القائمة كسولة داخل ارتفاع محدود — 300 مقاس من «كل المقاسات» تُبنى
+          // عند الحاجة لا دفعة واحدة، وهذا هو البطء المتبقي على الجهاز
+          // (طلب المستخدم: سرعة العرض).
+          // The list is lazy inside a bounded height — 300 "all measurements" rows
+          // build on demand instead of all at once, the remaining on-device lag
+          // (literal request: display speed).
+          SizedBox(
+            height: (_filtered.length * 96).clamp(120.0, 380.0).toDouble(),
+            child: ListView.builder(
+              itemCount: _filtered.length,
+              itemBuilder: (context, index) {
+                final m = _filtered[index];
+                return InkWell(
+                  onTap: () => Navigator.of(context).pop(m),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(color: AppColors.border),
                       ),
                     ),
-                    Text(
-                      // المقاس لمستفيد يعرض اسم المستفيد، والمقاس للعميل نفسه
-                      // يعرض اسم العميل (طلب المستخدم الحرفي).
-                      // A beneficiary's model shows the beneficiary's name; the
-                      // customer's own model shows the customer's name (literal).
-                      'المستفيد: ${m.beneficiary ?? m.custName ?? '—'}',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                    if (_all)
-                      Text(
-                        'العميل: ${m.custName ?? '—'}',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: AppColors.textMuted,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'النوع: ${m.typeName ?? '—'}',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.textPrimary,
+                          ),
                         ),
-                      ),
-                    Text(
-                      'فاتورة ${m.manualBillNo ?? m.billNo} (${m.year}) · '
-                      '${m.piecesCount} قطعة · ${m.date ?? '—'}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textMuted,
-                      ),
+                        Text(
+                          // المقاس لمستفيد يعرض اسم المستفيد، والمقاس للعميل نفسه
+                          // يعرض اسم العميل (طلب المستخدم الحرفي).
+                          // A beneficiary's model shows the beneficiary's name; the
+                          // customer's own model shows the customer's name (literal).
+                          'المستفيد: ${m.beneficiary ?? m.custName ?? '—'}',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                        if (_all)
+                          Text(
+                            'العميل: ${m.custName ?? '—'}',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        Text(
+                          'فاتورة ${m.manualBillNo ?? m.billNo} (${m.year}) · '
+                          '${m.piecesCount} قطعة · ${m.date ?? '—'}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
+                  ),
+                );
+              },
             ),
+          ),
       ],
     );
   }

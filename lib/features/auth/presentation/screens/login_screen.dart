@@ -313,12 +313,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                       // حقل اسم المستخدم
                       TextFormField(
-                        controller: _usernameController,
-                        keyboardType: TextInputType.visiblePassword,
+                        controller: _usernameController,                        
+                        keyboardType: TextInputType.emailAddress,
                         textDirection: TextDirection.ltr,
                         textInputAction: TextInputAction.next,
                         autocorrect: false,
-                        enableSuggestions: false,
+                        // enableSuggestions: false,
                         onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
                         // onTap: TextEditingController.next(),
                         autofillHints: const [AutofillHints.username],

@@ -256,16 +256,16 @@ class TailoringDefaultMeasure {
 /// حدود حقول المقاسات المقبولة (أدنى – أعلى) كما حددها المستخدم حرفياً.
 /// The accepted bounds (min – max) of the measurement fields, exactly as the user defined.
 const Map<String, (double, double)> tailoringMeasureBounds = {
-  'l1': (2, 70), // الطول / the length
-  'l5': (10, 31.5), // العرض / the width
-  'l2': (1, 23), // الكتف / the shoulder
-  'l3': (1, 30), // طول اليد / the sleeve
-  'l4': (1, 23), // الرقبه / the neck
-  'l6': (1, 15), // تنزيله اليد / the cuff drop
-  'l7': (1, 10), // وسط اليد / the wrist
-  'l8': (1, 40), // الخطوه / the step
-  'l9': (1, 20), // طول الجبزور / the gabzor length
-  'l10': (1, 13), // طول الكبك / the clasp length
+  'l1': (15, 70), // الطول / the length
+  'l5': (10, 40), // العرض / the width
+  'l2': (8, 23), // الكتف / the shoulder
+  'l3': (7, 30), // طول اليد / the sleeve
+  'l4': (8, 23), // الرقبه / the neck
+  'l6': (4, 15), // تنزيله اليد / the cuff drop
+  'l7': (3, 10), // وسط اليد / the wrist
+  'l8': (10, 40), // الخطوه / the step
+  'l9': (8, 20), // طول الجبزور / the gabzor length
+  'l10': (5, 13), // طول الكبك / the clasp length
 };
 
 /// حدود مقياس أو null / a measure's bounds or null.
@@ -1489,8 +1489,15 @@ class TailoringModelDraft {
     d.measurements.forEach((k, v) {
       final field = k.toLowerCase();
       if (TailoringMeasurementsDraft.fields.contains(field)) {
-        controllers[field]?.text = v == null ? '' : _numText(v);
-        if (v != null && field != 'l1' && field != 'l5') {
+        // الحقول ذات القيم فقط تُحمَّل — الخالي والصفر يبقيان فارغين ولا يظهرا 0:
+        // حدود المقاسات المعتمدة لا تقبل صفراً أصلاً، فالصفر المخزن = لا قيمة
+        // (طلب المستخدم الحرفي).
+        // Only fields carrying a value load — blank and zero both stay empty and
+        // never appear as 0: the accepted measurement bounds never allow zero, so a
+        // stored 0 means no value (literal request).
+        final hasValue = v != null && v != 0;
+        controllers[field]?.text = hasValue ? _numText(v) : '';
+        if (hasValue && field != 'l1' && field != 'l5') {
           measurements.autoFilled.add(field);
         }
       }
