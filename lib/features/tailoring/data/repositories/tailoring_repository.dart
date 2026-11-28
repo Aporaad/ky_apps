@@ -99,12 +99,14 @@ class TailoringRepository {
       }
 
       final meta = (body['meta'] as Map?) ?? const {};
-      final items = (body['data'] as List? ?? const [])
-          .whereType<Map>()
-          .map((e) => CuttingBillSummary.fromJson(
-                Map<String, dynamic>.from(e),
-              ))
-          .toList();
+      final items =
+          (body['data'] as List? ?? const [])
+              .whereType<Map>()
+              .map(
+                (e) =>
+                    CuttingBillSummary.fromJson(Map<String, dynamic>.from(e)),
+              )
+              .toList();
 
       return CuttingBillPage(
         items: items,

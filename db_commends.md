@@ -4397,3 +4397,32 @@ SELECT TEXT FROM ALL_VIEWS WHERE OWNER='ACCOUNTS' AND VIEW_NAME='CUTTING_SALES_B
 - **FMB:** استُخرج مصدر `CONTROL.UPDATE` و`APPEND_ENTRY` و`CHECK_BALANCE` و`MEASURMENT_MSG` من الثنائي؛ لا يُنفَّذ SQL من FMB مباشرة.
 - **الحدود:** لا DDL، لا DML، لا `COMMIT`.
 - **النموذج:** HungerG • **الوقت:** 2026-11-26 20:26.
+
+## [2026-11-27 20:25] - أوامر التحقق من مسارات تعديل فاتورة التفصيل (قراءة فقط)
+- **النموذج:** HungerG.
+- **الأوامر المنفذة عبر التطبيق/Artisan:**
+```text
+php artisan route:list --path=api/tailoring
+composer exec --working-dir=kyApp_API pest -- --filter=Tailoring --colors=never
+flutter analyze --no-pub
+flutter test --no-pub --concurrency=1
+```
+- **نتيجة المسارات:** ظهور `GET/PUT/PATCH api/tailoring/edit/bills/{billNo}/{year}` و`GET api/tailoring/edit/bills/filters` و`GET api/tailoring/edit/currency-reference`.
+- **نتيجة الاختبارات:** Pest التفصيل **38 ناجحاً / 1 متجاوز / 632 تأكيداً**؛ Flutter الكامل **1067 ناجحاً / 10 متجاوزة**؛ التحليل نظيف.
+- **SQL المنفّذ على Oracle:** استعلامات القراءة فقط داخل اختبارات اللقطة والقائمة والفلاتر ومرجع العملات؛ لا INSERT/UPDATE/DELETE/DDL/`COMMIT` يدوي.
+- **الحدود:** اختبار الكتابة الحية مؤجل بقرار المستخدم؛ لم تُنفّذ أوامر FMB الخطرة مثل `COMMIT` أو أقفال الجداول الشاملة.
+- **النموذج:** HungerG • **الوقت:** 2026-11-27 20:25.
+
+## [2026-11-28 04:59] - أوامر التحقق من قراءة فاتورة التفصيل (قراءة فقط)
+- **النموذج:** Qoder.
+- **الأوامر المنفذة عبر التطبيق/Artisan:**
+```text
+php artisan test --compact --filter=TailoringTest
+flutter analyze --no-pub
+flutter test --no-pub -j 1 test/features/tailoring
+php kyApp_API/vendor/bin/pint kyApp_API/app/Http/Controllers/TailoringController.php kyApp_API/tests/Feature/TailoringTest.php --test --format agent
+```
+- **SQL المنفّذ على Oracle داخل الاختبارات:** استعلامات `SELECT` فقط لمطابقة `SALES_BILL.VOUCHER_NO` و`MULTI_CLOTHS.ORDSDID` و`ORDSTATE.ORDSNAME`، إضافة إلى استعلامات مسار التفصيل المعتادة؛ لا INSERT/UPDATE/DELETE/DDL/`COMMIT` يدوي.
+- **النتيجة:** Pest **19 ناجحاً / 491 تأكيداً** · Flutter تفصيل **169 ناجحاً** · التحليل نظيف · Pint نظيف.
+- **الحدود:** لم تُعدّل بنية Oracle أو بياناته، ولم يُنفّذ commit للمستودع.
+- **النموذج:** Qoder • **الوقت:** 2026-11-28 04:59.

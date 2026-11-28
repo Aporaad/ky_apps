@@ -52,6 +52,7 @@ import '../../stores/presentation/screens/stock_balances_screen.dart';
 import '../../stores/presentation/screens/stock_sheet_screen.dart';
 import '../../stores/presentation/screens/store_reports_screen.dart';
 import '../../stores/presentation/screens/stores_list_screen.dart';
+import '../../production_line/presentation/screens/production_line_launcher_screen.dart';
 import '../presentation/screens/home_customize_screen.dart';
 import 'home_shortcut.dart';
 import 'home_shortcut_flows.dart';
@@ -847,6 +848,18 @@ const List<HomeShortcut> homeShortcutCatalog = [
     sectionId: 'settings',
     target: ScreenTarget(AppConfigScreen.new),
     codes: [Perm.appConfigUpdate],
+  ),
+
+  // خط الإنتاج — بطاقة واحدة تفتح نافذة الأقسام الثمانية، وكل محطة تحمل صلاحيتها.
+  // The production line — one card opening the eight-station picker, each with its own grant.
+  HomeShortcut(
+    id: 'production.line',
+    title: 'خط الإنتاج',
+    icon: Icons.alt_route_rounded,
+    sectionId: 'tailoring',
+    target: ScreenTarget(ProductionLineLauncherScreen.new),
+    codes: Perm.productionViewCodes,
+    defaultOn: true,
   ),
 
   // ── الرئيسية / home ──────────────────────────────────────

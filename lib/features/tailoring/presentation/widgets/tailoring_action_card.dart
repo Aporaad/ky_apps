@@ -68,7 +68,7 @@ class TailoringActionCard extends StatelessWidget {
                         Flexible(
                           child: Text(
                             title,
-                            style:  TextStyle(
+                            style: TextStyle(
                               fontSize: 14.5,
                               fontWeight: FontWeight.bold,
                               color: AppColors.textPrimary,

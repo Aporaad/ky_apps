@@ -46,9 +46,10 @@ class CuttingBillFilterOptions {
 
     for (final value in raw) {
       if (value == null) continue;
-      final parsed = value is int
-          ? value
-          : value is double
+      final parsed =
+          value is int
+              ? value
+              : value is double
               ? value.toInt()
               : int.tryParse(value.toString().trim());
       if (parsed != null) result.add(parsed);
@@ -101,9 +102,7 @@ enum CuttingBillSortField {
   /// التسمية العربية / the Arabic label
   final String label;
 
-  static CuttingBillSortField fromKey(String? key) =>
-      CuttingBillSortField.values.firstWhere(
-        (f) => f.key == key,
-        orElse: () => CuttingBillSortField.date,
-      );
+  static CuttingBillSortField fromKey(String? key) => CuttingBillSortField
+      .values
+      .firstWhere((f) => f.key == key, orElse: () => CuttingBillSortField.date);
 }

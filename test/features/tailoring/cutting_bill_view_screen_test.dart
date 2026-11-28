@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ky_apps/core/network/dio_client.dart';
@@ -11,15 +12,21 @@ import 'package:ky_apps/features/app_config/presentation/providers/app_config_no
 import 'package:ky_apps/features/auth/data/models/permission_snapshot_model.dart';
 import 'package:ky_apps/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:ky_apps/features/finance/data/models/journal_entry_model.dart';
+import 'package:ky_apps/features/finance/data/repositories/finance_repository.dart';
 import 'package:ky_apps/features/finance/presentation/providers/finance_providers.dart';
 import 'package:ky_apps/features/finance/presentation/screens/entry_view_screen.dart';
 import 'package:ky_apps/features/tailoring/presentation/utils/cutting_bill_official_receipt_pdf_builder.dart';
 import 'package:ky_apps/features/tailoring/data/models/cutting_bill_detail_model.dart';
 import 'package:ky_apps/features/tailoring/data/models/cutting_bill_summary_model.dart';
 import 'package:ky_apps/features/tailoring/data/models/cutting_movement_model.dart';
+import 'package:ky_apps/features/tailoring/data/models/tailoring_create_models.dart';
+import 'package:ky_apps/features/tailoring/data/models/tailoring_edit_models.dart';
 import 'package:ky_apps/features/tailoring/data/models/tailoring_reference_model.dart';
+import 'package:ky_apps/features/tailoring/data/repositories/tailoring_create_repository.dart';
 import 'package:ky_apps/features/tailoring/data/repositories/tailoring_repository.dart';
+import 'package:ky_apps/features/tailoring/presentation/providers/tailoring_create_providers.dart';
 import 'package:ky_apps/features/tailoring/presentation/providers/tailoring_providers.dart';
+import 'package:ky_apps/features/tailoring/presentation/screens/cutting_bill_edit_screen.dart';
 import 'package:ky_apps/features/tailoring/presentation/screens/cutting_bill_view_screen.dart';
 import 'package:ky_apps/features/tailoring/presentation/widgets/bill_customer_card.dart';
 
@@ -110,6 +117,7 @@ class _FakeRepo extends TailoringRepository {
   final Completer<void>? detailGate;
 
   final List<CuttingMovement> movements;
+  final List<String> activities = [];
 
   /// يُثبت أن الشاشة تطلب الهوية المركّبة لا الرقم وحده
   /// Proves the screen asks for the composite identity, not the bare number.
@@ -138,6 +146,74 @@ class _FakeRepo extends TailoringRepository {
   @override
   Future<TailoringReference> fetchReference({CancelToken? cancelToken}) async =>
       TailoringReference.empty;
+
+  @override
+  Future<bool> recordActivity(
+    int billNo,
+    int year, {
+    required String action,
+  }) async {
+    activities.add(action);
+    return true;
+  }
+}
+
+/// مستودع إنشاء وهمي كي يُفتح نموذج التعديل من الزر دون شبكة.
+/// A fake create repository so the edit button opens its form without network access.
+class _FakeCreateRepo extends TailoringCreateRepository {
+  _FakeCreateRepo()
+    : super(
+        client: DioClient(
+          storage: SecureStorageService(),
+          baseUrl: 'http://127.0.0.1',
+        ),
+      );
+
+  @override
+  Future<TailoringCreateReference> fetchReference({
+    CancelToken? cancelToken,
+  }) async => const TailoringCreateReference();
+
+  @override
+  Future<TailoringEditSnapshot> fetchEditSnapshot(
+    int billNo,
+    int year, {
+    CancelToken? cancelToken,
+  }) async => TailoringEditSnapshot.fromJson({
+    'identity': {'bill_no': billNo, 'year': year},
+    'header': const {},
+    'finance': const {},
+    'models': const [],
+    'capability': const {
+      'mode': 'full',
+      'cutting_handover_reached': false,
+      'financial_editable': true,
+    },
+    'revision': 'test-revision',
+  });
+}
+
+/// مستودع قيود وهمي يثبت أن خيار «قيد الفاتورة» يطلب القيد المرحل نفسه.
+/// A fake journal repository proving the invoice-entry option requests the linked posted entry.
+class _FakeFinanceRepo extends FinanceRepository {
+  _FakeFinanceRepo()
+    : super(
+        client: DioClient(
+          storage: SecureStorageService(),
+          baseUrl: 'http://127.0.0.1',
+        ),
+      );
+
+  EntryKey? askedKey;
+
+  @override
+  Future<JournalEntryDetail> fetchEntry(
+    EntryKey key, {
+    CancelToken? cancelToken,
+  }) async {
+    askedKey = key;
+    return _entryDetail(key.entryNo);
+  }
 }
 
 const _billKey = CuttingBillKey(billNo: 12345, year: 2026);
@@ -149,6 +225,7 @@ Future<void> _pumpScreen(
   List<String>? grants,
   double textScale = 1.0,
   ValueChanged<EntryKey>? onEntryRequested,
+  FinanceRepository? financeRepository,
 }) async {
   // سطح العرض افتراضياً عريض كالحاسب، والشاشة الضيقة تُمرَّر صراحةً لاختبار التجاوب
   // The surface is desktop-wide by default; a narrow screen is passed in for the responsive check.
@@ -166,6 +243,10 @@ Future<void> _pumpScreen(
           ),
         ),
         tailoringRepositoryProvider.overrideWithValue(repo),
+        tailoringCreateRepositoryProvider.overrideWithValue(_FakeCreateRepo()),
+        financeRepositoryProvider.overrideWithValue(
+          financeRepository ?? _FakeFinanceRepo(),
+        ),
         appConfigNotifierProvider.overrideWith(_StubAppConfigNotifier.new),
         entryDetailProvider.overrideWith((ref, key) async {
           onEntryRequested?.call(key);
@@ -229,6 +310,10 @@ void main() {
       // الهوية المركّبة: الرقم وحده يعيد أول صف مطابق
       expect(repo.askedKey, _billKey);
       expect(find.text('فاتورة تفصيل 12345 / 2026'), findsOneWidget);
+      expect(find.text('رقم الطلب: 262112846'), findsOneWidget);
+      expect(find.text('اخذ المقاسات'), findsOneWidget);
+      expect(find.text('محمد السريحي'), findsOneWidget);
+      expect(find.text('الاستحقاق'), findsNothing);
 
       // 1..4 من الأقسام
       expect(find.text('بيانات الفاتورة والطلب'), findsOneWidget);
@@ -256,6 +341,37 @@ void main() {
       expect(find.text('الخصم'), findsNothing);
       expect(find.text('الصافي'), findsNothing);
       expect(find.text('مدفوعات أخرى'), findsNothing);
+    });
+
+    testWidgets('the edit icon opens the shared invoice edit screen', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        _FakeRepo(detail: _detail()),
+        size: const Size(1200, 2600),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.edit_outlined));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CuttingBillEditScreen), findsOneWidget);
+      expect(find.text('تعديل فاتورة تفصيل'), findsOneWidget);
+    });
+
+    testWidgets('the edit icon is hidden without the update grant', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        _FakeRepo(detail: _detail()),
+        grants: const ['tailoring.view'],
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.edit_outlined), findsNothing);
     });
 
     testWidgets('shows the accounting entry and opens its posted view', (
@@ -422,7 +538,7 @@ void main() {
           'الرقم اليدوي',
           'مرجع الفاتورة',
           'تاريخ التسليم',
-          'الاستحقاق',
+          'اخذ المقاسات',
           'الحالة',
           'عدد الثياب',
         ])
@@ -495,8 +611,8 @@ void main() {
         await tester.tap(find.byIcon(Icons.print_rounded));
         await tester.pumpAndSettle();
 
-        // خياران لا ثالث لهما، واسماهما من نفس تعداد القالب
-        // Exactly two choices, labelled from the template enum itself.
+        // بلا صلاحية قيود يبقى الخياران الأساسيان فقط، واسماهما من تعداد القالب نفسه.
+        // Without journal grants only the two base choices remain, labelled from the same enum.
         expect(
           find.text(CuttingBillPdfTemplate.detailed.label),
           findsOneWidget,
@@ -505,6 +621,99 @@ void main() {
           find.text(CuttingBillPdfTemplate.officialReceipt.label),
           findsOneWidget,
         );
+        expect(
+          find.text(CuttingBillPdfTemplate.invoiceEntry.label),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets('journal grant holders get the invoice entry in both menus', (
+      tester,
+    ) async {
+      await _pumpScreen(tester, _FakeRepo(detail: _detail()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.print_rounded));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(CuttingBillPdfTemplate.invoiceEntry.label),
+        findsOneWidget,
+      );
+
+      await tester.tapAt(const Offset(8, 8));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.picture_as_pdf_rounded));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(CuttingBillPdfTemplate.invoiceEntry.label),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+      'invoice entry print and export request the linked posted entry',
+      (tester) async {
+        final calls = <MethodCall>[];
+        const channel = MethodChannel('net.nfet.printing');
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          (call) async {
+            calls.add(call);
+            if (call.method == 'printPdf') {
+              final job = call.arguments['job'];
+              Future.microtask(() async {
+                await tester.binding.defaultBinaryMessenger
+                    .handlePlatformMessage(
+                      channel.name,
+                      const StandardMethodCodec().encodeMethodCall(
+                        MethodCall('onCompleted', {
+                          'job': job,
+                          'completed': true,
+                        }),
+                      ),
+                      (_) {},
+                    );
+              });
+              return 1;
+            }
+            if (call.method == 'sharePdf') return 1;
+            return null;
+          },
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            channel,
+            null,
+          ),
+        );
+
+        final finance = _FakeFinanceRepo();
+        final repo = _FakeRepo(detail: _detail());
+        await _pumpScreen(tester, repo, financeRepository: finance);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byIcon(Icons.print_rounded));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(CuttingBillPdfTemplate.invoiceEntry.label));
+        await tester.pumpAndSettle();
+
+        expect(finance.askedKey, (
+          status: EntryStatus.posted,
+          entryNo: 5260007860,
+        ));
+        expect(calls.where((call) => call.method == 'printPdf'), hasLength(1));
+        expect(repo.activities, contains('print'));
+
+        await tester.tap(find.byIcon(Icons.picture_as_pdf_rounded));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(CuttingBillPdfTemplate.invoiceEntry.label));
+        await tester.pumpAndSettle();
+
+        final share = calls.singleWhere((call) => call.method == 'sharePdf');
+        expect(share.arguments['name'], 'cutting-bill-12345-2026-entry.pdf');
+        expect((share.arguments['doc'] as Uint8List).isNotEmpty, isTrue);
+        expect(repo.activities, contains('export'));
       },
     );
 
@@ -647,7 +856,7 @@ void main() {
       // رؤوس الأعمدة كاملة بلا قصّ حتى على عرض 360 (القطع قد يتكرّر في ترويسة الفاتورة)
       // The column headers are complete — not clipped — even at 360px ("القطع" may repeat in the
       // bill header).
-      for (final heading in ['الموديل', 'المستفيد', 'القطع', 'الملاحظة']) {
+      for (final heading in ['الموديل', 'المستفيد', 'القطع', 'فئة الخياط']) {
         expect(find.text(heading), findsWidgets);
       }
       expect(tester.takeException(), isNull);
@@ -734,6 +943,20 @@ void main() {
       expect(find.text('ملاحظة المستعجل'), findsNothing);
       expect(find.text('البيان'), findsNothing);
       expect(find.textContaining('تم الطباعه'), findsNothing);
+    });
+
+    testWidgets('the fabric stage uses the ORDSTATE name from the piece', (
+      tester,
+    ) async {
+      await _pumpScreen(
+        tester,
+        _FakeRepo(
+          detail: _detail(pieceOrdsdid: 4, pieceOrdsName: 'قيد التطريز'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('قيد التطريز'), findsOneWidget);
     });
 
     testWidgets('the fabric card adds preparation, embroidery and habna on row two', (
@@ -854,12 +1077,17 @@ CuttingBillDetail _detail({
   String? fixType,
   int? habnaDuabl,
   int? embroideryNo,
+  int? pieceOrdsdid,
+  String? pieceOrdsName,
 }) {
   return CuttingBillDetail.fromJson(<String, dynamic>{
     'header': {
       'bill_no': '12345',
       'year': '2026',
       'manual_bill_no': '778',
+      'ohid': '262112846',
+      'measurements_by': 'محمد السريحي',
+      'giving_date': '15/03/2026',
       'date': '11/03/2026',
       'cust_no': '4102',
       'cust_name': 'محمد الأهدل',
@@ -909,6 +1137,8 @@ CuttingBillDetail _detail({
                     'ohdid': '262133',
                     'cloth_name': 'صوف',
                     'cutting_done': '1',
+                    'ordsdid': pieceOrdsdid,
+                    'ords_name': pieceOrdsName,
                     // أعمدة الصف الثاني الجديدة — اختيارية مثل بقية الحقول
                     // The new second-row columns — optional like every other field.
                     'fix_type': fixType,

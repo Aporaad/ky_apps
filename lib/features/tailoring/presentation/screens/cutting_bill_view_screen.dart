@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:printing/printing.dart';
@@ -13,7 +14,10 @@ import '../../../app_config/presentation/providers/app_config_notifier.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../../customers/presentation/screens/customer_statement_screen.dart';
 import '../../../finance/data/models/finance_document_key.dart';
+import '../../../finance/presentation/providers/finance_doc_prefs_provider.dart';
+import '../../../finance/presentation/providers/finance_providers.dart';
 import '../../../finance/presentation/screens/finance_links.dart';
+import '../../../finance/presentation/utils/entry_pdf_builder.dart';
 import '../../data/models/cutting_bill_detail_model.dart';
 import '../../data/models/cutting_bill_summary_model.dart';
 import '../../data/repositories/tailoring_repository.dart';
@@ -29,6 +33,7 @@ import '../widgets/model_movements_table.dart';
 import '../widgets/model_selector_strip.dart';
 import '../widgets/model_specs_panel.dart';
 import '../widgets/tailoring_section_card.dart';
+import 'cutting_bill_edit_screen.dart';
 import 'cutting_bill_progress_screen.dart';
 
 /// شاشة استعراض فاتورة التفصيل — الهدف الأساسي من القسم
@@ -69,6 +74,16 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
   /// Guards against a double press on the print buttons while the file is built.
   bool _busy = false;
 
+  /// إلغاء طلب القيد عند مغادرة الشاشة أثناء بناء PDF.
+  /// Cancels the entry request when leaving the screen while its PDF is built.
+  final CancelToken _cancel = CancelToken();
+
+  @override
+  void dispose() {
+    _cancel.cancel();
+    super.dispose();
+  }
+
   ReportLetterheadInfo _letterhead() => ReportLetterheadInfo.fromConfig(
     ref.read(appConfigNotifierProvider).config,
   );
@@ -91,19 +106,20 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
       backgroundColor: AppColors.background,
       appBar: _buildAppBar(async),
       body: async.when(
-        loading: () => const Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CircularProgressIndicator(),
-              SizedBox(height: 14),
-              Text(
-                'جارٍ تحميل فاتورة التفصيل...',
-                style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+        loading:
+            () => const Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 14),
+                  Text(
+                    'جارٍ تحميل فاتورة التفصيل...',
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
+            ),
         error: (error, _) => _buildError(error),
         data: _buildBody,
       ),
@@ -112,6 +128,28 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
 
   AppBar _buildAppBar(AsyncValue<CuttingBillDetail> async) {
     final detail = async.value;
+    final entryNo = detail?.payment?.entryNo;
+    final hasEntry = entryNo != null && entryNo > 0;
+    final canViewEntry = ref.watch(
+      authNotifierProvider.select((auth) => auth.can(Perm.journalView)),
+    );
+    final canPrintEntry =
+        canViewEntry &&
+        ref.watch(
+          authNotifierProvider.select((auth) => auth.can(Perm.journalPrint)),
+        );
+    final canExportEntry =
+        canViewEntry &&
+        ref.watch(
+          authNotifierProvider.select((auth) => auth.can(Perm.journalExport)),
+        );
+
+    List<CuttingBillPdfTemplate> templatesFor({required bool print}) {
+      return CuttingBillPdfTemplate.values.where((template) {
+        return template != CuttingBillPdfTemplate.invoiceEntry ||
+            (hasEntry && (print ? canPrintEntry : canExportEntry));
+      }).toList();
+    }
 
     return AppBar(
       backgroundColor: Colors.white,
@@ -124,7 +162,11 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
       ),
       title: Row(
         children: [
-          const Icon(Icons.receipt_long_rounded, color: Color(0xFFD97706), size: 21),
+          const Icon(
+            Icons.receipt_long_rounded,
+            color: Color(0xFFD97706),
+            size: 21,
+          ),
           const SizedBox(width: 9),
           Expanded(
             child: Column(
@@ -159,34 +201,49 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
         ],
       ),
       actions: [
+        // تعديل الفاتورة عبر نموذج الإنشاء نفسه، والصلاحية تحجب الزر تماماً.
+        // Edit through the shared creation form; the grant hides the button entirely.
+        PermissionGate(
+          code: Perm.tailoringUpdate,
+          child: IconButton(
+            onPressed: detail == null || _busy ? null : () => _openEdit(),
+            icon: const Icon(Icons.edit_outlined, size: 19),
+            tooltip: 'تعديل الفاتورة',
+          ),
+        ),
         // الفلترة/المعلومات: فتح شاشة المتابعة لنفس الفاتورة
         // Filter/info: open the same bill's progress screen.
         PermissionGate(
           code: Perm.tailoringProgress,
           child: IconButton(
-            onPressed: detail == null
-                ? null
-                : () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => CuttingBillProgressScreen(billKey: widget.billKey),
+            onPressed:
+                detail == null
+                    ? null
+                    : () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder:
+                            (_) => CuttingBillProgressScreen(
+                              billKey: widget.billKey,
+                            ),
+                      ),
                     ),
-                  ),
             icon: const Icon(Icons.timeline_rounded, size: 21),
             tooltip: 'متابعة سير الفاتورة',
           ),
         ),
-        // خيارا الطباعة: النموذج التفصيلي الحالي أو القالب الرسمي (سند تفصيل)
-        // Two print choices: the current detailed template or the official tailoring receipt.
+        // خيارات الطباعة: التفصيلي والرسمي، وقيد الفاتورة لمن يملك صلاحية القيود.
+        // Print choices: detailed, official, and the invoice entry for journal grant holders.
         PermissionGate(
           code: Perm.tailoringPrint,
           child: PopupMenuButton<CuttingBillPdfTemplate>(
             enabled: detail != null && !_busy,
             tooltip: 'طباعة',
             icon: const Icon(Icons.print_rounded, size: 21),
-            itemBuilder: (context) => [
-              for (final template in CuttingBillPdfTemplate.values)
-                PopupMenuItem(value: template, child: Text(template.label)),
-            ],
+            itemBuilder:
+                (context) => [
+                  for (final template in templatesFor(print: true))
+                    PopupMenuItem(value: template, child: Text(template.label)),
+                ],
             onSelected: (template) {
               if (detail != null) _print(detail, template);
             },
@@ -198,18 +255,19 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
             enabled: detail != null && !_busy,
             tooltip: 'تصدير PDF',
             icon: const Icon(Icons.picture_as_pdf_rounded, size: 21),
-            itemBuilder: (context) => [
-              for (final template in CuttingBillPdfTemplate.values)
-                PopupMenuItem(value: template, child: Text(template.label)),
-            ],
+            itemBuilder:
+                (context) => [
+                  for (final template in templatesFor(print: false))
+                    PopupMenuItem(value: template, child: Text(template.label)),
+                ],
             onSelected: (template) {
               if (detail != null) _export(detail, template);
             },
           ),
         ),
         IconButton(
-          onPressed: () =>
-              ref.invalidate(cuttingBillDetailProvider(widget.billKey)),
+          onPressed:
+              () => ref.invalidate(cuttingBillDetailProvider(widget.billKey)),
           icon: const Icon(Icons.refresh_rounded, size: 21),
           tooltip: 'تحديث',
         ),
@@ -276,20 +334,22 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
   Widget _buildBody(CuttingBillDetail detail) {
     // اختيار الموديل محروس: الفاتورة قد تُحدَّث ويقلّ عدد الموديلات
     // The selection is guarded: a refresh can leave fewer models than the index.
-    final modelIndex = detail.models.isEmpty
-        ? 0
-        : _selectedModel.clamp(0, detail.models.length - 1);
+    final modelIndex =
+        detail.models.isEmpty
+            ? 0
+            : _selectedModel.clamp(0, detail.models.length - 1);
     final model = detail.models.isEmpty ? null : detail.models[modelIndex];
 
     // القماش المختار: يبقى ما دام ضمن الموديل، وإلا يُعرض أول قماش بدل سجل فارغ
     // The selected fabric: kept while it belongs to the model, otherwise the first fabric is
     // shown instead of an empty log.
-    final selectedFabric = model == null || model.pieces.isEmpty
-        ? null
-        : model.pieces.firstWhere(
-            (p) => p.ohdId != null && p.ohdId == _selectedFabricOhd,
-            orElse: () => model.pieces.first,
-          );
+    final selectedFabric =
+        model == null || model.pieces.isEmpty
+            ? null
+            : model.pieces.firstWhere(
+              (p) => p.ohdId != null && p.ohdId == _selectedFabricOhd,
+              orElse: () => model.pieces.first,
+            );
 
     // ── الأقسام كما تُعرض، ثم تُرتَّب حسب العرض المتاح ───────────────────────
     // The sections as they are rendered, then laid out according to the width on offer.
@@ -300,11 +360,14 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
     // Customer data — tapping the name opens his statement, granted users only.
     final customerCard = BillCustomerCard(
       header: detail.header,
-      onStatementTap: ref.watch(
-        authNotifierProvider.select((a) => a.can(Perm.customersStatement)),
-      )
-          ? () => _openCustomerStatement(detail.header)
-          : null,
+      onStatementTap:
+          ref.watch(
+                authNotifierProvider.select(
+                  (a) => a.can(Perm.customersStatement),
+                ),
+              )
+              ? () => _openCustomerStatement(detail.header)
+              : null,
     );
     // 3 · تفاصيل الدفع — الصلاحية تُغلّف البطاقة، والخادم يحجبها أصلاً
     // The gate wraps the card and the server blocks it anyway — both layers.
@@ -338,37 +401,41 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
         customerName: detail.header.custName,
         // تغيير الموديل يعيد اختيار القماش إلى أوله
         // Switching the model resets the fabric choice to its first fabric.
-        onSelected: (i) => setState(() {
-          _selectedModel = i;
-          _selectedFabricOhd = null;
-        }),
+        onSelected:
+            (i) => setState(() {
+              _selectedModel = i;
+              _selectedFabricOhd = null;
+            }),
       ),
     );
 
     // 7 · الأقمشة — قائمة قابلة للتحديد (الاختيار يقود سجل الحركة)
     // The fabrics — a selectable list (the choice drives the movement log).
-    final fabricsCard = model == null
-        ? null
-        : ModelFabricsTable(
-            model: model,
-            selectedOhdId: selectedFabric?.ohdId,
-            onSelected: (id) => setState(() => _selectedFabricOhd = id),
-          );
+    final fabricsCard =
+        model == null
+            ? null
+            : ModelFabricsTable(
+              model: model,
+              selectedOhdId: selectedFabric?.ohdId,
+              onSelected: (id) => setState(() => _selectedFabricOhd = id),
+            );
 
     // 8 · سجل حركة القماش المختار فقط — قابل للطيّ بزر إخفاء/إظهار في نهاية العنوان
     // The selected fabric's movement log only — collapsible via a hide/show button in the title.
-    final movementsCard = model == null
-        ? null
-        : ModelMovementsTable(
-            model: model,
-            billNo: detail.header.billNo,
-            year: detail.header.year,
-            ohdId: selectedFabric?.ohdId,
-            collapsible: true,
-            fabricName: selectedFabric == null
-                ? null
-                : '${selectedFabric.clothName ?? 'قماش'} · ${selectedFabric.ohdId ?? '—'}',
-          );
+    final movementsCard =
+        model == null
+            ? null
+            : ModelMovementsTable(
+              model: model,
+              billNo: detail.header.billNo,
+              year: detail.header.year,
+              ohdId: selectedFabric?.ohdId,
+              collapsible: true,
+              fabricName:
+                  selectedFabric == null
+                      ? null
+                      : '${selectedFabric.clothName ?? 'قماش'} · ${selectedFabric.ohdId ?? '—'}',
+            );
 
     return ReportZoomView(
       child: SingleChildScrollView(
@@ -451,21 +518,52 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
     );
   }
 
-  /// بناء الملف بالقالب المختار: التفصيلي بترويسة التطبيق، والرسمي بطاقةً وحدها بحجمها
-  /// Build the file in the chosen template: the detailed one with the app letterhead, the
-  /// official one as the card alone — its own page size, no header and no footer.
-  Future<Uint8List> _buildPdf(CuttingBillDetail detail, CuttingBillPdfTemplate template) {
-    return switch (template) {
-      CuttingBillPdfTemplate.detailed => buildCuttingBillPdf(
-        letterhead: _letterhead(),
-        detail: detail,
-        printedBy: _printedBy(),
+  /// فتح نموذج تعديل الفاتورة ثم تحديث العرض عند العودة.
+  /// Open the invoice edit form, then refresh the view on return.
+  Future<void> _openEdit() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CuttingBillEditScreen(billKey: widget.billKey),
       ),
-      CuttingBillPdfTemplate.officialReceipt => buildCuttingBillOfficialReceiptPdf(
-        detail: detail,
-        printedBy: _printedBy(),
-      ),
-    };
+    );
+    if (mounted) {
+      ref.invalidate(cuttingBillDetailProvider(widget.billKey));
+    }
+  }
+
+  /// بناء الملف بالقالب المختار: التفصيلي، الرسمي، أو قيد الفاتورة من محرّك القيود نفسه.
+  /// Build the chosen file: detailed, official, or the invoice entry through the shared journal engine.
+  Future<Uint8List> _buildPdf(
+    CuttingBillDetail detail,
+    CuttingBillPdfTemplate template,
+  ) async {
+    switch (template) {
+      case CuttingBillPdfTemplate.detailed:
+        return buildCuttingBillPdf(
+          letterhead: _letterhead(),
+          detail: detail,
+          printedBy: _printedBy(),
+        );
+      case CuttingBillPdfTemplate.officialReceipt:
+        return buildCuttingBillOfficialReceiptPdf(
+          detail: detail,
+          printedBy: _printedBy(),
+        );
+      case CuttingBillPdfTemplate.invoiceEntry:
+        final entryNo = detail.payment?.entryNo;
+        if (entryNo == null || entryNo <= 0) {
+          throw const TailoringException('لا يوجد قيد مرتبط بهذه الفاتورة');
+        }
+        final entry = await ref.read(financeRepositoryProvider).fetchEntry((
+          status: EntryStatus.posted,
+          entryNo: entryNo,
+        ), cancelToken: _cancel);
+        return buildFinanceEntryPdf(
+          letterhead: _letterhead(),
+          detail: entry,
+          prefs: ref.read(financeDocPrefsProvider),
+        );
+    }
   }
 
   /// فتح القيد المرحل المرتبط بالفاتورة عبر نفس طبقة تنقّل القيود والسندات
@@ -489,11 +587,12 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
 
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => CustomerStatementScreen(
-          custNo: custNo,
-          custName: header.custName.isEmpty ? null : header.custName,
-          accNo: header.accNo,
-        ),
+        builder:
+            (_) => CustomerStatementScreen(
+              custNo: custNo,
+              custName: header.custName.isEmpty ? null : header.custName,
+              accNo: header.accNo,
+            ),
       ),
     );
   }
@@ -508,6 +607,8 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
       final bytes = await _buildPdf(detail, template);
       await Printing.layoutPdf(onLayout: (_) async => bytes);
       _recordActivity('print');
+    } on TailoringException catch (e) {
+      _showMessage(e.displayMessage);
     } catch (_) {
       _showMessage('تعذّرت الطباعة — تحقّق من إعدادات الطابعة');
     } finally {
@@ -527,16 +628,27 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
         bytes: bytes,
         // اسم الملف يحمل القالب: «رسمي» للقالب الجديد حتى لا يخلطه المستخدم مع القديم
         // The filename carries the template so the official one is never mistaken for the old.
-        filename: 'cutting-bill-${detail.header.billNo}-${detail.header.year}'
-            '${template == CuttingBillPdfTemplate.officialReceipt ? '-official' : ''}.pdf',
+        filename:
+            'cutting-bill-${detail.header.billNo}-${detail.header.year}'
+            '${_fileSuffix(template)}.pdf',
       );
       _recordActivity('export');
+    } on TailoringException catch (e) {
+      _showMessage(e.displayMessage);
     } catch (_) {
       _showMessage('تعذّر تصدير الملف');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  /// لاحقة اسم الملف تميّز القالب دون تغيير هوية الفاتورة المركّبة.
+  /// The filename suffix identifies the template without changing the composite bill identity.
+  String _fileSuffix(CuttingBillPdfTemplate template) => switch (template) {
+    CuttingBillPdfTemplate.detailed => '',
+    CuttingBillPdfTemplate.officialReceipt => '-official',
+    CuttingBillPdfTemplate.invoiceEntry => '-entry',
+  };
 
   /// تسجيل حدث الطباعة/التصدير — بلا انتظار ولا يُفشل الإجراء
   /// Record the print/export event — not awaited, never failing the action.
@@ -552,18 +664,19 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 }
 
 /// سطر تحت العنوان: العميل ثم الحالة
 /// The subtitle line: customer, then the stage.
 String tailoringHeaderSubtitle(CuttingBillDetail detail) {
-  final customer = detail.header.custName.isEmpty
-      ? 'عميل غير مسمّى'
-      : detail.header.custName;
+  final customer =
+      detail.header.custName.isEmpty
+          ? 'عميل غير مسمّى'
+          : detail.header.custName;
   final stage =
       detail.header.ordsName ??
       (detail.header.handingDone ? 'تم التسليم' : 'قيد التنفيذ');

@@ -54,12 +54,12 @@ class _ModelMeasurementsGridState extends State<ModelMeasurementsGrid> {
   @override
   Widget build(BuildContext context) {
     final model = widget.model;
-    final keys = <String>[
-      for (var i = 1; i <= 12; i++) 'L$i',
-    ];
+    final keys = <String>[for (var i = 1; i <= 12; i++) 'L$i'];
 
     final visibleKeys =
-        _showAll ? keys : keys.where((k) => model.measurements[k] != null).toList();
+        _showAll
+            ? keys
+            : keys.where((k) => model.measurements[k] != null).toList();
 
     return TailoringSectionCard(
       title: 'تفاصيل المقاسات — موديل ${model.seqNo}',
@@ -102,31 +102,36 @@ class _ModelMeasurementsGridState extends State<ModelMeasurementsGrid> {
           ),
         ],
       ),
-      child: visibleKeys.isEmpty
-          ? Text(
-              'لا توجد مقاسات مسجّلة لهذا الموديل',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textSecondary,
+      child:
+          visibleKeys.isEmpty
+              ? Text(
+                'لا توجد مقاسات مسجّلة لهذا الموديل',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
+              )
+              : TailoringCellGrid(
+                // خانات أصغر عرضاً: المقاس رقم قصير، فالسبع في الصف تُبقي الاثني عشر في سطرين
+                // Narrow cells: a measurement is a short number, so seven per row keep twelve in
+                // two lines.
+                minCellWidth: 88,
+                cells: [
+                  for (final key in visibleKeys)
+                    TailoringCell(
+                      label: _labelFor(key),
+                      value:
+                          model.measurements[key] == null
+                              ? null
+                              : tailoringNumber(
+                                model.measurements[key]!,
+                                decimals: 2,
+                              ),
+                      numeric: true,
+                    ),
+                ],
               ),
-            )
-          : TailoringCellGrid(
-              // خانات أصغر عرضاً: المقاس رقم قصير، فالسبع في الصف تُبقي الاثني عشر في سطرين
-              // Narrow cells: a measurement is a short number, so seven per row keep twelve in
-              // two lines.
-              minCellWidth: 88,
-              cells: [
-                for (final key in visibleKeys)
-                  TailoringCell(
-                    label: _labelFor(key),
-                    value: model.measurements[key] == null
-                        ? null
-                        : tailoringNumber(model.measurements[key]!, decimals: 2),
-                    numeric: true,
-                  ),
-              ],
-            ),
     );
   }
 

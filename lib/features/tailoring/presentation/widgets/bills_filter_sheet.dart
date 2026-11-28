@@ -6,21 +6,23 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../data/models/cutting_bill_filter_options_model.dart';
 import '../../data/models/cutting_bill_summary_model.dart';
+import '../providers/tailoring_create_providers.dart';
 import '../providers/tailoring_providers.dart';
 
 /// نتيجة لوحة الفلترة: صورة كاملة لكل الفلاتر — `null` يعني «الكل»
 /// The filter sheet result: a complete picture of every filter — `null` means "all".
-typedef BillsFilterResult = ({
-  DateTime? from,
-  DateTime? to,
-  int? billKind,
-  String? delivery,
-  int? stage,
-  String? payment,
-  bool? urgent,
-  int? branch,
-  int? year,
-});
+typedef BillsFilterResult =
+    ({
+      DateTime? from,
+      DateTime? to,
+      int? billKind,
+      String? delivery,
+      int? stage,
+      String? payment,
+      bool? urgent,
+      int? branch,
+      int? year,
+    });
 
 /// لوحة الفلترة الموسّعة لقائمة فواتير التفصيل
 /// The extended filter sheet of the cutting-bill list.
@@ -33,8 +35,13 @@ typedef BillsFilterResult = ({
 /// server (facets) and stages from the ORDSTATE dictionary — no invented client lists.
 class BillsFilterSheet extends ConsumerStatefulWidget {
   final CuttingBillsListState state;
+  final bool editMode;
 
-  const BillsFilterSheet({super.key, required this.state});
+  const BillsFilterSheet({
+    super.key,
+    required this.state,
+    this.editMode = false,
+  });
 
   @override
   ConsumerState<BillsFilterSheet> createState() => _BillsFilterSheetState();
@@ -141,12 +148,18 @@ class _BillsFilterSheetState extends ConsumerState<BillsFilterSheet> {
   @override
   Widget build(BuildContext context) {
     final options =
-        ref.watch(cuttingBillFilterOptionsProvider).value ??
-            CuttingBillFilterOptions.empty;
+        (widget.editMode
+                ? ref.watch(tailoringEditFilterOptionsProvider)
+                : ref.watch(cuttingBillFilterOptionsProvider))
+            .value ??
+        CuttingBillFilterOptions.empty;
     final reference = ref.watch(tailoringReferenceProvider).value;
     final stages = reference?.activeStages ?? const [];
     final canPayments =
-        ref.watch(authNotifierProvider.select((a) => a.can(Perm.tailoringPaymentsView)));
+        widget.editMode ||
+        ref.watch(
+          authNotifierProvider.select((a) => a.can(Perm.tailoringPaymentsView)),
+        );
 
     return Padding(
       padding: EdgeInsets.only(
@@ -165,8 +178,11 @@ class _BillsFilterSheetState extends ConsumerState<BillsFilterSheet> {
           children: [
             Row(
               children: [
-                Icon(Icons.filter_alt_rounded,
-                    size: 20, color: AppColors.primary),
+                Icon(
+                  Icons.filter_alt_rounded,
+                  size: 20,
+                  color: AppColors.primary,
+                ),
                 const SizedBox(width: 8),
                 Text(
                   'فلترة الفواتير',
@@ -207,11 +223,19 @@ class _BillsFilterSheetState extends ConsumerState<BillsFilterSheet> {
                     Row(
                       children: [
                         Expanded(
-                          child: _dateField('من تاريخ', _from, () => _pick(true)),
+                          child: _dateField(
+                            'من تاريخ',
+                            _from,
+                            () => _pick(true),
+                          ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: _dateField('إلى تاريخ', _to, () => _pick(false)),
+                          child: _dateField(
+                            'إلى تاريخ',
+                            _to,
+                            () => _pick(false),
+                          ),
                         ),
                       ],
                     ),
@@ -228,7 +252,7 @@ class _BillsFilterSheetState extends ConsumerState<BillsFilterSheet> {
                         for (final kind in options.billKinds)
                           DropdownMenuItem(
                             value: kind,
-                            child: Text(cuttingBillKindName(kind)??''),
+                            child: Text(cuttingBillKindName(kind) ?? ''),
                           ),
                       ],
                       onChanged: (v) => setState(() => _billKind = v),
@@ -253,7 +277,9 @@ class _BillsFilterSheetState extends ConsumerState<BillsFilterSheet> {
                         for (final stage in stages)
                           DropdownMenuItem(
                             value: stage.ordsid,
-                            child: Text(stage.ordsname ?? 'مرحلة ${stage.ordsid}'),
+                            child: Text(
+                              stage.ordsname ?? 'مرحلة ${stage.ordsid}',
+                            ),
                           ),
                       ],
                       onChanged: (v) => setState(() => _stage = v),
@@ -293,7 +319,10 @@ class _BillsFilterSheetState extends ConsumerState<BillsFilterSheet> {
                       hint: 'كل الفروع',
                       items: [
                         for (final branch in options.branches)
-                          DropdownMenuItem(value: branch, child: Text('فرع $branch')),
+                          DropdownMenuItem(
+                            value: branch,
+                            child: Text('فرع $branch'),
+                          ),
                       ],
                       onChanged: (v) => setState(() => _branch = v),
                     ),
@@ -333,7 +362,10 @@ class _BillsFilterSheetState extends ConsumerState<BillsFilterSheet> {
                   child: ElevatedButton.icon(
                     onPressed: _apply,
                     icon: const Icon(Icons.check_rounded, size: 18),
-                    label: Text('تطبيق الفلاتر', style: TextStyle(fontSize: 12.5)),
+                    label: Text(
+                      'تطبيق الفلاتر',
+                      style: TextStyle(fontSize: 12.5),
+                    ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
@@ -385,7 +417,11 @@ class _BillsFilterSheetState extends ConsumerState<BillsFilterSheet> {
         ),
         child: Row(
           children: [
-            const Icon(Icons.event_rounded, size: 15, color: AppColors.textMuted),
+            const Icon(
+              Icons.event_rounded,
+              size: 15,
+              color: AppColors.textMuted,
+            ),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
@@ -393,7 +429,9 @@ class _BillsFilterSheetState extends ConsumerState<BillsFilterSheet> {
                 style: TextStyle(
                   fontSize: 12,
                   color:
-                      value == null ? AppColors.textMuted : AppColors.textPrimary,
+                      value == null
+                          ? AppColors.textMuted
+                          : AppColors.textPrimary,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -420,7 +458,10 @@ class _BillsFilterSheetState extends ConsumerState<BillsFilterSheet> {
         filled: true,
         fillColor: AppColors.surfaceSubtle,
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 10,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: AppColors.border),
@@ -430,12 +471,12 @@ class _BillsFilterSheetState extends ConsumerState<BillsFilterSheet> {
           borderSide: const BorderSide(color: AppColors.border),
         ),
       ),
-      hint: Text(hint, style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+      hint: Text(
+        hint,
+        style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+      ),
       style: TextStyle(fontSize: 12.5, color: AppColors.textPrimary),
-      items: [
-        DropdownMenuItem<T>(value: null, child: Text(hint)),
-        ...items,
-      ],
+      items: [DropdownMenuItem<T>(value: null, child: Text(hint)), ...items],
       onChanged: onChanged,
     );
   }
@@ -463,7 +504,8 @@ class _BillsFilterSheetState extends ConsumerState<BillsFilterSheet> {
             ),
             labelStyle: TextStyle(
               fontWeight: FontWeight.w700,
-              color: value == option ? AppColors.primary : AppColors.textSecondary,
+              color:
+                  value == option ? AppColors.primary : AppColors.textSecondary,
             ),
             visualDensity: VisualDensity.compact,
           ),

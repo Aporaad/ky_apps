@@ -1,0 +1,366 @@
+import '../../../../core/utils/arabic_encoding_utils.dart';
+
+/// عدد القطع والفواتير في محطة واحدة
+/// Piece and invoice counts for one station.
+class ProductionCount {
+  final int pieces;
+  final int invoices;
+
+  const ProductionCount({this.pieces = 0, this.invoices = 0});
+
+  factory ProductionCount.fromJson(Map<String, dynamic> json) {
+    return ProductionCount(
+      pieces: _int(json['pieces'] ?? json['PIECES']),
+      invoices: _int(json['invoices'] ?? json['INVOICES']),
+    );
+  }
+}
+
+/// عدادات الأقسام الثلاثة كما يعيدها `/production/summary`
+/// The three station counters returned by `/production/summary`.
+class ProductionSummary {
+  final Map<String, ProductionCount> sections;
+
+  const ProductionSummary({this.sections = const {}});
+
+  factory ProductionSummary.fromJson(Map<String, dynamic> json) {
+    final map = <String, ProductionCount>{};
+
+    json.forEach((key, value) {
+      if (value is Map) {
+        map[key] = ProductionCount.fromJson(Map<String, dynamic>.from(value));
+      }
+    });
+
+    return ProductionSummary(sections: map);
+  }
+
+  ProductionCount of(String section) =>
+      sections[section] ?? const ProductionCount();
+}
+
+/// فاتورة في قائمة محطة إنتاج
+/// An invoice row in a production-station list.
+class ProductionInvoice {
+  final int ohid;
+  final int billNo;
+  final int year;
+  final int? manualBillNo;
+  final String? dateTxt;
+  final String? dateIso;
+  final int? custNo;
+  final String custName;
+  final String? telNo1;
+  final String? beneficiaryName;
+  final int? groupNo;
+  final int billsKinds;
+  final int ordsid;
+  final int pieces;
+  final int gabzorCount;
+  final int tatryzCount;
+  final String? deliveredIso;
+  final int? oldestDays;
+  final int? cutterNo;
+
+  const ProductionInvoice({
+    required this.ohid,
+    required this.billNo,
+    required this.year,
+    this.manualBillNo,
+    this.dateTxt,
+    this.dateIso,
+    this.custNo,
+    this.custName = '',
+    this.telNo1,
+    this.beneficiaryName,
+    this.groupNo,
+    this.billsKinds = 1,
+    this.ordsid = 0,
+    this.pieces = 0,
+    this.gabzorCount = 0,
+    this.tatryzCount = 0,
+    this.deliveredIso,
+    this.oldestDays,
+    this.cutterNo,
+  });
+
+  factory ProductionInvoice.fromJson(Map<String, dynamic> json) {
+    return ProductionInvoice(
+      ohid: _int(json['ohid'] ?? json['OHID']),
+      billNo: _int(json['bill_no'] ?? json['BILL_NO']),
+      year: _int(json['year'] ?? json['YEAR']),
+      manualBillNo: _intOrNull(json['manual_bill_no'] ?? json['MANUAL_BILL_NO']),
+      dateTxt: _textOrNull(json['dat_txt'] ?? json['DAT_TXT']),
+      dateIso: _textOrNull(json['dat_iso'] ?? json['DAT_ISO']),
+      custNo: _intOrNull(json['cust_no'] ?? json['CUST_NO']),
+      custName: _text(json['cust_name'] ?? json['CUST_NAME']),
+      telNo1: _textOrNull(json['tel_no1'] ?? json['TEL_NO1']),
+      beneficiaryName:
+          _textOrNull(json['beneficiary_name'] ?? json['BENEFICIARY_NAME']),
+      groupNo: _intOrNull(json['group_no'] ?? json['GROUP_NO']),
+      billsKinds: _int(json['bills_kinds'] ?? json['BILLS_KINDS'], fallback: 1),
+      ordsid: _int(json['ordsid'] ?? json['ORDSID']),
+      pieces: _int(json['pieces'] ?? json['PIECES']),
+      gabzorCount: _int(json['gabzor_count'] ?? json['GABZOR_COUNT']),
+      tatryzCount: _int(json['tatryz_count'] ?? json['TATRYZ_COUNT']),
+      deliveredIso: _textOrNull(json['delivered_iso'] ?? json['DELIVERED_ISO']),
+      oldestDays: _intOrNull(json['oldest_days'] ?? json['OLDEST_DAYS']),
+      cutterNo: _intOrNull(json['cutter_no'] ?? json['CUTTER_NO']),
+    );
+  }
+
+  /// هل الفاتورة موقوفة/ملغية/معلقة؟ تُعرض للقراءة ولا تُعتمد.
+  /// Is the bill stopped/cancelled/pending? Read-only, never approved.
+  bool get isBlocked => billsKinds == 2 || billsKinds == 3 || billsKinds == 4;
+
+  String get kindLabel => switch (billsKinds) {
+    1 => 'عادية',
+    2 => 'موقفة',
+    3 => 'ملغية',
+    4 => 'معلقة',
+    _ => 'غير محدد',
+  };
+
+  String get displayBillNo => manualBillNo == null
+      ? '#$billNo'
+      : '#$manualBillNo / $billNo';
+}
+
+/// قطعة (قماش) داخل فاتورة
+/// One piece (fabric) inside an invoice.
+class ProductionPiece {
+  final int ohdid;
+  final int ohid;
+  final int billNo;
+  final int year;
+  final int seqNo1;
+  final int seqNo;
+  final int? sanfNo;
+  final int? sanfDno;
+  final String? clothName;
+  final String? clothType;
+  final int? color;
+  final String? color2;
+  final double? hinsh;
+  final double? yards;
+  final int qty;
+  final int? shapeStyleNo;
+  final String? styleName;
+  final int ordsDid;
+  final int? cutterNo;
+  final String? cuttingDateIso;
+  final String? cuttingDateTxt;
+  final String? time;
+  final bool gabzorHand;
+  final double? gabzorHandAmt;
+  final bool tatryzIn;
+  final double? tatryzAmt;
+  final String? fixedFlexed;
+  final double? l1;
+  final double? l5;
+  final String? beneficiaryName;
+
+  const ProductionPiece({
+    required this.ohdid,
+    required this.ohid,
+    required this.billNo,
+    required this.year,
+    this.seqNo1 = 0,
+    this.seqNo = 0,
+    this.sanfNo,
+    this.sanfDno,
+    this.clothName,
+    this.clothType,
+    this.color,
+    this.color2,
+    this.hinsh,
+    this.yards,
+    this.qty = 1,
+    this.shapeStyleNo,
+    this.styleName,
+    this.ordsDid = 0,
+    this.cutterNo,
+    this.cuttingDateIso,
+    this.cuttingDateTxt,
+    this.time,
+    this.gabzorHand = false,
+    this.gabzorHandAmt,
+    this.tatryzIn = false,
+    this.tatryzAmt,
+    this.fixedFlexed,
+    this.l1,
+    this.l5,
+    this.beneficiaryName,
+  });
+
+  factory ProductionPiece.fromJson(Map<String, dynamic> json) {
+    return ProductionPiece(
+      ohdid: _int(json['ohdid'] ?? json['OHDID']),
+      ohid: _int(json['ohid'] ?? json['OHID']),
+      billNo: _int(json['bill_no'] ?? json['BILL_NO']),
+      year: _int(json['year'] ?? json['YEAR']),
+      seqNo1: _int(json['seq_no1'] ?? json['SEQ_NO1']),
+      seqNo: _int(json['seq_no'] ?? json['SEQ_NO']),
+      sanfNo: _intOrNull(json['sanf_no'] ?? json['SANF_NO']),
+      sanfDno: _intOrNull(json['sanf_dno'] ?? json['SANF_DNO']),
+      clothName: _textOrNull(json['cloth_name'] ?? json['CLOTH_NAME']),
+      clothType: _textOrNull(json['cloth_type'] ?? json['CLOTH_TYPE']),
+      color: _intOrNull(json['cloths_color'] ?? json['CLOTHS_COLOR']),
+      color2: _textOrNull(json['cloths_color2'] ?? json['CLOTHS_COLOR2']),
+      hinsh: _double(json['consumed_cloth_qty_hinsh'] ?? json['CONSUMED_CLOTH_QTY_HINSH']),
+      yards: _double(json['consumed_cloth_qty_yards'] ?? json['CONSUMED_CLOTH_QTY_YARDS']),
+      qty: _int(json['qty'] ?? json['QTY'], fallback: 1),
+      shapeStyleNo: _intOrNull(json['shape_style_no'] ?? json['SHAPE_STYLE_NO']),
+      styleName: _textOrNull(json['style_name'] ?? json['STYLE_NAME']),
+      ordsDid: _int(json['ordsdid'] ?? json['ORDSDID']),
+      cutterNo: _intOrNull(json['cutter_no1'] ?? json['CUTTER_NO1']),
+      cuttingDateIso: _textOrNull(json['cutting_date_iso'] ?? json['CUTTING_DATE_ISO']),
+      cuttingDateTxt: _textOrNull(json['cutting_date_txt'] ?? json['CUTTING_DATE_TXT']),
+      time: _textOrNull(json['time1'] ?? json['TIME1']),
+      gabzorHand: _int(json['gabzor_hand'] ?? json['GABZOR_HAND']) == 1,
+      gabzorHandAmt: _double(json['gabzor_hand_amt'] ?? json['GABZOR_HAND_AMT']),
+      tatryzIn: _int(json['tatryz_in'] ?? json['TATRYZ_IN']) == 1,
+      tatryzAmt: _double(json['tatryz_amt'] ?? json['TATRYZ_AMT']),
+      fixedFlexed: _textOrNull(json['fixed_flexed'] ?? json['FIXED_FLEXED']),
+      l1: _double(json['l1'] ?? json['L1']),
+      l5: _double(json['l5'] ?? json['L5']),
+      beneficiaryName: _textOrNull(json['beneficiary_name'] ?? json['BENEFICIARY_NAME']),
+    );
+  }
+
+  String get colorLabel {
+    if (color2 != null && color2!.trim().isNotEmpty) return color2!;
+    if (color != null) return 'لون $color';
+    return '—';
+  }
+
+  String get measurements {
+    final parts = <String>[];
+    if (l1 != null) parts.add('طول ${_num(l1!)}');
+    if (l5 != null) parts.add('عرض ${_num(l5!)}');
+    return parts.isEmpty ? '—' : parts.join(' · ');
+  }
+}
+
+/// قصاص/خياط في شريط العاملين
+/// A cutter/tailor row in the worker rail.
+class ProductionWorker {
+  final int no;
+  final String name;
+  final String? phone;
+  final String? status;
+  final int pieces;
+  final int invoices;
+  final int? oldestDays;
+
+  const ProductionWorker({
+    required this.no,
+    required this.name,
+    this.phone,
+    this.status,
+    this.pieces = 0,
+    this.invoices = 0,
+    this.oldestDays,
+  });
+
+  factory ProductionWorker.fromJson(Map<String, dynamic> json) {
+    return ProductionWorker(
+      no: _int(json['cutter_no'] ?? json['CUTTER_NO'] ?? json['no'] ?? json['NO']),
+      name: _text(json['cutter_name'] ?? json['CUTTER_NAME'] ?? json['name'] ?? json['NAME']),
+      phone: _textOrNull(json['cutter_phone1'] ?? json['CUTTER_PHONE1'] ?? json['phone']),
+      status: _textOrNull(json['cutter_status'] ?? json['CUTTER_STATUS'] ?? json['status']),
+      pieces: _int(json['pieces'] ?? json['PIECES']),
+      invoices: _int(json['invoices'] ?? json['INVOICES']),
+      oldestDays: _intOrNull(json['oldest_days'] ?? json['OLDEST_DAYS']),
+    );
+  }
+
+  bool get isActive => status == null || status == '1';
+
+  String get statusLabel => status == '1' ? 'نشط' : (status == null ? '—' : 'موقوف');
+}
+
+/// صفحة قائمة من الخادم
+/// One list page from the server.
+class ProductionPage<T> {
+  final List<T> items;
+  final int total;
+  final int page;
+  final int limit;
+  final int pages;
+
+  const ProductionPage({
+    this.items = const [],
+    this.total = 0,
+    this.page = 1,
+    this.limit = 20,
+    this.pages = 0,
+  });
+}
+
+/// نتيجة عملية كتابة
+/// A write-operation result.
+class ProductionActionResult {
+  final int? documentNo;
+  final int pieces;
+  final int invoices;
+
+  const ProductionActionResult({
+    this.documentNo,
+    this.pieces = 0,
+    this.invoices = 0,
+  });
+
+  factory ProductionActionResult.fromJson(Map<String, dynamic> json) {
+    return ProductionActionResult(
+      documentNo: _intOrNull(json['document_no'] ?? json['DOCUMENT_NO']),
+      pieces: _int(json['pieces'] ?? json['PIECES']),
+      invoices: _int(json['invoices'] ?? json['INVOICES']),
+    );
+  }
+}
+
+/// خطأ واجهة الإنتاج مع رمز HTTP ورسالة الخادم
+/// A production API error carrying the HTTP status and the server message.
+class ProductionApiException implements Exception {
+  final String message;
+  final int? statusCode;
+  final dynamic data;
+
+  const ProductionApiException(this.message, {this.statusCode, this.data});
+
+  @override
+  String toString() => message;
+}
+
+int _int(dynamic value, {int fallback = 0}) {
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  return int.tryParse(value?.toString() ?? '') ?? fallback;
+}
+
+int? _intOrNull(dynamic value) {
+  if (value == null || value == '') return null;
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  return int.tryParse(value.toString());
+}
+
+double? _double(dynamic value) {
+  if (value == null || value == '') return null;
+  if (value is num) return value.toDouble();
+  return double.tryParse(value.toString());
+}
+
+String _text(dynamic value) =>
+    ArabicEncodingUtils.fix(value?.toString().trim() ?? '');
+
+String? _textOrNull(dynamic value) {
+  final text = _text(value);
+  return text.isEmpty ? null : text;
+}
+
+String _num(double value) {
+  final rounded = value.roundToDouble();
+  return rounded == value ? rounded.toInt().toString() : value.toString();
+}

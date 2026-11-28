@@ -82,9 +82,9 @@ void main() {
       expect(state.loading, isFalse);
       expect(state.layout.userId, 7);
       expect(state.layout.hidden, isEmpty);
-      // 27 بطاقة defaultOn بعد إضافة المشتريات والمالية، وزائدها البطاقة المثبّتة ⇒ 28 نشِطة.
-      // 27 defaultOn cards after purchases and finance, plus the always-shown pinned card ⇒ 28.
-      expect(notifier.activeShortcuts, hasLength(28));
+      // 28 بطاقة defaultOn بعد إضافة خط الإنتاج، وزائدها البطاقة المثبّتة ⇒ 29 نشِطة.
+      // 28 defaultOn cards after adding the production line, plus the pinned card ⇒ 29.
+      expect(notifier.activeShortcuts, hasLength(29));
     });
 
     test('hiding and restoring a default card leaves no residue', () async {

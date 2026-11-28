@@ -249,9 +249,15 @@ class _BiometricCard extends StatelessWidget {
                   ),
                 ),
                 subtitle: Text(
-                  bioState.isEnabled
-                      ? 'البصمة مفعلة لهذا الجهاز (${bioState.deviceName ?? 'الجهاز الحالي'})'
-                      : 'تفعيل تسجيل الدخول التلقائي السريع بالبصمة',
+                  // الانتظار قد يمتد إلى محاولتين على شبكة ضعيفة، فنقول ما يجري بدل تعطيل
+                  // المفتاح بلا تفسير. النص يغطي التفعيل والإيقاف معاً.
+                  // The wait can span two attempts on a weak link, so say what is happening
+                  // instead of only disabling the switch. The text covers both directions.
+                  bioState.isLoading
+                      ? 'جارٍ تنفيذ العملية على السيرفر...'
+                      : bioState.isEnabled
+                          ? 'البصمة مفعلة لهذا الجهاز (${bioState.deviceName ?? 'الجهاز الحالي'})'
+                          : 'تفعيل تسجيل الدخول التلقائي السريع بالبصمة',
                   style: TextStyle(
                     fontSize: scaledSub,
                     color: AppColors.textSecondary,

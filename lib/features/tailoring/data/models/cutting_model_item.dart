@@ -82,11 +82,10 @@ class CuttingModelSpecs {
       if (gabzorType != null) ('نوع الجبزور', gabzorType!),
       if (mobilePocket != null) ('جيب الصدر ', mobilePocket!),
       if (buttonType != null) ('نوع الأزرار', buttonType!),
-      if (buttonNo != null) ('رقم الأزرار', buttonNo!),    
-      if (shapeGabzorNo != null && shapeGabzorNo==1) ('جبزور يد', '✔️'),        
-      
-        
-      // if (penPocket != null) ('جيب القلم', penPocket!),  // لايوجد حاليا 
+      if (buttonNo != null) ('رقم الأزرار', buttonNo!),
+      if (shapeGabzorNo != null && shapeGabzorNo == 1) ('جبزور يد', '✔️'),
+
+      // if (penPocket != null) ('جيب القلم', penPocket!),  // لايوجد حاليا
       // if (hegaziType != null) ('نوع الحجازي', hegaziType!),
     ];
     return chips;
@@ -95,7 +94,7 @@ class CuttingModelSpecs {
   /// الأكواد الرقمية كما هي / the numeric codes, as they are
   List<(String, int)> get numericCodes {
     final codes = <(String, int)>[
-      // if (neckShapeNo != null) ('نموذج الرقبة', neckShapeNo!),      
+      // if (neckShapeNo != null) ('نموذج الرقبة', neckShapeNo!),
       // if (shapeComCabakNo != null) ('نموذج الكباك', shapeComCabakNo!),
       // if (shapePocketUpNo != null) ('نموذج الجيب العلوي', shapePocketUpNo!),
       // if (shapePocketDownNo != null) ('نموذج الجيب السفلي', shapePocketDownNo!),
@@ -106,7 +105,9 @@ class CuttingModelSpecs {
   /// هل يحمل الموديل أي مواصفة؟ يُستخدم لإظهار حالة فراغ محترمة
   /// Does the model carry any specification? Drives an honest empty state.
   bool get isEmpty =>
-      textChips.isEmpty && numericCodes.isEmpty && (notes == null || notes!.isEmpty);
+      textChips.isEmpty &&
+      numericCodes.isEmpty &&
+      (notes == null || notes!.isEmpty);
 }
 
 /// موديل واحد داخل فاتورة التفصيل: المستفيد + المقاسات + المواصفات + القطع
@@ -162,10 +163,11 @@ class CuttingModelItem {
             ? Map<String, dynamic>.from(json['specs'] as Map)
             : json,
       ),
-      pieces: (json['pieces'] as List? ?? const [])
-          .whereType<Map<String, dynamic>>()
-          .map(CuttingPieceItem.fromJson)
-          .toList(),
+      pieces:
+          (json['pieces'] as List? ?? const [])
+              .whereType<Map<String, dynamic>>()
+              .map(CuttingPieceItem.fromJson)
+              .toList(),
     );
   }
 
@@ -173,14 +175,16 @@ class CuttingModelItem {
   /// Read L1..L12 from the `measurements` object, falling back to the root map.
   static Map<String, double?> _readMeasurements(Map<String, dynamic> json) {
     final nested = json['measurements'];
-    final source = nested is Map
-        ? Map<String, dynamic>.from(nested)
-        : const <String, dynamic>{};
+    final source =
+        nested is Map
+            ? Map<String, dynamic>.from(nested)
+            : const <String, dynamic>{};
     final result = <String, double?>{};
 
     for (var i = 1; i <= 12; i++) {
       final key = 'L$i';
-      final value = tailoringDouble(source, key) ??
+      final value =
+          tailoringDouble(source, key) ??
           (source.isEmpty ? tailoringDouble(json, key) : null);
       if (value != null) result[key] = value;
     }
@@ -205,8 +209,7 @@ class CuttingModelItem {
 
   /// أرقام القطع (SEQ_NO1) للعرض في رأس الموديل
   /// The piece numbers (SEQ_NO1) shown in the model header.
-  String get piecesRangeLabel =>
-      pieces.isEmpty ? '' : '${pieces.length} قطعة';
+  String get piecesRangeLabel => pieces.isEmpty ? '' : '${pieces.length} قطعة';
 
   /// مرحلة الموديل: أدنى مرحلة بين قطعه، لأن الموديل لا يُسلَّم قبل آخر قطعة
   /// The model's stage: the lowest of its pieces, since a model is not delivered

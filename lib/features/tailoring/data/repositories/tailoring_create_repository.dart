@@ -2,7 +2,9 @@ import 'package:dio/dio.dart';
 
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/network/dio_client.dart';
+import '../models/cutting_bill_filter_options_model.dart';
 import '../models/tailoring_create_models.dart';
+import '../models/tailoring_edit_models.dart';
 
 /// مستودع إنشاء فاتورة التفصيل — كل مسارات `tailoring/create/*` بصلاحية tailoring.create.
 /// The cutting-bill creation repository — every `tailoring/create/*` route under
@@ -23,7 +25,9 @@ class TailoringCreateRepository {
   TailoringCreateRepository({required this.client});
 
   /// مرجع الإنشاء الكامل / the full creation reference.
-  Future<TailoringCreateReference> fetchReference({CancelToken? cancelToken}) async {
+  Future<TailoringCreateReference> fetchReference({
+    CancelToken? cancelToken,
+  }) async {
     try {
       final resp = await client.dio.get(
         ApiConstants.tailoringCreateReference,
@@ -47,7 +51,9 @@ class TailoringCreateRepository {
   }
 
   /// الأرقام التالية وحدها / the next numbers alone.
-  Future<TailoringNextNumbers> fetchNextNumbers({CancelToken? cancelToken}) async {
+  Future<TailoringNextNumbers> fetchNextNumbers({
+    CancelToken? cancelToken,
+  }) async {
     try {
       final resp = await client.dio.get(
         ApiConstants.tailoringCreateNextNumbers,
@@ -95,7 +101,10 @@ class TailoringCreateRepository {
 
       return (body['data'] as List? ?? const [])
           .whereType<Map>()
-          .map((e) => TailoringCustomerOption.fromJson(Map<String, dynamic>.from(e)))
+          .map(
+            (e) =>
+                TailoringCustomerOption.fromJson(Map<String, dynamic>.from(e)),
+          )
           .toList();
     } on DioException catch (e) {
       if (CancelToken.isCancel(e)) rethrow;
@@ -104,7 +113,10 @@ class TailoringCreateRepository {
   }
 
   /// أرقام العميل (الأساسية والتاريخية) / the customer's phones (core and historical).
-  Future<List<String>> fetchPhones(int custNo, {CancelToken? cancelToken}) async {
+  Future<List<String>> fetchPhones(
+    int custNo, {
+    CancelToken? cancelToken,
+  }) async {
     try {
       final resp = await client.dio.get(
         ApiConstants.tailoringCreateCustomerPhones(custNo),
@@ -137,6 +149,7 @@ class TailoringCreateRepository {
     int custNo, {
     bool all = false,
     String? beneficiary,
+    String? search,
     CancelToken? cancelToken,
   }) async {
     try {
@@ -146,6 +159,9 @@ class TailoringCreateRepository {
           if (all) 'scope': 'all',
           if (beneficiary != null && beneficiary.trim().isNotEmpty)
             'beneficiary': beneficiary.trim(),
+          // البحث الحرفي يمرّ على كل النظام — أي عميل أو مستفيد
+          // The free-text search sweeps the whole system — any customer or beneficiary.
+          if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
         },
         cancelToken: cancelToken,
       );
@@ -159,7 +175,11 @@ class TailoringCreateRepository {
 
       return (body['data'] as List? ?? const [])
           .whereType<Map>()
-          .map((e) => TailoringPreviousModelRef.fromJson(Map<String, dynamic>.from(e)))
+          .map(
+            (e) => TailoringPreviousModelRef.fromJson(
+              Map<String, dynamic>.from(e),
+            ),
+          )
           .toList();
     } on DioException catch (e) {
       if (CancelToken.isCancel(e)) rethrow;
@@ -207,9 +227,7 @@ class TailoringCreateRepository {
     try {
       final resp = await client.dio.get(
         ApiConstants.tailoringCreateBeneficiaries(custNo),
-        queryParameters: {
-          if (all) 'scope': 'all',
-        },
+        queryParameters: {if (all) 'scope': 'all'},
         cancelToken: cancelToken,
       );
 
@@ -252,13 +270,16 @@ class TailoringCreateRepository {
 
       data.forEach((type, list) {
         if (list is List) {
-          out[type] = list
-              .whereType<Map>()
-              .map((e) => TailoringWorkerOption.fromJson(
-                    Map<String, dynamic>.from(e),
-                    type: type,
-                  ))
-              .toList();
+          out[type] =
+              list
+                  .whereType<Map>()
+                  .map(
+                    (e) => TailoringWorkerOption.fromJson(
+                      Map<String, dynamic>.from(e),
+                      type: type,
+                    ),
+                  )
+                  .toList();
         }
       });
 
@@ -294,7 +315,9 @@ class TailoringCreateRepository {
 
       return (body['data'] as List? ?? const [])
           .whereType<Map>()
-          .map((e) => TailoringFabricOption.fromJson(Map<String, dynamic>.from(e)))
+          .map(
+            (e) => TailoringFabricOption.fromJson(Map<String, dynamic>.from(e)),
+          )
           .toList();
     } on DioException catch (e) {
       if (CancelToken.isCancel(e)) rethrow;
@@ -322,7 +345,10 @@ class TailoringCreateRepository {
 
       return (body['data'] as List? ?? const [])
           .whereType<Map>()
-          .map((e) => TailoringFabricVariant.fromJson(Map<String, dynamic>.from(e)))
+          .map(
+            (e) =>
+                TailoringFabricVariant.fromJson(Map<String, dynamic>.from(e)),
+          )
           .toList();
     } on DioException catch (e) {
       if (CancelToken.isCancel(e)) rethrow;
@@ -388,7 +414,205 @@ class TailoringCreateRepository {
     }
   }
 
+  /// قائمة فواتير التعديل من الجداول الأساسية.
+  /// Edit invoices from base tables, including those absent from the cutting view.
+  Future<TailoringEditPage> fetchEditBills({
+    String search = '',
+    DateTime? fromDate,
+    DateTime? toDate,
+    int? year,
+    int? billKind,
+    String? delivery,
+    int? stage,
+    String? payment,
+    bool? urgent,
+    int? branch,
+    String sort = 'date',
+    bool sortDesc = true,
+    int page = 1,
+    int limit = 20,
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final resp = await client.dio.get(
+        ApiConstants.tailoringEditBills,
+        queryParameters: {
+          if (search.trim().isNotEmpty) 'search': search.trim(),
+          if (fromDate != null) 'from_date': _isoDate(fromDate),
+          if (toDate != null) 'to_date': _isoDate(toDate),
+          if (year != null) 'year': year,
+          if (billKind != null) 'bill_kind': billKind,
+          if (delivery != null && delivery.isNotEmpty) 'delivery': delivery,
+          if (stage != null) 'stage': stage,
+          if (payment != null && payment.isNotEmpty) 'payment': payment,
+          if (urgent != null) 'urgent': urgent ? '1' : '0',
+          if (branch != null) 'branch': branch,
+          'sort': sort,
+          'dir': sortDesc ? 'desc' : 'asc',
+          'page': page,
+          'limit': limit,
+        },
+        cancelToken: cancelToken,
+      );
+      final body = resp.data as Map<String, dynamic>;
+      if (body['success'] != true) {
+        throw TailoringCreateException(
+          (body['message'] ?? 'تعذّر جلب فواتير التعديل').toString(),
+        );
+      }
+      return TailoringEditPage.fromJson(body);
+    } on DioException catch (e) {
+      if (CancelToken.isCancel(e)) rethrow;
+      throw _toException(e, 'تعذّر جلب فواتير التعديل');
+    }
+  }
+
+  /// خيارات فلاتر قائمة التعديل.
+  /// Edit-list filter options.
+  Future<CuttingBillFilterOptions> fetchEditFilters({
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final resp = await client.dio.get(
+        ApiConstants.tailoringEditFilters,
+        cancelToken: cancelToken,
+      );
+      final body = resp.data as Map<String, dynamic>;
+      if (body['success'] != true) {
+        throw TailoringCreateException(
+          (body['message'] ?? 'تعذّر جلب فلاتر التعديل').toString(),
+        );
+      }
+      return CuttingBillFilterOptions.fromJson(
+        Map<String, dynamic>.from(body['data'] as Map? ?? const {}),
+      );
+    } on DioException catch (e) {
+      if (CancelToken.isCancel(e)) rethrow;
+      throw _toException(e, 'تعذّر جلب فلاتر التعديل');
+    }
+  }
+
+  /// لقطة فاتورة واحدة للتعديل.
+  /// One invoice edit snapshot.
+  Future<TailoringEditSnapshot> fetchEditSnapshot(
+    int billNo,
+    int year, {
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final resp = await client.dio.get(
+        ApiConstants.tailoringEditBill(billNo, year),
+        cancelToken: cancelToken,
+      );
+      final body = resp.data as Map<String, dynamic>;
+      if (body['success'] != true) {
+        throw TailoringCreateException(
+          (body['message'] ?? 'تعذّر جلب لقطة التعديل').toString(),
+          statusCode: resp.statusCode,
+        );
+      }
+      return TailoringEditSnapshot.fromJson(
+        Map<String, dynamic>.from(body['data'] as Map? ?? const {}),
+      );
+    } on DioException catch (e) {
+      if (CancelToken.isCancel(e)) rethrow;
+      throw _toException(e, 'تعذّر جلب لقطة التعديل');
+    }
+  }
+
+  /// تعديل كامل قبل «تسليم للقص».
+  /// Full edit before cutting handover.
+  Future<TailoringEditSnapshot> updateBillFull(
+    int billNo,
+    int year,
+    Map<String, dynamic> payload, {
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final resp = await client.dio.put(
+        ApiConstants.tailoringEditBill(billNo, year),
+        data: payload,
+        cancelToken: cancelToken,
+      );
+      final body = resp.data as Map<String, dynamic>;
+      if (body['success'] != true) {
+        throw TailoringCreateException(
+          (body['message'] ?? 'تعذّر تعديل الفاتورة').toString(),
+          errors: _errorsOf(body),
+          statusCode: resp.statusCode,
+        );
+      }
+      return TailoringEditSnapshot.fromJson(
+        Map<String, dynamic>.from(body['data'] as Map? ?? const {}),
+      );
+    } on DioException catch (e) {
+      if (CancelToken.isCancel(e)) rethrow;
+      throw _toException(e, 'تعذّر تعديل الفاتورة');
+    }
+  }
+
+  /// تعديل مالي وآمن في جميع المراحل.
+  /// Financial and safe edit in every workflow stage.
+  Future<TailoringEditSnapshot> patchBillFinancial(
+    int billNo,
+    int year,
+    Map<String, dynamic> payload, {
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final resp = await client.dio.patch(
+        ApiConstants.tailoringEditBill(billNo, year),
+        data: payload,
+        cancelToken: cancelToken,
+      );
+      final body = resp.data as Map<String, dynamic>;
+      if (body['success'] != true) {
+        throw TailoringCreateException(
+          (body['message'] ?? 'تعذّر تعديل الحقول المالية').toString(),
+          errors: _errorsOf(body),
+          statusCode: resp.statusCode,
+        );
+      }
+      return TailoringEditSnapshot.fromJson(
+        Map<String, dynamic>.from(body['data'] as Map? ?? const {}),
+      );
+    } on DioException catch (e) {
+      if (CancelToken.isCancel(e)) rethrow;
+      throw _toException(e, 'تعذّر تعديل الحقول المالية');
+    }
+  }
+
+  /// مرجع العملات والحسابات للتعديل المالي.
+  /// Currency and account reference for financial editing.
+  Future<TailoringCurrencyReference> fetchCurrencyReference({
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final resp = await client.dio.get(
+        ApiConstants.tailoringEditCurrencyReference,
+        cancelToken: cancelToken,
+      );
+      final body = resp.data as Map<String, dynamic>;
+      if (body['success'] != true) {
+        throw TailoringCreateException(
+          (body['message'] ?? 'تعذّر جلب مرجع التعديل المالي').toString(),
+        );
+      }
+      return TailoringCurrencyReference.fromJson(
+        Map<String, dynamic>.from(body['data'] as Map? ?? const {}),
+      );
+    } on DioException catch (e) {
+      if (CancelToken.isCancel(e)) rethrow;
+      throw _toException(e, 'تعذّر جلب مرجع التعديل المالي');
+    }
+  }
+
   // ── helpers ──────────────────────────────────────────────
+
+  static String _isoDate(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
 
   static Map<String, dynamic> _errorsOf(Map<String, dynamic> body) {
     final raw = body['errors'];
@@ -404,7 +628,10 @@ class TailoringCreateRepository {
     return out;
   }
 
-  static TailoringCreateException _toException(DioException e, String fallback) {
+  static TailoringCreateException _toException(
+    DioException e,
+    String fallback,
+  ) {
     final data = e.response?.data;
 
     if (data is Map) {
@@ -427,7 +654,9 @@ class TailoringCreateRepository {
     }
 
     if (e.type == DioExceptionType.connectionError) {
-      return const TailoringCreateException('تعذّر الوصول إلى الخادم — تحقّق من الاتصال');
+      return const TailoringCreateException(
+        'تعذّر الوصول إلى الخادم — تحقّق من الاتصال',
+      );
     }
 
     return TailoringCreateException(fallback);

@@ -480,8 +480,9 @@ class AuthNotifier extends Notifier<AuthState> {
       return false;
     }
 
-    // استخراج معرّف الجهاز المشفر
-    final deviceToken = await DeviceIdHelper.getDeviceToken();
+    // استخراج معرّف الجهاز المشفر — من معرّف التثبيت المحفوظ لا من Build.ID
+    // The device token comes from the stored install id, never from Build.ID.
+    final deviceToken = await DeviceIdHelper.getDeviceToken(storage: _storage);
 
     final response = await _repository.biometricLogin(
       userId: userId,
@@ -510,6 +511,12 @@ class AuthNotifier extends Notifier<AuthState> {
       ).withPermissions(_snapshotFrom(response.user!));
       return true;
     } else {
+      // قد يكون الخادم رفض التوكن لأن معرّف التثبيت تغيّر (تحديث التطبيق) أو أُلغي
+      // التسجيل من جهاز آخر؛ المستودع يمسح الحالة المحلية حينها، فنعيد قراءتها كي يختفي الزر.
+      // The server may have rejected the token because the install id changed (app update)
+      // or the enrollment was revoked elsewhere; the repository clears local state then, so
+      // reread it to hide the fingerprint button instead of promising a login that cannot work.
+      await refreshBiometricStatus();
       state = state.copyWith(
         isAuthenticated: false,
         isLoading: false,

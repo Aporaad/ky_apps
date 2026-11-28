@@ -86,9 +86,14 @@ class _TailoringSectionCardState extends State<TailoringSectionCard> {
                 // When folded the bottom edge is square since nothing sits below it.
                 bottom: Radius.circular(collapsed ? 9 : 0),
               ),
-              border: collapsed
-                  ? null
-                  : Border(bottom: BorderSide(color: accent.withValues(alpha: 0.18))),
+              border:
+                  collapsed
+                      ? null
+                      : Border(
+                        bottom: BorderSide(
+                          color: accent.withValues(alpha: 0.18),
+                        ),
+                      ),
             ),
             child: Row(
               children: [
@@ -381,19 +386,15 @@ class TailoringChip extends StatelessWidget {
   /// The chip's colour; `null` means the primary colour at paint time.
   final Color? color;
 
-  const TailoringChip({
-    super.key,
-    required this.label,
-    this.value,
-    this.color,
-  });
+  const TailoringChip({super.key, required this.label, this.value, this.color});
 
   @override
   Widget build(BuildContext context) {
     final color = this.color ?? AppColors.primary;
-    final text = value == null || value!.trim().isEmpty
-        ? label
-        : '$label: ${value!.trim()}';
+    final text =
+        value == null || value!.trim().isEmpty
+            ? label
+            : '$label: ${value!.trim()}';
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),

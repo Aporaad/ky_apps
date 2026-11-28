@@ -84,9 +84,10 @@ class BillPaymentCard extends StatelessWidget {
                 numeric: true,
                 // صفر أو سالب ⇒ مسدَّد (أخضر)، موجب ⇒ باقٍ على العميل (أحمر)
                 // Zero or negative means settled (green); positive is still owed (red).
-                valueColor: (data.remaining ?? 0) <= 0
-                    ? AppColors.success
-                    : AppColors.error,
+                valueColor:
+                    (data.remaining ?? 0) <= 0
+                        ? AppColors.success
+                        : AppColors.error,
               ),
               TailoringCell(
                 label: 'رقم القيد',

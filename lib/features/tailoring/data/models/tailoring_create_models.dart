@@ -269,7 +269,8 @@ const Map<String, (double, double)> tailoringMeasureBounds = {
 };
 
 /// حدود مقياس أو null / a measure's bounds or null.
-(double, double)? tailoringBoundsOf(String field) => tailoringMeasureBounds[field];
+(double, double)? tailoringBoundsOf(String field) =>
+    tailoringMeasureBounds[field];
 
 /// تحقق من قيمة مقياس: يُعيد نص الخطأ أو null عند الصحة — الحقل الفارغ يُترك لفحص
 /// الإلزامية.
@@ -607,6 +608,11 @@ class TailoringPreviousModelRef {
   final int? custNo;
   final String? custName;
 
+  /// هاتف العميل من الفاتورة — يدعم البحث برقم الهاتف في نافذة المقاسات السابقة.
+  /// The customer's phone from the bill — enables phone search in the previous-models
+  /// window.
+  final String? phone;
+
   const TailoringPreviousModelRef({
     this.billNo,
     this.year,
@@ -619,6 +625,7 @@ class TailoringPreviousModelRef {
     this.piecesCount = 0,
     this.custNo,
     this.custName,
+    this.phone,
   });
 
   factory TailoringPreviousModelRef.fromJson(Map<String, dynamic> json) {
@@ -634,6 +641,7 @@ class TailoringPreviousModelRef {
       piecesCount: tailoringInt(json, 'pieces_count') ?? 0,
       custNo: tailoringInt(json, 'cust_no'),
       custName: tailoringText(json, 'cust_name'),
+      phone: tailoringPlainText(json, 'phone'),
     );
   }
 
@@ -891,6 +899,11 @@ class TailoringPieceDraft {
   static int _nextLocalId = 0;
 
   final int localId;
+
+  /// معرّف القطعة في Oracle عند تعديل فاتورة موجودة.
+  /// The Oracle piece id when editing an existing invoice.
+  final int? serverSeqNo1;
+
   final int sanfNo;
   final int sanfDno;
   final String clothName;
@@ -931,6 +944,7 @@ class TailoringPieceDraft {
 
   TailoringPieceDraft({
     int? localId,
+    this.serverSeqNo1,
     required this.sanfNo,
     required this.sanfDno,
     required this.clothName,
@@ -967,6 +981,7 @@ class TailoringPieceDraft {
 
     return TailoringPieceDraft(
       localId: localId,
+      serverSeqNo1: serverSeqNo1,
       sanfNo: sanfNo,
       sanfDno: sanfDno,
       clothName: clothName,
@@ -1039,6 +1054,7 @@ class TailoringPieceDraft {
   }) {
     return TailoringPieceDraft(
       localId: localId,
+      serverSeqNo1: serverSeqNo1,
       sanfNo: sanfNo,
       sanfDno: sanfDno,
       clothName: clothName ?? this.clothName,
@@ -1065,6 +1081,7 @@ class TailoringPieceDraft {
   }
 
   Map<String, dynamic> toJson() => {
+    if (serverSeqNo1 != null) 'seq_no1': serverSeqNo1,
     'sanf_no': sanfNo,
     'sanf_dno': sanfDno,
     'cloth_type': clothType,
@@ -1091,6 +1108,7 @@ class TailoringSpecsDraft {
   String? gabzorType;
   String? mobilePocket;
   String? penPocket;
+  String? hegaziType;
 
   /// حرف فئة الخياط كما يخزنه النظام القديم في TIPPER_TYPE (A/B/AA/BB).
   /// The tailor-grade letter the legacy stores in TIPPER_TYPE (A/B/AA/BB).
@@ -1113,17 +1131,19 @@ class TailoringSpecsDraft {
   }
 
   /// نسخة مستقلة من المواصفات / an independent copy of the specs.
-  TailoringSpecsDraft copy() => TailoringSpecsDraft()
-    ..buttonType = buttonType
-    ..buttonNo = buttonNo
-    ..buttonsNum = buttonsNum
-    ..comCabakType = comCabakType
-    ..neckType = neckType
-    ..pocketOrWithout = pocketOrWithout
-    ..gabzorType = gabzorType
-    ..mobilePocket = mobilePocket
-    ..penPocket = penPocket
-    ..tipperType = tipperType;
+  TailoringSpecsDraft copy() =>
+      TailoringSpecsDraft()
+        ..buttonType = buttonType
+        ..buttonNo = buttonNo
+        ..buttonsNum = buttonsNum
+        ..comCabakType = comCabakType
+        ..neckType = neckType
+        ..pocketOrWithout = pocketOrWithout
+        ..gabzorType = gabzorType
+        ..mobilePocket = mobilePocket
+        ..penPocket = penPocket
+        ..hegaziType = hegaziType
+        ..tipperType = tipperType;
 
   /// الحقول الإلزامية في المواصفات: الاسم العربي لكل حقل ناقص أو فارغ.
   /// «رقم الزر» اختياري — يمكن حفظ الموديل بدونه (طلب المستخدم الحرفي).
@@ -1157,6 +1177,8 @@ class TailoringSpecsDraft {
 
   Map<String, dynamic> toJson() => {
     'button_type': buttonType ?? '',
+    if (buttonNo != null && buttonNo!.trim().isNotEmpty)
+      'button_no': buttonNo!.trim(),
     if (buttonsNum != null) 'buttons_num': buttonsNum,
     if (comCabakType != null && comCabakType!.trim().isNotEmpty)
       'com_cabak_type': comCabakType!.trim(),
@@ -1170,6 +1192,8 @@ class TailoringSpecsDraft {
       'mobile_pocket': mobilePocket!.trim(),
     if (penPocket != null && penPocket!.trim().isNotEmpty)
       'pen_pocket': penPocket!.trim(),
+    if (hegaziType != null && hegaziType!.trim().isNotEmpty)
+      'hegazi_type': hegaziType!.trim(),
     if (tipperType != null && tipperType!.trim().isNotEmpty)
       'tipper_type': tipperType!.trim(),
   };
@@ -1308,6 +1332,11 @@ class TailoringMeasurementsDraft {
 class TailoringModelDraft {
   int? family;
 
+  /// معرّف الموديل في Oracle عند تعديل فاتورة موجودة.
+  /// The Oracle model id when editing an existing invoice.
+  int? serverSeqNo;
+  int? serverOhdId;
+
   /// فئة الخياط المختارة بنصها المعروض (1-A / 2-B / 3-AA / 4-BB) — كما حددها المستخدم.
   /// The selected tailor grade's display text, exactly as the user defines the options.
   String tailorGrade = '1-A';
@@ -1333,12 +1362,15 @@ class TailoringModelDraft {
   /// An independent working copy (with its own text controllers) for the editor window —
   /// adopted only on "save model"; leaving the window leaves the original untouched.
   TailoringModelDraft copyForEdit() {
-    final copy = TailoringModelDraft(family: family)
-      ..tailorGrade = tailorGrade
-      ..beneficiary = beneficiary
-      ..notes = notes
-      ..gabzorHand = gabzorHand
-      ..deferred = deferred;
+    final copy =
+        TailoringModelDraft(family: family)
+          ..serverSeqNo = serverSeqNo
+          ..serverOhdId = serverOhdId
+          ..tailorGrade = tailorGrade
+          ..beneficiary = beneficiary
+          ..notes = notes
+          ..gabzorHand = gabzorHand
+          ..deferred = deferred;
 
     for (final f in TailoringMeasurementsDraft.fields) {
       copy.measurements.controllers[f]?.text = measurements.textOf(f);
@@ -1356,7 +1388,9 @@ class TailoringModelDraft {
       ..pocketOrWithout = specs.pocketOrWithout
       ..gabzorType = specs.gabzorType
       ..mobilePocket = specs.mobilePocket
-      ..penPocket = specs.penPocket;
+      ..penPocket = specs.penPocket
+      ..hegaziType = specs.hegaziType
+      ..tipperType = specs.tipperType;
 
     // القطع تُنسخ كمراجع: التعديل يستبدل القطعة بموقعها ولا يمس الأصل قبل الحفظ.
     // The pieces are copied by reference: an edit replaces one in place and leaves the
@@ -1425,7 +1459,8 @@ class TailoringModelDraft {
     'l5': measurements.valueOf('l5'),
     if (measurements.valueOf('l8') != null) 'l8': measurements.valueOf('l8'),
     if (specs.comCabakType != null) 'com_cabak_type': specs.comCabakType,
-    if (specs.pocketOrWithout != null) 'pocket_or_without': specs.pocketOrWithout,
+    if (specs.pocketOrWithout != null)
+      'pocket_or_without': specs.pocketOrWithout,
     'cloth_type': piece.clothType.split('/').first,
     'sanf_no': piece.sanfNo,
     'sanf_dno': piece.sanfDno,
@@ -1481,6 +1516,8 @@ class TailoringModelDraft {
           specs.mobilePocket = v;
         case 'pen_pocket':
           specs.penPocket = v;
+        case 'hegazi_type':
+          specs.hegaziType = v;
         case 'tipper_type':
           specs.tipperType = v;
       }

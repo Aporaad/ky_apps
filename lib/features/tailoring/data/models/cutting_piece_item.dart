@@ -16,6 +16,10 @@ class CuttingPieceItem {
   /// The fabric order id (OHDID) — the key of this fabric's movement log in the legacy system.
   final int? ohdId;
 
+  /// كمية صف القماش في `MULTI_CLOTHS.QTY` — بطاقة واحدة لكل صف قماش.
+  /// The `MULTI_CLOTHS.QTY` value — one printed card for each fabric row.
+  final int? qty;
+
   /// عرض القماش بالأرقام (58 / 45 / 38) — يُقرأ من `MULTI_CLOTHS` لا من `CLOTH_TYPE`
   /// The numeric cloth width (58 / 45 / 38) — read from MULTI_CLOTHS, not from CLOTH_TYPE.
   final String? clothWidth;
@@ -50,6 +54,12 @@ class CuttingPieceItem {
   final String? shelfNo;
 
   /// المسؤولون والمراحل / assignees and stages
+
+  /// مرحلة القماش من `MULTI_CLOTHS.ORDSDID` واسمها من `ORDSTATE`.
+  /// The fabric stage from `MULTI_CLOTHS.ORDSDID` and its name from `ORDSTATE`.
+  final int? ordsdid;
+  final String? ordsName;
+
   final String? cutterName;
   final int? cutterNo;
   final String? tailorName;
@@ -73,6 +83,7 @@ class CuttingPieceItem {
   const CuttingPieceItem({
     required this.seqNo1,
     this.ohdId,
+    this.qty,
     this.clothWidth,
     this.fixType,
     this.embroideryNo,
@@ -88,6 +99,8 @@ class CuttingPieceItem {
     this.fromLocalStore,
     this.ourSelection,
     this.shelfNo,
+    this.ordsdid,
+    this.ordsName,
     this.cutterName,
     this.cutterNo,
     this.tailorName,
@@ -108,6 +121,7 @@ class CuttingPieceItem {
     return CuttingPieceItem(
       seqNo1: tailoringInt(json, 'seq_no1') ?? 0,
       ohdId: tailoringInt(json, 'ohdid'),
+      qty: tailoringInt(json, 'qty'),
       clothWidth: tailoringPlainText(json, 'cloth_width'),
       fixType: tailoringText(json, 'fix_type'),
       embroideryNo: tailoringInt(json, 'embroidery_no'),
@@ -123,6 +137,8 @@ class CuttingPieceItem {
       fromLocalStore: tailoringInt(json, 'from_local_store'),
       ourSelection: tailoringInt(json, 'our_selection'),
       shelfNo: tailoringText(json, 'shelf_no'),
+      ordsdid: tailoringInt(json, 'ordsdid'),
+      ordsName: tailoringText(json, 'ords_name'),
       cutterName: tailoringText(json, 'cutter_name'),
       cutterNo: tailoringInt(json, 'cutter_no'),
       tailorName: tailoringText(json, 'tailor_name'),
@@ -154,6 +170,15 @@ class CuttingPieceItem {
     if (tailorDone) return CuttingPieceStage.tailored;
     if (cuttingDone) return CuttingPieceStage.cut;
     return CuttingPieceStage.waiting;
+  }
+
+  /// تسمية المرحلة المعروضة: قاموس ORDSTATE أولاً، ثم الكود، ثم أعلام البيانات القديمة.
+  /// The displayed stage: ORDSTATE first, then its code, then legacy completion flags.
+  String get stageLabel {
+    final name = ordsName?.trim();
+    if (name != null && name.isNotEmpty) return name;
+    if ((ordsdid ?? 0) > 0) return 'حالة $ordsdid';
+    return stage.label;
   }
 
   /// الخيّاط غير المسند: القيمة الحرفية «لا يوجد» تصل `null` من الخادم.

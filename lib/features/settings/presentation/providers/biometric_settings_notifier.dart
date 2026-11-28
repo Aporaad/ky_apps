@@ -67,18 +67,27 @@ class BiometricSettingsNotifier extends Notifier<BiometricSettingsState> {
   /// تحميل إعدادات البصمة الحالية وفحص دعم الجهاز
   Future<void> loadSettings() async {
     state = state.copyWith(isLoading: true);
-    final capability = await _biometricService.checkSupport();
-    final isEnabled = await _storage.getBiometricEnabled();
-    final deviceName = await DeviceIdHelper.getDeviceName();
-    final platform = DeviceIdHelper.getPlatform();
 
-    state = state.copyWith(
-      deviceCapability: capability,
-      isEnabled: isEnabled,
-      isLoading: false,
-      deviceName: deviceName,
-      platform: platform,
-    );
+    // قراءة التخزين الآمن قد تفشل على جهاز أُعيد ضبط مخزن مفاتيحه؛ لا نُبقي الشاشة
+    // معلّقة على «جارٍ التحميل» أبداً.
+    // A secure-storage read can fail on a handset whose keystore was reset; never leave the
+    // screen pinned on "loading".
+    try {
+      final capability = await _biometricService.checkSupport();
+      final isEnabled = await _storage.getBiometricEnabled();
+      final deviceName = await DeviceIdHelper.getDeviceName();
+      final platform = DeviceIdHelper.getPlatform();
+
+      state = state.copyWith(
+        deviceCapability: capability,
+        isEnabled: isEnabled,
+        isLoading: false,
+        deviceName: deviceName,
+        platform: platform,
+      );
+    } catch (_) {
+      state = state.copyWith(isLoading: false);
+    }
   }
 
   /// تفعيل أو تعطيل البصمة للمستخدم الحالي
@@ -122,25 +131,42 @@ class BiometricSettingsNotifier extends Notifier<BiometricSettingsState> {
       }
 
       // 3. جلب معرّف الجهاز واسمه
-      final deviceToken = await DeviceIdHelper.getDeviceToken();
+      final deviceToken = await DeviceIdHelper.getDeviceToken(storage: _storage);
       final deviceName = await DeviceIdHelper.getDeviceName();
       final platform = DeviceIdHelper.getPlatform();
 
       // 4. تسجيل البصمة في السيرفر عبر الـ API
-      final success = await _authRepository.registerBiometric(
+      final result = await _authRepository.registerBiometric(
         deviceToken: deviceToken,
         deviceName: deviceName,
         platform: platform,
       );
 
-      if (success) {
-        await _storage.saveBiometricEnabled(true);
-        final user = await _authRepository.getCachedUser();
-        if (user != null) {
-          await _storage.saveUserId(user.id);
-        }
+      if (result.success) {
+        // نجاح السيرفر ثم فشل التخزين المحلي (مخزن مفاتيح تالف) لا يُبقي الشاشة معلّقة
+        // A server success followed by a local-storage failure must not leave the screen stuck.
+        try {
+          await _storage.saveBiometricEnabled(true);
+          // المستخدم الحالي من الحالة أولاً، ثم النسخة المخزنة: حزمة مخزنة مفقودة كانت تُبقي
+          // التفعيل ناجحاً على الشاشة بينما يفشل دخول البصمة لاحقاً بلا معرّف مستخدم.
+          // The signed-in user first, the cached copy second: a missing cached blob used to
+          // leave the toggle looking active while biometric sign-in had no user id.
+          final user = ref.read(authNotifierProvider).user ??
+              await _authRepository.getCachedUser();
+          if (user != null) {
+            await _storage.saveUserId(user.id);
+          }
 
-        ref.read(authNotifierProvider.notifier).refreshBiometricStatus();
+          ref.read(authNotifierProvider.notifier).refreshBiometricStatus();
+        } catch (_) {
+          state = state.copyWith(
+            isLoading: false,
+            errorMessage: () =>
+                'تم تسجيل الجهاز على السيرفر، لكن تعذّر حفظ بياناته على هذا الجهاز. '
+                'يرجى إعادة المحاولة.',
+          );
+          return false;
+        }
 
         state = state.copyWith(
           isEnabled: true,
@@ -149,14 +175,17 @@ class BiometricSettingsNotifier extends Notifier<BiometricSettingsState> {
               'تم تفعيل تسجيل الدخول بالبصمة بنجاح لهذا الجهاز.',
         );
         return true;
-      } else {
-        state = state.copyWith(
-          isLoading: false,
-          errorMessage: () =>
-              'فشل تسجيل البصمة على السيرفر، يرجى المحاولة لاحقاً.',
-        );
-        return false;
       }
+
+      // الرسالة من المستودع: نص الخادم عند 409/422/500، ونص شبكي دقيق عند انتهاء المهلة —
+      // بدل «فشل تسجيل البصمة على السيرفر» لكل سبب، وهي التي جعلت العطل غير قابل للتشخيص.
+      // The repository supplies the message: the server's own on 409/422/500, an exact network
+      // line on a timeout — instead of one "server failed" text for every cause.
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: () => result.message,
+      );
+      return false;
     } else {
       // إلغاء تفعيل البصمة
       final success = await _authRepository.revokeBiometric();

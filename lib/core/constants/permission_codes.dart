@@ -79,6 +79,79 @@ class Perm {
   static const String tailoringPaymentsView = 'tailoring.payments_view';
   static const String tailoringExport = 'tailoring.export';
   static const String tailoringProgress = 'tailoring.progress';
+  // حسابات الصناديق النقدية في قوائم اختيار الحسابات المالية لا تظهر إلا لهذه الصلاحية
+  // — إلا صندوق المستخدم المرتبط بالفاتورة نفسه فهو يظهر تلقائياً بلا صلاحية.
+  // Cash boxes in the financial-account pickers show only with this grant — except the
+  // user's own box linked to the bill, which shows automatically.
+  static const String tailoringCashBoxesView = 'tailoring.cash_boxes_view';
+
+  // ── خط الإنتاج / production line ─────────────────────────
+  // ثماني محطات داخل التفصيل، لكل محطة عرضها وعمليتها. الأكواد ASCII حصراً.
+  // Eight stations inside tailoring, each with its own view and action. ASCII codes only.
+  static const String prodApprovalWildcard = 'prod_approval.*';
+  static const String prodApprovalView = 'prod_approval.view';
+  static const String prodApprovalApprove = 'prod_approval.approve';
+  static const String prodApprovalUnapprove = 'prod_approval.unapprove';
+  static const String prodApprovalPrint = 'prod_approval.print';
+  static const String prodApprovalExport = 'prod_approval.export';
+
+  static const String prodToCutWildcard = 'prod_to_cut.*';
+  static const String prodToCutView = 'prod_to_cut.view';
+  static const String prodToCutDeliver = 'prod_to_cut.deliver';
+  static const String prodToCutUndo = 'prod_to_cut.undo';
+  static const String prodToCutPrint = 'prod_to_cut.print';
+  static const String prodToCutExport = 'prod_to_cut.export';
+
+  static const String prodFromCutWildcard = 'prod_from_cut.*';
+  static const String prodFromCutView = 'prod_from_cut.view';
+  static const String prodFromCutReceive = 'prod_from_cut.receive';
+  static const String prodFromCutUndo = 'prod_from_cut.undo';
+  static const String prodFromCutPrint = 'prod_from_cut.print';
+  static const String prodFromCutExport = 'prod_from_cut.export';
+
+  static const String prodCutTransferWildcard = 'prod_cut_transfer.*';
+  static const String prodCutTransferView = 'prod_cut_transfer.view';
+  static const String prodCutTransferTransfer = 'prod_cut_transfer.transfer';
+  static const String prodCutTransferPrint = 'prod_cut_transfer.print';
+
+  static const String prodToTailorWildcard = 'prod_to_tailor.*';
+  static const String prodToTailorView = 'prod_to_tailor.view';
+  static const String prodToTailorDeliver = 'prod_to_tailor.deliver';
+  static const String prodToTailorUndo = 'prod_to_tailor.undo';
+  static const String prodToTailorPrint = 'prod_to_tailor.print';
+  static const String prodToTailorExport = 'prod_to_tailor.export';
+
+  static const String prodFromTailorWildcard = 'prod_from_tailor.*';
+  static const String prodFromTailorView = 'prod_from_tailor.view';
+  static const String prodFromTailorReceive = 'prod_from_tailor.receive';
+  static const String prodFromTailorUndo = 'prod_from_tailor.undo';
+  static const String prodFromTailorPrint = 'prod_from_tailor.print';
+  static const String prodFromTailorExport = 'prod_from_tailor.export';
+
+  static const String prodTailorTransferWildcard = 'prod_tailor_transfer.*';
+  static const String prodTailorTransferView = 'prod_tailor_transfer.view';
+  static const String prodTailorTransferTransfer = 'prod_tailor_transfer.transfer';
+  static const String prodTailorTransferPrint = 'prod_tailor_transfer.print';
+
+  static const String prodReadyWildcard = 'prod_ready.*';
+  static const String prodReadyView = 'prod_ready.view';
+  static const String prodReadyFinish = 'prod_ready.finish';
+  static const String prodReadyUndo = 'prod_ready.undo';
+  static const String prodReadyPrint = 'prod_ready.print';
+  static const String prodReadyExport = 'prod_ready.export';
+
+  /// أكواد عرض محطات خط الإنتاج — يكفي واحد لظهور البطاقة/النافذة
+  /// The production-station view codes — any one of them opens the card and the picker.
+  static const List<String> productionViewCodes = [
+    prodApprovalView,
+    prodToCutView,
+    prodFromCutView,
+    prodCutTransferView,
+    prodToTailorView,
+    prodFromTailorView,
+    prodTailorTransferView,
+    prodReadyView,
+  ];
 
   // ── العملاء / customers ──────────────────────────────────
   static const String customersWildcard = 'customers.*';
@@ -412,6 +485,51 @@ const List<String> allPermissionCodes = [
   Perm.tailoringPaymentsView,
   Perm.tailoringExport,
   Perm.tailoringProgress,
+  Perm.tailoringCashBoxesView,
+  Perm.prodApprovalWildcard,
+  Perm.prodApprovalView,
+  Perm.prodApprovalApprove,
+  Perm.prodApprovalUnapprove,
+  Perm.prodApprovalPrint,
+  Perm.prodApprovalExport,
+  Perm.prodToCutWildcard,
+  Perm.prodToCutView,
+  Perm.prodToCutDeliver,
+  Perm.prodToCutUndo,
+  Perm.prodToCutPrint,
+  Perm.prodToCutExport,
+  Perm.prodFromCutWildcard,
+  Perm.prodFromCutView,
+  Perm.prodFromCutReceive,
+  Perm.prodFromCutUndo,
+  Perm.prodFromCutPrint,
+  Perm.prodFromCutExport,
+  Perm.prodCutTransferWildcard,
+  Perm.prodCutTransferView,
+  Perm.prodCutTransferTransfer,
+  Perm.prodCutTransferPrint,
+  Perm.prodToTailorWildcard,
+  Perm.prodToTailorView,
+  Perm.prodToTailorDeliver,
+  Perm.prodToTailorUndo,
+  Perm.prodToTailorPrint,
+  Perm.prodToTailorExport,
+  Perm.prodFromTailorWildcard,
+  Perm.prodFromTailorView,
+  Perm.prodFromTailorReceive,
+  Perm.prodFromTailorUndo,
+  Perm.prodFromTailorPrint,
+  Perm.prodFromTailorExport,
+  Perm.prodTailorTransferWildcard,
+  Perm.prodTailorTransferView,
+  Perm.prodTailorTransferTransfer,
+  Perm.prodTailorTransferPrint,
+  Perm.prodReadyWildcard,
+  Perm.prodReadyView,
+  Perm.prodReadyFinish,
+  Perm.prodReadyUndo,
+  Perm.prodReadyPrint,
+  Perm.prodReadyExport,
   Perm.customersWildcard,
   Perm.customersView,
   Perm.customersCreate,
@@ -610,6 +728,14 @@ const List<String> permModuleOrder = [
   'sales',
   'purchases',
   'tailoring',
+  'prod_approval',
+  'prod_to_cut',
+  'prod_from_cut',
+  'prod_cut_transfer',
+  'prod_to_tailor',
+  'prod_from_tailor',
+  'prod_tailor_transfer',
+  'prod_ready',
   'customers',
   'employees',
   'cutters',
@@ -647,6 +773,14 @@ const Map<String, String> permModuleLabels = {
   'sales': 'المبيعات',
   'purchases': 'المشتريات',
   'tailoring': 'كروت التفصيل',
+  'prod_approval': 'اعتماد طلبات التفصيل',
+  'prod_to_cut': 'التسليم إلى القص',
+  'prod_from_cut': 'الاستلام من القص',
+  'prod_cut_transfer': 'التحويل بين القصاصين',
+  'prod_to_tailor': 'التسليم إلى الخياطين',
+  'prod_from_tailor': 'الاستلام من الخياط',
+  'prod_tailor_transfer': 'التحويل بين الخياطين',
+  'prod_ready': 'التجهيز النهائي',
   'customers': 'العملاء',
   'employees': 'الموظفين',
   'cutters': 'القصاصين',
@@ -682,6 +816,12 @@ const Map<String, String> permModuleLabels = {
 const Map<String, String> permActionLabels = {
   '*': 'كل الصلاحيات',
   'view': 'عرض',
+  'approve': 'اعتماد',
+  'unapprove': 'إلغاء اعتماد',
+  'receive': 'استلام',
+  'transfer': 'تحويل',
+  'finish': 'إنهاء التجهيز',
+  'undo': 'تراجع',
   'create': 'إضافة',
   'update': 'تعديل',
   'delete': 'حذف',

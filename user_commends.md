@@ -4154,3 +4154,102 @@ Resumed the existing goal at Flutter phase 3. Preserved unrelated working-tree c
 > Implement the plan as specified, it is attached for your reference. Do NOT edit the plan file itself.
 - **ما نُفّذ:** بدء تنفيذ خطة تفعيل تعديل فاتورة التفصيل اعتماداً على النسخة المحدّثة في `docs/Tailoring_Invoice_Edit_Activation.md`، والتي تتضمن قرار المستخدم الأخير: التعديل الكامل قبل «تسليم للقص» (`ORDSID = 2`)، وإتاحة جميع الحقول المالية في جميع الحالات. لم يُعدّل ملف الخطة في الذاكرة المؤقتة.
 - **النموذج:** HungerG • **الوقت:** 2026-11-26 20:26.
+
+## [2026-11-27 20:25] - متابعة تنفيذ خطة تعديل فاتورة التفصيل
+> اكمل من حيث ماتوقفت
+> Implement the plan as specified, it is attached for your reference. Do NOT edit the plan file itself.
+> تابع من حيث توقفت؛ لا تكرر الخطوات المكتملة.
+- **ما نُفّذ:** إكمال مسارات API والمعاملات والقيد المحاسبي والنموذج المشترك والمنتقي والصلاحيات والاختبارات، مع إبقاء التعديل الكامل قبل `ORDSID=2` والتعديل المالي في جميع المراحل.
+- **قرار المستخدم:** تأجيل اختبار الكتابة الحية على Oracle؛ لذلك لم تُنفّذ كتابة دائمة أو `COMMIT`.
+- **النتائج:** Flutter analyze نظيف · Flutter الكامل **1067 ناجحاً / 10 متجاوزة** · Pest التفصيل **38 ناجحاً / 1 متجاوز / 632 تأكيداً** · Pint وPHP lint نظيفان.
+- **النموذج:** HungerG • **الوقت:** 2026-11-27 20:25.
+
+## [2026-11-27 21:00] - إصلاح تعذّر إنشاء فاتورة التفصيل
+> قم بحل مشكله تعذر انشاء فاتوره التفصيل
+> Response Text: {"success":false,"message":"خطأ في إنشاء فاتورة التفصيل / Failed to create the cutting bill / Database error.","error":"Undefined array key \"habnaDuabl\""}
+- **ما نُفّذ:** تصحيح اسم المفتاح إلى `habna_duabl` وإضافة اختبارين آمنين لقيمتي العلم، ثم تشغيل اختبارات الإنشاء والتفصيل.
+- **النتيجة:** Pest التفصيل **40 ناجحاً / 1 متجاوز / 636 تأكيداً** · PHP lint وPint نظيفان · لا DDL/DML.
+- **النموذج:** HungerG • **الوقت:** 2026-11-27 21:00.
+
+## [2026-11-28 01:04] - تعديل القالب الرسمي لطباعة/تصدير فاتورة التفصيل
+> ​cutting_bill_official_receipt_pdf_builder.dart​ 
+> قم بتعديل قالب طباعه/تصدير  الرسمي للفاتوره التفصيل 
+> اولا لايتم طباعه كل الطلبات الفرعيه للفاتوره 
+> والمفروض ان يتم طباعه قالب كل طلب فرعي/قماش وليس لكل موديل 
+> ثانيا قيمه حقل "رقم الطلب" مع الباركود الخاص به  يتم عرض رقم الطلب من SALES_BILL.OHID 
+> اما رقم الطلب الفرعي مع الباركود الخاص به الذي يظهر  اسفل النموذج  فيتم عرضه من MULTI_CLOTHS.OHDID وليس تخمين 
+>
+> ثالثا قم بتقليل حجم مساحه مربع نص " مستعجل" الى نصف المساحه الحاليه وتوسيع مساحه ملاحضه الاستعجال
+> اكمل من حيث توقفت
+- **ما نُفّذ:** بطاقة PDF لكل صف `MULTI_CLOTHS`، وقراءة `SALES_BILL.OHID` للطلب الرئيسي و`MULTI_CLOTHS.OHDID` للطلب الفرعي مع باركودهما، ونقل كمية القماش من صفها، وتصغير صندوق «مستعجل» للنصف وتوسيع ملاحظة الاستعجال.
+- **التحقق:** `flutter analyze` نظيف · 49 اختباراً مركزاً ناجحاً · Pest حي ناجح بـ64 تأكيداً · PHP lint وPint نظيفان.
+- **ملاحظة:** حزمة اختبارات التفصيل الموسعة نجحت في 153 اختباراً ثم توقفت بسبب عطب سابق غير مرتبط في `create_invoice_screen.dart` حول `initialSearch`؛ لم يُعدّل ذلك الملف.
+- **النموذج:** HungerG • **الوقت:** 2026-11-28 01:04.
+
+## [2026-11-28 04:04] - تبسيط واجهة تعديل فاتورة التفصيل
+> هناك اخطاء ومشاكل واضافه كثيره مالها داعي واريدك منك اولا ان تقوم بالتعديلات التاليه فقط 
+>
+> اولا : حقل الرقم اليدوي  يتم اظهاره في شريط البيانات العلوي للفاتوره فقط وايضا اظهار رقم الطلب ohid في الشريط العلوي للفاتوره وتكون كل حقول الشريط العلوي عرض فقط 
+>
+> ثانيا حقول ( عنوان الفاتوره - خصم السطر - نسبة الخصم - قيمة الخصم - حساب الطرف - عملة الفاتوره - سعر الصرف - عملة الحساب - سعر صرف الحساب - اساسي الاحتساب - الحوالة عبر ) قم بحذفها نهائيا  من واجهه تعديل فاتوره وجميع مكوناتها وعملياتها
+- **ما نُفّذ:** جعل شريط هوية التعديل للعرض فقط وإظهار الرقم اليدوي و`OHID`، وحذف الحقول المحددة من الواجهة وحمولتي الحفظ، مع حفظ قيمها القديمة على الخادم وعدم تصفير البيانات المالية.
+- **التحقق:** `flutter analyze` نظيف · حزمة تفصيل Flutter **163 ناجحاً** · Pest **12 ناجحاً / 97 تأكيداً** · PHP lint وPint نظيفان.
+- **الحدود:** لم تُحذف الحقول من مسار إنشاء الفاتورة، ولم تُنفّذ DDL أو DML دائم.
+- **النموذج:** HungerG • **الوقت:** 2026-11-28 04:04.
+
+## [2026-11-28 04:59] - تعديل شاشة استعراض فاتورة التفصيل (نص الأمر كما ورد)
+> قم بتعديل واجهه استعراض فاتوره تفصيل واضافه التالي 
+> اضافه زر التعديل على شكل ايقونه صغيره في الشريط العلوي للفاتوره عند النقر عليه يتم فتح نافذه تعديل فاتوره 
+> اضافه خيار طباعه/تصدير"قيد الفاتوره" الى خيارات الطباعه والتصدير 
+> وقم باظهار  حقل "رقم الطلب"  من SALES_BILL.OHID  في الشريط العلوي لبيانات الفاتوره 
+> واضافه حقل "اخذ المقاسات" الى تفاصيل الفاتوره وحذف حقل "الاستحقاق" ووضعه مكانه 
+>
+> وفي بطاقه الاقمشة قم بتعديل قيمة حقل " المرحلة ليتم اخذها من حسب قيمه MULTI_CLOTHS.ORSDID  من جدول  الحالات ORDSTATE
+> ​cutting_bill_view_screen.dart​
+- **ما نُفّذ:** إضافة زر التعديل وربطه بالشاشة المشتركة، وإضافة «قيد الفاتورة» للطباعة والتصدير بمحرّك القيود والصلاحيات، وإظهار `OHID`، واستبدال الاستحقاق بأخذ المقاسات من `VOUCHER_NO`، وقراءة مرحلة القماش من `MULTI_CLOTHS.ORDSDID` عبر `ORDSTATE`.
+- **التحقق:** `flutter analyze` نظيف · حزمة تفصيل Flutter **169 ناجحاً** · Pest **19 ناجحاً / 491 تأكيداً** · PHP lint وPint نظيفان.
+- **الحدود:** لا DDL ولا DML ولا `COMMIT`، ولم يُنفّذ commit.
+- **النموذج:** Qoder • **الوقت:** 2026-11-28 04:59.
+
+## [2026-11-28 05:01] - نقل الرقم اليدوي ورقم الطلب إلى العنوان وحذف حقل الإجمالي النهائي
+> ياحيوان حقل الرقم اليدوي  وحقل رقم الطلب قم بعرضهم في الشريط العلوي للفاتوره بجانب عنوان الفاتوره وليس في قسم بيانات الطلب
+> وايضا قم بحذف حقل "الاجمالي النهائي" نهائيا  من واجهه التعديل
+- **ما نُفّذ:** نقل الرقم اليدوي و`OHID` إلى وسوم عرض بجانب عنوان فاتورة التعديل، وإزالتهما من قسم بيانات الطلب، وحذف حقل الإجمالي النهائي من الواجهة وحمولتي الحفظ.
+- **الخادم:** حساب الإجمالي من الأسعار والخصومات المحفوظة، مع حفظ إجمالي الفواتير القديمة التي لا تحمل قطع.
+- **التحقق:** `flutter analyze` نظيف · حزمة تفصيل Flutter **169 ناجحاً** · Pest **13 ناجحاً / 99 تأكيداً** · PHP lint وPint و`git diff --check` نظيفة.
+- **الحدود:** لا DDL ولا DML دائم، ولم يُنفّذ commit.
+- **النموذج:** HungerG • **الوقت:** 2026-11-28 05:01.
+
+## [2026-11-28 06:04] - تشخيص خطأ تعديل فاتورة التفصيل `ORA-01036`
+> لماذا يظهر خطاء في تعديل الفاتوره 
+> I/flutter (23695): *** Request ***
+> I/flutter (23695): uri: http://192.168.0.11:8000/api/tailoring/edit/bills/22213/2026
+> I/flutter (23695): method: PUT
+> I/flutter (23695): responseType: ResponseType.json
+> I/flutter (23695): followRedirects: true
+> I/flutter (23695): persistentConnection: true
+> I/flutter (23695): connectTimeout: 0:00:15.000000
+> I/flutter (23695): sendTimeout: null
+> I/flutter (23695): receiveTimeout: 0:00:15.000000
+> I/flutter (23695): transformTimeout: null
+> I/flutter (23695): receiveDataWhenStatusError: true
+> I/flutter (23695): extra: {}
+> I/flutter (23695): data:
+> I/flutter (23695): {expected_revision: e6aa7624d62421ed419f1f78c62c631e72c950602c7983caf7d67af7a87bd5e7, customer: {mode: existing, cust_no: 26328, phone: 776422777}, header: {bill_kind: 1, manual_bill_no: 15474, date: 2026-11-28, ref_no: 282828, permanent_cust: false, urgent: false, giving_note: null, measurements_by: محمد السريحي, details: عليكم فاتورة تفصيل آجلة رقم 15474ح}, models: [{seq_no: 86106, shape_style_no: 2, notes: مريح, gabzor_hand: false, deferred: false, measurements: {l1: 51.0, l2: 16.5, l3: 24.0, l4: 15.0, l5: 18.0, l6: 9.0, l7: 5.75, l8: 28.0, l9: 16.0, l10: 8.5}, specs: {button_type: طقطق, button_no: 3, com_cabak_type: كبك قماش, neck_type: قلاب, pocket_or_without: جيوب, gabzor_type: باين حشوة, mobile_pocket: عادي+قلم, tipper_type: A}, pieces: [{seq_no1: 139282, sanf_no: 2024, sanf_dno: 10101055007, cloth_type: عرضين, price: 16000.0, from_store: 1, gabzor_hand: false, tatryz_in: false, habna_duabl: false}]}], finance: {paid: 0.0, c
+> I/flutter (23695):
+> I/flutter (23695): *** DioException ***:
+> I/flutter (23695): uri: http://192.168.0.11:8000/api/tailoring/edit/bills/22213/2026
+> I/flutter (23695): DioException [bad response]: This exception was thrown because the response has a status code of 500 and RequestOptions.validateStatus was configured to throw for this status code.
+> I/flutter (23695): The status code of 500 has the following meaning: "Server error - the server failed to fulfil an apparently valid request"
+> I/flutter (23695): Read more about status codes at https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/500
+> I/flutter (23695): In order to resolve this exception you typically need to either verify your request code or fix the server code.
+> I/flutter (23695): *** Response ***
+> I/flutter (23695): uri: http://192.168.0.11:8000/api/tailoring/edit/bills/22213/2026
+> I/flutter (23695): Response Text:
+> I/flutter (23695): {"success":false,"message":"خطأ في تعديل فاتورة التفصيل / Failed to update the cutting bill / Database error.","error":"oci_bind_by_name(): ORA-01036: illegal variable name/number (Connection: oracle, Host: localhost, Port: 1521, Database: orcl, SQL: UPDATE ACCOUNTS.SALES_DETAILES_SHAPES\n                SET SHAPE_STYLE_NO = :family, STYL_NO = :styl_no, STYLE_NAME = :style_name,\n                    BENEFICIARYNAME = :beneficiary, NOTES2 = :notes,\n                    BUTTON_TYPE = :button_type, BUTTON_NO = :button_no, BUTTONS_NUM = :buttons_num,\n                    COM_CABAK_TYPE = :com_cabak_type, NECK_TYPE = :neck_type,\n                    POCKET_OR_WITHOUT = :pocket_or_without, GABZOR_TYPE = :gabzor_type,\n                    MOBILE_POCKET = :mobile_pocket, PEN_POCKET = :pen_pocket,\n                    HEGAZI_TYPE = :hegazi_type, TIPPER_TYPE = :tipper_type,\n                    L1 = :l1, L2 = :l2, L3 = :l3, L4 = :l4, L5 = :l5, L6 = :l6, L7 = :l7, L8 = :l8, L9 = :l9, L10 = :l10,\
+> I/flutter (23695): 
+> I/flutter (23695):
+- **ما نُفّذ:** تحديد روابط `ohid` و`ohdid` الزائدة في `updateShape()` كسبب الخطأ، وحذفهما من روابط التحديل فقط، وإضافة اختبار Pest يمنع عدم تطابق Placeholders والروابط.
+- **النتيجة:** Pest `TailoringEditTest` = **14 ناجحاً / 101 تأكيداً** · `flutter analyze` = No issues found · PHP lint وPint و`git diff --check` نظيفة.
+- **الحدود:** لا DDL ولا DML دائم؛ لم تُنفّذ كتابة على الفاتورة الحية، ولم يُنفّذ commit.
+- **النموذج:** HungerG • **الوقت:** 2026-11-28 06:04.

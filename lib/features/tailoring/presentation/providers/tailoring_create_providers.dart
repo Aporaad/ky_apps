@@ -1,6 +1,8 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../auth/presentation/providers/auth_notifier.dart';
+import '../../data/models/cutting_bill_filter_options_model.dart';
 import '../../data/models/tailoring_create_models.dart';
 import '../../data/repositories/tailoring_create_repository.dart';
 
@@ -14,7 +16,9 @@ import '../../data/repositories/tailoring_create_repository.dart';
 ///    draft — the draft dies with the screen and a disabled save button prevents doubles.
 
 /// مستودع الإنشاء / the creation repository.
-final tailoringCreateRepositoryProvider = Provider<TailoringCreateRepository>((ref) {
+final tailoringCreateRepositoryProvider = Provider<TailoringCreateRepository>((
+  ref,
+) {
   return TailoringCreateRepository(client: ref.watch(dioClientProvider));
 });
 
@@ -22,5 +26,17 @@ final tailoringCreateRepositoryProvider = Provider<TailoringCreateRepository>((r
 /// The creation reference — loaded once per form open, refreshed on invalidate.
 final tailoringCreateReferenceProvider =
     FutureProvider.autoDispose<TailoringCreateReference>((ref) async {
-  return ref.watch(tailoringCreateRepositoryProvider).fetchReference();
-});
+      return ref.watch(tailoringCreateRepositoryProvider).fetchReference();
+    });
+
+/// خيارات فلاتر منتقي التعديل من الجداول الأساسية.
+/// Edit-picker facets from the base tables.
+final tailoringEditFilterOptionsProvider =
+    FutureProvider<CuttingBillFilterOptions>((ref) async {
+      final token = CancelToken();
+      ref.onDispose(token.cancel);
+
+      return ref
+          .read(tailoringCreateRepositoryProvider)
+          .fetchEditFilters(cancelToken: token);
+    });

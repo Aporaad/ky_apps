@@ -61,8 +61,11 @@ class _CuttingBillProgressScreenState
         ),
         title: Row(
           children: [
-            const Icon(Icons.timeline_rounded,
-                color: AppColors.warning, size: 21),
+            const Icon(
+              Icons.timeline_rounded,
+              color: AppColors.warning,
+              size: 21,
+            ),
             const SizedBox(width: 9),
             Expanded(
               child: Column(
@@ -80,7 +83,10 @@ class _CuttingBillProgressScreenState
                   ),
                   const Text(
                     'التتبّع على مستوى القماش المحدد',
-                    style: TextStyle(fontSize: 10.5, color: AppColors.textMuted),
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: AppColors.textMuted,
+                    ),
                   ),
                 ],
               ),
@@ -103,24 +109,27 @@ class _CuttingBillProgressScreenState
         hide: false,
         onDenied: const _NoProgressGrant(),
         child: detail.when(
-          loading: () => const Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CircularProgressIndicator(),
-                SizedBox(height: 14),
-                Text(
-                  'جارٍ تحميل سير الفاتورة...',
-                  style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+          loading:
+              () => const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(),
+                    SizedBox(height: 14),
+                    Text(
+                      'جارٍ تحميل سير الفاتورة...',
+                      style: TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
+              ),
           error: (error, _) => _buildError(context, error),
-          data: (data) => _buildBody(
-            data,
-            reference.value ?? TailoringReference.empty,
-          ),
+          data:
+              (data) =>
+                  _buildBody(data, reference.value ?? TailoringReference.empty),
         ),
       ),
     );
@@ -179,17 +188,19 @@ class _CuttingBillProgressScreenState
           // المخطط: سير الحالات للقماش المحدد وحده
           // The chart: the workflow path of the selected fabric alone.
           TailoringSectionCard(
-            title: selected == null
-                ? 'مخطط سير القماش'
-                : 'مخطط سير القماش — ${selected.clothLabel}',
+            title:
+                selected == null
+                    ? 'مخطط سير القماش'
+                    : 'مخطط سير القماش — ${selected.clothLabel}',
             icon: Icons.route_rounded,
             accent: AppColors.warning,
-            trailing: selected == null
-                ? null
-                : TailoringChip(
-                    label: selected.piece.stage.label,
-                    color: _stageColor(selected.piece.stage),
-                  ),
+            trailing:
+                selected == null
+                    ? null
+                    : TailoringChip(
+                      label: selected.piece.stage.label,
+                      color: _stageColor(selected.piece.stage),
+                    ),
             child: _buildChart(selectedOhdId, reference),
           ),
           const SizedBox(height: 12),
@@ -202,9 +213,10 @@ class _CuttingBillProgressScreenState
             year: widget.billKey.year,
             ohdId: selectedOhdId,
             fabricName: selected?.clothLabel,
-            title: selected == null
-                ? 'سجل حركة القماش المحدد'
-                : 'سجل حركة القماش — ${selected.clothLabel}',
+            title:
+                selected == null
+                    ? 'سجل حركة القماش المحدد'
+                    : 'سجل حركة القماش — ${selected.clothLabel}',
           ),
           const SizedBox(height: 12),
 
@@ -295,7 +307,10 @@ class _CuttingBillProgressScreenState
                 OutlinedButton.icon(
                   onPressed: null,
                   icon: Icon(action.$2, size: 15),
-                  label: Text(action.$1, style: const TextStyle(fontSize: 11.5)),
+                  label: Text(
+                    action.$1,
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
                   style: OutlinedButton.styleFrom(
                     disabledForegroundColor: AppColors.textMuted,
                     side: const BorderSide(color: AppColors.border),
@@ -316,9 +331,10 @@ class _CuttingBillProgressScreenState
 
   Widget _buildError(BuildContext context, Object error) {
     final isNotFound = error is TailoringException && error.notFoundInView;
-    final message = error is TailoringException
-        ? error.displayMessage
-        : 'تعذّر تحميل سير الفاتورة';
+    final message =
+        error is TailoringException
+            ? error.displayMessage
+            : 'تعذّر تحميل سير الفاتورة';
 
     return Center(
       child: Padding(
@@ -327,13 +343,17 @@ class _CuttingBillProgressScreenState
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              isNotFound ? Icons.playlist_remove_rounded : Icons.wifi_off_rounded,
+              isNotFound
+                  ? Icons.playlist_remove_rounded
+                  : Icons.wifi_off_rounded,
               size: 54,
               color: isNotFound ? AppColors.textMuted : AppColors.error,
             ),
             const SizedBox(height: 14),
             Text(
-              isNotFound ? 'الفاتورة غير متاحة للمتابعة' : 'تعذّر تحميل سير الفاتورة',
+              isNotFound
+                  ? 'الفاتورة غير متاحة للمتابعة'
+                  : 'تعذّر تحميل سير الفاتورة',
               style: TextStyle(
                 fontSize: 15.5,
                 fontWeight: FontWeight.bold,
@@ -344,15 +364,16 @@ class _CuttingBillProgressScreenState
             Text(
               isNotFound
                   ? 'هذه الفاتورة ليست ضمن الفواتير المُسندة إلى قصّاص وخيّاط، وهي التي '
-                        'يعرضها مصدر البيانات. الرقم قد يكون صحيحاً لكن الفاتورة خارج نطاق العرض.'
+                      'يعرضها مصدر البيانات. الرقم قد يكون صحيحاً لكن الفاتورة خارج نطاق العرض.'
                   : message,
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 16),
             ElevatedButton.icon(
-              onPressed: () =>
-                  ref.invalidate(cuttingBillDetailProvider(widget.billKey)),
+              onPressed:
+                  () =>
+                      ref.invalidate(cuttingBillDetailProvider(widget.billKey)),
               icon: const Icon(Icons.refresh_rounded),
               label: const Text('إعادة المحاولة'),
               style: ElevatedButton.styleFrom(
@@ -402,7 +423,9 @@ class _ProgressFabric {
 
   /// اسم القماش / the cloth name
   String get clothLabel =>
-      (piece.clothName?.trim().isNotEmpty ?? false) ? piece.clothName!.trim() : '—';
+      (piece.clothName?.trim().isNotEmpty ?? false)
+          ? piece.clothName!.trim()
+          : '—';
 
   /// اللون: النص ثم رقم اللون كما تخزّنه القاعدة
   /// The colour: its text, else the stored colour number.
@@ -466,8 +489,8 @@ class _FabricsFlowTable extends StatelessWidget {
             ),
             _FabricRow(
               fabric: fabrics[i],
-              selected: fabrics[i].ohdId != null &&
-                  fabrics[i].ohdId == selectedOhdId,
+              selected:
+                  fabrics[i].ohdId != null && fabrics[i].ohdId == selectedOhdId,
               onTap: () => onSelected(fabrics[i].ohdId),
               cells: [
                 fabrics[i].orderLabel,
@@ -503,17 +526,18 @@ class _FabricsFlowTable extends StatelessWidget {
                   softWrap: false,
                   overflow: TextOverflow.visible,
                   textAlign: TextAlign.center,
-                  style: header
-                      ? TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textSecondary,
-                        )
-                      : TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
-                        ),
+                  style:
+                      header
+                          ? TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textSecondary,
+                          )
+                          : TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
                 ),
               ),
             ),
@@ -541,20 +565,22 @@ class _FabricRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected
-          ? AppColors.primary.withValues(alpha: 0.08)
-          : AppColors.surface,
+      color:
+          selected
+              ? AppColors.primary.withValues(alpha: 0.08)
+              : AppColors.surface,
       child: InkWell(
         onTap: onTap,
         child: Container(
-          decoration: selected
-              ? BoxDecoration(
-                  // إطار يوضّح القماش المحدد دون الاعتماد على اللون وحده
-                  // A border marks the chosen fabric without relying on colour alone.
-                  border: Border.all(color: AppColors.primary, width: 1.4),
-                  color: AppColors.primary.withValues(alpha: 0.06),
-                )
-              : null,
+          decoration:
+              selected
+                  ? BoxDecoration(
+                    // إطار يوضّح القماش المحدد دون الاعتماد على اللون وحده
+                    // A border marks the chosen fabric without relying on colour alone.
+                    border: Border.all(color: AppColors.primary, width: 1.4),
+                    color: AppColors.primary.withValues(alpha: 0.06),
+                  )
+                  : null,
           child: _rowContent(),
         ),
       ),
@@ -617,7 +643,11 @@ class _NoProgressGrant extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.lock_outline_rounded, size: 48, color: AppColors.textMuted),
+            Icon(
+              Icons.lock_outline_rounded,
+              size: 48,
+              color: AppColors.textMuted,
+            ),
             const SizedBox(height: 12),
             Text(
               'لا تملك صلاحية متابعة سير فواتير التفصيل',

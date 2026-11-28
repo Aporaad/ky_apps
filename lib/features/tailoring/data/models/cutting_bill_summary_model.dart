@@ -1,3 +1,4 @@
+import 'tailoring_edit_models.dart';
 import 'tailoring_parse.dart';
 
 /// حالة دفع الفاتورة في القائمة — تصل من الخادم فقط لمن يملك صلاحية الدفع،
@@ -101,6 +102,12 @@ class CuttingBillSummary {
   /// The server-computed payment state — `null` when money fields are withheld.
   final CuttingPaymentStatus? paymentStatus;
 
+  /// قدرة التعديل التي يقررها الخادم — تظهر فقط في منتقي التعديل.
+  /// Server-decided edit capability — shown only in the edit picker.
+  final TailoringEditMode? editMode;
+  final bool financialEditable;
+  final List<String> editReasons;
+
   const CuttingBillSummary({
     required this.billNo,
     required this.year,
@@ -123,6 +130,9 @@ class CuttingBillSummary {
     this.paid,
     this.remaining,
     this.paymentStatus,
+    this.editMode,
+    this.financialEditable = false,
+    this.editReasons = const [],
   });
 
   factory CuttingBillSummary.fromJson(Map<String, dynamic> json) {
@@ -150,6 +160,23 @@ class CuttingBillSummary {
       paymentStatus: CuttingPaymentStatus.fromKey(
         tailoringPlainText(json, 'payment_status'),
       ),
+      editMode:
+          json['capability'] is Map
+              ? TailoringEditCapability.fromJson(
+                Map<String, dynamic>.from(json['capability'] as Map),
+              ).mode
+              : null,
+      financialEditable:
+          json['capability'] is Map &&
+          TailoringEditCapability.fromJson(
+            Map<String, dynamic>.from(json['capability'] as Map),
+          ).financialEditable,
+      editReasons:
+          json['capability'] is Map
+              ? TailoringEditCapability.fromJson(
+                Map<String, dynamic>.from(json['capability'] as Map),
+              ).reasons
+              : const [],
     );
   }
 

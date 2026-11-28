@@ -93,6 +93,16 @@ class ApiConstants {
   static String tailoringCreateFabricVariants(int sanfNo) =>
       '$tailoringCreateFabrics/$sanfNo/variants';
 
+  // تعديل فاتورة التفصيل — المال متاح في جميع المراحل.
+  // Tailoring invoice edit — financial fields stay editable in every stage.
+  static const String tailoringEditBills = '/tailoring/edit/bills';
+  static const String tailoringEditFilters = '$tailoringEditBills/filters';
+  static const String tailoringEditCurrencyReference =
+      '/tailoring/edit/currency-reference';
+
+  static String tailoringEditBill(int billNo, int year) =>
+      '$tailoringEditBills/$billNo/$year';
+
   // قسم المبيعات — قراءة في المرحلة أ، وكتابة (إنشاء/تعديل/حذف) في المرحلة ب.
   // Sales — reads in phase A, writes (create/update/delete) in phase B.
   // هوية الفاتورة والمردود مركّبة (رقم، سنة) لأن الرقم وحده غير فريد.

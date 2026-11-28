@@ -45,6 +45,18 @@ void main() {
       expect(tailoringDouble(json, 'blank'), isNull);
     });
 
+    test('reads the main order id and measurement taker from SALES_BILL', () {
+      final header = CuttingBillHeader.fromJson(<String, dynamic>{
+        'BILL_NO': '15234',
+        'YEAR': '2026',
+        'OHID': '262112846',
+        'MEASUREMENTS_BY': 'محمد السريحي',
+      });
+
+      expect(header.ohid, 262112846);
+      expect(header.measurementsBy, 'محمد السريحي');
+    });
+
     test('repairs CP1256 mojibake and drops blanks to null', () {
       // بايتات cp1256 لـ «محمد» كما تخزّنها القاعدة فعلاً
       expect(
@@ -402,6 +414,8 @@ void main() {
       () {
         final piece = CuttingPieceItem.fromJson(<String, dynamic>{
           'seq_no1': '5001',
+          'ohdid': '2621128461',
+          'qty': '1',
           'cloth_name': '\u00E3\u00CD\u00E3\u00CF',
           'color_text': 'أزرق',
           'tailor_name': null,
@@ -409,6 +423,8 @@ void main() {
         });
 
         expect(piece.seqNo1, 5001);
+        expect(piece.ohdId, 2621128461);
+        expect(piece.qty, 1);
         expect(piece.clothName, 'محمد');
         expect(piece.hasTailor, isFalse);
         expect(piece.stage, CuttingPieceStage.cut);
@@ -416,6 +432,28 @@ void main() {
         expect(const CuttingPieceItem(seqNo1: 3).label, 'قطعة 3');
       },
     );
+
+    test('prefers the ORDSTATE name over inferred completion flags', () {
+      final named = CuttingPieceItem.fromJson(<String, dynamic>{
+        'seq_no1': 1,
+        'ordsdid': '4',
+        'ords_name': 'قيد التطريز',
+        'cutting_done': 1,
+        'tailor_done': 1,
+      });
+      final unnamed = CuttingPieceItem.fromJson(<String, dynamic>{
+        'seq_no1': 2,
+        'ordsdid': '7',
+      });
+      final legacy = CuttingPieceItem.fromJson(<String, dynamic>{
+        'seq_no1': 3,
+        'cutting_done': 1,
+      });
+
+      expect(named.stageLabel, 'قيد التطريز');
+      expect(unnamed.stageLabel, 'حالة 7');
+      expect(legacy.stageLabel, 'تم القص');
+    });
 
     test('reads the fabric source and the piece price', () {
       final local = CuttingPieceItem.fromJson(<String, dynamic>{

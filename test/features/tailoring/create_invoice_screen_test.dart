@@ -225,10 +225,10 @@ void main() {
     await tester.tap(find.text('خالد سالم'));
     await tester.pumpAndSettle();
 
-    // فتح نافذة موديل جديد ثم إغلاقها بلا حفظ لا ينشئ موديلاً (طلب المستخدم الحرفي)
-    // Opening the new-model window and closing it without saving creates no model.
-    await tester.tap(find.text('موديل جديد'));
-    await tester.pumpAndSettle();
+    // نافذة «موديل جديد» تُفتح تلقائياً بعد اختيار العميل (طلب المستخدم الحرفي) —
+    // وإغلاقها بلا حفظ لا ينشئ موديلاً.
+    // The new-model window opens automatically after picking the customer (literal
+    // request) — and closing it without saving creates no model.
     expect(find.text('حفظ الموديل'), findsOneWidget);
 
     // الحفظ بلا مقاسات إلزامية ولا مواصفات مرفوض — النافذة تبقى مفتوحة
@@ -285,8 +285,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('خالد سالم'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('موديل جديد'));
-    await tester.pumpAndSettle();
+
+    // النافذة فُتحت تلقائياً بعد اختيار العميل / the window auto-opened on pick.
+    expect(find.text('حفظ الموديل'), findsOneWidget);
 
     // لوحة مفاتيح بارتفاع 300dp: نافذة الموديل كلها — وزر حفظها — تبقى فوقها
     // A 300dp keyboard: the whole model window — save button included — stays above it.
@@ -359,6 +360,12 @@ void main() {
         .widgetList<TextField>(find.byType(TextField))
         .where((f) => f.controller?.text == '776023621');
     expect(phoneFields, hasLength(1));
+
+    // نافذة الموديل فُتحت تلقائياً بعد اختيار العميل — تُغلق بلا حفظ كي يبقى بلا موديل
+    // The model window auto-opened after the pick — closed without saving so the bill
+    // stays model-less.
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
 
     // بلا موديل: الحفظ يُرفض محلياً بأول رسالة تحقق ولا يصل أي طلب كتابة للخادم
     // Without a model: the save is refused locally with the first validation message and

@@ -54,12 +54,13 @@ Future<Uint8List> buildCuttingBillPdf({
       pageFormat: PdfPageFormat.a4,
       margin: const pw.EdgeInsets.all(kBillPageMargin),
       textDirection: pw.TextDirection.rtl,
-      header: (context) => buildReportPdfHeader(
-        letterhead: letterhead,
-        title: 'فاتورة تفصيل',
-        logo: logo,
-        metaSection: _headerMeta(detail, printedBy),
-      ),
+      header:
+          (context) => buildReportPdfHeader(
+            letterhead: letterhead,
+            title: 'فاتورة تفصيل',
+            logo: logo,
+            metaSection: _headerMeta(detail, printedBy),
+          ),
       footer: (context) => buildReportPdfFooter(context, currency: currency),
       build: (context) => _documentBody(detail),
     ),
@@ -76,8 +77,10 @@ const double kBillPageMargin = 24;
 
 /// العرض المتاح للمحتوى بعد الهامشين: المقياس الذي تُحسب عليه كل الأعمدة
 /// The width left after both margins — the measure every column width is computed from.
-final double kBillContentWidth =
-    pdfGridContentWidth(PdfPageFormat.a4, sideMargin: kBillPageMargin);
+final double kBillContentWidth = pdfGridContentWidth(
+  PdfPageFormat.a4,
+  sideMargin: kBillPageMargin,
+);
 
 /// الإلحاح وحده هو من يُلبس المستند أحمر: فاتورة عادية لا تعرف هذا اللون إطلاقاً
 /// Only urgency puts red on the sheet; an ordinary bill never meets this colour.
@@ -98,7 +101,7 @@ pw.Widget _headerMeta(CuttingBillDetail detail, String? printedBy) {
     fields: [
       PdfStatBox('الفاتورة', header.referenceLabel, emphasis: true),
       PdfStatBox('التاريخ', _dash(header.date)),
-      PdfStatBox('العميل', _dash(header.custName)),      
+      PdfStatBox('العميل', _dash(header.custName)),
     ],
   );
 }
@@ -113,13 +116,16 @@ List<pw.Widget> _documentBody(CuttingBillDetail detail) {
   return [
     if (header.urgent) _rushRibbon(header),
     ..._section('بيانات الفاتورة', _identityFields(detail)),
-    ..._section('العميل والدفع : \t ${detail.header.custName} \t${detail.header.custNo} ', _customerFields(detail, detail.payment)),
+    ..._section(
+      'العميل والدفع : \t ${detail.header.custName} \t${detail.header.custNo} ',
+      _customerFields(detail, detail.payment),
+    ),
     // if (detail.payment != null)
     //   ..._section('تفاصيل الدفع', _paymentFields(detail.payment!)),
     if (detail.models.isEmpty)
       ..._section('الموديلات', [_emptyNote('لا توجد موديلات على هذه الفاتورة')])
     else
-      ..._section('الموديلات والقطع: ',[_fabricsGrid(detail)]),
+      ..._section('الموديلات والقطع: ', [_fabricsGrid(detail)]),
     // ..._section('المجاميع', _totalsFields(detail)),
     pw.SizedBox(height: 6),
     pdfSignatures(),
@@ -171,7 +177,7 @@ pw.Widget _rushRibbon(CuttingBillHeader header) {
 List<pw.Widget> _section(String title, List<pw.Widget> content) {
   return [
     pw.Container(
-      width: kBillContentWidth,      
+      width: kBillContentWidth,
       padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 2.5),
       decoration: pw.BoxDecoration(
         color: ReportPdfColors.headerBg,
@@ -186,7 +192,7 @@ List<pw.Widget> _section(String title, List<pw.Widget> content) {
           fontWeight: pw.FontWeight.bold,
           color: PdfColors.white,
         ),
-        textAlign:pw.TextAlign.right,
+        textAlign: pw.TextAlign.right,
         textDirection: kPdfShapedTextDirection,
       ),
     ),
@@ -206,10 +212,10 @@ List<pw.Widget> _identityFields(CuttingBillDetail detail) {
     ('رقم الفاتورة', header.referenceLabel),
     ('الرقم اليدوي', header.manualLabel),
     ('تاريخ الفاتورة', _dash(header.date)),
-    ('نوع الفاتورة', _dash(cuttingBillKindName(header.billKind))),        
-    ('تاريخ التسليم', _dash(header.handingDate)),    
+    ('نوع الفاتورة', _dash(cuttingBillKindName(header.billKind))),
+    ('تاريخ التسليم', _dash(header.handingDate)),
     ('البيان', _dash(header.details)),
-    ('أنشأها', _dash(header.createdBy)),    
+    ('أنشأها', _dash(header.createdBy)),
   ]);
 }
 
@@ -230,16 +236,20 @@ List<pw.Widget> _customerFields(
 
   // المتبقي بحساب المستخدم نفسه: الإجمالي ناقص المدفوع — لا بمتبقّي الخادم
   // The owner's own arithmetic for the balance: total minus paid, not the server's figure.
-  final remaining = payment == null
-      ? null
-      : (payment.total ?? 0).abs() - (payment.paid ?? 0).abs();
+  final remaining =
+      payment == null
+          ? null
+          : (payment.total ?? 0).abs() - (payment.paid ?? 0).abs();
 
   return _fieldBlocks([
     // ('العميل', _dash(header.custName)),
-    // ('رقم العميل', _numOrNull(header.custNo)),    
-    ('الهاتف', _dash(tailoringJoin([header.telNo1, header.telNo2], separator: ' / '))),        
-    ('الإجمالي', _money(payment?.total)),    
-    ('المدفوع', _money(payment?.paidTotal)),    
+    // ('رقم العميل', _numOrNull(header.custNo)),
+    (
+      'الهاتف',
+      _dash(tailoringJoin([header.telNo1, header.telNo2], separator: ' / ')),
+    ),
+    ('الإجمالي', _money(payment?.total)),
+    ('المدفوع', _money(payment?.paidTotal)),
     ('المتبقي', _money(remaining)),
   ]);
 }
@@ -248,29 +258,29 @@ List<pw.Widget> _customerFields(
 /// Payment: the figures, then the balance and the settlement, all from the gated block.
 // List<pw.Widget> _paymentFields(CuttingBillPayment payment) {
 //   return _fieldBlocks([
-    
+
 //   ]);
 // }
 
 /// قسم موديل واحد: رأسه ثم مقاساته ثم مواصفاته ثم أقمشته — كالشاشة تماماً
 /// One model's section: its head, measurements, specifications and fabrics — as the screen.
 // List<pw.Widget> _modelSection(CuttingBillDetail detailmodel) {
-  // final head = <(String, String)>[    
-  //   // المستفيد الفارغ هو العميل نفسه: الموديل له لا لغيره (نفس قاعدة الشاشة)
-  //   // An empty beneficiary IS the customer — the model belongs to him (the screen's rule).
-  //   ('المستفيد', _dash(model.beneficiary ?? detail.header.custName)),    
-  //   ('القطع', '${model.piecesCount}'),    
-  // ];
+// final head = <(String, String)>[
+//   // المستفيد الفارغ هو العميل نفسه: الموديل له لا لغيره (نفس قاعدة الشاشة)
+//   // An empty beneficiary IS the customer — the model belongs to him (the screen's rule).
+//   ('المستفيد', _dash(model.beneficiary ?? detail.header.custName)),
+//   ('القطع', '${model.piecesCount}'),
+// ];
 
-  // return [
-    // ..._section('القطع ',[_fabricsGrid(detail)]),
-    // if (measures.isNotEmpty)
-    //   ..._section('مقاسات موديل ${model.seqNo}', _fieldBlocks(measures)),
-    // if (specs.isNotEmpty)
-    //   ..._section('مواصفات موديل ${model.seqNo}', _fieldBlocks(specs)),
-    // if (model.pieces.isNotEmpty)
-    //   ..._section('أقمشة موديل ${model.seqNo}', [_fabricsGrid(model)]),
-  // ];
+// return [
+// ..._section('القطع ',[_fabricsGrid(detail)]),
+// if (measures.isNotEmpty)
+//   ..._section('مقاسات موديل ${model.seqNo}', _fieldBlocks(measures)),
+// if (specs.isNotEmpty)
+//   ..._section('مواصفات موديل ${model.seqNo}', _fieldBlocks(specs)),
+// if (model.pieces.isNotEmpty)
+//   ..._section('أقمشة موديل ${model.seqNo}', [_fabricsGrid(model)]),
+// ];
 // }
 
 /// المجاميع: عدد الموديلات والقطع دائماً، والمال فقط إذا وصل من الخادم
@@ -328,8 +338,7 @@ List<pw.Widget> _fieldBlocks(
         // العكس معاً: التسمية الأولى أقصى اليمين وتحتها قيمتها مباشرة
         // Reversed together: the first caption sits at the far right over its own value.
         columns: [
-          for (final field in slice.reversed)
-            PdfGridColumn(label: field.$1),
+          for (final field in slice.reversed) PdfGridColumn(label: field.$1),
         ],
         rows: [
           [for (final field in slice.reversed) field.$2],
@@ -352,7 +361,7 @@ pw.Widget _fabricsGrid(CuttingBillDetail detail) {
     PdfGridColumn(label: 'المستفيد', weight: 2.1),
     PdfGridColumn(label: 'القماش', weight: 2.1),
     // العرض من MULTI_CLOTHS والنوع احتياط — نفس تسلسل الشاشة، لا تخمين أحدهما
-    // Width comes from MULTI_CLOTHS with the cloth type as fallback, exactly as the screen.    
+    // Width comes from MULTI_CLOTHS with the cloth type as fallback, exactly as the screen.
     PdfGridColumn(label: 'اللون', weight: 0.5),
     PdfGridColumn(label: 'هنش', numeric: true, weight: 0.5),
     PdfGridColumn(label: 'يارد', numeric: true, weight: 0.5),
@@ -363,13 +372,13 @@ pw.Widget _fabricsGrid(CuttingBillDetail detail) {
   ];
 
   final rows = <List<String>>[
-    for (final model in detail.models)    
-      ...[for (final piece in model.pieces)
+    for (final model in detail.models) ...[
+      for (final piece in model.pieces)
         [
           '${piece.ohdId}',
-          _dash(model.typeName),  
-          _dash(model.beneficiary??detail.header.custName),  
-          _dash(piece.clothName),        
+          _dash(model.typeName),
+          _dash(model.beneficiary ?? detail.header.custName),
+          _dash(piece.clothName),
           _dash(piece.colorText ?? _numOrNull(piece.colorNo)),
           _dash(tailoringNumber(piece.hinsh)),
           _dash(tailoringNumber(piece.yards)),
@@ -380,16 +389,15 @@ pw.Widget _fabricsGrid(CuttingBillDetail detail) {
           // الصفر سعرٌ غير مسجّل لا صفرُ مبلغ، فيُطبع فارغاً كما على الشاشة
           // A zero price is an unrecorded price, so it prints blank like the screen.
           (piece.price ?? 0) == 0 ? '—' : _money(piece.price),
-          piece.stage.label,
-      ] ]   
+          piece.stageLabel,
+        ],
+    ],
   ];
 
   return pdfReportGrid(
     width: kBillContentWidth,
     columns: columns.reversed.toList(growable: false),
-    rows: [      
-        for (final row in rows) row.reversed.toList(growable: false),
-    ],
+    rows: [for (final row in rows) row.reversed.toList(growable: false)],
   );
 }
 
@@ -441,10 +449,7 @@ pw.Widget _emptyNote(String text) {
     ),
     child: pw.Text(
       pdfArabic(text),
-      style: const pw.TextStyle(
-        fontSize: 8,
-        color: ReportPdfColors.subtleText,
-      ),
+      style: const pw.TextStyle(fontSize: 8, color: ReportPdfColors.subtleText),
       textDirection: kPdfShapedTextDirection,
     ),
   );

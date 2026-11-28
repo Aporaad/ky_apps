@@ -90,18 +90,21 @@ class TailoringReference {
   factory TailoringReference.fromJson(Map<String, dynamic> json) {
     return TailoringReference(
       measureLabels: _readLabels(json['measure_labels']),
-      types: (json['types'] as List? ?? const [])
-          .whereType<Map>()
-          .map((e) => TailoringType.fromJson(Map<String, dynamic>.from(e)))
-          .toList(),
-      styles: (json['styles'] as List? ?? const [])
-          .whereType<Map>()
-          .map((e) => TailoringStyle.fromJson(Map<String, dynamic>.from(e)))
-          .toList(),
-      stages: (json['stages'] as List? ?? const [])
-          .whereType<Map>()
-          .map((e) => TailoringStage.fromJson(Map<String, dynamic>.from(e)))
-          .toList(),
+      types:
+          (json['types'] as List? ?? const [])
+              .whereType<Map>()
+              .map((e) => TailoringType.fromJson(Map<String, dynamic>.from(e)))
+              .toList(),
+      styles:
+          (json['styles'] as List? ?? const [])
+              .whereType<Map>()
+              .map((e) => TailoringStyle.fromJson(Map<String, dynamic>.from(e)))
+              .toList(),
+      stages:
+          (json['stages'] as List? ?? const [])
+              .whereType<Map>()
+              .map((e) => TailoringStage.fromJson(Map<String, dynamic>.from(e)))
+              .toList(),
     );
   }
 
@@ -137,8 +140,9 @@ class TailoringReference {
   /// الحالات الفعّالة مرتّبة برقمها — تُغذّي خط سير المتابعة
   /// The active stages ordered by number — they feed the progress stepper.
   List<TailoringStage> get activeStages {
-    final list = stages.where((s) => s.active).toList()
-      ..sort((a, b) => a.ordsid.compareTo(b.ordsid));
+    final list =
+        stages.where((s) => s.active).toList()
+          ..sort((a, b) => a.ordsid.compareTo(b.ordsid));
     return list;
   }
 

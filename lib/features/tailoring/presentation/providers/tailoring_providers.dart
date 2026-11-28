@@ -8,8 +8,11 @@ import '../../data/models/cutting_bill_detail_model.dart';
 import '../../data/models/cutting_bill_filter_options_model.dart';
 import '../../data/models/cutting_bill_summary_model.dart';
 import '../../data/models/cutting_movement_model.dart';
+import '../../data/models/tailoring_create_models.dart';
+import '../../data/models/tailoring_edit_models.dart';
 import '../../data/models/tailoring_reference_model.dart';
 import '../../data/repositories/tailoring_repository.dart';
+import 'tailoring_create_providers.dart';
 
 // ================================================================
 // المستودع
@@ -325,9 +328,10 @@ class CuttingBillsListNotifier extends Notifier<CuttingBillsListState> {
   /// Pick a sort field: the same field flips the direction; a new field starts ascending
   /// (except date, which starts descending — newest first is the section's convention).
   Future<void> setSort(CuttingBillSortField field) async {
-    final desc = field == state.sortField
-        ? !state.sortDesc
-        : field == CuttingBillSortField.date;
+    final desc =
+        field == state.sortField
+            ? !state.sortDesc
+            : field == CuttingBillSortField.date;
     await setSortDirection(field, desc);
   }
 
@@ -354,6 +358,44 @@ class CuttingBillsListNotifier extends Notifier<CuttingBillsListState> {
       '${state.delivery}|${state.stage}|${state.payment}|${state.urgent}|'
       '${state.branch}|${state.year}|${state.sortField.key}|${state.sortDesc}';
 
+  /// نقطة جلب الصفحة القابلة للاستبدال — تستخدمها قائمة التعديل من الجداول الأساسية.
+  /// The replaceable page fetch — the edit list overrides it with base-table reads.
+  Future<CuttingBillPage> fetchPage({
+    required String search,
+    required DateTime? fromDate,
+    required DateTime? toDate,
+    required int? billKind,
+    required String? delivery,
+    required int? stage,
+    required String? payment,
+    required bool? urgent,
+    required int? branch,
+    required int? year,
+    required CuttingBillSortField sort,
+    required bool sortDesc,
+    required int page,
+    required int limit,
+    required CancelToken cancelToken,
+  }) {
+    return _repo.fetchBills(
+      search: search,
+      fromDate: fromDate,
+      toDate: toDate,
+      billKind: billKind,
+      delivery: delivery,
+      stage: stage,
+      payment: payment,
+      urgent: urgent,
+      branch: branch,
+      year: year,
+      sort: sort,
+      sortDesc: sortDesc,
+      page: page,
+      limit: limit,
+      cancelToken: cancelToken,
+    );
+  }
+
   /// الجلب الفعلي — نسخة الاستعلام تُحرس كي لا تطمس نتيجة قديمة نتيجة أحدث
   /// The actual fetch — the query version is guarded so a stale result never
   /// overwrites a newer one.
@@ -366,12 +408,17 @@ class CuttingBillsListNotifier extends Notifier<CuttingBillsListState> {
     // The request fingerprint: any criterion changing after sending invalidates the reply.
     final fingerprint = '$_criteriaFingerprint|$page';
 
-    state = append
-        ? state.copyWith(isLoadingMore: true, clearError: true)
-        : state.copyWith(isLoading: true, isLoadingMore: false, clearError: true);
+    state =
+        append
+            ? state.copyWith(isLoadingMore: true, clearError: true)
+            : state.copyWith(
+              isLoading: true,
+              isLoadingMore: false,
+              clearError: true,
+            );
 
     try {
-      final result = await _repo.fetchBills(
+      final result = await fetchPage(
         search: state.query,
         fromDate: state.fromDate,
         toDate: state.toDate,
@@ -415,9 +462,10 @@ class CuttingBillsListNotifier extends Notifier<CuttingBillsListState> {
       state = state.copyWith(
         isLoading: false,
         isLoadingMore: false,
-        error: e is TailoringException
-            ? e.displayMessage
-            : 'تعذّر تحميل فواتير التفصيل — أعد المحاولة',
+        error:
+            e is TailoringException
+                ? e.displayMessage
+                : 'تعذّر تحميل فواتير التفصيل — أعد المحاولة',
       );
     }
   }
@@ -428,6 +476,98 @@ final cuttingBillsListProvider =
       CuttingBillsListNotifier.new,
     );
 
+/// قائمة تعديل مستقلة — تقرأ الجداول الأساسية وتحفظ قدرة التعديل لكل فاتورة.
+/// Independent edit list — base-table reads preserve each invoice's edit capability.
+class TailoringEditListNotifier extends CuttingBillsListNotifier {
+  @override
+  Future<CuttingBillPage> fetchPage({
+    required String search,
+    required DateTime? fromDate,
+    required DateTime? toDate,
+    required int? billKind,
+    required String? delivery,
+    required int? stage,
+    required String? payment,
+    required bool? urgent,
+    required int? branch,
+    required int? year,
+    required CuttingBillSortField sort,
+    required bool sortDesc,
+    required int page,
+    required int limit,
+    required CancelToken cancelToken,
+  }) async {
+    try {
+      final result = await ref
+          .read(tailoringCreateRepositoryProvider)
+          .fetchEditBills(
+            search: search,
+            fromDate: fromDate,
+            toDate: toDate,
+            billKind: billKind,
+            delivery: delivery,
+            stage: stage,
+            payment: payment,
+            urgent: urgent,
+            branch: branch,
+            year: year,
+            sort: sort.key,
+            sortDesc: sortDesc,
+            page: page,
+            limit: limit,
+            cancelToken: cancelToken,
+          );
+
+      return CuttingBillPage(
+        items: result.items.map(_toSummary).toList(),
+        total: result.total,
+        page: result.page,
+        pages: result.pages,
+        limit: result.limit,
+      );
+    } on TailoringCreateException catch (e) {
+      throw TailoringException(e.displayMessage);
+    }
+  }
+
+  CuttingBillSummary _toSummary(TailoringEditListItem item) {
+    return CuttingBillSummary(
+      billNo: item.billNo,
+      year: item.year,
+      manualBillNo: item.manualBillNo,
+      date: item.date,
+      rawDate: DateTime.tryParse(item.date ?? ''),
+      custNo: item.custNo,
+      custName: item.custName ?? '',
+      telNo1: item.telNo1,
+      urgent: item.urgent,
+      modelsCount: item.modelsCount,
+      piecesCount: item.piecesCount,
+      total: item.total,
+      net: item.total,
+      paid: item.paid,
+      remaining: item.remaining,
+      paymentStatus:
+          item.paid <= 0
+              ? CuttingPaymentStatus.unpaid
+              : item.paid >= item.total
+              ? CuttingPaymentStatus.paid
+              : CuttingPaymentStatus.partial,
+      ordsdid: item.stage,
+      billKind: item.billKind,
+      branchNo: item.branchNo,
+      editMode: item.capability.mode,
+      financialEditable: item.capability.financialEditable,
+      editReasons: item.capability.reasons,
+    );
+  }
+}
+
+final tailoringEditBillsListProvider =
+    NotifierProvider<TailoringEditListNotifier, CuttingBillsListState>(
+      TailoringEditListNotifier.new,
+    );
+
 /// خيارات فلترة القائمة (facets): الأنواع والسنوات والفروع من الخادم.
 /// The list filter options (facets): kinds, years and branches from the server.
 ///
@@ -435,13 +575,13 @@ final cuttingBillsListProvider =
 /// Not `autoDispose`: the values are near-static and every filter-sheet open reuses them.
 final cuttingBillFilterOptionsProvider =
     FutureProvider<CuttingBillFilterOptions>((ref) async {
-  final token = CancelToken();
-  ref.onDispose(token.cancel);
+      final token = CancelToken();
+      ref.onDispose(token.cancel);
 
-  return ref
-      .read(tailoringRepositoryProvider)
-      .fetchBillFilterOptions(cancelToken: token);
-});
+      return ref
+          .read(tailoringRepositoryProvider)
+          .fetchBillFilterOptions(cancelToken: token);
+    });
 
 // ================================================================
 // تفصيل فاتورة واحدة
@@ -452,11 +592,8 @@ final cuttingBillFilterOptionsProvider =
 ///
 /// `autoDispose` لأن الشاشة تحجز نسخة واحدة ثم تُغلق؛ ولا داعي لإبقاء الفواتير مفتوحة.
 /// `autoDispose` because the screen holds one detail then closes; bills need not stay cached.
-final cuttingBillDetailProvider =
-    FutureProvider.autoDispose.family<CuttingBillDetail, CuttingBillKey>((
-      ref,
-      key,
-    ) async {
+final cuttingBillDetailProvider = FutureProvider.autoDispose
+    .family<CuttingBillDetail, CuttingBillKey>((ref, key) async {
       final token = CancelToken();
       ref.onDispose(token.cancel);
 
@@ -487,7 +624,8 @@ class CuttingMovementsKey {
   String get id => '$billNo/$year:${ohdIds.join(",")}';
 
   @override
-  bool operator ==(Object other) => other is CuttingMovementsKey && other.id == id;
+  bool operator ==(Object other) =>
+      other is CuttingMovementsKey && other.id == id;
 
   @override
   int get hashCode => id.hashCode;
@@ -507,12 +645,7 @@ final cuttingMovementsProvider = FutureProvider.autoDispose
 
       return ref
           .read(tailoringRepositoryProvider)
-          .fetchMovements(
-            key.billNo,
-            key.year,
-            key.ohdIds,
-            cancelToken: token,
-          );
+          .fetchMovements(key.billNo, key.year, key.ohdIds, cancelToken: token);
     });
 
 // ================================================================
@@ -524,9 +657,13 @@ final cuttingMovementsProvider = FutureProvider.autoDispose
 ///
 /// لا `autoDispose`: المرجعيات شبه ثابتة ويستفيد منها كل فتح لاحق.
 /// Not `autoDispose`: the reference data is near-static and every later open reuses it.
-final tailoringReferenceProvider = FutureProvider<TailoringReference>((ref) async {
+final tailoringReferenceProvider = FutureProvider<TailoringReference>((
+  ref,
+) async {
   final token = CancelToken();
   ref.onDispose(token.cancel);
 
-  return ref.read(tailoringRepositoryProvider).fetchReference(cancelToken: token);
+  return ref
+      .read(tailoringRepositoryProvider)
+      .fetchReference(cancelToken: token);
 });

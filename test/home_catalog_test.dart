@@ -66,7 +66,7 @@ void main() {
       // بطاقاتها اختيارية؛ والبطاقة المثبّتة واحدة دائماً.
       // 27 = 25 after purchases plus two from the entries & vouchers module (section and
       // search); its other cards stay opt-in, and exactly one card is pinned.
-      expect(defaults, hasLength(27));
+      expect(defaults, hasLength(28));
       expect(homeShortcutCatalog.where((s) => s.pinned), hasLength(1));
       expect(
         homeShortcutCatalog.firstWhere((s) => s.pinned).id,
@@ -96,7 +96,7 @@ void main() {
 
       expect(
         tailoring.keys.toSet(),
-        {'tailoring.section', 'tailoring.bills', 'tailoring.add', 'tailoring.edit', 'tailoring.progress'},
+        {'tailoring.section', 'tailoring.bills', 'tailoring.add', 'tailoring.edit', 'tailoring.progress', 'production.line'},
       );
       // البطاقات الثلاث الجديدة ليست صورية: لكل واحدة صلاحيتها الحقيقية وهدفها
       // The three new cards are not decorative: each carries its real grant and destination.

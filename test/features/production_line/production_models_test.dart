@@ -1,0 +1,159 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ky_apps/core/constants/permission_codes.dart';
+import 'package:ky_apps/features/production_line/data/models/production_models.dart';
+import 'package:ky_apps/features/production_line/domain/production_sections.dart';
+
+/// نماذج خط الإنتاج وسجل الأقسام — لا تلمس الشبكة ولا القاعدة
+/// Production models and the section registry — no network, no database.
+void main() {
+  group('ProductionSummary', () {
+    test('reads string counts from Oracle', () {
+      final summary = ProductionSummary.fromJson({
+        'approval': {'pieces': '6', 'invoices': '6'},
+        'to_cut': {'pieces': 513, 'invoices': 95},
+      });
+
+      expect(summary.of('approval').pieces, 6);
+      expect(summary.of('approval').invoices, 6);
+      expect(summary.of('to_cut').pieces, 513);
+      expect(summary.of('from_cut').pieces, 0);
+    });
+  });
+
+  group('ProductionInvoice', () {
+    test('reads lowercase and uppercase keys, and repairs Arabic', () {
+      final invoice = ProductionInvoice.fromJson({
+        'ohid': '262115408',
+        'bill_no': '22140',
+        'year': '2026',
+        'manual_bill_no': '15408',
+        'cust_name': 'محمد محمد دغفل',
+        'pieces': '1',
+        'bills_kinds': '1',
+      });
+
+      expect(invoice.ohid, 262115408);
+      expect(invoice.billNo, 22140);
+      expect(invoice.manualBillNo, 15408);
+      expect(invoice.custName, 'محمد محمد دغفل');
+      expect(invoice.pieces, 1);
+      expect(invoice.isBlocked, isFalse);
+      expect(invoice.displayBillNo, '#15408 / 22140');
+    });
+
+    test('reads uppercase keys and flags stopped bills', () {
+      final invoice = ProductionInvoice.fromJson({
+        'OHID': 7,
+        'BILL_NO': 9,
+        'YEAR': 2026,
+        'CUST_NAME': 'عميل',
+        'BILLS_KINDS': 2,
+      });
+
+      expect(invoice.ohid, 7);
+      expect(invoice.billNo, 9);
+      expect(invoice.isBlocked, isTrue);
+      expect(invoice.kindLabel, 'موقفة');
+    });
+  });
+
+  group('ProductionPiece', () {
+    test('parses measurements, colour and the two approval flags', () {
+      final piece = ProductionPiece.fromJson({
+        'ohdid': '2621154081',
+        'ohid': '262115408',
+        'bill_no': '22140',
+        'year': '2026',
+        'qty': '1',
+        'l1': '50',
+        'l5': '16',
+        'cloths_color': '1',
+        'gabzor_hand': '1',
+        'gabzor_hand_amt': '0',
+        'tatryz_in': '0',
+      });
+
+      expect(piece.ohdid, 2621154081);
+      expect(piece.qty, 1);
+      expect(piece.measurements, 'طول 50 · عرض 16');
+      expect(piece.colorLabel, 'لون 1');
+      expect(piece.gabzorHand, isTrue);
+      expect(piece.tatryzIn, isFalse);
+    });
+  });
+
+  group('ProductionWorker', () {
+    test('maps the legacy status and reads counts', () {
+      final worker = ProductionWorker.fromJson({
+        'cutter_no': '6',
+        'cutter_name': 'اصيل مجيب الشميري',
+        'cutter_status': '1',
+        'pieces': '182',
+        'invoices': '25',
+      });
+
+      expect(worker.no, 6);
+      expect(worker.name, 'اصيل مجيب الشميري');
+      expect(worker.isActive, isTrue);
+      expect(worker.statusLabel, 'نشط');
+      expect(worker.pieces, 182);
+      expect(worker.invoices, 25);
+    });
+  });
+
+  group('The permission mirror', () {
+    test('has unique codes and a label for every module', () {
+      expect(allPermissionCodes.toSet().length, allPermissionCodes.length);
+      expect(permModuleOrder.toSet().length, permModuleLabels.length);
+
+      for (final module in permModuleOrder) {
+        expect(permModuleLabels, contains(module));
+      }
+    });
+  });
+
+  group('The production section registry', () {
+    test('holds eight unique stations, three implemented', () {
+      expect(productionSections, hasLength(8));
+      expect(
+        productionSections.map((section) => section.id).toSet(),
+        hasLength(8),
+      );
+      expect(
+        productionSections.where((section) => section.available).length,
+        3,
+      );
+    });
+
+    test('every station carries real catalog codes', () {
+      final known = allPermissionCodes.toSet();
+
+      for (final section in productionSections) {
+        expect(known, contains(section.viewCode), reason: section.id);
+        expect(known, contains(section.actionCode), reason: section.id);
+      }
+    });
+
+    test('the eight view codes are unique and complete', () {
+      expect(Perm.productionViewCodes, hasLength(8));
+      expect(Perm.productionViewCodes.toSet(), hasLength(8));
+
+      for (final code in Perm.productionViewCodes) {
+        expect(allPermissionCodes, contains(code));
+      }
+    });
+
+    test('only delivery and receipt need a worker; only receipt filters by it', () {
+      final approval = productionSectionById('approval')!;
+      final delivery = productionSectionById('to_cut')!;
+      final receipt = productionSectionById('from_cut')!;
+
+      expect(approval.needsWorker, isFalse);
+      expect(delivery.needsWorker, isTrue);
+      expect(delivery.filtersByWorker, isFalse);
+      expect(receipt.needsWorker, isTrue);
+      expect(receipt.filtersByWorker, isTrue);
+      expect(receipt.needsDate, isTrue);
+    });
+  });
+}

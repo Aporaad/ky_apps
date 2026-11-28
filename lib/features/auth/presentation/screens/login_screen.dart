@@ -314,13 +314,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       // حقل اسم المستخدم
                       TextFormField(
                         controller: _usernameController,
+                        keyboardType: TextInputType.visiblePassword,
+                        textDirection: TextDirection.ltr,
                         textInputAction: TextInputAction.next,
                         autocorrect: false,
+                        enableSuggestions: false,
+                        onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+                        // onTap: TextEditingController.next(),
                         autofillHints: const [AutofillHints.username],
                         decoration: InputDecoration(
                           labelText: 'اسم المستخدم',
                           hintText: 'أدخل اسم المستخدم أو رقم الحساب',
-                          prefixIcon: const Icon(Icons.person_outline_rounded),
+                          prefixIcon: const Icon(Icons.person_outline_rounded),                          
                           // زر المسح يظهر فقط إن وُجد اسم محفوظ والحقل غير فارغ
                           // The clear button appears only with a stored name and a non-empty field.
                           suffix:
@@ -350,6 +355,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       TextFormField(
                         controller: _passwordController,
                         obscureText: _obscurePassword,
+                        textInputAction: TextInputAction.done,
+                        keyboardAppearance: Brightness.light,
+                        // ينفذ تسجيل الدخول عند الضغط على Enter فقط إذا لم يكن التطبيق في حالة تحميل
+                        onFieldSubmitted: (authState.isLoading || authState.isBiometricLoading)
+                            ? null
+                            : (_) => _handleLogin(),
                         decoration: InputDecoration(
                           labelText: 'كلمة المرور',
                           hintText: '••••••••',

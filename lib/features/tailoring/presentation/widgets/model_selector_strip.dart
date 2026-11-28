@@ -37,8 +37,14 @@ class ModelSelectorStrip extends StatelessWidget {
 
   /// أوزان الأعمدة: علامة الاختيار 22px · الموديل 2.4 · المستفيد 4 · القطع 1.4 · الملاحظة 4.2
   /// Column weights: a 22px selection mark · model 2.4 · beneficiary 4 · pieces 1.4 · note 4.2
-  static const List<double> _weights = [1.8,2, 4.2, 1.4, 2.2];
-  static const List<String> _headings = ['الرقم','الموديل', 'المستفيد', 'القطع', 'فئة الخياط'];
+  static const List<double> _weights = [1.8, 2, 4.2, 1.4, 2.2];
+  static const List<String> _headings = [
+    'الرقم',
+    'الموديل',
+    'المستفيد',
+    'القطع',
+    'فئة الخياط',
+  ];
 
   /// عرض عمود علامة الصح في بداية السطر
   /// The width of the leading check-mark column.
@@ -86,9 +92,12 @@ class ModelSelectorStrip extends StatelessWidget {
         for (var i = 0; i < models.length; i++)
           TableRow(
             decoration: BoxDecoration(
-              color: i == selectedIndex
-                  ? AppColors.primary.withValues(alpha: 0.08)
-                  : (i.isEven ? AppColors.surface : const Color(0xFFF7F9FB)),
+              color:
+                  i == selectedIndex
+                      ? AppColors.primary.withValues(alpha: 0.08)
+                      : (i.isEven
+                          ? AppColors.surface
+                          : const Color(0xFFF7F9FB)),
             ),
             children: [
               // علامة صح في بداية سطر الموديل المحدد
@@ -111,9 +120,10 @@ class ModelSelectorStrip extends StatelessWidget {
               _valueCell(
                 i,
                 _clean(models[i].beneficiary) ?? fallback ?? '—',
-                color: _clean(models[i].beneficiary) == null
-                    ? AppColors.textSecondary
-                    : AppColors.textPrimary,
+                color:
+                    _clean(models[i].beneficiary) == null
+                        ? AppColors.textSecondary
+                        : AppColors.textPrimary,
               ),
               _valueCell(i, '${models[i].piecesCount}', numeric: true),
               // ملاحظة الموديل من `MODEL_NOTES` في العرض فقط، وإن غابت تبقى الخلية فارغة
@@ -131,13 +141,14 @@ class ModelSelectorStrip extends StatelessWidget {
   Widget _checkCell(bool selected) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-      child: selected
-          ? Icon(
-              Icons.check_circle_rounded,
-              size: 16,
-              color: AppColors.success,
-            )
-          : const SizedBox.shrink(),
+      child:
+          selected
+              ? Icon(
+                Icons.check_circle_rounded,
+                size: 16,
+                color: AppColors.success,
+              )
+              : const SizedBox.shrink(),
     );
   }
 
@@ -179,11 +190,15 @@ class ModelSelectorStrip extends StatelessWidget {
         child: Align(
           heightFactor: 1,
           alignment:
-              numeric ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+              numeric
+                  ? AlignmentDirectional.centerEnd
+                  : AlignmentDirectional.centerStart,
           child: FittedBox(
             fit: BoxFit.scaleDown,
             alignment:
-                numeric ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+                numeric
+                    ? AlignmentDirectional.centerEnd
+                    : AlignmentDirectional.centerStart,
             child: Text(
               text,
               maxLines: 1,

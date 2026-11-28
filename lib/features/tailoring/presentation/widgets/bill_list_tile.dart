@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../data/models/cutting_bill_summary_model.dart';
+import '../../data/models/tailoring_edit_models.dart';
 import '../../data/models/tailoring_parse.dart';
 
 /// بطاقة فاتورة في قائمة الاختيار — ثلاثة أعمدة ثابتة العرض لا تتجاوز أي مساحة
@@ -36,7 +37,8 @@ class BillListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final statusColor = bill.isDelivered ? AppColors.success : AppColors.warning;
+    final statusColor =
+        bill.isDelivered ? AppColors.success : AppColors.warning;
 
     return Material(
       color: AppColors.surface,
@@ -57,7 +59,10 @@ class BillListTile extends StatelessWidget {
                 Container(width: 4, color: AppColors.primary),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 8,
+                    ),
                     child: Row(
                       children: [
                         _numberSquare(),
@@ -163,6 +168,19 @@ class BillListTile extends StatelessWidget {
                 Icons.payments_rounded,
                 bill.paymentStatus!.label,
                 color: _paymentColor(bill.paymentStatus!),
+              ),
+            if (bill.editMode != null)
+              _meta(
+                Icons.edit_note_rounded,
+                switch (bill.editMode!) {
+                  TailoringEditMode.full => 'تعديل كامل',
+                  TailoringEditMode.financialSafe => 'تعديل مالي',
+                  TailoringEditMode.readOnly => 'قراءة فقط',
+                },
+                color:
+                    bill.editMode == TailoringEditMode.full
+                        ? AppColors.success
+                        : AppColors.info,
               ),
             // if (bill.manualBillNo != null)
             //   _meta(Icons.tag_rounded, 'يدوي ${bill.manualBillNo}'),
@@ -270,7 +288,11 @@ class BillListTile extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: color),
+        style: TextStyle(
+          fontSize: 9,
+          fontWeight: FontWeight.w800,
+          color: color,
+        ),
         maxLines: 1,
       ),
     );

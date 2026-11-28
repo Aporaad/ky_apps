@@ -4,6 +4,7 @@ import '../../../../core/constants/api_constants.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/storage/secure_storage_service.dart';
 import '../models/auth_response.dart';
+import '../models/biometric_enrollment_result.dart';
 import '../models/permission_snapshot_model.dart';
 import '../models/user_model.dart';
 
@@ -97,26 +98,204 @@ class AuthRepository {
 
   // ── المقاييس الحيوية (Biometric) ────────────────────────────
 
+  /// عدد محاولات تسجيل البصمة — المحاولة الثانية للفشل الشبكي العابر وحده
+  /// Enrollment attempts: the second one exists only for a transient network failure.
+  static const int _enrollmentAttempts = 2;
+
+  /// مهلة إعادة المحاولة: استيقاظ الشبكة بعد إغلاق مطالبة البصمة قد يتأخر على بعض الأجهزة،
+  /// والمحاولة الفورية تسقط في نفس الانقطاع.
+  /// The retry gap: networking can take a moment to wake after the biometric prompt closes on
+  /// some devices, and an immediate retry lands in the same gap.
+  static const Duration _enrollmentRetryDelay = Duration(milliseconds: 1500);
+
+  /// مهلة أوسع من مهلة الـ API العامة: الشبكات الضعيفة تفشل عند 15 ثانية على الهاتف نفسه
+  /// الذي ينجح عليه طلب الدخول، فيبقى التفعيل محجوباً بلا سبب حقيقي.
+  /// Wider than the shared API timeout: weak mobile networks hit the 15-second connect limit
+  /// even when a sign-in request already succeeded from the same handset.
+  static const Duration _enrollmentTimeout = Duration(seconds: 30);
+
+  /// خيارات كل محاولة تسجيل/إلغاء — المهلة الأوسع على الطلبين
+  /// Per-attempt options for enroll/revoke — both get the wider timeout.
+  Options get _enrollmentOptions => Options(
+        connectTimeout: _enrollmentTimeout,
+        receiveTimeout: _enrollmentTimeout,
+        sendTimeout: _enrollmentTimeout,
+      );
+
   /// تسجيل الجهاز للمصادقة البيومترية (POST /auth/biometric/register)
-  Future<bool> registerBiometric({
+  ///
+  /// يعيد نتيجة مصنَّفة لا `bool`: رسالة الخادم نفسها تصل إلى المستخدم، فلا يرى «فشل تسجيل
+  /// البصمة على السيرفر» حين يكون السبب جهازاً مرتبطاً بحساب آخر أو انقطاع شبكة.
+  /// Returns a classified result instead of a `bool`, carrying the server's own message so a
+  /// device bound to another account or a dropped connection never masquerades as a server fault.
+  Future<BiometricEnrollmentResult> registerBiometric({
     required String deviceToken,
     required String deviceName,
     required String platform,
   }) async {
-    try {
-      final response = await _client.dio.post(
-        ApiConstants.biometricRegister,
-        data: {
-          'device_token': deviceToken,
-          'device_name':  deviceName,
-          'platform':     platform,
-        },
-      );
-      final data = response.data as Map<String, dynamic>;
-      return data['success'] == true;
-    } catch (_) {
-      return false;
+    DioException? lastError;
+
+    for (var attempt = 1; attempt <= _enrollmentAttempts; attempt++) {
+      try {
+        final response = await _client.dio.post(
+          ApiConstants.biometricRegister,
+          data: {
+            'device_token': deviceToken,
+            'device_name':  deviceName,
+            'platform':     platform,
+          },
+          options: _enrollmentOptions,
+        );
+
+        return _enrollmentFrom(response.data);
+      } on DioException catch (e) {
+        lastError = e;
+        if (!_isRetriable(e) || attempt == _enrollmentAttempts) break;
+        await Future<void>.delayed(_enrollmentRetryDelay);
+      } catch (_) {
+        return const BiometricEnrollmentResult.failed(
+          BiometricEnrollmentFailure.unexpected,
+          BiometricEnrollmentResult.unexpectedMessage,
+        );
+      }
     }
+
+    return _enrollmentFailure(lastError);
+  }
+
+  /// هل الخطأ عابر يستحق محاولة ثانية؟ (نفس الطلب مُعيَّد الكتابة بنفس القيم)
+  /// Is the error transient enough for a second attempt? The request is idempotent.
+  bool _isRetriable(DioException error) {
+    switch (error.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+      case DioExceptionType.connectionError:
+      case DioExceptionType.unknown:
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  /// ردّ 200 الذي يحمل `success=false` لا يُعدّ نجاحاً
+  /// A 200 carrying `success=false` is not a success.
+  BiometricEnrollmentResult _enrollmentFrom(dynamic data) {
+    final body = _asJsonMap(data);
+    if (body != null && body['success'] == true) {
+      return const BiometricEnrollmentResult.success();
+    }
+
+    return BiometricEnrollmentResult.failed(
+      BiometricEnrollmentFailure.server,
+      _messageFrom(body) ??
+          'أعاد السيرفر ردّاً غير متوقع أثناء تسجيل البصمة. يرجى المحاولة لاحقاً أو إبلاغ الدعم.',
+    );
+  }
+
+  /// تحويل استجابة Dio أو استثنائه إلى نتيجة مفهومة
+  /// Turn Dio's response or exception into a meaningful result.
+  BiometricEnrollmentResult _enrollmentFailure(DioException? error) {
+    if (error == null) {
+      return const BiometricEnrollmentResult.failed(
+        BiometricEnrollmentFailure.unexpected,
+        BiometricEnrollmentResult.unexpectedMessage,
+      );
+    }
+
+    final status = error.response?.statusCode;
+    final body = _asJsonMap(error.response?.data);
+    final serverMessage = _messageFrom(body);
+
+    if (status == 401) {
+      return BiometricEnrollmentResult.failed(
+        BiometricEnrollmentFailure.sessionExpired,
+        serverMessage ?? BiometricEnrollmentResult.sessionExpiredMessage,
+      );
+    }
+
+    if (status == 409) {
+      return BiometricEnrollmentResult.failed(
+        BiometricEnrollmentFailure.deviceBoundToAnotherUser,
+        serverMessage ?? BiometricEnrollmentResult.deviceBoundMessage,
+      );
+    }
+
+    if (status == 422) {
+      return BiometricEnrollmentResult.failed(
+        BiometricEnrollmentFailure.invalidRequest,
+        _firstValidationMessage(body) ??
+            serverMessage ??
+            BiometricEnrollmentResult.invalidRequestMessage,
+      );
+    }
+
+    if (status != null && status >= 500) {
+      return BiometricEnrollmentResult.failed(
+        BiometricEnrollmentFailure.server,
+        'تعذّر إكمال تسجيل البصمة على السيرفر (خطأ $status). يرجى إبلاغ الدعم.',
+      );
+    }
+
+    if (_isRetriable(error)) {
+      return const BiometricEnrollmentResult.failed(
+        BiometricEnrollmentFailure.network,
+        BiometricEnrollmentResult.networkMessage,
+      );
+    }
+
+    return BiometricEnrollmentResult.failed(
+      BiometricEnrollmentFailure.unexpected,
+      serverMessage ?? BiometricEnrollmentResult.unexpectedMessage,
+    );
+  }
+
+  /// جسم JSON من أي شكل يعيده Dio (خريطة أو نص)
+  /// A JSON body from whatever shape Dio hands back (map or text).
+  static Map<String, dynamic>? _asJsonMap(dynamic data) {
+    if (data is Map<String, dynamic>) return data;
+    if (data is Map) {
+      return data.map((key, value) => MapEntry(key.toString(), value));
+    }
+    if (data is String && data.trim().isNotEmpty) {
+      try {
+        return _asJsonMap(jsonDecode(data));
+      } catch (_) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  /// `message` من غلاف الخادم إن وُجد
+  /// The envelope `message`, when present.
+  static String? _messageFrom(Map<String, dynamic>? body) {
+    final message = body?['message'];
+    if (message is! String) return null;
+
+    final trimmed = message.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
+  /// أول رسالة تحقق من `errors` — الخادم يرسل خريطة قوائم
+  /// The first validation message from `errors`, which the server sends as a map of lists.
+  static String? _firstValidationMessage(Map<String, dynamic>? body) {
+    final errors = body?['errors'];
+    if (errors is! Map) return null;
+
+    for (final value in errors.values) {
+      if (value is List) {
+        for (final item in value) {
+          final text = item?.toString().trim() ?? '';
+          if (text.isNotEmpty) return text;
+        }
+      } else {
+        final text = value?.toString().trim() ?? '';
+        if (text.isNotEmpty) return text;
+      }
+    }
+
+    return null;
   }
 
   /// تسجيل الدخول بالبصمة (POST /auth/biometric/login)
@@ -154,6 +333,27 @@ class AuthRepository {
 
       return authResponse;
     } on DioException catch (e) {
+      // رفض 401 يعني أن التوكن المخزّن على الخادم لم يعد يطابق هذا التثبيت: إمّا تغيّر
+      // معرّف التثبيت بعد تحديث التطبيق، أو أُلغي التسجيل من جهاز آخر. مسح الحالة المحلية
+      // يمنع زراً يَعِد بدخول لا يمكن أن ينجح، ويُعيد المستخدم إلى إعادة التفعيل بكلمة المرور.
+      // A 401 means the server token no longer matches this install: either the install id
+      // changed with an app update, or the enrollment was revoked elsewhere. Clearing the
+      // local state removes a button that promises a login that cannot succeed.
+      if (e.response?.statusCode == 401) {
+        await _storage.clearBiometricData();
+        await _storage.saveBiometricEnabled(false);
+
+        // رسالة الهجرة: بعد تحديث غيّر معرّف التثبيت، أو بعد إلغاء التسجيل من جهاز آخر،
+        // يحتاج المستخدم خطوة واضحة لا رسالة "فشل التحقق" المبهمة.
+        // Migration wording: after an update changed the install id, or after a revocation
+        // elsewhere, the user needs a clear next step, not a vague "verification failed".
+        return const AuthResponse(
+          success: false,
+          message: 'انتهى تسجيل البصمة على هذا الجهاز (تحديث التطبيق أو إلغاء من جهاز آخر). '
+              'سجّل الدخول بكلمة المرور ثم أعد تفعيل البصمة من إعدادات الأمان.',
+        );
+      }
+
       final errorData = e.response?.data;
       String errorMsg = 'فشل تسجيل الدخول بالبصمة، يرجى المحاولة لاحقاً';
       if (errorData is Map<String, dynamic> && errorData['message'] != null) {
@@ -169,18 +369,35 @@ class AuthRepository {
   }
 
   /// إلغاء تسجيل البصمة (DELETE /auth/biometric/revoke)
+  ///
+  /// المحاولة الثانية مهمة هنا: الطلب عائد الكتابة، وفشله على جهاز فقد الشبكة يترك ربطاً
+  /// نشطاً على الخادم يحجز الجهاز أمام المستخدم التالي في جهاز مشترك.
+  /// The second attempt matters: the call is idempotent, and a failure on an offline device
+  /// leaves an active server binding that blocks the next user of a shared tablet.
   Future<bool> revokeBiometric() async {
-    try {
-      await _client.dio.delete(ApiConstants.biometricRevoke);
-      await _storage.clearBiometricData();
-      await _storage.saveBiometricEnabled(false);
-      return true;
-    } catch (_) {
-      // حتى لو فشل الطلب، نمسح البيانات المحلية
-      await _storage.clearBiometricData();
-      await _storage.saveBiometricEnabled(false);
-      return false;
+    var revoked = false;
+
+    for (var attempt = 1; attempt <= _enrollmentAttempts; attempt++) {
+      try {
+        await _client.dio.delete(
+          ApiConstants.biometricRevoke,
+          options: _enrollmentOptions,
+        );
+        revoked = true;
+        break;
+      } on DioException catch (e) {
+        if (!_isRetriable(e) || attempt == _enrollmentAttempts) break;
+        await Future<void>.delayed(_enrollmentRetryDelay);
+      } catch (_) {
+        break;
+      }
     }
+
+    // حتى لو فشل الطلب، نمسح البيانات المحلية: بقاء البصمة مفعّلة بعد «إيقاف» أسوأ
+    // Even if the request failed, local data goes: leaving biometrics on after "off" is worse.
+    await _storage.clearBiometricData();
+    await _storage.saveBiometricEnabled(false);
+    return revoked;
   }
 
   // ── حالة الصلاحيات (IBAC) ─────────────────────────────────

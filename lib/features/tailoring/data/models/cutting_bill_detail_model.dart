@@ -7,6 +7,11 @@ import 'tailoring_parse.dart';
 class CuttingBillHeader {
   final int billNo;
   final int year;
+
+  /// رقم الطلب الرئيسي من `SALES_BILL.OHID` — يُطبع فوق البطاقة مع باركوده.
+  /// The main order id from `SALES_BILL.OHID` — printed above the card with its barcode.
+  final int? ohid;
+
   final int? manualBillNo;
   final String? date;
   final DateTime? rawDate;
@@ -23,6 +28,11 @@ class CuttingBillHeader {
   /// The bill's reference number in the legacy system and its due date.
   final String? refNo;
   final String? givingDate;
+
+  /// اسم من أخذ المقاسات من `SALES_BILL.VOUCHER_NO` — نفس حقل نموذج الإنشاء والتعديل.
+  /// The measurement taker from `SALES_BILL.VOUCHER_NO` — the create/edit form's own field.
+  final String? measurementsBy;
+
   final String? details;
 
   final bool urgent;
@@ -60,6 +70,7 @@ class CuttingBillHeader {
   const CuttingBillHeader({
     required this.billNo,
     required this.year,
+    this.ohid,
     this.manualBillNo,
     this.date,
     this.rawDate,
@@ -72,6 +83,7 @@ class CuttingBillHeader {
     this.groupNo,
     this.refNo,
     this.givingDate,
+    this.measurementsBy,
     this.details,
     this.urgent = false,
     this.branchNo,
@@ -95,6 +107,7 @@ class CuttingBillHeader {
     return CuttingBillHeader(
       billNo: tailoringInt(json, 'bill_no') ?? 0,
       year: tailoringInt(json, 'year') ?? 0,
+      ohid: tailoringInt(json, 'ohid'),
       manualBillNo: tailoringInt(json, 'manual_bill_no'),
       date: tailoringDisplayDate(json, 'date', rawKey: 'raw_date'),
       rawDate: tailoringDate(json, 'raw_date'),
@@ -107,6 +120,7 @@ class CuttingBillHeader {
       groupNo: tailoringInt(json, 'group_no'),
       refNo: tailoringPlainText(json, 'ref_no'),
       givingDate: tailoringPlainText(json, 'giving_date'),
+      measurementsBy: tailoringText(json, 'measurements_by'),
       details: tailoringText(json, 'details'),
       urgent: (tailoringInt(json, 'urgent') ?? 0) != 0,
       branchNo: tailoringInt(json, 'branch_no'),
@@ -270,13 +284,19 @@ class CuttingBillDetail {
       header: CuttingBillHeader.fromJson(
         Map<String, dynamic>.from(json['header'] as Map? ?? const {}),
       ),
-      payment: paymentJson is Map
-          ? CuttingBillPayment.fromJson(Map<String, dynamic>.from(paymentJson))
-          : null,
-      models: (json['models'] as List? ?? const [])
-          .whereType<Map>()
-          .map((e) => CuttingModelItem.fromJson(Map<String, dynamic>.from(e)))
-          .toList(),
+      payment:
+          paymentJson is Map
+              ? CuttingBillPayment.fromJson(
+                Map<String, dynamic>.from(paymentJson),
+              )
+              : null,
+      models:
+          (json['models'] as List? ?? const [])
+              .whereType<Map>()
+              .map(
+                (e) => CuttingModelItem.fromJson(Map<String, dynamic>.from(e)),
+              )
+              .toList(),
       measureLabels: _readLabels(json['measure_labels']),
     );
   }

@@ -53,10 +53,11 @@ class BillHeaderCard extends StatelessWidget {
 
     // سطر التوقيع: الإنشاء والتعديل والطباعة في سطر واحد بلا سطر جديد
     // The footer line: creation, update and printing together on one single line.
-    final printedSegment = (header.printedAt ?? '').trim().isNotEmpty ||
-            (header.printedBy ?? '').trim().isNotEmpty
-        ? 'تم الطباعه في :${_orDash(header.printedAt)}  من قبل :${_orDash(header.printedBy)}'
-        : null;
+    final printedSegment =
+        (header.printedAt ?? '').trim().isNotEmpty ||
+                (header.printedBy ?? '').trim().isNotEmpty
+            ? 'تم الطباعه في :${_orDash(header.printedAt)}  من قبل :${_orDash(header.printedBy)}'
+            : null;
 
     final footerLine = tailoringJoin([
       if (header.createdBy != null) 'أنشأها: ${header.createdBy}',
@@ -77,16 +78,24 @@ class BillHeaderCard extends StatelessWidget {
             runSpacing: 1,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              _identity(header.referenceLabel, color: AppColors.primary, bold: true),
-             // _identity('يدوي ${header.manualLabel}', color: AppColors.textPrimary),
+              _identity(
+                header.referenceLabel,
+                color: AppColors.primary,
+                bold: true,
+              ),
+              // رقم الطلب الرئيسي من SALES_BILL.OHID — يظهر في شريط هوية الفاتورة.
+              // The main order id from SALES_BILL.OHID — shown in the invoice identity strip.
+              _identity(
+                'رقم الطلب: ${header.ohid ?? '—'}',
+                color: AppColors.primary,
+                bold: true,
+              ),
+              // _identity('يدوي ${header.manualLabel}', color: AppColors.textPrimary),
               _identity(header.date ?? '—', color: AppColors.textPrimary),
               // نوع الفاتورة بجانب التاريخ باسمه لا بكوده — ولا يظهر إن لم تُعرف تسميته
               // The bill kind sits beside the date by name, not code — hidden when unnamed.
               if (billKindName != null)
-                _identity(
-                  'فاتورة $billKindName',
-                  color: AppColors.info,
-                ),
+                _identity('فاتورة $billKindName', color: AppColors.info),
               if (header.urgent)
                 _identity('مستعجل', color: AppColors.error, bold: true),
             ],
@@ -114,9 +123,9 @@ class BillHeaderCard extends StatelessWidget {
                 icon: Icons.local_shipping_rounded,
               ),
               TailoringInfoTile(
-                label: 'الاستحقاق',
-                value: header.givingDate,
-                icon: Icons.schedule_rounded,
+                label: 'اخذ المقاسات',
+                value: header.measurementsBy,
+                icon: Icons.straighten_rounded,
               ),
               // if (currencyLabel != null)
               //   TailoringInfoTile(
@@ -130,9 +139,8 @@ class BillHeaderCard extends StatelessWidget {
                     header.ordsName ??
                     (header.handingDone ? 'تم التسليم' : 'قيد التنفيذ'),
                 icon: Icons.flag_rounded,
-                valueColor: header.handingDone
-                    ? AppColors.success
-                    : AppColors.warning,
+                valueColor:
+                    header.handingDone ? AppColors.success : AppColors.warning,
               ),
               // TailoringInfoTile(
               //   label: 'الموديلات',

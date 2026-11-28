@@ -46,14 +46,30 @@ enum CuttingBillsListMode {
 class CuttingBillsListScreen extends ConsumerStatefulWidget {
   final CuttingBillsListMode mode;
 
-  const CuttingBillsListScreen({super.key, this.mode = CuttingBillsListMode.view});
+  const CuttingBillsListScreen({
+    super.key,
+    this.mode = CuttingBillsListMode.view,
+  });
 
   @override
   ConsumerState<CuttingBillsListScreen> createState() =>
       _CuttingBillsListScreenState();
 }
 
-class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen> {
+class _CuttingBillsListScreenState
+    extends ConsumerState<CuttingBillsListScreen> {
+  bool get _isEditPicker => widget.mode == CuttingBillsListMode.editPicker;
+
+  CuttingBillsListState get _listState =>
+      _isEditPicker
+          ? ref.watch(tailoringEditBillsListProvider)
+          : ref.watch(cuttingBillsListProvider);
+
+  CuttingBillsListNotifier get _listNotifier =>
+      _isEditPicker
+          ? ref.read(tailoringEditBillsListProvider.notifier)
+          : ref.read(cuttingBillsListProvider.notifier);
+
   final TextEditingController _searchCtrl = TextEditingController();
   final ScrollController _scrollCtrl = ScrollController();
 
@@ -75,7 +91,7 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
     // non-autoDispose provider held the last search text for the whole session.
     // Wiping the state first is what actually fixes the sticky search.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final notifier = ref.read(cuttingBillsListProvider.notifier);
+      final notifier = _listNotifier;
       notifier.resetTransient();
       // الحقل يبدأ فارغاً دائماً بعد التصفير — لا نسخة من بحثٍ سابق.
       // The field always starts empty after the wipe — no ghost of a past search.
@@ -96,15 +112,16 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
   /// Load the next page shortly before reaching the end.
   void _onScroll() {
     if (!_scrollCtrl.hasClients) return;
-    final remaining = _scrollCtrl.position.maxScrollExtent - _scrollCtrl.position.pixels;
+    final remaining =
+        _scrollCtrl.position.maxScrollExtent - _scrollCtrl.position.pixels;
     if (remaining < 320) {
-      ref.read(cuttingBillsListProvider.notifier).loadMore();
+      _listNotifier.loadMore();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(cuttingBillsListProvider);
+    final state = _listState;
     // أسماء مراحل السير للشرائح النشطة — من القاموس نفسه الذي يغذي لوحة الفلترة.
     // Workflow stage names for the active chips — from the same dictionary feeding the sheet.
     final reference = ref.watch(tailoringReferenceProvider).value;
@@ -134,7 +151,7 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
                 children: [
                   Text(
                     widget.mode.title,
-                    style:  TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
                       color: AppColors.textPrimary,
@@ -159,7 +176,7 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
         ),
         actions: [
           IconButton(
-            onPressed: () => ref.read(cuttingBillsListProvider.notifier).refresh(),
+            onPressed: () => _listNotifier.refresh(),
             icon: const Icon(Icons.refresh_rounded),
             tooltip: 'تحديث',
           ),
@@ -187,26 +204,27 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
         children: [
           TextField(
             controller: _searchCtrl,
-            onChanged: (q) =>
-                ref.read(cuttingBillsListProvider.notifier).search(q),
+            onChanged: (q) => _listNotifier.search(q),
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
             decoration: InputDecoration(
-              hintText: 'رقم الفاتورة / الرقم اليدوي / العميل / الهاتف / المستفيد',
+              hintText:
+                  'رقم الفاتورة / الرقم اليدوي / العميل / الهاتف / المستفيد',
               hintStyle: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textSecondary,
               ),
               prefixIcon: const Icon(Icons.search_rounded, size: 20),
-              suffixIcon: _searchCtrl.text.isEmpty
-                  ? null
-                  : IconButton(
-                      icon: const Icon(Icons.clear_rounded, size: 18),
-                      onPressed: () {
-                        _searchCtrl.clear();
-                        ref.read(cuttingBillsListProvider.notifier).search('');
-                      },
-                    ),
+              suffixIcon:
+                  _searchCtrl.text.isEmpty
+                      ? null
+                      : IconButton(
+                        icon: const Icon(Icons.clear_rounded, size: 18),
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          _listNotifier.search('');
+                        },
+                      ),
               filled: true,
               fillColor: AppColors.surfaceSubtle,
               isDense: true,
@@ -240,13 +258,15 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
                   style: const TextStyle(fontSize: 11.5),
                 ),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: state.hasActiveFilters
-                      ? AppColors.primary
-                      : AppColors.textSecondary,
+                  foregroundColor:
+                      state.hasActiveFilters
+                          ? AppColors.primary
+                          : AppColors.textSecondary,
                   side: BorderSide(
-                    color: state.hasActiveFilters
-                        ? AppColors.primary
-                        : AppColors.border,
+                    color:
+                        state.hasActiveFilters
+                            ? AppColors.primary
+                            : AppColors.border,
                   ),
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   visualDensity: VisualDensity.compact,
@@ -327,7 +347,7 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
   /// لوحة الفلترة الموسّعة — تعيد صورة كاملة لكل الفلاتر فتُطبّق دفعة واحدة
   /// The extended filter sheet — returns a whole picture of every filter, applied at once.
   Future<void> _openFilterSheet() async {
-    final state = ref.read(cuttingBillsListProvider);
+    final state = _listState;
     final result = await showModalBottomSheet<BillsFilterResult>(
       context: context,
       isScrollControlled: true,
@@ -335,11 +355,11 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
-      builder: (_) => BillsFilterSheet(state: state),
+      builder: (_) => BillsFilterSheet(state: state, editMode: _isEditPicker),
     );
 
     if (result == null || !mounted) return;
-    await ref.read(cuttingBillsListProvider.notifier).applyFilters(
+    await _listNotifier.applyFilters(
       from: result.from,
       to: result.to,
       billKind: result.billKind,
@@ -355,7 +375,7 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
   /// لوحة الفرز — الحقل والاتجاه معاً
   /// The sort sheet — the field and the direction together.
   Future<void> _openSortSheet() async {
-    final state = ref.read(cuttingBillsListProvider);
+    final state = _listState;
     final result = await showModalBottomSheet<BillsSortResult>(
       context: context,
       isScrollControlled: true,
@@ -363,8 +383,12 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
-      builder: (_) =>
-          BillsSortSheet(current: state.sortField, desc: state.sortDesc),
+      builder:
+          (_) => BillsSortSheet(
+            current: state.sortField,
+            desc: state.sortDesc,
+            editMode: _isEditPicker,
+          ),
     );
 
     if (result == null || !mounted) return;
@@ -381,22 +405,24 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
     CuttingBillsListState state,
     TailoringReference? reference,
   ) {
-    final notifier = ref.read(cuttingBillsListProvider.notifier);
+    final notifier = _listNotifier;
     final chips = <Widget>[];
 
     void add(String label, String key) {
-      chips.add(InputChip(
-        label: Text(label, style: const TextStyle(fontSize: 11)),
-        labelStyle: TextStyle(
-          color: AppColors.primary,
-          fontWeight: FontWeight.w700,
+      chips.add(
+        InputChip(
+          label: Text(label, style: const TextStyle(fontSize: 11)),
+          labelStyle: TextStyle(
+            color: AppColors.primary,
+            fontWeight: FontWeight.w700,
+          ),
+          deleteIcon: const Icon(Icons.close_rounded, size: 14),
+          onDeleted: () => notifier.removeFilter(key),
+          backgroundColor: AppColors.primary.withValues(alpha: 0.08),
+          side: BorderSide(color: AppColors.primary.withValues(alpha: 0.35)),
+          visualDensity: VisualDensity.compact,
         ),
-        deleteIcon: const Icon(Icons.close_rounded, size: 14),
-        onDeleted: () => notifier.removeFilter(key),
-        backgroundColor: AppColors.primary.withValues(alpha: 0.08),
-        side: BorderSide(color: AppColors.primary.withValues(alpha: 0.35)),
-        visualDensity: VisualDensity.compact,
-      ));
+      );
     }
 
     if (state.hasRange) add(_rangeText(state), 'date');
@@ -415,10 +441,11 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
       );
     }
     if (state.stage != null) {
-      final name = reference?.activeStages
-          .where((s) => s.ordsid == state.stage)
-          .firstOrNull
-          ?.ordsname;
+      final name =
+          reference?.activeStages
+              .where((s) => s.ordsid == state.stage)
+              .firstOrNull
+              ?.ordsname;
       add(name ?? 'مرحلة ${state.stage}', 'stage');
     }
     if (state.payment != null) {
@@ -433,13 +460,15 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
     if (state.branch != null) add('فرع ${state.branch}', 'branch');
     if (state.year != null) add('سنة ${state.year}', 'year');
 
-    chips.add(ActionChip(
-      label: const Text('مسح الكل', style: TextStyle(fontSize: 11)),
-      onPressed: () => notifier.clearFilters(),
-      backgroundColor: AppColors.surfaceSubtle,
-      side: const BorderSide(color: AppColors.border),
-      visualDensity: VisualDensity.compact,
-    ));
+    chips.add(
+      ActionChip(
+        label: const Text('مسح الكل', style: TextStyle(fontSize: 11)),
+        onPressed: () => notifier.clearFilters(),
+        backgroundColor: AppColors.surfaceSubtle,
+        side: const BorderSide(color: AppColors.border),
+        visualDensity: VisualDensity.compact,
+      ),
+    );
     return chips;
   }
 
@@ -470,16 +499,20 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.wifi_off_rounded, size: 52, color: AppColors.error),
+              const Icon(
+                Icons.wifi_off_rounded,
+                size: 52,
+                color: AppColors.error,
+              ),
               const SizedBox(height: 14),
               Text(
                 state.error!,
                 textAlign: TextAlign.center,
-                style:  TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
               ),
               const SizedBox(height: 16),
               ElevatedButton.icon(
-                onPressed: () => ref.read(cuttingBillsListProvider.notifier).refresh(),
+                onPressed: () => _listNotifier.refresh(),
                 icon: const Icon(Icons.refresh_rounded),
                 label: Text('إعادة المحاولة'),
                 style: ElevatedButton.styleFrom(
@@ -496,7 +529,7 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
     if (state.isEmpty) return _buildEmptyState(state);
 
     return RefreshIndicator(
-      onRefresh: () => ref.read(cuttingBillsListProvider.notifier).refresh(),
+      onRefresh: () => _listNotifier.refresh(),
       child: ListView.separated(
         controller: _scrollCtrl,
         // بطاقات مفصولة بمساحة: القائمة تتنفّس كما في قائمة عملاء المقاسات
@@ -517,17 +550,17 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 14),
       child: Center(
-        child: state.isLoadingMore
-            ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : TextButton(
-                onPressed: () =>
-                    ref.read(cuttingBillsListProvider.notifier).loadMore(),
-                child: Text('تحميل المزيد', style: TextStyle(fontSize: 12)),
-              ),
+        child:
+            state.isLoadingMore
+                ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+                : TextButton(
+                  onPressed: () => _listNotifier.loadMore(),
+                  child: Text('تحميل المزيد', style: TextStyle(fontSize: 12)),
+                ),
       ),
     );
   }
@@ -549,8 +582,10 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
       _ => (
         Icons.content_cut_rounded,
         'لا توجد فواتير تفصيل',
-        'تُعرض في هذا القسم الفواتير المُسندة إلى قصّاص وخيّاط فقط. الفواتير غير المسندة '
-            'لا تظهر هنا، وهذا حدّ في مصدر البيانات لا خطأ في التطبيق.',
+        _isEditPicker
+            ? 'لا توجد فواتير تفصيل متاحة للتعديل في الجداول الأساسية.'
+            : 'تُعرض في هذا القسم الفواتير المُسندة إلى قصّاص وخيّاط فقط. الفواتير غير المسندة '
+                'لا تظهر هنا، وهذا حدّ في مصدر البيانات لا خطأ في التطبيق.',
       ),
     };
 
@@ -564,7 +599,7 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
             const SizedBox(height: 14),
             Text(
               title,
-              style:  TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
                 color: AppColors.textPrimary,
@@ -574,14 +609,14 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
             Text(
               description,
               textAlign: TextAlign.center,
-              style:  TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
             ),
             if (state.query.isNotEmpty || state.hasActiveFilters) ...[
               const SizedBox(height: 16),
               OutlinedButton.icon(
                 onPressed: () {
                   _searchCtrl.clear();
-                  ref.read(cuttingBillsListProvider.notifier).clearFilters();
+                  _listNotifier.clearFilters();
                 },
                 icon: const Icon(Icons.filter_alt_off_rounded, size: 16),
                 label: Text('مسح البحث والفلتر'),
@@ -603,11 +638,13 @@ class _CuttingBillsListScreenState extends ConsumerState<CuttingBillsListScreen>
     switch (widget.mode) {
       case CuttingBillsListMode.view:
         Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => CuttingBillViewScreen(billKey: bill.key)),
+          MaterialPageRoute(
+            builder: (_) => CuttingBillViewScreen(billKey: bill.key),
+          ),
         );
       case CuttingBillsListMode.editPicker:
-        // نموذج التعديل نموذج أولي: البطاقة تُحتاج لاختيار الفاتورة فقط
-        // The edit form is a prototype: the card is needed only to pick the bill.
+        // تُعاد الفاتورة إلى لوحة التفصيل التي تفتح نموذج التعديل المشترك.
+        // The dashboard receives the bill and opens the shared edit form.
         Navigator.of(context).pop(bill);
       case CuttingBillsListMode.progressPicker:
         Navigator.of(context).push(

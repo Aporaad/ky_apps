@@ -17,8 +17,14 @@ typedef BillsSortResult = ({CuttingBillSortField field, bool desc});
 class BillsSortSheet extends StatefulWidget {
   final CuttingBillSortField current;
   final bool desc;
+  final bool editMode;
 
-  const BillsSortSheet({super.key, required this.current, required this.desc});
+  const BillsSortSheet({
+    super.key,
+    required this.current,
+    required this.desc,
+    this.editMode = false,
+  });
 
   @override
   State<BillsSortSheet> createState() => _BillsSortSheetState();
@@ -44,6 +50,17 @@ class _BillsSortSheetState extends State<BillsSortSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final fields =
+        widget.editMode
+            ? const [
+              CuttingBillSortField.date,
+              CuttingBillSortField.billNo,
+              CuttingBillSortField.manualNo,
+              CuttingBillSortField.customer,
+              CuttingBillSortField.total,
+            ]
+            : CuttingBillSortField.values;
+
     return Padding(
       padding: EdgeInsets.only(
         left: 18,
@@ -108,15 +125,16 @@ class _BillsSortSheetState extends State<BillsSortSheet> {
             Flexible(
               child: ListView.separated(
                 shrinkWrap: true,
-                itemCount: CuttingBillSortField.values.length,
+                itemCount: fields.length,
                 separatorBuilder: (_, __) => const SizedBox(height: 6),
                 itemBuilder: (_, index) {
-                  final field = CuttingBillSortField.values[index];
+                  final field = fields[index];
                   final selected = field == _field;
                   return Material(
-                    color: selected
-                        ? AppColors.primary.withValues(alpha: 0.08)
-                        : AppColors.surfaceSubtle,
+                    color:
+                        selected
+                            ? AppColors.primary.withValues(alpha: 0.08)
+                            : AppColors.surfaceSubtle,
                     borderRadius: BorderRadius.circular(10),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(10),
@@ -129,9 +147,8 @@ class _BillsSortSheetState extends State<BillsSortSheet> {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: selected
-                                ? AppColors.primary
-                                : AppColors.border,
+                            color:
+                                selected ? AppColors.primary : AppColors.border,
                           ),
                         ),
                         child: Row(
@@ -139,9 +156,10 @@ class _BillsSortSheetState extends State<BillsSortSheet> {
                             Icon(
                               _iconOf(field),
                               size: 17,
-                              color: selected
-                                  ? AppColors.primary
-                                  : AppColors.textSecondary,
+                              color:
+                                  selected
+                                      ? AppColors.primary
+                                      : AppColors.textSecondary,
                             ),
                             const SizedBox(width: 10),
                             Expanded(
@@ -150,9 +168,10 @@ class _BillsSortSheetState extends State<BillsSortSheet> {
                                 style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w700,
-                                  color: selected
-                                      ? AppColors.primary
-                                      : AppColors.textPrimary,
+                                  color:
+                                      selected
+                                          ? AppColors.primary
+                                          : AppColors.textPrimary,
                                 ),
                               ),
                             ),
@@ -170,9 +189,10 @@ class _BillsSortSheetState extends State<BillsSortSheet> {
                                   ? Icons.radio_button_checked_rounded
                                   : Icons.radio_button_off_rounded,
                               size: 17,
-                              color: selected
-                                  ? AppColors.primary
-                                  : AppColors.textMuted,
+                              color:
+                                  selected
+                                      ? AppColors.primary
+                                      : AppColors.textMuted,
                             ),
                           ],
                         ),
@@ -186,8 +206,9 @@ class _BillsSortSheetState extends State<BillsSortSheet> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: () =>
-                    Navigator.of(context).pop((field: _field, desc: _desc)),
+                onPressed:
+                    () =>
+                        Navigator.of(context).pop((field: _field, desc: _desc)),
                 icon: const Icon(Icons.check_rounded, size: 18),
                 label: Text('تطبيق الترتيب', style: TextStyle(fontSize: 12.5)),
                 style: ElevatedButton.styleFrom(
@@ -214,9 +235,10 @@ class _BillsSortSheetState extends State<BillsSortSheet> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 9),
         decoration: BoxDecoration(
-          color: selected
-              ? AppColors.primary.withValues(alpha: 0.12)
-              : AppColors.surfaceSubtle,
+          color:
+              selected
+                  ? AppColors.primary.withValues(alpha: 0.12)
+                  : AppColors.surfaceSubtle,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: selected ? AppColors.primary : AppColors.border,

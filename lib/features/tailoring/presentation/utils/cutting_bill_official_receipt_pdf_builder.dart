@@ -11,11 +11,12 @@ import '../../data/models/cutting_model_item.dart';
 import '../../data/models/cutting_piece_item.dart';
 import '../../data/models/tailoring_parse.dart';
 
-/// قوالب إخراج فاتورة التفصيل: التفصيلي على الشاشة، أو بطاقة النظام القديمة بالحروف
-/// Cutting-bill output templates: the screen-shaped detailed one, or the legacy card verbatim.
+/// قوالب إخراج فاتورة التفصيل: التفصيلي، البطاقة الرسمية، أو القيد المحاسبي المرتبط.
+/// Cutting-bill output templates: detailed, official card, or the linked accounting entry.
 enum CuttingBillPdfTemplate {
   detailed('النموذج التفصيلي الحالي'),
-  officialReceipt('بطاقة الفاتورة فقط — بلا ترويسة');
+  officialReceipt('بطاقة الفاتورة فقط — بلا ترويسة'),
+  invoiceEntry('قيد الفاتورة');
 
   const CuttingBillPdfTemplate(this.label);
 
@@ -71,8 +72,8 @@ const PdfColor _blue = PdfColor.fromInt(0xFFA27E4E);
 const PdfColor _pink = PdfColor.fromInt(0xFFF6C8F3);
 const PdfColor _ink = PdfColor.fromInt(0xFF000000);
 
-/// يبني بطاقة فاتورة التفصيل الرسمية: صفحة لكل موديل، بحجم البطاقة نفسها.
-/// Builds the official tailoring card: one page per model, the page sized to the card only.
+/// يبني بطاقة فاتورة التفصيل الرسمية: صفحة لكل طلب قماش في `MULTI_CLOTHS`، لا لكل موديل.
+/// Builds the official tailoring card: one page per `MULTI_CLOTHS` fabric order, not per model.
 ///
 /// لا ترويسة ولا تذييل ولا توقيعات — البطاقة وحدها كما تخرج من النظام القديم. والصناديق
 /// الفارغة تُطبع إطارات فارغة كما في النموذج الورقي: إطار بلا بيانات، لا شرطة ولا مخترَع.
@@ -86,27 +87,44 @@ Future<Uint8List> buildCuttingBillOfficialReceiptPdf({
   final doc = pw.Document(theme: theme);
   final format = PdfPageFormat(_cardW, _cardH);
 
-  final models = detail.models;
-  // فاتورة بلا موديلات تُطبع بطاقة واحدة بالمعلومات العامة، لا صفحة فارغة
-  // A bill without models still prints one card with its common data, never a blank page.
-  final cards = models.isEmpty ? <CuttingModelItem?>[null] : models;
+  final cards = _officialReceiptCards(detail);
 
   for (var i = 0; i < cards.length; i++) {
-    doc.addPage(pw.Page(
-      pageFormat: format,
-      margin: const pw.EdgeInsets.all(0),
-      build: (context) => _card(
-        context,
-        cards[i],
-        index: i + 1,
-        total: cards.length,
-        detail: detail,
-        printedBy: printedBy,
+    doc.addPage(
+      pw.Page(
+        pageFormat: format,
+        margin: const pw.EdgeInsets.all(0),
+        build:
+            (context) => _card(
+              context,
+              cards[i].model,
+              piece: cards[i].piece,
+              index: i + 1,
+              total: cards.length,
+              detail: detail,
+              printedBy: printedBy,
+            ),
       ),
-    ));
+    );
   }
 
   return doc.save();
+}
+
+/// بطاقة لكل صف قماش فعلي؛ وفي الفاتورة الخالية من الأقمشة تبقى بطاقة عامة واحدة.
+/// One card per real fabric row; a bill with no fabrics still gets one common card.
+List<({CuttingModelItem? model, CuttingPieceItem? piece})>
+_officialReceiptCards(CuttingBillDetail detail) {
+  final cards = <({CuttingModelItem? model, CuttingPieceItem? piece})>[];
+
+  for (final model in detail.models) {
+    for (final piece in model.pieces) {
+      cards.add((model: model, piece: piece));
+    }
+  }
+
+  if (cards.isEmpty) cards.add((model: null, piece: null));
+  return cards;
 }
 
 // ─── البطاقة: Stack بإحداثيات الأصل ────────────────────────────────────────────
@@ -117,6 +135,7 @@ Future<Uint8List> buildCuttingBillOfficialReceiptPdf({
 pw.Widget _card(
   pw.Context context,
   CuttingModelItem? model, {
+  required CuttingPieceItem? piece,
   required int index,
   required int total,
   required CuttingBillDetail detail,
@@ -129,10 +148,11 @@ pw.Widget _card(
   final urgent = header.urgent;
   final rail = urgent ? _rail : _blue;
   final accent = urgent ? _red : _blue;
-  final pieces = model?.pieces ?? const <CuttingPieceItem>[];
-  final piece = pieces.isEmpty ? null : pieces.first;
   final specs = model?.specs ?? const CuttingModelSpecs();
-  final orderNo = piece?.ohdId?.toString();
+  // الرقمان من مصدرهما المباشر: SALES_BILL.OHID للطلب، وMULTI_CLOTHS.OHDID للطلب الفرعي.
+  // Both ids come from their direct source: SALES_BILL.OHID and MULTI_CLOTHS.OHDID.
+  final orderNo = _idText(header.ohid);
+  final subOrderNo = _idText(piece?.ohdId);
   final labels = detail.measureLabels;
 
   String? m(String key) => tailoringNumberOrNull(model?.measurements[key]);
@@ -148,161 +168,374 @@ pw.Widget _card(
   return pw.SizedBox(
     width: _cardW,
     height: _cardH,
-    child: pw.Stack(children: [
-      // ── الحواف والشريطان الأحمران: اليسار أعرض لأنه يحتضن عمود المال فوقه ──
-      _rect(11.2, 11.2, _x1, _y1),
-      _rect(11.2, 11.2, 53.9, _y1, fill: rail),
-      _rect(761.9, 11.2, 773.9, _y1, fill: rail),
-      _cap(20.5, 22.24, '$index', size: 10.72, color: PdfColors.white, bold: true),
-      _cap(766.0, 22.24, '$index', size: 10.72, color: PdfColors.white, bold: true),
+    child: pw.Stack(
+      children: [
+        // ── الحواف والشريطان الأحمران: اليسار أعرض لأنه يحتضن عمود المال فوقه ──
+        _rect(11.2, 11.2, _x1, _y1),
+        _rect(11.2, 11.2, 53.9, _y1, fill: rail),
+        _rect(761.9, 11.2, 773.9, _y1, fill: rail),
+        _cap(
+          20.5,
+          22.24,
+          '$index',
+          size: 10.72,
+          color: PdfColors.white,
+          bold: true,
+        ),
+        _cap(
+          766.0,
+          22.24,
+          '$index',
+          size: 10.72,
+          color: PdfColors.white,
+          bold: true,
+        ),
 
-      // ── عمود المال: أربعة صناديق بيضاء فوق الشريط، وتسمياتها إلى يمينها ──
-      _cell(context, 35.8, 11.2, 125.9, 33.8, _moneyText(payment?.total), fill: PdfColors.white),
-      _cap(139.84, 27.68, 'الإجمالي'),
-      _cell(context, 35.8, 35.2, 125.9, 57.8, _moneyText(piece?.price), fill: PdfColors.white),
-      _cap(144.80, 51.68, 'السعر'),
-      _cell(context, 35.8, 59.2, 125.9, 81.8, _moneyText(payment?.paid), fill: PdfColors.white),
-      _cap(141.44, 76.16, 'المدفوع'),
-      _cell(context, 35.8, 81.8, 125.9, 105.8, _moneyText(payment?.remaining?.abs()), fill: PdfColors.white),
-      _cap(143.36, 100.16, 'المتبقي'),
+        // ── عمود المال: أربعة صناديق بيضاء فوق الشريط، وتسمياتها إلى يمينها ──
+        _cell(
+          context,
+          35.8,
+          11.2,
+          125.9,
+          33.8,
+          _moneyText(payment?.total),
+          fill: PdfColors.white,
+        ),
+        _cap(139.84, 27.68, 'الإجمالي'),
+        _cell(
+          context,
+          35.8,
+          35.2,
+          125.9,
+          57.8,
+          _moneyText(piece?.price),
+          fill: PdfColors.white,
+        ),
+        _cap(144.80, 51.68, 'السعر'),
+        _cell(
+          context,
+          35.8,
+          59.2,
+          125.9,
+          81.8,
+          _moneyText(payment?.paid),
+          fill: PdfColors.white,
+        ),
+        _cap(141.44, 76.16, 'المدفوع'),
+        _cell(
+          context,
+          35.8,
+          81.8,
+          125.9,
+          105.8,
+          _moneyText(payment?.remaining?.abs()),
+          fill: PdfColors.white,
+        ),
+        _cap(143.36, 100.16, 'المتبقي'),
 
-      // ── التاريخ ──
-      _cell(context, 197.9, 18.7, 305.9, 47.2, _clean(header.date) ?? '', size: 18.72),
-      _cap(314.88, 34.24, 'التاريخ'),
+        // ── التاريخ ──
+        _cell(
+          context,
+          197.9,
+          18.7,
+          305.9,
+          47.2,
+          _clean(header.date) ?? '',
+          size: 18.72,
+        ),
+        _cap(314.88, 34.24, 'التاريخ'),
 
-      // ── رقم الطلب وباركوده (بلا صندوق: نص حر كما في الأصل) ──
-      _cap(538.88, 22.24, 'رقم الطلب'),
-      _cap(518.08, 39.68, orderNo ?? '', size: 16, bold: true),
-      if (orderNo != null) _barcode(360.0, 22.0, 512.0, 45.0, orderNo),
+        // ── رقم الطلب وباركوده (بلا صندوق: نص حر كما في الأصل) ──
+        _cap(538.88, 22.24, 'رقم الطلب'),
+        _cap(518.08, 39.68, orderNo ?? '', size: 16, bold: true),
+        if (orderNo != null) _barcode(360.0, 22.0, 512.0, 45.0, orderNo),
 
-      // ── رقم الفاتورة ──
-      _cell(context, 605.9, 23.2, 701.9, 47.2, _invoiceNo(header)),
-      _cap(716.96, 38.56, 'رقم الفاتوره'),
+        // ── رقم الفاتورة ──
+        _cell(context, 605.9, 23.2, 701.9, 47.2, _invoiceNo(header)),
+        _cap(716.96, 38.56, 'رقم الفاتوره'),
 
-      // ── المستفيد والعميل: صناديق عريضة تُحاذي قيمها يمينها (بداية السطر العربي) ──
-      _cell(context, 488.0, 60.6, 701.9, 83.2,
-          _clean(model?.beneficiary) ?? _clean(header.custName) ?? '', align: pw.TextAlign.right),
-      _cap(717.60, 74.56, 'المستفيد'),
-      _cell(context, 488.0, 84.6, 701.9, 107.2, _clean(header.custName) ?? '', align: pw.TextAlign.right),
-      _cap(726.24, 98.56, 'العميل'),
+        // ── المستفيد والعميل: صناديق عريضة تُحاذي قيمها يمينها (بداية السطر العربي) ──
+        _cell(
+          context,
+          488.0,
+          60.6,
+          701.9,
+          83.2,
+          _clean(model?.beneficiary) ?? _clean(header.custName) ?? '',
+          align: pw.TextAlign.right,
+        ),
+        _cap(717.60, 74.56, 'المستفيد'),
+        _cell(
+          context,
+          488.0,
+          84.6,
+          701.9,
+          107.2,
+          _clean(header.custName) ?? '',
+          align: pw.TextAlign.right,
+        ),
+        _cap(726.24, 98.56, 'العميل'),
 
-      // ── العدّادان ──
-      _cell(context, 281.9, 58.2, 341.9, 83.2, model == null ? '' : '${model.qty}', size: 14.72),
-      _cap(353.92, 71.84, 'العدد للمستفيد'),
-      _cell(context, 281.9, 83.2, 341.9, 107.2, model == null ? '' : '${header.piecesCount}', size: 14.72),
-      _cap(350.88, 94.24, 'العدد الكلي'),
+        // ── العدّادان ──
+        _cell(
+          context,
+          281.9,
+          58.2,
+          341.9,
+          83.2,
+          piece?.qty?.toString() ?? '',
+          size: 14.72,
+        ),
+        _cap(353.92, 71.84, 'العدد للمستفيد'),
+        _cell(
+          context,
+          281.9,
+          83.2,
+          341.9,
+          107.2,
+          model == null ? '' : '${header.piecesCount}',
+          size: 14.72,
+        ),
+        _cap(350.88, 94.24, 'العدد الكلي'),
 
-      // ── اسم القصاص وتسميته فوق صندوقه، والمرجع وفئة الخياط ──
-      _cell(context, 185.9, 83.2, 269.9, 107.2, _clean(piece?.cutterName) ?? '',
-          align: pw.TextAlign.right),
-      _cap(198.24, 72.16, 'اسم القصاص', size: 13.28),
-      _cell(context, 35.8, 111.7, 125.9, 131.2, _clean(header.refNo) ?? ''),
-      _cap(152.16, 130.24, 'المرجع'),
-      _cell(context, 185.9, 143.2, 269.9, 167.2, _clean(specs.tipperType) ?? '', size: 10.72),
-      _cap(205.12, 132.16, 'فئة الخياط', size: 13.28),
+        // ── اسم القصاص وتسميته فوق صندوقه، والمرجع وفئة الخياط ──
+        _cell(
+          context,
+          185.9,
+          83.2,
+          269.9,
+          107.2,
+          _clean(piece?.cutterName) ?? '',
+          align: pw.TextAlign.right,
+        ),
+        _cap(198.24, 72.16, 'اسم القصاص', size: 13.28),
+        _cell(context, 35.8, 111.7, 125.9, 131.2, _clean(header.refNo) ?? ''),
+        _cap(152.16, 130.24, 'المرجع'),
+        _cell(
+          context,
+          185.9,
+          143.2,
+          269.9,
+          167.2,
+          _clean(specs.tipperType) ?? '',
+          size: 10.72,
+        ),
+        _cap(205.12, 132.16, 'فئة الخياط', size: 13.28),
 
-      // ── عمود المقاسات الأيمن: صندوق عند الحافة وتسميته خارجها إلى اليمين ──
-      _cell(context, 653.9, 111.7, 701.9, 131.2, m('L1') ?? ''),
-      _cap(721.76, 122.72, measure('L1', 'الطول')),
-      _cell(context, 653.9, 131.2, 701.9, 155.2, m('L2') ?? ''),
-      _cap(721.92, 152.64, measure('L2', 'الكتف')),
-      _cell(context, 653.9, 159.7, 701.9, 179.2, m('L3') ?? ''),
-      _cap(720.00, 170.72, measure('L3', 'طول اليد')),
-      _cell(context, 653.9, 183.7, 701.9, 203.2, m('L4') ?? ''),
-      _cap(717.76, 202.24, measure('L4', 'الرقبة')),
-      _cell(context, 653.9, 209.3, 701.9, 227.2, m('L5') ?? ''),
-      _cap(719.04, 218.72, measure('L5', 'العرض')),
+        // ── عمود المقاسات الأيمن: صندوق عند الحافة وتسميته خارجها إلى اليمين ──
+        _cell(context, 653.9, 111.7, 701.9, 131.2, m('L1') ?? ''),
+        _cap(721.76, 122.72, measure('L1', 'الطول')),
+        _cell(context, 653.9, 131.2, 701.9, 155.2, m('L2') ?? ''),
+        _cap(721.92, 152.64, measure('L2', 'الكتف')),
+        _cell(context, 653.9, 159.7, 701.9, 179.2, m('L3') ?? ''),
+        _cap(720.00, 170.72, measure('L3', 'طول اليد')),
+        _cell(context, 653.9, 183.7, 701.9, 203.2, m('L4') ?? ''),
+        _cap(717.76, 202.24, measure('L4', 'الرقبة')),
+        _cell(context, 653.9, 209.3, 701.9, 227.2, m('L5') ?? ''),
+        _cap(719.04, 218.72, measure('L5', 'العرض')),
 
-      // ── عمود المواصفات الأوسط: خمس خانات لخصائص القطعة، بالترتيب الذي تصل به ──
-      // الخانات بلا تسميات في الأصل، فتُملأ من مواصفات الموديل نفسها لا من تقدير حر.
-      _cell(context, 533.9, 110.9, 653.9, 131.2, _clean(model?.typeName) ?? ''),      
-      _cell(context, 533.9, 185.3, 653.9, 203.2, _clean(specs.gabzorType) ?? ''),
-      _cell(context, 533.9, 161.3, 653.9, 179.2, _clean(specs.comCabakType) ?? ''),      
-      _cell(context, 533.9, 137.3, 653.9, 155.2, _clean(specs.neckType) ?? ''),
-      _cell(context, 533.9, 209.3, 653.9, 227.2, _clean(specs.pocketOrWithout) ?? ''),
+        // ── عمود المواصفات الأوسط: خمس خانات لخصائص القطعة، بالترتيب الذي تصل به ──
+        // الخانات بلا تسميات في الأصل، فتُملأ من مواصفات الموديل نفسها لا من تقدير حر.
+        _cell(
+          context,
+          533.9,
+          110.9,
+          653.9,
+          131.2,
+          _clean(model?.typeName) ?? '',
+        ),
+        _cell(
+          context,
+          533.9,
+          185.3,
+          653.9,
+          203.2,
+          _clean(specs.gabzorType) ?? '',
+        ),
+        _cell(
+          context,
+          533.9,
+          161.3,
+          653.9,
+          179.2,
+          _clean(specs.comCabakType) ?? '',
+        ),
+        _cell(
+          context,
+          533.9,
+          137.3,
+          653.9,
+          155.2,
+          _clean(specs.neckType) ?? '',
+        ),
+        _cell(
+          context,
+          533.9,
+          209.3,
+          653.9,
+          227.2,
+          _clean(specs.pocketOrWithout) ?? '',
+        ),
 
-      // ── جيب الصدر، تطريز، جبزور يد ──
-      // الأحمر يُرسم قبل تسميته البيضاء: العكس يطمر التسمية تحته (ترتيب طبقات الأصل)
-      // The red fill goes down before its white caption; the reverse would bury the caption.
-      _cap(435.84, 106.24, 'جيب الصدر'),
-      _cell(context, 413.9, 110.9, 533.9, 131.2, _clean(specs.mobilePocket) ?? ''),
-      _cell(context, 413.9, 135.7, 473.9, 155.2, piece?.embroideryNo?.toString() ?? '', size: 10.72),
-      _rect(473.9, 137.3, 527.8, 155.2, fill: accent),
-      _cap(488.00, 150.24, 'تطريز', size: 13.28, color: PdfColors.white),
-      _rect(461.9, 167.2, 521.9, 191.2, fill: accent),
-      _cap(472.00, 180.16, 'جبزور يد', size: 13.28, color: PdfColors.white),
+        // ── جيب الصدر، تطريز، جبزور يد ──
+        // الأحمر يُرسم قبل تسميته البيضاء: العكس يطمر التسمية تحته (ترتيب طبقات الأصل)
+        // The red fill goes down before its white caption; the reverse would bury the caption.
+        _cap(435.84, 106.24, 'جيب الصدر'),
+        _cell(
+          context,
+          413.9,
+          110.9,
+          533.9,
+          131.2,
+          _clean(specs.mobilePocket) ?? '',
+        ),
+        _cell(
+          context,
+          413.9,
+          135.7,
+          473.9,
+          155.2,
+          piece?.embroideryNo?.toString() ?? '',
+          size: 10.72,
+        ),
+        _rect(473.9, 137.3, 527.8, 155.2, fill: accent),
+        _cap(488.00, 150.24, 'تطريز', size: 13.28, color: PdfColors.white),
+        _rect(461.9, 167.2, 521.9, 191.2, fill: accent),
+        _cap(472.00, 180.16, 'جبزور يد', size: 13.28, color: PdfColors.white),
 
-      // ── طقطق في الخلية الوردية ──
-      _cap(281.92, 148.16, 'طقطق'),
-      _cell(context, 287.8, 156.6, 341.9, 179.2, _clean(specs.buttonNo) ?? '', size: 10.72, fill: _pink),
+        // ── طقطق في الخلية الوردية ──
+        _cap(281.92, 148.16, 'طقطق'),
+        _cell(
+          context,
+          287.8,
+          156.6,
+          341.9,
+          179.2,
+          _clean(specs.buttonNo) ?? '',
+          size: 10.72,
+          fill: _pink,
+        ),
 
-      // ── القماش ──
-      _cap(124.96, 168.16, 'القماش', size: 13.28),
-      _cell(context, 29.9, 179.2, 257.9, 203.2, _clean(piece?.clothName) ?? '',
-          align: pw.TextAlign.right),
+        // ── القماش ──
+        _cap(124.96, 168.16, 'القماش', size: 13.28),
+        _cell(
+          context,
+          29.9,
+          179.2,
+          257.9,
+          203.2,
+          _clean(piece?.clothName) ?? '',
+          align: pw.TextAlign.right,
+        ),
 
-      // موعد التسليم حُذف بطلب صريح: لا الخلية الحمراء ولا تسميتها في البطاقة
-      // The delivery-date column was removed on request: neither its red cell nor its caption.
+        // موعد التسليم حُذف بطلب صريح: لا الخلية الحمراء ولا تسميتها في البطاقة
+        // The delivery-date column was removed on request: neither its red cell nor its caption.
 
-      // ── هنش / ياردة / خبنة دبل ──
-      _cell(context, 275.8, 211.7, 329.9, 231.2, _num(piece?.hinsh), size: 10.72),
-      _cap(336.64, 232.16, 'هنش'),
-      _cell(context, 275.8, 235.7, 329.9, 255.2, _num(piece?.yards), size: 10.72),
-      _cap(336.64, 256.16, 'ياردة'),
-      _cell(context, 365.9, 239.2, 431.8, 263.2, 'خبنة دبل', size: 13.28,
+        // ── هنش / ياردة / خبنة دبل ──
+        _cell(
+          context,
+          275.8,
+          211.7,
+          329.9,
+          231.2,
+          _num(piece?.hinsh),
+          size: 10.72,
+        ),
+        _cap(336.64, 232.16, 'هنش'),
+        _cell(
+          context,
+          275.8,
+          235.7,
+          329.9,
+          255.2,
+          _num(piece?.yards),
+          size: 10.72,
+        ),
+        _cap(336.64, 256.16, 'ياردة'),
+        _cell(
+          context,
+          365.9,
+          239.2,
+          431.8,
+          263.2,
+          'خبنة دبل',
+          size: 13.28,
           fill: (piece?.hasDoubleHabna ?? false) ? _blue : null,
-          fg: (piece?.hasDoubleHabna ?? false) ? PdfColors.white : _ink),
+          fg: (piece?.hasDoubleHabna ?? false) ? PdfColors.white : _ink,
+        ),
 
-      // ── طول الكبك ──
-      _cell(context, 389.9, 203.2, 467.8, 227.2, m('L10') ?? ''),
-      _cap(474.08, 214.24, 'طول الكبك'),
+        // ── طول الكبك ──
+        _cell(context, 389.9, 203.2, 467.8, 227.2, m('L10') ?? ''),
+        _cap(474.08, 214.24, 'طول الكبك'),
 
-      // ── صف المقاسات السفلي الأفقي: تسمية فوق صندوقها ──
-      _cell(context, 443.8, 239.2, 515.8, 263.2, m('L9') ?? ''),
-      _cap(470.08, 236.64, measure('L9', 'طول الجبزور')),
-      _cell(context, 515.8, 239.2, 587.8, 263.2, m('L8') ?? ''),
-      _cap(555.20, 238.24, measure('L8', 'الخطوة')),
-      _cell(context, 587.8, 239.2, 683.8, 263.2, m('L7') ?? ''),
-      _cap(633.28, 236.64, measure('L7', 'وسط اليد')),
-      _cell(context, 683.8, 239.2, 755.8, 263.2, m('L6') ?? ''),
-      _cap(720.96, 236.64, measure('L6', 'تنزيلة اليد')),
+        // ── صف المقاسات السفلي الأفقي: تسمية فوق صندوقها ──
+        _cell(context, 443.8, 239.2, 515.8, 263.2, m('L9') ?? ''),
+        _cap(470.08, 236.64, measure('L9', 'طول الجبزور')),
+        _cell(context, 515.8, 239.2, 587.8, 263.2, m('L8') ?? ''),
+        _cap(555.20, 238.24, measure('L8', 'الخطوة')),
+        _cell(context, 587.8, 239.2, 683.8, 263.2, m('L7') ?? ''),
+        _cap(633.28, 236.64, measure('L7', 'وسط اليد')),
+        _cell(context, 683.8, 239.2, 755.8, 263.2, m('L6') ?? ''),
+        _cap(720.96, 236.64, measure('L6', 'تنزيلة اليد')),
 
-      // ── شريط أسفل البطاقة: الباركود وتاريخ/رقم الطلب ثم البيان الأصفر ──
-      _rect(23.8, 224.0, 245.9, 260.0, fill: PdfColors.white),
-      if (orderNo != null) _barcode(51.36, 226.0, 160.0, 258.0, '$orderNo$index'),
-      _cap(93.60, 288.48, '$orderNo$index', size: 16, bold: true),
-      _cell(context, 296.6, 272.3, 759.7, 292.3, _clean(specs.notes) ?? '',
-          fill: _yellow, align: pw.TextAlign.right),
+        // ── شريط أسفل البطاقة: الباركود وتاريخ/رقم الطلب ثم البيان الأصفر ──
+        _rect(23.8, 224.0, 245.9, 260.0, fill: PdfColors.white),
+        if (subOrderNo != null)
+          _barcode(51.36, 226.0, 160.0, 258.0, subOrderNo),
+        if (subOrderNo != null)
+          _cap(93.60, 288.48, subOrderNo, size: 16, bold: true),
+        _cell(
+          context,
+          296.6,
+          272.3,
+          759.7,
+          292.3,
+          _clean(specs.notes) ?? '',
+          fill: _yellow,
+          align: pw.TextAlign.right,
+        ),
 
-      // ── صندوقا أسفل البطاقة: ملاحظة المستعجل وشريط «مستعجل» ──
-      // الملاحظة خانة `GIVING_IN`: لا معنى لها على فاتورة غير مستعجلة، فتبقى إطاراً فارغاً
-      // بلون عادي. والشريط الأحمر لا يُرسم أصلاً إن لم تكن مستعجلة — لا مكان ولا نص.
-      // The note is GIVING_IN: meaningless on an ordinary bill, so it stays an empty tinted
-      // outline; and the red «مستعجل» strip is not drawn at all when the bill is not urgent.
-      _cell(
-        context,
-        269.9,
-        292.3,
-        497.9,
-        349.3,
-        urgent ? _clean(header.urgentNote) ?? '' : '',
-        size: 24,
-        fill: urgent ? _red : _yellow,
-        fg: urgent ? PdfColors.white : _ink,
-      ),
-      if (urgent) ...[
-        _cell(context, 497.9, 299.2, 761.9, 359.2, 'مستعجل', size: 40,
-            fill: _red, fg: PdfColors.white),
-        if (total > 1)
-          _cap(626.88, 310.24, '$index', size: 10.72, color: PdfColors.white),
-      ] else if (total > 1)
-        // رقم الموديل بلا شريط أحمر: يُطبع بحبره العادي في موضعه نفسه
-        // With no red strip to sit on, the model index prints in plain ink in its own place.
-        _cap(626.88, 310.24, '$index', size: 10.72),
+        // ── صندوقا أسفل البطاقة: ملاحظة المستعجل وشريط «مستعجل» ──
+        // عرض صندوق «مستعجل» صار نصف عرضه السابق، والفرق كله ذهب إلى مساحة الملاحظة.
+        // The rush box is now half its former width, and the whole difference went to the note.
+        // الملاحظة خانة `GIVING_IN`: لا معنى لها على فاتورة غير مستعجلة، فتبقى إطاراً فارغاً
+        // بلون عادي. والشريط الأحمر لا يُرسم أصلاً إن لم تكن مستعجلة — لا مكان ولا نص.
+        // The note is GIVING_IN: meaningless on an ordinary bill, so it stays an empty tinted
+        // outline; and the red «مستعجل» strip is not drawn at all when the bill is not urgent.
+        _cell(
+          context,
+          269.9,
+          292.3,
+          629.9,
+          349.3,
+          urgent ? _clean(header.urgentNote) ?? '' : '',
+          size: 24,
+          fill: urgent ? _red : _yellow,
+          fg: urgent ? PdfColors.white : _ink,
+        ),
+        if (urgent) ...[
+          _cell(
+            context,
+            629.9,
+            299.2,
+            761.9,
+            359.2,
+            'مستعجل',
+            size: 40,
+            fill: _red,
+            fg: PdfColors.white,
+          ),
+          if (total > 1)
+            _cap(641.88, 310.24, '$index', size: 10.72, color: PdfColors.white),
+        ] else if (total > 1)
+          // رقم بطاقة القماش بلا شريط أحمر: يُطبع بحبره العادي في موضعه نفسه
+          // With no red strip to sit on, the fabric-card index prints in plain ink in its own place.
+          _cap(641.88, 310.24, '$index', size: 10.72),
 
-      // ── ختم أسفل البطاقة: تاريخ الفاتورة ومن طبعها ──
-      _cap(120.16, 318.56, officialPrintStamp(header, printedBy), size: 12),
-    ]),
+        // ── ختم أسفل البطاقة: تاريخ الفاتورة ومن طبعها ──
+        _cap(120.16, 318.56, officialPrintStamp(header, printedBy), size: 12),
+      ],
+    ),
   );
 }
 
@@ -373,38 +606,40 @@ pw.Widget _cell(
       // Clipped at the cell edge: a value wider than its box is cut there, never bleeding into
       // the neighbouring cell.
       child: pw.ClipRect(
-        child: pw.Stack(children: [
-          // الإطار أو التعبئة أوّلاً، ثم النص فوقها
-          // The rule or the fill first, the text on top of it.
-          pw.Container(
-            decoration: pw.BoxDecoration(
-              color: fill,
-              border: pw.Border.all(color: _ink, width: 0.5),
-            ),
-          ),
-          pw.Positioned(
-            left: pad,
-            top: h / 2 + 0.35 * s - _baselineDrop * s,
-            child: pw.SizedBox(
-              width: w - 2 * pad,
-              child: pw.Text(
-                shaped,
-                style: pw.TextStyle(
-                  fontSize: s,
-                  fontWeight: pw.FontWeight.bold,
-                  color: fg ?? _ink,
-                ),
-                textDirection: kPdfShapedTextDirection,
-                textAlign: align,
-                softWrap: false,
-                // سطر واحد يُقص على حدود الخانة: الاسم الطويل لا يعبر حدّ جاره كما في النموذج الورقي
-                // One clipped line: a long value never spills over its neighbour's rule.
-                maxLines: 1,
-                overflow: pw.TextOverflow.clip,
+        child: pw.Stack(
+          children: [
+            // الإطار أو التعبئة أوّلاً، ثم النص فوقها
+            // The rule or the fill first, the text on top of it.
+            pw.Container(
+              decoration: pw.BoxDecoration(
+                color: fill,
+                border: pw.Border.all(color: _ink, width: 0.5),
               ),
             ),
-          ),
-        ]),
+            pw.Positioned(
+              left: pad,
+              top: h / 2 + 0.35 * s - _baselineDrop * s,
+              child: pw.SizedBox(
+                width: w - 2 * pad,
+                child: pw.Text(
+                  shaped,
+                  style: pw.TextStyle(
+                    fontSize: s,
+                    fontWeight: pw.FontWeight.bold,
+                    color: fg ?? _ink,
+                  ),
+                  textDirection: kPdfShapedTextDirection,
+                  textAlign: align,
+                  softWrap: false,
+                  // سطر واحد يُقص على حدود الخانة: الاسم الطويل لا يعبر حدّ جاره كما في النموذج الورقي
+                  // One clipped line: a long value never spills over its neighbour's rule.
+                  maxLines: 1,
+                  overflow: pw.TextOverflow.clip,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );
@@ -501,6 +736,10 @@ pw.Widget _barcode(double x0, double y0, double x1, double y1, String data) {
 }
 
 // ─── قراءات القيم ──────────────────────────────────────────────────────────────
+/// رقم الهوية الصالح كما وصل من القاعدة: الصفر والغياب لا يصيران رقماً مخترعاً.
+/// A valid stored identity: zero and absence never become an invented number.
+String? _idText(int? value) => value == null || value <= 0 ? null : '$value';
+
 /// رقم الفاتورة كما تكتبه البطاقة الورقية: الرقم اليدوي إن وُجد، وإلا رقم الفاتورة وحده.
 /// الوصف الكامل «15234 / 2026» أعرض من خانته فيُقصّ، والأصل يطبع الرقم مجرّداً.
 /// The invoice number as the paper card writes it: the manual number when present, otherwise the
@@ -518,9 +757,11 @@ String _moneyText(double? value) => value == null ? '' : tailoringNumber(value);
 
 /// الصفر في هنش/ياردة لا يُطبع: الأصل يترك الخانة فارغة عند غيابه
 /// Zero hides in hinsh/yards, as the original leaves those cells blank.
-String _num(double? value) => (value == null || value == 0) ? '' : tailoringNumber(value);
+String _num(double? value) =>
+    (value == null || value == 0) ? '' : tailoringNumber(value);
 
-String? tailoringNumberOrNull(double? value) => value == null ? null : tailoringNumber(value);
+String? tailoringNumberOrNull(double? value) =>
+    value == null ? null : tailoringNumber(value);
 
 /// سطر أسفل البطاقة: تاريخ الفاتورة، لا تاريخ الطبع، ثم اسم من طبع.
 /// The line at the card's foot: the INVOICE date — the print timestamp was the wrong figure to

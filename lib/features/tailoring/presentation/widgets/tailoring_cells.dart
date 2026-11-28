@@ -108,11 +108,15 @@ class TailoringCell extends StatelessWidget {
           Align(
             heightFactor: 1,
             alignment:
-                numeric ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+                numeric
+                    ? AlignmentDirectional.centerEnd
+                    : AlignmentDirectional.centerStart,
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment:
-                  numeric ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+                  numeric
+                      ? AlignmentDirectional.centerEnd
+                      : AlignmentDirectional.centerStart,
               child:
                   onValueTap == null
                       ? valueText
@@ -159,8 +163,7 @@ class TailoringCellRow extends StatelessWidget {
     return Table(
       defaultVerticalAlignment: TableCellVerticalAlignment.top,
       columnWidths: {
-        for (var i = 0; i < cells.length; i++)
-          i: FlexColumnWidth(weights[i]),
+        for (var i = 0; i < cells.length; i++) i: FlexColumnWidth(weights[i]),
       },
       border: TableBorder(
         verticalInside: BorderSide(color: tailoringGridRule, width: 1),

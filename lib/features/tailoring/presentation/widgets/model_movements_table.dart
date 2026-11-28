@@ -73,7 +73,8 @@ class ModelMovementsTable extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final orderIds = _orderIds;
 
-    final sectionTitle = title ??
+    final sectionTitle =
+        title ??
         (fabricName == null ? 'سجل الحركة' : 'سجل الحركة — $fabricName');
 
     if (orderIds.isEmpty) {
@@ -105,34 +106,38 @@ class ModelMovementsTable extends ConsumerWidget {
       accent: AppColors.primaryLight,
       collapsible: collapsible,
       trailing: async.maybeWhen(
-        data: (rows) => TailoringChip(
-          label: '${rows.length} حركة',
-          color: AppColors.primaryLight,
-        ),
+        data:
+            (rows) => TailoringChip(
+              label: '${rows.length} حركة',
+              color: AppColors.primaryLight,
+            ),
         orElse: () => const SizedBox.shrink(),
       ),
       child: async.when(
-        loading: () => const Padding(
-          padding: EdgeInsets.symmetric(vertical: 12),
-          child: Center(
-            child: SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-          ),
-        ),
-        error: (error, _) => _buildError(ref, error),
-        data: (rows) => rows.isEmpty
-            ? Text(
-                'لا توجد حركات مسجّلة على هذا القماش',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary,
+        loading:
+            () => const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Center(
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 ),
-              )
-            : _buildRows(rows),
+              ),
+            ),
+        error: (error, _) => _buildError(ref, error),
+        data:
+            (rows) =>
+                rows.isEmpty
+                    ? Text(
+                      'لا توجد حركات مسجّلة على هذا القماش',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                      ),
+                    )
+                    : _buildRows(rows),
       ),
     );
   }
@@ -157,17 +162,21 @@ class ModelMovementsTable extends ConsumerWidget {
           ),
           const SizedBox(height: 4),
           TextButton.icon(
-            onPressed: () => ref.invalidate(
-              cuttingMovementsProvider(
-                CuttingMovementsKey(
-                  billNo: billNo,
-                  year: year,
-                  ohdIds: _orderIds,
+            onPressed:
+                () => ref.invalidate(
+                  cuttingMovementsProvider(
+                    CuttingMovementsKey(
+                      billNo: billNo,
+                      year: year,
+                      ohdIds: _orderIds,
+                    ),
+                  ),
                 ),
-              ),
-            ),
             icon: const Icon(Icons.refresh_rounded, size: 16),
-            label: const Text('إعادة المحاولة', style: TextStyle(fontSize: 11.5)),
+            label: const Text(
+              'إعادة المحاولة',
+              style: TextStyle(fontSize: 11.5),
+            ),
           ),
         ],
       ),
@@ -233,17 +242,19 @@ class ModelMovementsTable extends ConsumerWidget {
                 cells[i],
                 textAlign: TextAlign.center,
                 softWrap: true,
-                style: header
-                    ? TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textSecondary,
-                      )
-                    : TextStyle(
-                        fontSize: 11,
-                        fontWeight: i == 0 ? FontWeight.w800 : FontWeight.w600,
-                        color: AppColors.textPrimary,
-                      ),
+                style:
+                    header
+                        ? TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textSecondary,
+                        )
+                        : TextStyle(
+                          fontSize: 11,
+                          fontWeight:
+                              i == 0 ? FontWeight.w800 : FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
               ),
             ),
           ),

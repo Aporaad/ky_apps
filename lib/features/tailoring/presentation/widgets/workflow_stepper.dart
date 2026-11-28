@@ -83,7 +83,8 @@ class _WorkflowStepperState extends State<WorkflowStepper> {
           ),
         if (hiddenCount > 0)
           _ToggleRow(
-            label: 'إظهار المراحل التالية (${hiddenCount > 1 ? '$hiddenCount مراحل' : 'مرحلة واحدة'})',
+            label:
+                'إظهار المراحل التالية (${hiddenCount > 1 ? '$hiddenCount مراحل' : 'مرحلة واحدة'})',
             icon: Icons.expand_more_rounded,
             onTap: () => setState(() => _expanded = true),
           ),
@@ -100,7 +101,9 @@ class _WorkflowStepperState extends State<WorkflowStepper> {
   int _currentIndex() {
     if (widget.currentOrdsid == 0) return -1;
 
-    final exact = widget.stages.indexWhere((s) => s.ordsid == widget.currentOrdsid);
+    final exact = widget.stages.indexWhere(
+      (s) => s.ordsid == widget.currentOrdsid,
+    );
     if (exact >= 0) return exact;
 
     // الحالة بين مرحلتين معروفتين: تُحسب منتهية كل ما قبلها
@@ -168,7 +171,8 @@ class _StepRow extends StatelessWidget {
                   height: 20,
                   decoration: BoxDecoration(
                     color: color.withValues(
-                        alpha: state == _StepState.pending ? 0.08 : 0.15),
+                      alpha: state == _StepState.pending ? 0.08 : 0.15,
+                    ),
                     shape: BoxShape.circle,
                     border: Border.all(color: color, width: 1.2),
                   ),
@@ -178,9 +182,10 @@ class _StepRow extends StatelessWidget {
                   Expanded(
                     child: Container(
                       width: 2,
-                      color: state == _StepState.done
-                          ? AppColors.success.withValues(alpha: 0.5)
-                          : AppColors.border,
+                      color:
+                          state == _StepState.done
+                              ? AppColors.success.withValues(alpha: 0.5)
+                              : AppColors.border,
                     ),
                   ),
               ],
@@ -200,12 +205,14 @@ class _StepRow extends StatelessWidget {
                           stage.ordsname ?? 'حالة ${stage.ordsid}',
                           style: TextStyle(
                             fontSize: 12,
-                            fontWeight: state == _StepState.pending
-                                ? FontWeight.normal
-                                : FontWeight.bold,
-                            color: state == _StepState.pending
-                                ? AppColors.textSecondary
-                                : AppColors.textPrimary,
+                            fontWeight:
+                                state == _StepState.pending
+                                    ? FontWeight.normal
+                                    : FontWeight.bold,
+                            color:
+                                state == _StepState.pending
+                                    ? AppColors.textSecondary
+                                    : AppColors.textPrimary,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

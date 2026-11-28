@@ -48,32 +48,35 @@ class ModelFabricsTable extends StatelessWidget {
         label: '${model.piecesCount} قطعة',
         color: AppColors.accent,
       ),
-      child: model.pieces.isEmpty
-          ? Text(
-              'لا توجد قطع مسجّلة لهذا الموديل',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textSecondary,
-              ),
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < model.pieces.length; i++) ...[
-                  if (i > 0) const SizedBox(height: 4),
-                  _FabricCard(
-                    piece: model.pieces[i],
-                    selected: model.pieces[i].ohdId != null &&
-                        model.pieces[i].ohdId == selectedOhdId,
-                    onTap: onSelected == null
-                        ? null
-                        : () => onSelected!(model.pieces[i].ohdId),
-                  ),
+      child:
+          model.pieces.isEmpty
+              ? Text(
+                'لا توجد قطع مسجّلة لهذا الموديل',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
+              )
+              : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < model.pieces.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 4),
+                    _FabricCard(
+                      piece: model.pieces[i],
+                      selected:
+                          model.pieces[i].ohdId != null &&
+                          model.pieces[i].ohdId == selectedOhdId,
+                      onTap:
+                          onSelected == null
+                              ? null
+                              : () => onSelected!(model.pieces[i].ohdId),
+                    ),
+                  ],
                 ],
-              ],
-            ),
+              ),
     );
   }
 }
@@ -85,15 +88,11 @@ class _FabricCard extends StatelessWidget {
   final bool selected;
   final VoidCallback? onTap;
 
-  const _FabricCard({
-    required this.piece,
-    required this.selected,
-    this.onTap,
-  });
+  const _FabricCard({required this.piece, required this.selected, this.onTap});
 
   /// أوزان السطر الأول: رقم الطلب وافر لأن قيمه الحقيقية تبلغ 11 رقماً
   /// First-line weights: the order id gets room because its live values run to 11 digits.
-  static const List<double> _firstWeights = [2.2, 2.6, 0.9,0.9, 0.9, 1.0, 1.3];
+  static const List<double> _firstWeights = [2.2, 2.6, 0.9, 0.9, 0.9, 1.0, 1.3];
   static const List<String> _firstLabels = [
     'رقم الطلب',
     'القماش',
@@ -244,33 +243,37 @@ class _FabricCard extends StatelessWidget {
       );
     }
 
-    piece.cutterName != null?add(
-      1.9,
-      TailoringCell(
-        compact: true,
-        label: 'القصّاص',
-        value: piece.cutterName,
-        icon: Icons.content_cut_rounded,
-      ),
-    ):null;
-    piece.hasTailor?add(
-      1.9,
-      TailoringCell(
-        compact: true,
-        label: 'الخيّاط',
-        // «غير مسند» لا «—»: غير المسند حالة إنتاجية لا معلومة ناقصة
-        // "Unassigned" is a production state, not a missing value.
-        value: piece.hasTailor ? piece.tailorName : 'غير مسند',
-        icon: Icons.design_services_rounded,
-        valueColor: piece.hasTailor ? null : AppColors.textSecondary,
-      ),
-    ):Null;
+    piece.cutterName != null
+        ? add(
+          1.9,
+          TailoringCell(
+            compact: true,
+            label: 'القصّاص',
+            value: piece.cutterName,
+            icon: Icons.content_cut_rounded,
+          ),
+        )
+        : null;
+    piece.hasTailor
+        ? add(
+          1.9,
+          TailoringCell(
+            compact: true,
+            label: 'الخيّاط',
+            // «غير مسند» لا «—»: غير المسند حالة إنتاجية لا معلومة ناقصة
+            // "Unassigned" is a production state, not a missing value.
+            value: piece.hasTailor ? piece.tailorName : 'غير مسند',
+            icon: Icons.design_services_rounded,
+            valueColor: piece.hasTailor ? null : AppColors.textSecondary,
+          ),
+        )
+        : Null;
     add(
       1.3,
       TailoringCell(
         compact: true,
         label: 'المرحلة',
-        value: piece.stage.label,
+        value: piece.stageLabel,
         valueColor: _stageColor(piece.stage),
       ),
     );

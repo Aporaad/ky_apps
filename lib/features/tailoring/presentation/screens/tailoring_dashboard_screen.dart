@@ -5,6 +5,7 @@ import '../../../../core/constants/permission_codes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
+import '../../../production_line/presentation/screens/production_line_launcher_screen.dart';
 import '../../data/models/cutting_bill_summary_model.dart';
 import '../widgets/tailoring_action_card.dart';
 import 'cutting_bill_edit_screen.dart';
@@ -42,11 +43,12 @@ class TailoringDashboardScreen extends ConsumerWidget {
           else
             LayoutBuilder(
               builder: (ctx, constraints) {
-                final crossAxisCount = constraints.maxWidth < 480
-                    ? 1
-                    : constraints.maxWidth < 820
-                    ? 2
-                    : 3;
+                final crossAxisCount =
+                    constraints.maxWidth < 480
+                        ? 1
+                        : constraints.maxWidth < 820
+                        ? 2
+                        : 3;
                 return GridView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -55,9 +57,10 @@ class TailoringDashboardScreen extends ConsumerWidget {
                     crossAxisCount: crossAxisCount,
                     crossAxisSpacing: 14,
                     mainAxisSpacing: 14,
-                    childAspectRatio: crossAxisCount == 1
-                        ? 3.6
-                        : (crossAxisCount == 2 ? 2.7 : 2.4),
+                    childAspectRatio:
+                        crossAxisCount == 1
+                            ? 3.6
+                            : (crossAxisCount == 2 ? 2.7 : 2.4),
                   ),
                   itemBuilder: (_, i) => actions[i],
                 );
@@ -103,7 +106,7 @@ class TailoringDashboardScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 12),
-           Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -138,9 +141,13 @@ class TailoringDashboardScreen extends ConsumerWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
       ),
-      child:  Column(
+      child: Column(
         children: [
-          Icon(Icons.lock_outline_rounded, size: 42, color: AppColors.textMuted),
+          Icon(
+            Icons.lock_outline_rounded,
+            size: 42,
+            color: AppColors.textMuted,
+          ),
           SizedBox(height: 10),
           Text(
             'لا تملك صلاحية على قسم التفصيل',
@@ -163,6 +170,22 @@ class TailoringDashboardScreen extends ConsumerWidget {
 
   List<Widget> _buildActions(BuildContext context, AuthState auth) {
     return [
+      // خط الإنتاج: مدخل واحد لثماني محطات، وكل محطة تحمل صلاحيتها الخاصة.
+      // The production line: one entry to eight stations, each with its own grant.
+      if (auth.canAny(Perm.productionViewCodes))
+        TailoringActionCard(
+          title: 'خط الإنتاج',
+          subtitle: 'ثمانية أقسام: من الاعتماد إلى التجهيز النهائي',
+          icon: Icons.alt_route_rounded,
+          badge: 'تشغيل',
+          accent: AppColors.accent,
+          onTap:
+              () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const ProductionLineLauncherScreen(),
+                ),
+              ),
+        ),
       if (auth.can(Perm.tailoringView))
         TailoringActionCard(
           title: 'استعراض فاتورة',
@@ -170,11 +193,12 @@ class TailoringDashboardScreen extends ConsumerWidget {
           icon: Icons.receipt_long_rounded,
           badge: 'استعراض',
           accent: AppColors.primary,
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => const CuttingBillsListScreen(),
-            ),
-          ),
+          onTap:
+              () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const CuttingBillsListScreen(),
+                ),
+              ),
         ),
       if (auth.can(Perm.tailoringCreate))
         TailoringActionCard(
@@ -183,23 +207,26 @@ class TailoringDashboardScreen extends ConsumerWidget {
           icon: Icons.add_circle_outline_rounded,
           badge: 'إضافة',
           accent: AppColors.success,
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const CreateInvoiceScreen()),
-          ),
+          onTap:
+              () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const CreateInvoiceScreen()),
+              ),
         ),
       if (auth.can(Perm.tailoringUpdate))
         TailoringActionCard(
           title: 'تعديل فاتورة',
-          subtitle: 'افتح فاتورة موجودة واستعرض نموذج تعديلها',
+          subtitle: 'تعديل كامل قبل القص، وتعديل مالي وآمن في جميع المراحل',
           icon: Icons.edit_note_rounded,
           badge: 'تعديل',
           accent: AppColors.info,
-          isPrototype: true,
-          onTap: () => _pickThenOpen(
-            context,
-            const CuttingBillsListScreen(mode: CuttingBillsListMode.editPicker),
-            (bill) => CuttingBillEditScreen(billKey: bill.key),
-          ),
+          onTap:
+              () => _pickThenOpen(
+                context,
+                const CuttingBillsListScreen(
+                  mode: CuttingBillsListMode.editPicker,
+                ),
+                (bill) => CuttingBillEditScreen(billKey: bill.key),
+              ),
         ),
       if (auth.can(Perm.tailoringProgress))
         TailoringActionCard(
@@ -209,13 +236,14 @@ class TailoringDashboardScreen extends ConsumerWidget {
           badge: 'متابعة',
           accent: AppColors.warning,
           isPrototype: true,
-          onTap: () => _pickThenOpen(
-            context,
-            const CuttingBillsListScreen(
-              mode: CuttingBillsListMode.progressPicker,
-            ),
-            (bill) => CuttingBillProgressScreen(billKey: bill.key),
-          ),
+          onTap:
+              () => _pickThenOpen(
+                context,
+                const CuttingBillsListScreen(
+                  mode: CuttingBillsListMode.progressPicker,
+                ),
+                (bill) => CuttingBillProgressScreen(billKey: bill.key),
+              ),
         ),
       if (!auth.can(Perm.tailoringCreate) &&
           !auth.can(Perm.tailoringUpdate) &&
@@ -227,9 +255,12 @@ class TailoringDashboardScreen extends ConsumerWidget {
           icon: Icons.dashboard_customize_rounded,
           badge: 'عرض',
           accent: AppColors.accent,
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const CuttingBillsListScreen()),
-          ),
+          onTap:
+              () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const CuttingBillsListScreen(),
+                ),
+              ),
         ),
     ];
   }
@@ -241,14 +272,14 @@ class TailoringDashboardScreen extends ConsumerWidget {
     Widget listScreen,
     Widget Function(CuttingBillSummary bill) buildTarget,
   ) async {
-    final picked = await Navigator.of(context).push<CuttingBillSummary>(
-      MaterialPageRoute(builder: (_) => listScreen),
-    );
+    final picked = await Navigator.of(
+      context,
+    ).push<CuttingBillSummary>(MaterialPageRoute(builder: (_) => listScreen));
 
     if (picked == null || !context.mounted) return;
 
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => buildTarget(picked)),
-    );
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => buildTarget(picked)));
   }
 }

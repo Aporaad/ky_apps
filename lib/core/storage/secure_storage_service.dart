@@ -23,6 +23,11 @@ class SecureStorageService {
   // مفاتيح المقاييس الحيوية
   static const String _biometricEnabledKey = 'ky_biometric_enabled';
   static const String _biometricUserIdKey = 'ky_biometric_user_id';
+  // معرّف التثبيت العشوائي الذي يُشتق منه device_token — لا يُشتق من Build.ID لأنه
+  // مشترك بين كل جهاز على نفس بناء أندرويد (وهو سبب رفض «مسجّل لمستخدم آخر»).
+  // The random install id behind device_token — never Build.ID, which every device on the
+  // same Android build shares (the cause of the "registered to another user" refusal).
+  static const String _biometricDeviceIdKey = 'ky_biometric_device_id';
   // مفاتيح حالة IBAC — تُقرأ وحدها عند إعادة التشغيل فلا نفتح حزمة المستخدم كاملة لكل قرار حجب
   // IBAC state keys — read on their own after a restart, so gating never needs the whole user blob.
   static const String _permissionsKey = 'ky_user_permissions';
@@ -270,6 +275,23 @@ class SecureStorageService {
   Future<void> clearBiometricData() async {
     await _storage.delete(key: _biometricEnabledKey);
     await _storage.delete(key: _biometricUserIdKey);
+  }
+
+  /// معرّف التثبيت الذي يُشتق منه device_token
+  /// The install id the device_token is derived from.
+  ///
+  /// يُولَّد مرة واحدة ويبقى بعد تسجيل الخروج وإلغاء البصمة: تغييره يقطع الربط على الخادم
+  /// ويفرض إعادة تسجيل الجهاز بلا سبب.
+  /// Generated once and kept across logout and revocation: changing it would break the
+  /// server-side binding and force a pointless re-enrollment.
+  Future<String?> getBiometricDeviceId() async {
+    return await _storage.read(key: _biometricDeviceIdKey);
+  }
+
+  /// حفظ معرّف التثبيت — يُكتب عند أول تفعيل للبصمة فقط
+  /// Persist the install id — written on the first biometric enrollment only.
+  Future<void> saveBiometricDeviceId(String value) async {
+    await _storage.write(key: _biometricDeviceIdKey, value: value);
   }
 
   /// مسح كافة البيانات تماماً من الذاكرة بما فيها عنوان الـ API

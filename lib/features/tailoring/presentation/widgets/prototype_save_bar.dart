@@ -47,7 +47,11 @@ class PrototypeSaveBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.lock_clock_rounded, size: 15, color: AppColors.warning),
+          const Icon(
+            Icons.lock_clock_rounded,
+            size: 15,
+            color: AppColors.warning,
+          ),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
@@ -69,7 +73,10 @@ class PrototypeSaveBar extends StatelessWidget {
                 foregroundColor: Colors.white,
                 disabledBackgroundColor: AppColors.border,
                 disabledForegroundColor: AppColors.textMuted,
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 12,
+                ),
               ),
             ),
           ),

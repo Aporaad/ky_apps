@@ -107,86 +107,91 @@ Future<T?> showTailoringCenteredDialog<T>({
                   child: Directionality(
                     textDirection: TextDirection.rtl,
                     child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // شريط العنوان: رجوع (اختياري) + العنوان + إضافات + إغلاق
-                    // The title bar: back (optional) + title + extras + close.
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.background,
-                        border: Border(
-                          bottom: BorderSide(color: AppColors.border),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          if (onBack != null)
-                            IconButton(
-                              tooltip: 'رجوع',
-                              visualDensity: VisualDensity.compact,
-                              icon: const Icon(Icons.arrow_back_rounded,
-                                  size: 19),
-                              onPressed: onBack,
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // شريط العنوان: رجوع (اختياري) + العنوان + إضافات + إغلاق
+                        // The title bar: back (optional) + title + extras + close.
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.background,
+                            border: Border(
+                              bottom: BorderSide(color: AppColors.border),
                             ),
-                          if (icon != null) ...[
-                            Icon(icon,
-                                size: 19,
-                                color: iconColor ?? AppColors.accent),
-                            const SizedBox(width: 8),
-                          ],
-                          Expanded(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerRight,
-                              child: Text(
-                                title,
-                                maxLines: 1,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.textPrimary,
+                          ),
+                          child: Row(
+                            children: [
+                              if (onBack != null)
+                                IconButton(
+                                  tooltip: 'رجوع',
+                                  visualDensity: VisualDensity.compact,
+                                  icon: const Icon(
+                                    Icons.arrow_back_rounded,
+                                    size: 19,
+                                  ),
+                                  onPressed: onBack,
+                                ),
+                              if (icon != null) ...[
+                                Icon(
+                                  icon,
+                                  size: 19,
+                                  color: iconColor ?? AppColors.accent,
+                                ),
+                                const SizedBox(width: 8),
+                              ],
+                              Expanded(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerRight,
+                                  child: Text(
+                                    title,
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
                                 ),
                               ),
+                              if (titleExtra != null) titleExtra,
+                              IconButton(
+                                tooltip: 'إغلاق',
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(Icons.close_rounded, size: 19),
+                                onPressed:
+                                    () => Navigator.of(dialogContext).pop(),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Flexible(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.all(14),
+                            child: builder(dialogContext),
+                          ),
+                        ),
+                        if (bottomBar != null)
+                          Container(
+                            decoration: BoxDecoration(
+                              color: AppColors.background,
+                              border: Border(
+                                top: BorderSide(color: AppColors.border),
+                              ),
                             ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 9,
+                            ),
+                            child: bottomBar,
                           ),
-                          if (titleExtra != null) titleExtra,
-                          IconButton(
-                            tooltip: 'إغلاق',
-                            visualDensity: VisualDensity.compact,
-                            icon: const Icon(Icons.close_rounded, size: 19),
-                            onPressed: () => Navigator.of(dialogContext).pop(),
-                          ),
-                        ],
-                      ),
+                      ],
                     ),
-                    Flexible(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(14),
-                        child: builder(dialogContext),
-                      ),
-                    ),
-                    if (bottomBar != null)
-                      Container(
-                        decoration: BoxDecoration(
-                          color: AppColors.background,
-                          border: Border(
-                            top: BorderSide(color: AppColors.border),
-                          ),
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 9,
-                        ),
-                        child: bottomBar,
-                      ),
-                  ],
-                ),
-              ),
+                  ),
                 ),
               ),
             ),
@@ -231,40 +236,44 @@ void showTailoringDialogMessage(
   }
 
   entry = OverlayEntry(
-    builder: (ctx) => Positioned(
-      left: 16,
-      right: 16,
-      // فوق الكيبورد إن كان مفتوحاً / above the keyboard when it is open.
-      bottom: MediaQuery.viewInsetsOf(ctx).bottom + 18,
-      child: IgnorePointer(
-        child: Material(
-          color: Colors.transparent,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-            decoration: BoxDecoration(
-              color: error ? AppColors.error : AppColors.warning,
-              borderRadius: BorderRadius.circular(10),
-              boxShadow: const [
-                BoxShadow(
-                  color: Colors.black26,
-                  blurRadius: 10,
-                  offset: Offset(0, 3),
+    builder:
+        (ctx) => Positioned(
+          left: 16,
+          right: 16,
+          // فوق الكيبورد إن كان مفتوحاً / above the keyboard when it is open.
+          bottom: MediaQuery.viewInsetsOf(ctx).bottom + 18,
+          child: IgnorePointer(
+            child: Material(
+              color: Colors.transparent,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 11,
                 ),
-              ],
-            ),
-            child: Text(
-              message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
+                decoration: BoxDecoration(
+                  color: error ? AppColors.error : AppColors.warning,
+                  borderRadius: BorderRadius.circular(10),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Colors.black26,
+                      blurRadius: 10,
+                      offset: Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
               ),
             ),
           ),
         ),
-      ),
-    ),
   );
 
   overlay.insert(entry);

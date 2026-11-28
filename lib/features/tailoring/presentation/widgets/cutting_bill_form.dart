@@ -66,7 +66,9 @@ class _CuttingBillFormState extends State<CuttingBillForm> {
     super.initState();
 
     final header = widget.initial?.header;
-    _manualNo = TextEditingController(text: header?.manualBillNo?.toString() ?? '');
+    _manualNo = TextEditingController(
+      text: header?.manualBillNo?.toString() ?? '',
+    );
     _date = TextEditingController(text: header?.date ?? '');
     _refNo = TextEditingController(text: header?.refNo ?? '');
     _details = TextEditingController(text: header?.details ?? '');
@@ -74,9 +76,10 @@ class _CuttingBillFormState extends State<CuttingBillForm> {
     _urgent = header?.urgent ?? false;
 
     final existing = widget.initial?.models ?? const <CuttingModelItem>[];
-    _models = existing.isEmpty
-        ? [_FormModel.empty()]
-        : existing.map(_FormModel.fromModel).toList();
+    _models =
+        existing.isEmpty
+            ? [_FormModel.empty()]
+            : existing.map(_FormModel.fromModel).toList();
   }
 
   @override
@@ -97,11 +100,12 @@ class _CuttingBillFormState extends State<CuttingBillForm> {
   Future<void> _pickCustomer() async {
     final picked = await Navigator.of(context).push<CustomerModel>(
       MaterialPageRoute(
-        builder: (_) => const CustomerPickerScreen(
-          title: 'اختر العميل',
-          subtitle: 'ابحث بالاسم أو الرقم لاختيار صاحب الفاتورة',
-          icon: Icons.person_search_rounded,
-        ),
+        builder:
+            (_) => const CustomerPickerScreen(
+              title: 'اختر العميل',
+              subtitle: 'ابحث بالاسم أو الرقم لاختيار صاحب الفاتورة',
+              icon: Icons.person_search_rounded,
+            ),
       ),
     );
 
@@ -161,7 +165,11 @@ class _CuttingBillFormState extends State<CuttingBillForm> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.construction_rounded, size: 18, color: AppColors.warning),
+          const Icon(
+            Icons.construction_rounded,
+            size: 18,
+            color: AppColors.warning,
+          ),
           const SizedBox(width: 8),
           const Expanded(
             child: Text(
@@ -183,13 +191,14 @@ class _CuttingBillFormState extends State<CuttingBillForm> {
       title: 'العميل',
       icon: Icons.person_rounded,
       accent: AppColors.accent,
-      trailing: widget.initial == null
-          ? null
-          : TailoringChip(
-              label: 'رقم العميل',
-              value: widget.initial!.header.custNo?.toString(),
-              color: AppColors.accent,
-            ),
+      trailing:
+          widget.initial == null
+              ? null
+              : TailoringChip(
+                label: 'رقم العميل',
+                value: widget.initial!.header.custNo?.toString(),
+                color: AppColors.accent,
+              ),
       child: Column(
         children: [
           Row(
@@ -219,11 +228,18 @@ class _CuttingBillFormState extends State<CuttingBillForm> {
             const SizedBox(height: 6),
             Row(
               children: [
-                const Icon(Icons.phone_rounded, size: 12, color: AppColors.textMuted),
+                const Icon(
+                  Icons.phone_rounded,
+                  size: 12,
+                  color: AppColors.textMuted,
+                ),
                 const SizedBox(width: 4),
                 Text(
                   _pickedCustomer!.tel1!,
-                  style:  TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ],
             ),
@@ -253,7 +269,10 @@ class _CuttingBillFormState extends State<CuttingBillForm> {
               const SizedBox(width: 8),
               Expanded(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.surfaceSubtle,
                     borderRadius: BorderRadius.circular(9),
@@ -261,9 +280,12 @@ class _CuttingBillFormState extends State<CuttingBillForm> {
                   ),
                   child: Row(
                     children: [
-                       Text(
+                      Text(
                         'مستعجل',
-                        style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                       const Spacer(),
                       Switch(
@@ -292,7 +314,10 @@ class _CuttingBillFormState extends State<CuttingBillForm> {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          TailoringChip(label: '${_models.length} موديل', color: AppColors.primary),
+          TailoringChip(
+            label: '${_models.length} موديل',
+            color: AppColors.primary,
+          ),
           const SizedBox(width: 6),
           InkWell(
             onTap: _addModelDisabled,
@@ -301,7 +326,11 @@ class _CuttingBillFormState extends State<CuttingBillForm> {
               padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
               child: Row(
                 children: [
-                  Icon(Icons.add_circle_outline_rounded, size: 13, color: AppColors.textMuted),
+                  Icon(
+                    Icons.add_circle_outline_rounded,
+                    size: 13,
+                    color: AppColors.textMuted,
+                  ),
                   SizedBox(width: 3),
                   Text(
                     'إضافة',
@@ -350,7 +379,10 @@ class _CuttingBillFormState extends State<CuttingBillForm> {
             const SizedBox(height: 8),
             Text(
               'قطع هذا الموديل في النظام: ${model.originalPiecesCount}',
-              style: const TextStyle(fontSize: 10.5, color: AppColors.textMuted),
+              style: const TextStyle(
+                fontSize: 10.5,
+                color: AppColors.textMuted,
+              ),
             ),
           ],
         ],
@@ -372,24 +404,26 @@ class _CuttingBillFormState extends State<CuttingBillForm> {
         DropdownButtonFormField<int>(
           value: model.typeNo,
           isDense: true,
-          style:  TextStyle(fontSize: 12.5, color: AppColors.textPrimary),
+          style: TextStyle(fontSize: 12.5, color: AppColors.textPrimary),
           decoration: _inputDecoration(),
-          items: types
-              .map(
-                (type) => DropdownMenuItem<int>(
-                  value: type.typeNo,
-                  child: Text(
-                    type.typeName ?? 'نوع ${type.typeNo}',
-                    style: const TextStyle(fontSize: 12.5),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              )
-              .toList(),
-          onChanged: (value) => setState(() {
-            model.typeNo = value;
-            model.shapeStyleNo = null;
-          }),
+          items:
+              types
+                  .map(
+                    (type) => DropdownMenuItem<int>(
+                      value: type.typeNo,
+                      child: Text(
+                        type.typeName ?? 'نوع ${type.typeNo}',
+                        style: const TextStyle(fontSize: 12.5),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  )
+                  .toList(),
+          onChanged:
+              (value) => setState(() {
+                model.typeNo = value;
+                model.shapeStyleNo = null;
+              }),
         ),
       ],
     );
@@ -409,20 +443,21 @@ class _CuttingBillFormState extends State<CuttingBillForm> {
         DropdownButtonFormField<int>(
           value: model.shapeStyleNo,
           isDense: true,
-          style:  TextStyle(fontSize: 12.5, color: AppColors.textPrimary),
+          style: TextStyle(fontSize: 12.5, color: AppColors.textPrimary),
           decoration: _inputDecoration(),
-          items: styles
-              .map(
-                (style) => DropdownMenuItem<int>(
-                  value: style.shapeStyleNo,
-                  child: Text(
-                    style.styleName ?? 'شكل ${style.shapeStyleNo}',
-                    style: const TextStyle(fontSize: 12.5),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              )
-              .toList(),
+          items:
+              styles
+                  .map(
+                    (style) => DropdownMenuItem<int>(
+                      value: style.shapeStyleNo,
+                      child: Text(
+                        style.styleName ?? 'شكل ${style.shapeStyleNo}',
+                        style: const TextStyle(fontSize: 12.5),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  )
+                  .toList(),
           onChanged: (value) => setState(() => model.shapeStyleNo = value),
         ),
       ],
@@ -436,9 +471,10 @@ class _CuttingBillFormState extends State<CuttingBillForm> {
       accent: AppColors.info,
       child: LayoutBuilder(
         builder: (ctx, constraints) {
-          final columns = constraints.maxWidth < 420
-              ? 2
-              : (constraints.maxWidth < 720 ? 3 : 4);
+          final columns =
+              constraints.maxWidth < 420
+                  ? 2
+                  : (constraints.maxWidth < 720 ? 3 : 4);
           final keys = [for (var i = 1; i <= 12; i++) 'L$i'];
 
           return Wrap(
@@ -496,57 +532,58 @@ class _CuttingBillFormState extends State<CuttingBillForm> {
       title: 'الأقمشة',
       icon: Icons.dry_cleaning_rounded,
       accent: AppColors.accentLight,
-      child: pieces.isEmpty
-          ? const Padding(
-              padding: EdgeInsets.symmetric(vertical: 6),
-              child: Text(
-                'إضافة الأقمشة غير مفعّلة في النموذج الأولي',
-                style: TextStyle(fontSize: 12, color: AppColors.textMuted),
-              ),
-            )
-          : Column(
-              children: [
-                for (final piece in pieces)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 6),
-                    padding: const EdgeInsets.all(9),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceSubtle,
-                      borderRadius: BorderRadius.circular(9),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.checkroom_rounded,
-                          size: 13,
-                          color: AppColors.textMuted,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            '${piece.clothName ?? 'قماش غير محدد'}'
-                            '${piece.colorText == null ? '' : ' — ${piece.colorText}'}',
-                            style:  TextStyle(
-                              fontSize: 11.5,
-                              color: AppColors.textSecondary,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        Text(
-                          piece.hasTailor ? piece.tailorName! : 'غير مسند',
-                          style: const TextStyle(
-                            fontSize: 10.5,
+      child:
+          pieces.isEmpty
+              ? const Padding(
+                padding: EdgeInsets.symmetric(vertical: 6),
+                child: Text(
+                  'إضافة الأقمشة غير مفعّلة في النموذج الأولي',
+                  style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                ),
+              )
+              : Column(
+                children: [
+                  for (final piece in pieces)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 6),
+                      padding: const EdgeInsets.all(9),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceSubtle,
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.checkroom_rounded,
+                            size: 13,
                             color: AppColors.textMuted,
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              '${piece.clothName ?? 'قماش غير محدد'}'
+                              '${piece.colorText == null ? '' : ' — ${piece.colorText}'}',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.textSecondary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          Text(
+                            piece.hasTailor ? piece.tailorName! : 'غير مسند',
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-              ],
-            ),
+                ],
+              ),
     );
   }
 
@@ -594,9 +631,8 @@ class _CuttingBillFormState extends State<CuttingBillForm> {
           readOnly: readOnly,
           maxLines: maxLines,
           keyboardType: numeric ? TextInputType.number : TextInputType.text,
-          inputFormatters: numeric
-              ? [FilteringTextInputFormatter.digitsOnly]
-              : null,
+          inputFormatters:
+              numeric ? [FilteringTextInputFormatter.digitsOnly] : null,
           style: TextStyle(
             fontSize: 12.5,
             color: readOnly ? AppColors.textSecondary : AppColors.textPrimary,
