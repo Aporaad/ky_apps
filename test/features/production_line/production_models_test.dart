@@ -126,6 +126,100 @@ void main() {
     });
   });
 
+  group('Cut-delivery report models', () {
+    test('ProductionInvoice reads the print and audit fields in both cases', () {
+      final invoice = ProductionInvoice.fromJson({
+        'ohid': '262115408',
+        'bill_no': '22140',
+        'year': '2026',
+        'PRINTED_AT': '2026-11-20 10:30',
+        'PRINT_USER': 'أرشناء',
+        'CREATED_BY_NAME': 'المدير',
+        'CREATED_ON': '2026-11-18 09:00',
+        'LAST_UPDATED_BY_NAME': 'أرشناء',
+        'LAST_UPDATED_ON': '2026-11-20 10:30',
+      });
+
+      expect(invoice.isPrinted, isTrue);
+      expect(invoice.printedAt, '2026-11-20 10:30');
+      expect(invoice.printedBy, 'أرشناء');
+      expect(invoice.auditLabel, contains('الإنشاء في 2026-11-18 09:00 بواسطة المدير'));
+      expect(invoice.auditLabel, contains('التعديل في 2026-11-20 10:30 بواسطة أرشناء'));
+    });
+
+    test('an unprinted invoice reports so and keeps an empty audit line', () {
+      final invoice = ProductionInvoice.fromJson({'ohid': '1', 'bill_no': '1'});
+
+      expect(invoice.isPrinted, isFalse);
+      expect(invoice.auditLabel, '');
+    });
+
+    test('ProductionCutReportRow reads the DET/UN row shape', () {
+      final row = ProductionCutReportRow.fromJson({
+        'OHDID': '2621107201',
+        'OHID': '262110720',
+        'CUTTER_NO1': '4',
+        'CUTTER_NAME': 'حزام محمد عبدالوهاب',
+        'DDATE': '03/11/2026',
+        'DAT': '05/06/2026',
+        'STYLE_NAME': 'قطر',
+        'QTY': '1',
+        'MANUAL_BILL_NO': '10720',
+        'POST': '1',
+        'ORDSTAT_NAME': 'تسليم للقص',
+      });
+
+      expect(row.ohdid, 2621107201);
+      expect(row.cutterName, 'حزام محمد عبدالوهاب');
+      expect(row.qty, 1);
+      expect(row.isUnposted, isFalse);
+      expect(row.statusName, 'تسليم للقص');
+    });
+
+    test('ProductionCutQtyRow reads the aggregated quantity', () {
+      final row = ProductionCutQtyRow.fromJson({
+        'CUTTER_NO': '6',
+        'CUTTER_NAME': 'اصيل مجيب الشميري',
+        'DDATE': '01/11/2026',
+        'STYLE_NAME': 'قطر',
+        'SQTY': '4',
+      });
+
+      expect(row.cutterNo, 6);
+      expect(row.qty, 4);
+      expect(row.date, '01/11/2026');
+    });
+
+    test('ProductionDistributedFabric reads the cancel state', () {
+      final active = ProductionDistributedFabric.fromJson({
+        'OHDID': '2621107201',
+        'OHID': '262110720',
+        'STYLE_NAME': 'قطر',
+        'HINSH': '106',
+        'YARDS': '2.94',
+        'QTY': '1',
+        'CANCEL': '0',
+        'CANCEL_NOTE': null,
+      });
+
+      expect(active.cancelled, isFalse);
+      expect(active.cancelLabel, '');
+      expect(active.hinsh, 106);
+      expect(active.yards, 2.94);
+
+      final cancelled = ProductionDistributedFabric.fromJson({
+        'OHDID': '1',
+        'OHID': '2',
+        'CANCEL': '1',
+        'CANCEL_NOTE': 'خطأ في التسليم',
+        'CANCEL_DATE_TXT': '25/11/2026',
+      });
+
+      expect(cancelled.cancelled, isTrue);
+      expect(cancelled.cancelLabel, 'خطأ في التسليم (25/11/2026)');
+    });
+  });
+
   group('The permission mirror', () {
     test('has unique codes and a label for every module', () {
       expect(allPermissionCodes.toSet().length, allPermissionCodes.length);

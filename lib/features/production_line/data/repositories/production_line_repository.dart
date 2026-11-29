@@ -66,7 +66,7 @@ class ProductionLineRepository {
       query: {
         if (search.trim().isNotEmpty) 'search': search.trim(),
         if (workerNo != null) 'cutter_no': workerNo,
-        if (section == 'approval') ...{
+        if (section == 'approval' || section == 'to_cut') ...{
           'status': status,
           'classification': classification,
           'sort': sort,
@@ -205,6 +205,125 @@ class ProductionLineRepository {
     );
 
     return ProductionActionResult.fromJson(_dataMap(envelope));
+  }
+
+  /// فلترة قائمة التسليم للقص — حالة وتصنيف وترتيب مثل شاشة الاعتماد
+  /// Filter the delivery list — status/classification/sort like the approval screen.
+  Future<ProductionPage<ProductionInvoice>> fetchDeliveryInvoices({
+    String search = '',
+    String status = 'all',
+    String classification = 'all',
+    String sort = 'asc',
+    int page = 1,
+    int limit = 20,
+    CancelToken? cancelToken,
+  }) async {
+    final envelope = await _get(
+      '/production/cut-delivery/invoices',
+      query: {
+        if (search.trim().isNotEmpty) 'search': search.trim(),
+        'status': status,
+        'classification': classification,
+        'sort': sort,
+        'page': page,
+        'limit': limit,
+      },
+      cancelToken: cancelToken,
+    );
+
+    final data = envelope['data'];
+    final meta = envelope['meta'];
+    final items = data is List
+        ? data
+              .whereType<Map>()
+              .map((row) => ProductionInvoice.fromJson(Map<String, dynamic>.from(row)))
+              .toList()
+        : <ProductionInvoice>[];
+
+    return ProductionPage<ProductionInvoice>(
+      items: items,
+      total: _metaInt(meta, 'total'),
+      page: _metaInt(meta, 'page', fallback: page),
+      limit: _metaInt(meta, 'limit', fallback: limit),
+      pages: _metaInt(meta, 'pages'),
+    );
+  }
+
+  /// كشف الطلبات المسلمة للقصاصين في فترة (CUTTING_TO_DET)
+  /// Delivered-to-cutters report over a range (CUTTING_TO_DET).
+  Future<List<ProductionCutReportRow>> fetchCutReportDet(
+    String from,
+    String to, {
+    CancelToken? cancelToken,
+  }) async {
+    final envelope = await _get(
+      '/production/cut-delivery/reports/det',
+      query: {'from': from, 'to': to},
+      cancelToken: cancelToken,
+    );
+    return _list(envelope, ProductionCutReportRow.fromJson);
+  }
+
+  /// كشف الطلبات غير المنجزة حتى تاريخ (CUTTING_TO_UN)
+  /// Unfinished-at-cutters report up to a date (CUTTING_TO_UN).
+  Future<List<ProductionCutReportRow>> fetchCutReportUn(
+    String to, {
+    int? cutterNo,
+    CancelToken? cancelToken,
+  }) async {
+    final envelope = await _get(
+      '/production/cut-delivery/reports/un',
+      query: {
+        'to': to,
+        if (cutterNo != null) 'cutter_no': cutterNo,
+      },
+      cancelToken: cancelToken,
+    );
+    return _list(envelope, ProductionCutReportRow.fromJson);
+  }
+
+  /// خلاص تسليم القصاصين حسب الموديل (CUTTING_TO_QTY / CUTTING_TO_QTY_ONE)
+  /// Quantities per model (CUTTING_TO_QTY / CUTTING_TO_QTY_ONE).
+  Future<List<ProductionCutQtyRow>> fetchCutQtyReport(
+    String from,
+    String to, {
+    int? cutterNo,
+    CancelToken? cancelToken,
+  }) async {
+    final envelope = await _get(
+      '/production/cut-delivery/reports/qty',
+      query: {
+        'from': from,
+        'to': to,
+        if (cutterNo != null) 'cutter_no': cutterNo,
+      },
+      cancelToken: cancelToken,
+    );
+    return _list(envelope, ProductionCutQtyRow.fromJson);
+  }
+
+  /// الأقمشة الموزعة على قصاص محدد مع حالة إلغاء التسليم
+  /// Fabrics distributed to one cutter with the delivery-cancel state.
+  Future<List<ProductionDistributedFabric>> fetchDistributedFabrics(
+    int cutterNo, {
+    CancelToken? cancelToken,
+  }) async {
+    final envelope = await _get(
+      '/production/cut-delivery/distributed',
+      query: {'cutter_no': cutterNo},
+      cancelToken: cancelToken,
+    );
+    return _list(envelope, ProductionDistributedFabric.fromJson);
+  }
+
+  /// تسجيل طباعة الفاتورة في حقول الطباعة بجدول الفاتورة
+  /// Record the bill print into the bill table's print fields.
+  Future<void> recordPrinted(
+    int billNo,
+    int year, {
+    CancelToken? cancelToken,
+  }) async {
+    await _post('/production/cut-delivery/$billNo/$year/printed', body: const {}, cancelToken: cancelToken);
   }
 
   Future<Map<String, dynamic>> _get(

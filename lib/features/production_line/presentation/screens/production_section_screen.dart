@@ -11,6 +11,7 @@ import '../providers/production_line_providers.dart';
 import '../widgets/production_widgets.dart';
 import '../widgets/section_picker_dialog.dart';
 import 'approval/approval_list_screen.dart';
+import 'cutting_delivery_screen.dart';
 import 'production_pieces_sheet.dart';
 
 /// شاشة محطة إنتاج — قائمة فواتير، عاملون، تحديد، وعملية واحدة
@@ -45,9 +46,10 @@ class _ProductionSectionScreenState
 
   @override
   Widget build(BuildContext context) {
-    // الاعتماد له شاشته الجديدة (قائمة + مراجعة على نموذج التعديل)، فلا يمر من هنا.
-    // Approval has its own list/review screen, so this generic shell never renders it.
+    // الاعتماد والتسليم للقص لهما شاشات مخصّصة، فلا يمران من القالب العام.
+    // Approval and cutting delivery have dedicated screens; this shell never renders them.
     if (section.id == 'approval') return const ApprovalListScreen();
+    if (section.id == 'to_cut') return const CuttingDeliveryScreen();
 
     final auth = ref.watch(authNotifierProvider);
 
