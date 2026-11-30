@@ -1007,6 +1007,42 @@ class TailoringPieceDraft {
     );
   }
 
+  /// القطعة نفسها بقماش آخر — تبقى بهويتها المخزّنة: المعرّف المحلي ومعرّف Oracle
+  /// (serverSeqNo1) والأعلام ورقم الطلب الفرعي، ويأتي القماش والاستهلاك والتكلفة
+  /// والسعر من القطعة المختارة في نافذتي الاختيار. تُستخدم في وضع التعديل الكامل
+  /// كي يتغيّر القماش بتحديث الصف نفسه لا بحذفه وإدراج قطعة بمعرّف جديد.
+  /// The same piece with another fabric — it keeps its stored identity: the local id,
+  /// the Oracle id (serverSeqNo1), the flags and the sub-order number, while the
+  /// fabric, consumption, cost and price come from the piece picked in the two
+  /// selection windows. Used in the full-edit mode so a fabric change updates the
+  /// same row instead of deleting it and inserting a piece with a new id.
+  TailoringPieceDraft withFabric(TailoringPieceDraft picked) => TailoringPieceDraft(
+    localId: localId,
+    serverSeqNo1: serverSeqNo1,
+    sanfNo: picked.sanfNo,
+    sanfDno: picked.sanfDno,
+    clothName: picked.clothName,
+    clothType: picked.clothType,
+    colorNo: picked.colorNo,
+    colorText: picked.colorText,
+    gabzorHand: gabzorHand,
+    tatryzIn: tatryzIn,
+    tatryzNo: tatryzNo,
+    buttonNo: buttonNo,
+    habnaDuabl: habnaDuabl,
+    hinsh: picked.hinsh,
+    yards: picked.yards,
+    hinsh1: picked.hinsh1,
+    sharkh: picked.sharkh,
+    price: picked.price,
+    fromStore: picked.fromStore,
+    sanfCost: picked.sanfCost,
+    stkCost: picked.stkCost,
+    available: picked.available,
+    defaultPrice: picked.defaultPrice,
+    ohdidPreview: ohdidPreview,
+  );
+
   /// تسمية العرض المركبة / the composed display label.
   String get displayLabel => tailoringJoin([
     clothName,

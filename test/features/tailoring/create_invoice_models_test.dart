@@ -392,6 +392,61 @@ void main() {
       expect(piece.copyWith(price: 7).ohdidPreview, 2621154631);
     });
 
+    test('withFabric changes the fabric without changing the stored piece identity', () {
+      final original = TailoringPieceDraft(
+        localId: 7,
+        serverSeqNo1: 71,
+        sanfNo: 5,
+        sanfDno: 9,
+        clothName: 'قماش أسود',
+        clothType: 'عرضين',
+        price: 1000,
+        fromStore: 2,
+        gabzorHand: true,
+        tatryzIn: true,
+        tatryzNo: 12,
+        buttonNo: '4',
+        habnaDuabl: true,
+        hinsh: 70,
+        yards: 1.94,
+        ohdidPreview: 2621154631,
+      );
+      final picked = TailoringPieceDraft(
+        sanfNo: 1986,
+        sanfDno: 10101051801,
+        clothName: 'العمران',
+        clothType: 'عرضين/58',
+        price: 11000,
+        fromStore: 1,
+        hinsh: 72,
+        yards: 2.01,
+        sanfCost: 8500,
+        stkCost: 9000,
+      );
+
+      final changed = original.withFabric(picked);
+
+      expect(changed.localId, original.localId);
+      expect(changed.serverSeqNo1, original.serverSeqNo1);
+      expect(changed.ohdidPreview, original.ohdidPreview);
+      expect(changed.sanfNo, picked.sanfNo);
+      expect(changed.sanfDno, picked.sanfDno);
+      expect(changed.clothName, picked.clothName);
+      expect(changed.clothType, picked.clothType);
+      expect(changed.price, picked.price);
+      expect(changed.fromStore, picked.fromStore);
+      expect(changed.hinsh, picked.hinsh);
+      expect(changed.yards, picked.yards);
+      expect(changed.sanfCost, picked.sanfCost);
+      expect(changed.stkCost, picked.stkCost);
+      expect(changed.gabzorHand, isTrue);
+      expect(changed.tatryzIn, isTrue);
+      expect(changed.tatryzNo, 12);
+      expect(changed.buttonNo, '4');
+      expect(changed.habnaDuabl, isTrue);
+      expect(changed.toJson()['seq_no1'], 71);
+    });
+
     test('withQuote refreshes consumption and pricing for the model fabrics', () {
       final piece = TailoringPieceDraft(
         sanfNo: 1,

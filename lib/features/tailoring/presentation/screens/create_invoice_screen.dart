@@ -1298,9 +1298,49 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
 
     // الخطوة 1: الأصناف الرئيسية فقط (المجموعة 101 على الخادم)
     // Step 1: main fabrics only (type 101 served by the server).
+    final piece = await _pickFabric(
+      model,
+      step1Title: 'الخطوة 1: اختيار القماش الرئيسي',
+      backTitle: 'الخطوة 1: القماش الرئيسي',
+      confirmLabel: 'إضافة القطعة',
+      // رقم الطلب الفرعي بصيغة ohid#تسلسل القماش — القطعة التالية في الترتيب
+      // The sub-order number as ohid#fabric sequence — the next piece order.
+      ohdidText: _ohdidText(pieceOrder: _totalPiecesCount + 1),
+    );
+
+    if (!mounted || piece == null) return;
+
+    setState(() {
+      model.pieces.add(piece);
+      _markDirty();
+      _syncTotalDisplay();
+    });
+    // بعد حفظ قماش جديد ينتقل الإدخال إلى حقل سعر البيع التابع للقماش المحفوظ
+    // (طلب المستخدم الحرفي).
+    // After saving a new fabric, input moves to the saved fabric's sale-price
+    // field (literal request).
+    FocusScope.of(context).unfocus();
+    _focusPiecePrice(model, piece);
+  }
+
+  /// نافذتا اختيار القماش — الرئيسي ثم الفرعي مع زر رجوع للخطوة 1، والإضافة تحسب
+  /// تلقائياً، ورقم الطلب الفرعي (OHDID) في الشريط السفلي. تُرجع القطعة المختارة
+  /// أو null عند الإلغاء. تُستخدم لإضافة قماش ولكي يُختار القماش البديل في نافذة
+  /// «تعديل القماش».
+  /// The two fabric windows — the main then the variant, with a back arrow to step 1;
+  /// adding computes automatically and the sub-order number (OHDID) sits in the
+  /// bottom bar. Returns the picked piece or null on cancel. Used to add a fabric and
+  /// to pick the replacement fabric in the "edit fabric" window.
+  Future<TailoringPieceDraft?> _pickFabric(
+    TailoringModelDraft model, {
+    required String step1Title,
+    required String backTitle,
+    required String confirmLabel,
+    required String? ohdidText,
+  }) async {
     var fabric = await showTailoringCenteredDialog<TailoringFabricOption>(
       context: context,
-      title: 'الخطوة 1: اختيار القماش الرئيسي',
+      title: step1Title,
       icon: Icons.palette_rounded,
       maxWidth: 620,
       builder:
@@ -1310,20 +1350,16 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
           ),
     );
 
-    if (!mounted || fabric == null) return;
+    if (!mounted || fabric == null) return null;
 
-    // الخطوة 2: الفرعيات والأعلام — مع زر رجوع للخطوة 1، والإضافة تحسب تلقائياً،
-    // ورقم الطلب الفرعي (OHDID) في الشريط السفلي.
-    // Step 2: variants and flags — with a back arrow to step 1; adding computes
-    // automatically; the sub-order number (OHDID) sits in the bottom bar.
     while (fabric != null) {
-      if (!mounted) return;
+      if (!mounted) return null;
       final stepFabric = fabric;
       final detailKey = GlobalKey<_FabricDetailBodyState>();
 
       final piece = await showTailoringCenteredDialog<TailoringPieceDraft>(
         context: context,
-        title: 'الخطوة 2:اختيار قماش فرعي',
+        title: 'الخطوة 2: اختيار قماش فرعي',
         icon: Icons.palette_rounded,
         maxWidth: 620,
         maxHeightFactor: 0.9,
@@ -1331,7 +1367,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
           if (!mounted) return;
           Navigator.of(context).pop();
         },
-        bottomBar: _FabricBottomBar(detailKey: detailKey),
+        bottomBar: _FabricBottomBar(
+          detailKey: detailKey,
+          confirmLabel: confirmLabel,
+        ),
         builder:
             (_) => _FabricDetailBody(
               key: detailKey,
@@ -1340,34 +1379,18 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
               reference: _reference!,
               model: model,
               fabric: stepFabric,
-              // رقم الطلب الفرعي بصيغة ohid#تسلسل القماش — القطعة التالية في الترتيب
-              // The sub-order number as ohid#fabric sequence — the next piece order.
-              ohdidText: _ohdidText(pieceOrder: _totalPiecesCount + 1),
+              ohdidText: ohdidText,
             ),
       );
 
-      if (!mounted) return;
-
-      if (piece != null) {
-        setState(() {
-          model.pieces.add(piece);
-          _markDirty();
-          _syncTotalDisplay();
-        });
-        // بعد حفظ قماش جديد ينتقل الإدخال إلى حقل سعر البيع التابع للقماش المحفوظ
-        // (طلب المستخدم الحرفي).
-        // After saving a new fabric, input moves to the saved fabric's sale-price
-        // field (literal request).
-        FocusScope.of(context).unfocus();
-        _focusPiecePrice(model, piece);
-        return;
-      }
+      if (!mounted) return null;
+      if (piece != null) return piece;
 
       // رجوع بلا إضافة — تعود للخطوة 1 بجلب القائمة من جديد
       // Back without adding — step 1 opens again.
       fabric = await showTailoringCenteredDialog<TailoringFabricOption>(
         context: context,
-        title: 'الخطوة 1: القماش الرئيسي',
+        title: backTitle,
         icon: Icons.palette_rounded,
         maxWidth: 620,
         builder:
@@ -1377,47 +1400,51 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
             ),
       );
     }
+
+    return null;
   }
 
-  /// «تكرار القماش» — يفتح نافذة إضافة قماش جديد على الخطوة الثانية مباشرة مع
-  /// اختيار القماش الرئيسي والفرعي تلقائياً وتحميل بيانات القماش المنسوخ
+  /// «تكرار القماش» — ينسخ القماش بكامل تفاصيله ويضيفه فوراً بلا نافذة إضافة،
+  /// بمعرّفات فريدة جديدة (معرّف محلي جديد، وبلا معرّف Oracle — قطعة جديدة تُدرج
+  /// عند الحفظ، ورقم الطلب الفرعي يُركَّب عند الحفظ كما يحدث لأي قماش جديد)
   /// (طلب المستخدم الحرفي).
-  /// "Duplicate fabric" — opens the add-fabric window straight on step 2 with the
-  /// main and variant fabrics preselected and the copied fabric's data loaded
-  /// (literal request).
+  /// "Duplicate fabric" — copies the fabric with its full details and adds it
+  /// immediately without the add-fabric window, with fresh unique identifiers
+  /// (a new local id, no Oracle id — a brand-new piece inserted at save, and the
+  /// sub-order number composed at save like any new fabric) (literal request).
   Future<void> _duplicatePiece(TailoringModelDraft model, int index) async {
     if (_contentLocked) return;
     final piece = model.pieces[index];
-    final detailKey = GlobalKey<_FabricDetailBodyState>();
 
-    // القماش الرئيسي يُستنتج من رقم صنف القماش المنسوخ — تُعرض الخطوة 2 مباشرة
-    // The main fabric derives from the copied piece's item number — step 2 shows
-    // directly.
-    final fabric = TailoringFabricOption(sanfNo: piece.sanfNo);
-
-    final newPiece = await showTailoringCenteredDialog<TailoringPieceDraft>(
-      context: context,
-      title: 'الخطوة 2:اختيار قماش فرعي',
-      icon: Icons.palette_rounded,
-      maxWidth: 620,
-      maxHeightFactor: 0.9,
-      bottomBar: _FabricBottomBar(detailKey: detailKey),
-      builder:
-          (_) => _FabricDetailBody(
-            key: detailKey,
-            repo: ref.read(tailoringCreateRepositoryProvider),
-            cancelToken: _cancel,
-            reference: _reference!,
-            model: model,
-            fabric: fabric,
-            ohdidText: _ohdidText(pieceOrder: _totalPiecesCount + 1),
-            // بيانات القماش المنسوخ تُحمَّل والفرعي يُختار تلقائياً
-            // The copied fabric's data loads and its variant is preselected.
-            seedPiece: piece,
-          ),
+    // نسخة كاملة من القماش بمعرّفات جديدة: localId يُتولَّد تلقائياً عند إغفاله،
+    // وserverSeqNo1 = null يجعلها قطعة جديدة تُدرج عند الحفظ لا تحديثاً لصف محفوظ.
+    // A full fabric copy with fresh ids: localId auto-generates when omitted, and
+    // serverSeqNo1 = null makes it a brand-new piece inserted at save, not an
+    // update of a stored row.
+    final newPiece = TailoringPieceDraft(
+      serverSeqNo1: null,
+      sanfNo: piece.sanfNo,
+      sanfDno: piece.sanfDno,
+      clothName: piece.clothName,
+      clothType: piece.clothType,
+      colorNo: piece.colorNo,
+      colorText: piece.colorText,
+      gabzorHand: piece.gabzorHand,
+      tatryzIn: piece.tatryzIn,
+      tatryzNo: piece.tatryzNo,
+      buttonNo: piece.buttonNo,
+      habnaDuabl: piece.habnaDuabl,
+      hinsh: piece.hinsh,
+      yards: piece.yards,
+      hinsh1: piece.hinsh1,
+      sharkh: piece.sharkh,
+      price: piece.price,
+      fromStore: piece.fromStore,
+      sanfCost: piece.sanfCost,
+      stkCost: piece.stkCost,
+      available: piece.available,
+      defaultPrice: piece.defaultPrice,
     );
-
-    if (!mounted || newPiece == null) return;
 
     setState(() {
       model.pieces.add(newPiece);
@@ -3446,13 +3473,17 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     });
   }
 
-  /// نافذة تعديل قماش — الأعلام والسعر ورقم الطلب الفرعي (OHDID)، والحذف متاح منها.
-  /// The fabric edit window — the flags, the price and the sub-order number (OHDID), with
-  /// delete.
+  /// نافذة تعديل قماش — الأعلام والسعر ورقم الطلب الفرعي (OHDID)، مع تغيير القماش
+  /// في مكانه أثناء التعديل الكامل فقط، والحذف متاح منها.
+  /// The fabric edit window — flags, price and sub-order number (OHDID), with in-place
+  /// fabric replacement in full-edit mode only, and delete.
   Future<void> _editPiece(TailoringModelDraft model, int index) async {
     if (_contentLocked) return;
     final piece = model.pieces[index];
     final editKey = GlobalKey<_FabricEditBodyState>();
+    final ohdidText =
+        _ohdidText(pieceOrder: _pieceOrderInBill(model, index)) ??
+        piece.ohdidPreview?.toString();
 
     final updated = await showTailoringCenteredDialog<TailoringPieceDraft>(
       context: context,
@@ -3521,9 +3552,21 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
             piece: piece,
             // رقم الطلب الفرعي بصيغة ohid#تسلسل القماش كما في النظام القديم
             // The sub-order number in the legacy ohid#fabric-sequence format.
-            ohdidText:
-                _ohdidText(pieceOrder: _pieceOrderInBill(model, index)) ??
-                piece.ohdidPreview?.toString(),
+            ohdidText: ohdidText,
+            // لا يظهر الزر إلا في تعديل فاتورة قائمة قبل مرحلة القص؛ الإنشاء لا يغيّر
+            // قطعة محفوظة، والوضع المالي المقفل لا يعدّل هوية القماش.
+            // Shown only while editing an existing bill before cutting; creation has no
+            // stored piece to replace, and locked financial mode cannot change fabric identity.
+            pickFabric:
+                _isEdit
+                    ? () => _pickFabric(
+                      model,
+                      step1Title: 'تغيير القماش الرئيسي',
+                      backTitle: 'تغيير القماش الرئيسي',
+                      confirmLabel: 'تغيير القماش',
+                      ohdidText: ohdidText,
+                    )
+                    : null,
           ),
     );
 
@@ -5563,11 +5606,11 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                           _grade = v ?? tailoringGrades.first;
                           _model.tailorGrade = _grade.display;
                           _model.specs.tipperType = _grade.label;
-                          _model.family = tailoringComposeFamily(
-                            _model.family,
-                            _grade,
-                            widget.reference,
-                          );
+                          // _model.family = tailoringComposeFamily(
+                          //   _model.family,
+                          //   _grade,
+                          //   widget.reference,
+                          // );
                         });
                       },
                     ),
@@ -6744,8 +6787,6 @@ class _FabricDetailBody extends StatefulWidget {
   /// قماش منسوخ («تكرار القماش») — بياناته تُحمَّل والقماش الفرعي يُختار تلقائياً.
   /// A copied fabric ("duplicate fabric") — its data loads and its variant is
   /// preselected.
-  final TailoringPieceDraft? seedPiece;
-
   const _FabricDetailBody({
     super.key,
     required this.repo,
@@ -6754,7 +6795,6 @@ class _FabricDetailBody extends StatefulWidget {
     required this.model,
     required this.fabric,
     this.ohdidText,
-    this.seedPiece,
   });
 
   @override
@@ -6772,13 +6812,9 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
   bool _habnaDuabl = false;
   final TextEditingController _tatryzNo = TextEditingController();
 
-  /// «رقم الزر» لكل قماش على حدة — يُنظَّف تلقائياً عند إضافة قماش جديد، ويُحمَّل
-  /// من القماش المنسوخ فقط عند التكرار (طلب المستخدم الحرفي).
-  /// The per-fabric "button number" — cleared automatically for a new fabric and
-  /// loaded from the copied one only when duplicating (literal request).
-  late final TextEditingController _buttonNo = TextEditingController(
-    text: widget.seedPiece?.buttonNo ?? '',
-  );
+  /// «رقم الزر» لكل قماش على حدة — يُنظَّف تلقائياً عند إضافة قماش جديد.
+  /// The per-fabric "button number" — cleared automatically for a new fabric.
+  late final TextEditingController _buttonNo = TextEditingController();
   final TextEditingController _manualPrice = TextEditingController();
 
   /// نبضة إعادة بناء الشريط السفلي — تُقرع عند اختيار الفرعي وعند اكتمال الاقتباس
@@ -6797,15 +6833,6 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
     // «تكرار القماش»: بيانات القماش المنسوخ تُحمَّل فوراً — الأعلام والسعر ورقم الزر
     // "Duplicate fabric": the copied fabric's data loads at once — flags, price, button
     // number.
-    final seed = widget.seedPiece;
-    if (seed != null) {
-      _habnaDuabl = seed.habnaDuabl;
-      _tatryzIn = seed.tatryzIn;
-      if (seed.tatryzNo != null) _tatryzNo.text = '${seed.tatryzNo}';
-      _manualPrice.text = tailoringNumberText(seed.price);
-      if (!widget.model.gabzorHand) _gabzorHand = seed.gabzorHand;
-    }
-
     Future.microtask(_loadVariants);
   }
 
@@ -6826,28 +6853,13 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
       );
       if (!mounted) return;
 
-      TailoringFabricVariant? preselected;
-      final seedDno = widget.seedPiece?.sanfDno;
-      if (seedDno != null) {
-        for (final v in variants) {
-          if (v.sanfDno == seedDno) {
-            preselected = v;
-            break;
-          }
-        }
-      }
-
       setState(() {
         _variants = variants;
         _loadingVariants = false;
-        // القماش الفرعي للنسخة يُختار تلقائياً (طلب المستخدم الحرفي)
-        // The copy's variant is preselected automatically (literal request).
-        _variant = preselected;
+        _variant = null;
       });
 
-      if (preselected != null) {
-        _runQuote();
-      }
+      _runQuote();
     } on DioException catch (e) {
       if (!mounted || CancelToken.isCancel(e)) return;
       setState(() => _loadingVariants = false);
@@ -7340,8 +7352,12 @@ class _FabricDetailBodyState extends State<_FabricDetailBody> {
 /// button, reading the body's state through the shared key.
 class _FabricBottomBar extends StatelessWidget {
   final GlobalKey<_FabricDetailBodyState> detailKey;
+  final String confirmLabel;
 
-  const _FabricBottomBar({required this.detailKey});
+  const _FabricBottomBar({
+    required this.detailKey,
+    required this.confirmLabel,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -7386,8 +7402,8 @@ class _FabricBottomBar extends StatelessWidget {
                   hasVariant
                       ? () => detailKey.currentState?.confirmAndPop()
                       : null,
-              icon: Icon(Icons.add_circle_outline_rounded, size: 18),
-              label: Text('إضافة القطعة'),
+              icon: Icon(Icons.check_circle_outline_rounded, size: 18),
+              label: Text(confirmLabel),
             ),
           ],
         );
@@ -7396,8 +7412,8 @@ class _FabricBottomBar extends StatelessWidget {
   }
 }
 
-/// جسم نافذة تعديل قماش — الأعلام والسعر فقط (القماش ثابت).
-/// The fabric edit body — the flags and the price (the fabric itself is fixed).
+/// جسم نافذة تعديل قماش — الأعلام والسعر، وتغيير القماش في مكانه عند السماح.
+/// The fabric edit body — flags and price, with in-place fabric replacement when allowed.
 class _FabricEditBody extends StatefulWidget {
   final TailoringPieceDraft piece;
 
@@ -7407,13 +7423,24 @@ class _FabricEditBody extends StatefulWidget {
   /// the piece's position to match the real sub-order format (literal request).
   final String? ohdidText;
 
-  const _FabricEditBody({super.key, required this.piece, this.ohdidText});
+  /// فتح نافذتي اختيار القماش؛ null يعني أن تغيير الهوية غير مسموح في هذا الوضع.
+  /// Opens both fabric pickers; null means fabric identity changes are not allowed.
+  final Future<TailoringPieceDraft?> Function()? pickFabric;
+
+  const _FabricEditBody({
+    super.key,
+    required this.piece,
+    this.ohdidText,
+    this.pickFabric,
+  });
 
   @override
   State<_FabricEditBody> createState() => _FabricEditBodyState();
 }
 
 class _FabricEditBodyState extends State<_FabricEditBody> {
+  late TailoringPieceDraft _piece = widget.piece;
+  bool _changingFabric = false;
   late bool _gabzorHand = widget.piece.gabzorHand;
   late bool _tatryzIn = widget.piece.tatryzIn;
   late bool _habnaDuabl = widget.piece.habnaDuabl;
@@ -7435,9 +7462,9 @@ class _FabricEditBodyState extends State<_FabricEditBody> {
     super.dispose();
   }
 
-  /// القطعة بعد تعديل الأعلام والسعر — هي التي تُعتمد في الجدول، لا النسخة الأصلية.
-  /// The piece after the flags and price edits — it replaces the original in the table.
-  TailoringPieceDraft edited() => widget.piece.copyWith(
+  /// القطعة بعد تعديل الأعلام والسعر أو القماش — هي التي تُعتمد في الجدول.
+  /// The piece after fabric, flags and price edits — the one adopted by the table.
+  TailoringPieceDraft edited() => _piece.copyWith(
     gabzorHand: _gabzorHand,
     tatryzIn: _tatryzIn,
     tatryzNo: _tatryzIn ? int.tryParse(_tatryzNo.text.trim()) : null,
@@ -7445,8 +7472,28 @@ class _FabricEditBodyState extends State<_FabricEditBody> {
     // الفراغ يمسح الرقم / blank clears the number.
     buttonNo: _buttonNo.text.trim(),
     habnaDuabl: _habnaDuabl,
-    price: double.tryParse(_price.text.trim()) ?? widget.piece.price,
+    price: double.tryParse(_price.text.trim()) ?? _piece.price,
   );
+
+  /// استبدال القماش مع الاحتفاظ بالقطعة ومعرّفاتها؛ الإلغاء يتركها كما هي.
+  /// Replace the fabric while keeping the piece and its ids; cancel leaves it unchanged.
+  Future<void> _changeFabric() async {
+    final pickFabric = widget.pickFabric;
+    if (_changingFabric || pickFabric == null) return;
+
+    setState(() => _changingFabric = true);
+    try {
+      final picked = await pickFabric();
+      if (!mounted || picked == null) return;
+
+      setState(() {
+        _piece = _piece.withFabric(picked);
+        _price.text = tailoringNumberText(_piece.price);
+      });
+    } finally {
+      if (mounted) setState(() => _changingFabric = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -7458,15 +7505,33 @@ class _FabricEditBodyState extends State<_FabricEditBody> {
         // The sub-order number in the `ohid#fabric sequence` form — the same one the
         // legacy stores in MULTI_CLOTHS.OHDID (literal request).
         _infoLine('رقم الطلب الفرعي', widget.ohdidText ?? 'يُخصص عند الحفظ'),
-        _infoLine('القماش الفرعي', '${widget.piece.sanfDno}'),
+        _infoLine(
+          'معرّف القطعة',
+          _piece.serverSeqNo1?.toString() ?? 'يُخصص عند الحفظ',
+        ),
+        _infoLine('القماش الفرعي', '${_piece.clothName} · ${_piece.sanfDno}'),
         _infoLine(
           'الاستهلاك',
-          '${tailoringNumber(widget.piece.hinsh1) != null ? '${tailoringNumber(widget.piece.hinsh1)} دبل هنش · ' : ''}'
-              '${tailoringNumber(widget.piece.hinsh)} هنش · '
-              '${tailoringNumber(widget.piece.yards, decimals: 2)} ياردة'
-              '${widget.piece.sharkh != null ? ' · ${widget.piece.sharkh}' : ''}',
+          '${tailoringNumber(_piece.hinsh1) != null ? '${tailoringNumber(_piece.hinsh1)} دبل هنش · ' : ''}'
+              '${tailoringNumber(_piece.hinsh)} هنش · '
+              '${tailoringNumber(_piece.yards, decimals: 2)} ياردة'
+              '${_piece.sharkh != null ? ' · ${_piece.sharkh}' : ''}',
         ),
-        _infoLine('عرض القماش', tailoringWidthDisplay(widget.piece.clothType)),
+        _infoLine('عرض القماش', tailoringWidthDisplay(_piece.clothType)),
+        if (widget.pickFabric != null) ...[
+          SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _changingFabric ? null : _changeFabric,
+            icon: Icon(Icons.swap_horiz_rounded, size: 18),
+            label: Text(
+              _changingFabric ? 'جارٍ اختيار القماش…' : 'تغيير القماش',
+            ),
+          ),
+          Text(
+            'يُحدَّث القماش داخل القطعة نفسها دون حذفها أو تغيير معرّفها ورقم طلبها.',
+            style: TextStyle(fontSize: 10.5, color: AppColors.textMuted),
+          ),
+        ],
         SizedBox(height: 8),
         Row(
           children: [
