@@ -43,10 +43,12 @@ class _CuttingDeliveryScreenState extends ConsumerState<CuttingDeliveryScreen> {
     'pending': 'معلقة',
   };
 
+  // التصنيف من مجموعة حساب العميل المالي: 6 = جاهز، و5 أو الفارغة = تفصيل
+  // Classification by the customer account's group: 6 = ready, 5/empty = detail.
   static const _classificationOptions = <String, String>{
     'all': 'الكل',
-    'orders': 'الطلبات',
-    'ready': 'الجاهز',
+    'detail': 'تفصيل',
+    'ready': 'جاهز',
   };
 
   static const _sortOptions = <String, String>{
@@ -74,6 +76,15 @@ class _CuttingDeliveryScreenState extends ConsumerState<CuttingDeliveryScreen> {
   /// حقل سبب الإلغاء النصي لكل قماش موزَّع — يُملأ عند الجلب ويُقرأ عند الإلغاء
   /// A per-fabric cancel-reason input, seeded on load and read on cancel.
   final Map<int, TextEditingController> _cancelReasonCtrls = {};
+
+  /// شرائط البحث المحلي في لوحات القصاصين والأقمشة والأقمشة الموزعة
+  /// Local search strips for the cutters, fabrics and distributed panels.
+  bool _showCutterSearch = false;
+  bool _showFabricSearch = false;
+  bool _showDistributedSearch = false;
+  final TextEditingController _cutterSearchCtrl = TextEditingController();
+  final TextEditingController _fabricSearchCtrl = TextEditingController();
+  final TextEditingController _distributedSearchCtrl = TextEditingController();
 
   void _rebuildCancelReasonCtrls(List<ProductionDistributedFabric> rows) {
     for (final ctrl in _cancelReasonCtrls.values) {
@@ -146,6 +157,9 @@ class _CuttingDeliveryScreenState extends ConsumerState<CuttingDeliveryScreen> {
     for (final ctrl in _cancelReasonCtrls.values) {
       ctrl.dispose();
     }
+    _cutterSearchCtrl.dispose();
+    _fabricSearchCtrl.dispose();
+    _distributedSearchCtrl.dispose();
     super.dispose();
   }
 
@@ -396,6 +410,11 @@ class _CuttingDeliveryScreenState extends ConsumerState<CuttingDeliveryScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      // لا تقليص عند فتح الكيبورد: تقليص الارتفاع كان يقلب LayoutBuilder بين
+      // وضعي التخطيط فيُعاد بناء الشجرة فيُفقد التركيز فيُغلق الكيبورد فوراً.
+      // Never shrink on IME: shrinking flipped the LayoutBuilder between layout
+      // modes, rebuilding the tree, dropping focus and closing the keyboard.
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         foregroundColor: AppColors.textPrimary,
@@ -659,6 +678,12 @@ class _CuttingDeliveryScreenState extends ConsumerState<CuttingDeliveryScreen> {
         _panelTitle(
           'قائمة القصاصين',
           actions: [
+            _panelSearchToggle(_showCutterSearch, () {
+              setState(() {
+                _showCutterSearch = !_showCutterSearch;
+                if (!_showCutterSearch) _cutterSearchCtrl.clear();
+              });
+            }),
             _reportButton('خلاصة للكل', Icons.summarize_outlined, _qtyReportForAll),
             _reportButton('كشف كلي', Icons.list_alt_outlined, _detReportForAll),
           ],
@@ -673,6 +698,8 @@ class _CuttingDeliveryScreenState extends ConsumerState<CuttingDeliveryScreen> {
             child: _cuttersBody(),
           ),
         ),
+        if (_showCutterSearch)
+          _panelSearchBar(_cutterSearchCtrl, 'بحث عن قصاص…'),
       ],
     );
   }
@@ -690,8 +717,15 @@ class _CuttingDeliveryScreenState extends ConsumerState<CuttingDeliveryScreen> {
       return _panelEmpty('لا يوجد قصاصون');
     }
 
+    final term = _cutterSearchCtrl.text.trim();
+    final workers = term.isEmpty
+        ? _workers
+        : _workers
+            .where((worker) => worker.name.contains(term))
+            .toList(growable: false);
+
     return _rowsViewport(
-      count: _workers.length,
+      count: workers.length,
       headers: null,
       flexes: const [3, 1.4],
       // الأسطر أصبحت سطراً واحداً مضموناً (الأزرار تتقلص معاً) فنستخدم الارتفاع التكيفي
@@ -699,7 +733,7 @@ class _CuttingDeliveryScreenState extends ConsumerState<CuttingDeliveryScreen> {
       // extent applies and three-plus cutters always show.
       fixedExtent: true,
       itemBuilder: (context, index) {
-        final worker = _workers[index];
+        final worker = workers[index];
         final selected = _selectedCutterNo == worker.no;
 
         return Container(
@@ -773,6 +807,67 @@ class _CuttingDeliveryScreenState extends ConsumerState<CuttingDeliveryScreen> {
       labelPadding: const EdgeInsets.symmetric(horizontal: 2),
       padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 0),
       onPressed: action,
+    );
+  }
+
+  /// زر أيقونة بحث صغير بجانب عنوان القسم — يفتح/يغلق شريط البحث
+  /// A small search icon button beside the panel title — toggles the strip.
+  Widget _panelSearchToggle(bool active, VoidCallback onPressed) {
+    return SizedBox(
+      width: 24,
+      height: 24,
+      child: IconButton(
+        tooltip: 'بحث',
+        onPressed: onPressed,
+        padding: EdgeInsets.zero,
+        iconSize: 15,
+        color: active ? AppColors.primary : AppColors.textMuted,
+        icon: const Icon(Icons.search_rounded),
+      ),
+    );
+  }
+
+  /// شريط بحث محلي داخل اللوحة — يصفّي القائمة الظاهرة فوراً
+  /// A local search strip inside the panel — filters the visible list at once.
+  Widget _panelSearchBar(TextEditingController controller, String hint) {
+    return SizedBox(
+      height: 30,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        child: TextField(
+          controller: controller,
+          onChanged: (_) => setState(() {}),
+          style: TextStyle(fontSize: 11, color: AppColors.textPrimary),
+          textAlignVertical: TextAlignVertical.center,
+          decoration: InputDecoration(
+            isDense: true,
+            isCollapsed: true,
+            prefixIcon: Icon(Icons.search_rounded, size: 14, color: AppColors.textMuted),
+            suffixIcon: controller.text.isEmpty
+                ? null
+                : GestureDetector(
+                    onTap: () {
+                      controller.clear();
+                      setState(() {});
+                    },
+                    child: Icon(Icons.close_rounded, size: 13, color: AppColors.textMuted),
+                  ),
+            contentPadding: EdgeInsets.zero,
+            filled: true,
+            fillColor: AppColors.surface,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: AppColors.border.withValues(alpha: 0.7)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: AppColors.border.withValues(alpha: 0.7)),
+            ),
+            hintText: hint,
+            hintStyle: TextStyle(fontSize: 10, color: AppColors.textMuted),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1024,6 +1119,12 @@ class _CuttingDeliveryScreenState extends ConsumerState<CuttingDeliveryScreen> {
               ? 'أقمشة الفاتورة — اختر فاتورة من الجدول'
               : 'أقمشة الفاتورة ${invoice.manualBillNo ?? invoice.billNo}',
           actions: [
+            _panelSearchToggle(_showFabricSearch, () {
+              setState(() {
+                _showFabricSearch = !_showFabricSearch;
+                if (!_showFabricSearch) _fabricSearchCtrl.clear();
+              });
+            }),
             if (_fabricsLoading)
               const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2)),
             PermissionGate(
@@ -1042,6 +1143,8 @@ class _CuttingDeliveryScreenState extends ConsumerState<CuttingDeliveryScreen> {
             child: _invoiceFabricsBody(invoice),
           ),
         ),
+        if (_showFabricSearch)
+          _panelSearchBar(_fabricSearchCtrl, 'بحث عن قماش…'),
       ],
     );
   }
@@ -1059,8 +1162,18 @@ class _CuttingDeliveryScreenState extends ConsumerState<CuttingDeliveryScreen> {
       return _panelEmpty('لا توجد أقمشة في هذه الفاتورة');
     }
 
+    final term = _fabricSearchCtrl.text.trim().toLowerCase();
+    final fabrics = term.isEmpty
+        ? _invoiceFabrics
+        : _invoiceFabrics
+            .where((piece) =>
+                (piece.clothName ?? '').toLowerCase().contains(term) ||
+                (piece.styleName ?? '').toLowerCase().contains(term) ||
+                (piece.beneficiaryName ?? '').toLowerCase().contains(term))
+            .toList(growable: false);
+
     return _rowsViewport(
-      count: _invoiceFabrics.length,
+      count: fabrics.length,
       headers: const [
         'اختيار',
         'رقم الطلب الفرعي',
@@ -1074,7 +1187,7 @@ class _CuttingDeliveryScreenState extends ConsumerState<CuttingDeliveryScreen> {
       ],
       flexes: const [0.7, 1.1, 1.2, 1.8, 1.0, 0.7, 0.7, 0.7, 1.3],
       itemBuilder: (context, index) {
-        final piece = _invoiceFabrics[index];
+        final piece = fabrics[index];
         final selected = _selectedFabricOhdids.contains(piece.ohdid);
 
         return GestureDetector(
@@ -1191,6 +1304,12 @@ class _CuttingDeliveryScreenState extends ConsumerState<CuttingDeliveryScreen> {
               ? 'الأقمشة الموزعة — اختر قصاصاً من القائمة'
               : 'الأقمشة الموزعة للقصاص: $name',
           actions: [
+            _panelSearchToggle(_showDistributedSearch, () {
+              setState(() {
+                _showDistributedSearch = !_showDistributedSearch;
+                if (!_showDistributedSearch) _distributedSearchCtrl.clear();
+              });
+            }),
             PermissionGate(
               code: Perm.prodToCutUndo,
               child: _panelActionButton(
@@ -1211,6 +1330,8 @@ class _CuttingDeliveryScreenState extends ConsumerState<CuttingDeliveryScreen> {
             child: _distributedBody(),
           ),
         ),
+        if (_showDistributedSearch)
+          _panelSearchBar(_distributedSearchCtrl, 'بحث عن قماش موزع…'),
       ],
     );
   }
@@ -1232,8 +1353,19 @@ class _CuttingDeliveryScreenState extends ConsumerState<CuttingDeliveryScreen> {
       return _panelEmpty('لا توجد أقمشة موزعة لهذا القصاص');
     }
 
+    final term = _distributedSearchCtrl.text.trim().toLowerCase();
+    final distributed = term.isEmpty
+        ? _distributed
+        : _distributed
+            .where((fabric) =>
+                (fabric.clothName ?? '').toLowerCase().contains(term) ||
+                (fabric.styleName ?? '').toLowerCase().contains(term) ||
+                (fabric.custName ?? '').toLowerCase().contains(term) ||
+                '${fabric.ohdid}'.contains(term))
+            .toList(growable: false);
+
     return _rowsViewport(
-      count: _distributed.length,
+      count: distributed.length,
       headers: const [
         'Ohdid',
         'الموديل',
@@ -1248,7 +1380,7 @@ class _CuttingDeliveryScreenState extends ConsumerState<CuttingDeliveryScreen> {
       ],
       flexes: const [1.2, 1.0, 0.6, 0.6, 1.0, 1.0, 1.4, 1.3, 0.8, 1.4],
       itemBuilder: (context, index) {
-        final fabric = _distributed[index];
+        final fabric = distributed[index];
         final selected = _selectedCancelOhdids.contains(fabric.ohdid);
 
         return GestureDetector(

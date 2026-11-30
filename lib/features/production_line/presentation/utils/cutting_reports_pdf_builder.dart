@@ -21,7 +21,7 @@ Future<Uint8List> buildCuttingToDetPdf({
   required String fromDate,
   required String toDate,
   required ReportLetterheadInfo letterhead,
-}) => _detStyleReport(
+}) => cuttingDetStyleReport(
   rows: rows,
   title: 'كشف الطلبات المسلمة للقصاصين في تاريخ',
   fromDate: fromDate,
@@ -34,7 +34,7 @@ Future<Uint8List> buildCuttingToUnPdf({
   required List<ProductionCutReportRow> rows,
   required String toDate,
   required ReportLetterheadInfo letterhead,
-}) => _detStyleReport(
+}) => cuttingDetStyleReport(
   rows: rows,
   title: 'كشف الطلبات الغير منجزه عند القصاصين في تاريخ',
   fromDate: null,
@@ -46,7 +46,7 @@ Future<Uint8List> buildCuttingToUnPdf({
 /// كشفا DET/UN: أعمدة (رقم الطلب | الفاتورة | اسم القصاص | تاريخ الفاتورة |
 /// المورد | تاريخ التسليم [- وقت التسليم] | الحالة | البند | العدد) مجمّعة حسب القصاص
 /// The DET/UN family: the grouped columns above, one block per cutter.
-Future<Uint8List> _detStyleReport({
+Future<Uint8List> cuttingDetStyleReport({
   required List<ProductionCutReportRow> rows,
   required String title,
   required String? fromDate,
@@ -211,7 +211,7 @@ Future<Uint8List> buildCuttingToQtyPdf({
   required String fromDate,
   required String toDate,
   required ReportLetterheadInfo letterhead,
-}) => _qtyReport(
+}) => cuttingQtyReport(
   rows: rows,
   fromDate: fromDate,
   toDate: toDate,
@@ -228,7 +228,7 @@ Future<Uint8List> buildCuttingToQtyOnePdf({
   required String fromDate,
   required String toDate,
   required ReportLetterheadInfo letterhead,
-}) => _qtyReport(
+}) => cuttingQtyReport(
   rows: rows,
   fromDate: fromDate,
   toDate: toDate,
@@ -238,7 +238,7 @@ Future<Uint8List> buildCuttingToQtyOnePdf({
   letterhead: letterhead,
 );
 
-Future<Uint8List> _qtyReport({
+Future<Uint8List> cuttingQtyReport({
   required List<ProductionCutQtyRow> rows,
   required String fromDate,
   required String toDate,

@@ -413,6 +413,7 @@ class ProductionCutReportRow {
   final int? post;
   final String? statusName;
   final String? time;
+  final double? calcCutter;
 
   const ProductionCutReportRow({
     required this.ohdid,
@@ -428,6 +429,7 @@ class ProductionCutReportRow {
     this.post,
     this.statusName,
     this.time,
+    this.calcCutter,
   });
 
   factory ProductionCutReportRow.fromJson(Map<String, dynamic> json) {
@@ -445,6 +447,7 @@ class ProductionCutReportRow {
       post: _intOrNull(json['post'] ?? json['POST']),
       statusName: _textOrNull(json['ordstat_name'] ?? json['ORDSTAT_NAME']),
       time: _textOrNull(json['time1'] ?? json['TIME1']),
+      calcCutter: _double(json['calc_cutter'] ?? json['CALC_CUTTER']),
     );
   }
 
@@ -475,6 +478,51 @@ class ProductionCutQtyRow {
       date: _textOrNull(json['ddate'] ?? json['DDATE']),
       styleName: _textOrNull(json['style_name'] ?? json['STYLE_NAME']),
       qty: _int(json['sqty'] ?? json['SQTY'] ?? json['qty'] ?? json['QTY']),
+    );
+  }
+}
+
+/// صف في خلاص استلام قصاص واحد (CUTTING_FROM_QTY_ONE)
+/// A row of the one-cutter receipt summary (CUTTING_FROM_QTY_ONE).
+/// الشق D=1 رصيد مرحّل من ما قبل الفترة، والشق D=2 حركات الفترة نفسها.
+/// Branch D=1 is the carry-forward from before the range, D=2 the in-range movements.
+class ProductionCutQtyOneRow {
+  final bool isCarry;
+  final int? cutterNo;
+  final String cutterName;
+  final String? date;
+  final int pal;
+  final String? styleName;
+  final int qty;
+  final int posted;
+  final int un;
+  final String? accNo;
+
+  const ProductionCutQtyOneRow({
+    this.isCarry = false,
+    this.cutterNo,
+    this.cutterName = '',
+    this.date,
+    this.pal = 0,
+    this.styleName,
+    this.qty = 0,
+    this.posted = 0,
+    this.un = 0,
+    this.accNo,
+  });
+
+  factory ProductionCutQtyOneRow.fromJson(Map<String, dynamic> json) {
+    return ProductionCutQtyOneRow(
+      isCarry: _int(json['d'] ?? json['D']) == 1,
+      cutterNo: _intOrNull(json['cutter_no'] ?? json['CUTTER_NO']),
+      cutterName: _text(json['cutter_name'] ?? json['CUTTER_NAME']),
+      date: _textOrNull(json['ddate'] ?? json['DDATE']),
+      pal: _int(json['pal'] ?? json['PAL']),
+      styleName: _textOrNull(json['style_name'] ?? json['STYLE_NAME']),
+      qty: _int(json['sqty'] ?? json['SQTY']),
+      posted: _int(json['posted'] ?? json['POSTED']),
+      un: _int(json['un'] ?? json['UN']),
+      accNo: _textOrNull(json['acc_no'] ?? json['ACC_NO']),
     );
   }
 }

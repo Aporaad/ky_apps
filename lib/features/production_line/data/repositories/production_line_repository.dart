@@ -66,7 +66,9 @@ class ProductionLineRepository {
       query: {
         if (search.trim().isNotEmpty) 'search': search.trim(),
         if (workerNo != null) 'cutter_no': workerNo,
-        if (section == 'approval' || section == 'to_cut') ...{
+        // الفلاتر الثلاث مدعومة خلفياً في الاعتماد والتسليم والاستلام
+        // The three filters are supported server-side for approval, delivery and receipt.
+        if (section == 'approval' || section == 'to_cut' || section == 'from_cut') ...{
           'status': status,
           'classification': classification,
           'sort': sort,
@@ -324,6 +326,98 @@ class ProductionLineRepository {
     CancelToken? cancelToken,
   }) async {
     await _post('/production/cut-delivery/$billNo/$year/printed', body: const {}, cancelToken: cancelToken);
+  }
+
+  // ── تقارير الاستلام من القص (خمسة قوالب من ملفات RDF القديمة) ──
+  // ── The receive-from-cut reports (five legacy RDF templates) ──
+
+  /// كشف استلام كلي — الطلبات المسلمة من القصاصين في فترة (CUTTING_TO_DET)
+  /// The global received report over a range (CUTTING_TO_DET).
+  Future<List<ProductionCutReportRow>> fetchCutReceiptReportDet(
+    String from,
+    String to, {
+    CancelToken? cancelToken,
+  }) async {
+    final envelope = await _get(
+      '/production/cut-receipt/reports/det',
+      query: {'from': from, 'to': to},
+      cancelToken: cancelToken,
+    );
+    return _list(envelope, ProductionCutReportRow.fromJson);
+  }
+
+  /// خلاصه استلام كلي — حسب الموديل للجميع (CUTTING_TO_QTY)
+  /// The global received quantities per model (CUTTING_TO_QTY).
+  Future<List<ProductionCutQtyRow>> fetchCutReceiptQtyReport(
+    String from,
+    String to, {
+    int? cutterNo,
+    CancelToken? cancelToken,
+  }) async {
+    final envelope = await _get(
+      '/production/cut-receipt/reports/qty',
+      query: {
+        'from': from,
+        'to': to,
+        if (cutterNo != null) 'cutter_no': cutterNo,
+      },
+      cancelToken: cancelToken,
+    );
+    return _list(envelope, ProductionCutQtyRow.fromJson);
+  }
+
+  /// خلاص استلام لقصاص واحد — رصيد مرحّل وحركات الفترة (CUTTING_FROM_QTY_ONE)
+  /// One cutter's receipt summary with the carry-forward (CUTTING_FROM_QTY_ONE).
+  Future<List<ProductionCutQtyOneRow>> fetchCutReceiptQtyOneReport(
+    String from,
+    String to,
+    int cutterNo, {
+    CancelToken? cancelToken,
+  }) async {
+    final envelope = await _get(
+      '/production/cut-receipt/reports/qty-one',
+      query: {'from': from, 'to': to, 'cutter_no': cutterNo},
+      cancelToken: cancelToken,
+    );
+    return _list(envelope, ProductionCutQtyOneRow.fromJson);
+  }
+
+  /// كشف المنجز — الطلبات المنجزة للقصاصين في فترة (CUTTING_FROM_DONE_AMT)
+  /// The finished-orders report over a range (CUTTING_FROM_DONE_AMT).
+  Future<List<ProductionCutReportRow>> fetchCutReceiptDoneReport(
+    String from,
+    String to, {
+    int? cutterNo,
+    CancelToken? cancelToken,
+  }) async {
+    final envelope = await _get(
+      '/production/cut-receipt/reports/done',
+      query: {
+        'from': from,
+        'to': to,
+        if (cutterNo != null) 'cutter_no': cutterNo,
+      },
+      cancelToken: cancelToken,
+    );
+    return _list(envelope, ProductionCutReportRow.fromJson);
+  }
+
+  /// كشف الغير منجَز — حتى تاريخ (CUTTING_TO_UN)
+  /// The unfinished report up to a date (CUTTING_TO_UN).
+  Future<List<ProductionCutReportRow>> fetchCutReceiptUnReport(
+    String to, {
+    int? cutterNo,
+    CancelToken? cancelToken,
+  }) async {
+    final envelope = await _get(
+      '/production/cut-receipt/reports/un',
+      query: {
+        'to': to,
+        if (cutterNo != null) 'cutter_no': cutterNo,
+      },
+      cancelToken: cancelToken,
+    );
+    return _list(envelope, ProductionCutReportRow.fromJson);
   }
 
   Future<Map<String, dynamic>> _get(
