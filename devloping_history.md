@@ -8021,3 +8021,14 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
 - **التحقق:** تمت التأكد من أن عملية التعديل لا تؤدي إلى رفض بسبب اختلاف المعرفات، وأن القماش يتم تحديثه داخل نفس الصف في قاعدة البيانات Oracle.
 - **الحدود:** لا تغييرات في هيكل الجداول أو DDL/DML دائم؛ التغييرات تقتصر على منطق التطبيق وواجهة المستخدم.
 - **النموذج:** Qoder • **الوقت:** 2026-11-30 17:42.
+
+### 2026-12-01 00:41 — إصلاحات شاشة إنشاء فاتورة التفصيل وقائمة المستفيدين
+- **API (`kyApp_API/app/Http/Controllers/Tailoring/TailoringLookupController.php`)**: إزالة سقف `ROWNUM <= 200` عند `scope=all` في `beneficiaries` لإظهار كل المستفيدين في النظام، وإضافة دعم معامل البحث `q` لتصفية الأسماء بعد فك الترميز.
+- **Flutter (`lib/features/tailoring/presentation/screens/create_invoice_screen.dart`)**: إزالة التراجع إلى `picked.custName` عند تحميل قياس/موديل سابق بحيث تبقى خانة `beneficiary` فارغة للموديلات التابعة للعميل مباشرة ولا يُحفظ اسم العميل في خانة المستفيد.
+
+### 2026-12-01 00:56 — ترتيب نتائج البحث في قائمة المستفيدين
+- **Flutter (`lib/features/tailoring/presentation/screens/create_invoice_screen.dart`)**: ترتيب قائمة `_BeneficiariesBody` عند وجود نص بحث بحيث يظهر التطابق التام أولاً، ثم الأسماء التي تبدأ بنص البحث، ثم حسب موضع التطابق، ثم أبجدياً.
+
+### 2026-12-01 01:12 — توليد `MULTI_CLOTHS.OHDID` فريد ومتسلسل لكل قماش
+- **API (`kyApp_API/app/Http/Controllers/Tailoring/TailoringCreateController.php`)**: استخدام عدّاد متسلسل `$pieceOhdidSeq` عبر كل قطع الفاتورة لتوليد `OHDID` فريد لكل صف في `MULTI_CLOTHS`.
+- **API (`kyApp_API/app/Support/Tailoring/TailoringEditWriter.php`)**: تتبّع أعلى لاحقة `OHDID` للأقمشة في الفاتورة (`$maxPieceSuffix`) وتوليد `OHDID` متسلسل جديد لكل قطعة قماش مضافة أو مكررة عند التعديل.

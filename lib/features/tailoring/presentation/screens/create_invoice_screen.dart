@@ -1244,9 +1244,8 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       final seed = TailoringModelDraft(family: detail.family)
         ..loadFromPrevious(detail, _reference!)
         // الاسم المعروض في القائمة يُحمَّل في حقل المستفيد (طلب المستخدم الحرفي)
-        // The list's displayed name loads into the beneficiary field (literal request).
-        ..beneficiary =
-            (detail.beneficiary ?? picked.beneficiary ?? picked.custName ?? '')
+        // للمستفيد الآخر يُحفظ اسمه؛ وللعميل نفسه تبقى خانة المستفيد فارغة
+        ..beneficiary = (detail.beneficiary ?? picked.beneficiary ?? '')
                 .trim();
 
       // موديل جديد من مقاسات سابقة — لا يستبدل أي موديل قائم (طلب المستخدم الحرفي)
@@ -1528,9 +1527,12 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
         'paid': _paidValue,
         'cust_known': _custKnown,
         'credit_account': _creditAccount ?? 41210001,
-        if (_paidValue > 0)
-          'cash_account':
-              _depositAccount ?? _reference?.defaultCashAccount ?? 12110001,
+        // حساب العربون يُرسل دائماً مهما كانت حالة الدفع — صفر العربون لا يعني إهمال
+        // الحساب المختار (طلب المستخدم الحرفي 2026-11-30).
+        // The deposit account is always sent regardless of payment state — a zero
+        // deposit does not discard the chosen account (literal request 2026-11-30).
+        'cash_account':
+            _depositAccount ?? _reference?.defaultCashAccount ?? 12110001,
         'transfer_no': _voucherNo.text.trim(),
         if (!_isEdit) ...{
           'transfer_through': _transferThrough.text.trim(),
@@ -5425,7 +5427,7 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
       // The name the list displayed (beneficiary or customer) is what the field gets.
       loadPrevious(
         detail,
-        fallbackBeneficiary: picked.beneficiary ?? picked.custName,
+        fallbackBeneficiary: picked.beneficiary,
       );
     } on TailoringCreateException catch (e) {
       if (!mounted) return;
@@ -6450,6 +6452,22 @@ class _BeneficiariesBodyState extends State<_BeneficiariesBody> {
         _names
             ?.where((n) => query.isEmpty || n.toLowerCase().contains(query))
             .toList();
+    if (names != null && query.isNotEmpty) {
+      names.sort((a, b) {
+        final la = a.toLowerCase();
+        final lb = b.toLowerCase();
+        final aExact = la == query;
+        final bExact = lb == query;
+        if (aExact != bExact) return aExact ? -1 : 1;
+        final aStarts = la.startsWith(query);
+        final bStarts = lb.startsWith(query);
+        if (aStarts != bStarts) return aStarts ? -1 : 1;
+        final aIdx = la.indexOf(query);
+        final bIdx = lb.indexOf(query);
+        if (aIdx != bIdx) return aIdx.compareTo(bIdx);
+        return la.compareTo(lb);
+      });
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

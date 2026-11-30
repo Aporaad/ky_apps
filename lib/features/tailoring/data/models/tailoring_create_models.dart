@@ -265,7 +265,7 @@ const Map<String, (double, double)> tailoringMeasureBounds = {
   'l7': (3, 10), // وسط اليد / the wrist
   'l8': (10, 40), // الخطوه / the step
   'l9': (8, 20), // طول الجبزور / the gabzor length
-  'l10': (5, 13), // طول الكبك / the clasp length
+  'l10': (4, 13), // طول الكبك / the clasp length
 };
 
 /// حدود مقياس أو null / a measure's bounds or null.
@@ -1016,32 +1016,33 @@ class TailoringPieceDraft {
   /// fabric, consumption, cost and price come from the piece picked in the two
   /// selection windows. Used in the full-edit mode so a fabric change updates the
   /// same row instead of deleting it and inserting a piece with a new id.
-  TailoringPieceDraft withFabric(TailoringPieceDraft picked) => TailoringPieceDraft(
-    localId: localId,
-    serverSeqNo1: serverSeqNo1,
-    sanfNo: picked.sanfNo,
-    sanfDno: picked.sanfDno,
-    clothName: picked.clothName,
-    clothType: picked.clothType,
-    colorNo: picked.colorNo,
-    colorText: picked.colorText,
-    gabzorHand: gabzorHand,
-    tatryzIn: tatryzIn,
-    tatryzNo: tatryzNo,
-    buttonNo: buttonNo,
-    habnaDuabl: habnaDuabl,
-    hinsh: picked.hinsh,
-    yards: picked.yards,
-    hinsh1: picked.hinsh1,
-    sharkh: picked.sharkh,
-    price: picked.price,
-    fromStore: picked.fromStore,
-    sanfCost: picked.sanfCost,
-    stkCost: picked.stkCost,
-    available: picked.available,
-    defaultPrice: picked.defaultPrice,
-    ohdidPreview: ohdidPreview,
-  );
+  TailoringPieceDraft withFabric(TailoringPieceDraft picked) =>
+      TailoringPieceDraft(
+        localId: localId,
+        serverSeqNo1: serverSeqNo1,
+        sanfNo: picked.sanfNo,
+        sanfDno: picked.sanfDno,
+        clothName: picked.clothName,
+        clothType: picked.clothType,
+        colorNo: picked.colorNo,
+        colorText: picked.colorText,
+        gabzorHand: gabzorHand,
+        tatryzIn: tatryzIn,
+        tatryzNo: tatryzNo,
+        buttonNo: buttonNo,
+        habnaDuabl: habnaDuabl,
+        hinsh: picked.hinsh,
+        yards: picked.yards,
+        hinsh1: picked.hinsh1,
+        sharkh: picked.sharkh,
+        price: picked.price,
+        fromStore: picked.fromStore,
+        sanfCost: picked.sanfCost,
+        stkCost: picked.stkCost,
+        available: picked.available,
+        defaultPrice: picked.defaultPrice,
+        ohdidPreview: ohdidPreview,
+      );
 
   /// تسمية العرض المركبة / the composed display label.
   String get displayLabel => tailoringJoin([
