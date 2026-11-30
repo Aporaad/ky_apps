@@ -410,11 +410,13 @@ class _CuttingDeliveryScreenState extends ConsumerState<CuttingDeliveryScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      // لا تقليص عند فتح الكيبورد: تقليص الارتفاع كان يقلب LayoutBuilder بين
-      // وضعي التخطيط فيُعاد بناء الشجرة فيُفقد التركيز فيُغلق الكيبورد فوراً.
-      // Never shrink on IME: shrinking flipped the LayoutBuilder between layout
-      // modes, rebuilding the tree, dropping focus and closing the keyboard.
-      resizeToAvoidBottomInset: false,
+      // التقليص الافتراضي مفعّل: فتح الكيبورد يرفع كل المساحة خلفه فتبقى الحقول
+      // ظاهرة. وضع «الضيق» يُحسب من حجم الشاشة نفسها لا من الارتفاع المتاح،
+      // فلا يقلب الكيبورد LayoutBuilder بين وضعي التخطيط فيُفقد التركيز.
+      // Default shrinking stays on: opening the IME lifts everything above it so
+      // no field hides behind the keyboard. The tight mode reads the screen size
+      // itself, not the available height, so the IME never flips the LayoutBuilder
+      // between layout modes and never drops focus.
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         foregroundColor: AppColors.textPrimary,
@@ -440,13 +442,15 @@ class _CuttingDeliveryScreenState extends ConsumerState<CuttingDeliveryScreen> {
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
-          // شاشة قصيرة جداً (هاتف بالوضع الأفقي أو لوحة مفاتيح مفتوحة) لا تتسع
-          // لأدنى ارتفاع طبيعي للأقسام الأربعة ⇒ كل المحتوى بارتفاعات ثابتة
-          // داخل تمرير رأسي بدل فيض الأعمدة.
-          // A very short viewport cannot fit the four panels' minimum height,
-          // so everything switches to fixed heights inside a vertical scroll
-          // instead of overflowing the columns.
-          final tight = constraints.maxHeight < 4 * 96 + 3 * 6 + 100;
+          // شاشة قصيرة في الأصل (هاتف بالوضع الأفقي مثلاً) لا تتسع لأدنى ارتفاع
+          // طبيعي للأقسام الأربعة ⇒ كل المحتوى بارتفاعات ثابتة داخل تمرير رأسي
+          // بدل فيض الأعمدة. حجم الشاشة ثابت أثناء الكتابة، فالبنية لا تتغير.
+          // A screen that is short by nature (a landscape phone, say) cannot fit
+          // the four panels' minimum height, so everything switches to fixed
+          // heights inside a vertical scroll. The screen size never changes while
+          // typing, so the structure stays put.
+          final tight =
+              MediaQuery.sizeOf(context).height < 4 * 96 + 3 * 6 + 100;
 
           if (tight) {
             return SingleChildScrollView(

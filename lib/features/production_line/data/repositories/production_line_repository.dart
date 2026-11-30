@@ -318,6 +318,20 @@ class ProductionLineRepository {
     return _list(envelope, ProductionDistributedFabric.fromJson);
   }
 
+  /// الأقمشة المسلمة من قصاص محدد — المستلمة من القص ولم تنتقل للمرحلة التالية
+  /// Fabrics handed over by one cutter — received from cutting, not yet moved on.
+  Future<List<ProductionDistributedFabric>> fetchReceivedFabrics(
+    int cutterNo, {
+    CancelToken? cancelToken,
+  }) async {
+    final envelope = await _get(
+      '/production/cut-receipt/received',
+      query: {'cutter_no': cutterNo},
+      cancelToken: cancelToken,
+    );
+    return _list(envelope, ProductionDistributedFabric.fromJson);
+  }
+
   /// تسجيل طباعة الفاتورة في حقول الطباعة بجدول الفاتورة
   /// Record the bill print into the bill table's print fields.
   Future<void> recordPrinted(

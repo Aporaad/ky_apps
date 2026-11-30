@@ -66,11 +66,11 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
   /// The selected fabrics, to deliver to the selected cutter.
   final Set<int> _selectedFabricOhdids = {};
 
-  /// الأقمشة المحددة لإلغاء تسليمها من القصاص المحدد
+  /// الأقمشة المحددة لإلغاء استلامها من القصاص المحدد
   /// The selected distributed fabrics, to cancel their delivery.
   final Set<int> _selectedCancelOhdids = {};
 
-  /// حقل سبب الإلغاء النصي لكل قماش موزَّع — يُملأ عند الجلب ويُقرأ عند الإلغاء
+  /// حقل سبب الإلغاء النصي لكل قماش مستلم — يُملأ عند الجلب ويُقرأ عند الإلغاء
   /// A per-fabric cancel-reason input, seeded on load and read on cancel.
   final Map<int, TextEditingController> _cancelReasonCtrls = {};
 
@@ -186,6 +186,15 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
           .fetchWorkers('from_cut', cancelToken: _token);
       if (!mounted) return;
       setState(() => _workers = workers);
+
+      // أول قصاص يُحدَّد تلقائياً عند الفتح، فتُحمَّل فواتيره وأقمشته دفعة واحدة.
+      // يُعاد الاختيار أيضاً إن اختفى القصاص المحدد من القائمة بعد التحديث.
+      // The first cutter is auto-selected on open, loading its invoices and fabrics
+      // at once. Re-selected too when the chosen cutter disappears after a refresh.
+      final stillListed = workers.any((worker) => worker.no == _selectedCutterNo);
+      if (workers.isNotEmpty && (_selectedCutterNo == null || !stillListed)) {
+        await _selectCutter(workers.first);
+      }
     } catch (error) {
       if (!mounted || (error is DioException && CancelToken.isCancel(error))) return;
       setState(() => _workersError = error.toString());
@@ -203,7 +212,7 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
     try {
       final rows = await ref
           .read(productionLineRepositoryProvider)
-          .fetchDistributedFabrics(cutterNo, cancelToken: _token);
+          .fetchReceivedFabrics(cutterNo, cancelToken: _token);
       if (!mounted) return;
       setState(() {
         _distributed = rows;
@@ -443,11 +452,13 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      // لا تقليص عند فتح الكيبورد: تقليص الارتفاع كان يقلب LayoutBuilder بين
-      // وضعي التخطيط فيُعاد بناء الشجرة فيُفقد التركيز فيُغلق الكيبورد فوراً.
-      // Never shrink on IME: shrinking flipped the LayoutBuilder between layout
-      // modes, rebuilding the tree, dropping focus and closing the keyboard.
-      resizeToAvoidBottomInset: false,
+      // التقليص الافتراضي مفعّل: فتح الكيبورد يرفع كل المساحة خلفه فتبقى الحقول
+      // ظاهرة. وضع «الضيق» يُحسب من حجم الشاشة نفسها لا من الارتفاع المتاح،
+      // فلا يقلب الكيبورد LayoutBuilder بين وضعي التخطيط فيُفقد التركيز.
+      // Default shrinking stays on: opening the IME lifts everything above it so
+      // no field hides behind the keyboard. The tight mode reads the screen size
+      // itself, not the available height, so the IME never flips the LayoutBuilder
+      // between layout modes and never drops focus.
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         foregroundColor: AppColors.textPrimary,
@@ -473,13 +484,15 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
-          // شاشة قصيرة جداً (هاتف بالوضع الأفقي أو لوحة مفاتيح مفتوحة) لا تتسع
-          // لأدنى ارتفاع طبيعي للأقسام الأربعة ⇒ كل المحتوى بارتفاعات ثابتة
-          // داخل تمرير رأسي بدل فيض الأعمدة.
-          // A very short viewport cannot fit the four panels' minimum height,
-          // so everything switches to fixed heights inside a vertical scroll
-          // instead of overflowing the columns.
-          final tight = constraints.maxHeight < 4 * 96 + 3 * 6 + 100;
+          // شاشة قصيرة في الأصل (هاتف بالوضع الأفقي مثلاً) لا تتسع لأدنى ارتفاع
+          // طبيعي للأقسام الأربعة ⇒ كل المحتوى بارتفاعات ثابتة داخل تمرير رأسي
+          // بدل فيض الأعمدة. حجم الشاشة ثابت أثناء الكتابة، فالبنية لا تتغير.
+          // A screen that is short by nature (a landscape phone, say) cannot fit
+          // the four panels' minimum height, so everything switches to fixed
+          // heights inside a vertical scroll. The screen size never changes while
+          // typing, so the structure stays put.
+          final tight =
+              MediaQuery.sizeOf(context).height < 4 * 96 + 3 * 6 + 100;
 
           if (tight) {
             return SingleChildScrollView(
@@ -1346,8 +1359,8 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
       children: [
         _panelTitle(
           name.isEmpty
-              ? 'الأقمشة عند القصاص — اختر قصاصاً من القائمة'
-              : 'الأقمشة التي ما زالت عند القصاص: $name',
+              ? 'الأقمشة المسلمة من القصاص — اختر قصاصاً من القائمة'
+              : 'الأقمشة المسلمة من القصاص: $name',
           actions: [
             _panelSearchToggle(_showDistributedSearch, () {
               setState(() {
@@ -1358,9 +1371,9 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
             PermissionGate(
               code: Perm.prodFromCutUndo,
               child: _panelActionButton(
-                'إلغاء تسليم',
+                'إلغاء استلام',
                 Icons.undo_rounded,
-                _cancelSelectedDeliveries,
+                _cancelSelectedReceipts,
               ),
             ),
           ],
@@ -1395,7 +1408,7 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
     }
 
     if (_distributed.isEmpty) {
-      return _panelEmpty('لا توجد أقمشة بحالة استلام للقص لهذا القصاص');
+      return _panelEmpty('لا توجد أقمشة مستلمة من هذا القصاص لم تنتقل للمرحلة التالية');
     }
 
     final term = _distributedSearchCtrl.text.trim().toLowerCase();
@@ -1524,9 +1537,9 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
     });
   }
 
-  /// إلغاء تسليم الأقمشة المحددة من القصاص المحدد — سبب واحد للدفعة كلها
-  /// Cancel the selected fabrics' delivery — one reason for the whole batch.
-  Future<void> _cancelSelectedDeliveries() async {
+  /// إلغاء استلام الأقمشة المحددة من القصاص المحدد — سبب واحد للدفعة كلها
+  /// Undo the selected fabrics' receipt — one reason for the whole batch.
+  Future<void> _cancelSelectedReceipts() async {
     if (_selectedCutterNo == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -1540,7 +1553,7 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
     if (_selectedCancelOhdids.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('حدد قماشاً واحداً على الأقل من جدول الأقمشة عند القصاص'),
+          content: Text('حدد قماشاً واحداً على الأقل من جدول الأقمشة المسلمة'),
           backgroundColor: AppColors.warning,
         ),
       );
@@ -1559,7 +1572,7 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
         final ctrl = _cancelReasonCtrls[fabric.ohdid];
         final reason = ctrl?.text.trim();
 
-        await repository.undoDelivery(
+        await repository.undoReceipt(
           items: [
             {'ohid': fabric.ohid, 'ohdids': [fabric.ohdid]},
           ],
@@ -1571,7 +1584,7 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('تم إلغاء تسليم ${fabrics.length} قماش من ${_selectedCutterName}'),
+          content: Text('تم إلغاء استلام ${fabrics.length} قماش من ${_selectedCutterName}'),
           backgroundColor: AppColors.success,
         ),
       );
@@ -1581,7 +1594,7 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
       if (!mounted || (error is DioException && CancelToken.isCancel(error))) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('تعذر إلغاء التسليم: $error'),
+          content: Text('تعذر إلغاء الاستلام: $error'),
           backgroundColor: AppColors.error,
         ),
       );
@@ -1798,7 +1811,7 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
         alignment: AlignmentDirectional.centerStart,
         child: Text(
           audit.isEmpty && cutter.isEmpty
-              ? 'حدد فاتورة لعرض التدقيق · حدد قصاصاً لعرض الأقمشة عند القصاص'
+              ? 'حدد فاتورة لعرض التدقيق · حدد قصاصاً لعرض الأقمشة المسلمة من القصاص'
               : [cutter, audit].where((part) => part.isNotEmpty).join('   ·   '),
           style: TextStyle(fontSize: 10.5, color: AppColors.textMuted),
         ),
