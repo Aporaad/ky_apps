@@ -8032,3 +8032,53 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
 ### 2026-12-01 01:12 — توليد `MULTI_CLOTHS.OHDID` فريد ومتسلسل لكل قماش
 - **API (`kyApp_API/app/Http/Controllers/Tailoring/TailoringCreateController.php`)**: استخدام عدّاد متسلسل `$pieceOhdidSeq` عبر كل قطع الفاتورة لتوليد `OHDID` فريد لكل صف في `MULTI_CLOTHS`.
 - **API (`kyApp_API/app/Support/Tailoring/TailoringEditWriter.php`)**: تتبّع أعلى لاحقة `OHDID` للأقمشة في الفاتورة (`$maxPieceSuffix`) وتوليد `OHDID` متسلسل جديد لكل قطعة قماش مضافة أو مكررة عند التعديل.
+
+## 2026-12-01 16:33 (+03:00) — تحديد الكل من عنوان عمود الاختيار في التسليم للقص والاستلام من القص
+- **الملفات المعدلة:**
+  - `lib/features/production_line/presentation/screens/cutting_delivery_screen.dart`
+  - `lib/features/production_line/presentation/screens/cutting_receipt_screen.dart`
+- **التغييرات:**
+  - إضافة معامل `headerOverrides` إلى `_rowsViewport` و`_fitHeader` وإضافة أداة `_selectAllHeader` لعرض خانة اختيار مع عنوان العمود قابلة للنقر.
+  - تفعيل تحديد/إلغاء تحديد الكل في الجداول الثلاثة بكلتا الواجهتين:
+    1. جدول الفواتير (عمود `اختيار` — للفواتير غير المطبوعة فقط).
+    2. جدول أقمشة الفاتورة (عمود `اختيار` — لجميع الأقمشة الظاهرة).
+    3. جدول الأقمشة الموزعة/المسلمة (عمود `إلغاء` — للأقمشة السارية غير الملغاة فقط).
+
+### 2026-12-01 16:40 — التحقق من رقم الهاتف في إنشاء وتعديل فاتورة التفصيل
+- **Flutter (`lib/features/tailoring/presentation/screens/create_invoice_screen.dart`)**: تحديد `maxLength: 9` على حقل الهاتف وإضافة تحقق في `_validationError()` يفرض أن يكون الرقم 9 أرقام ويبدأ بـ `77` أو `78` أو `73` أو `71` أو `70` في كلٍ من الإنشاء والتعديل.
+
+## 2026-12-01 17:58 (+03:00) — إصلاح أخطاء الاستلام من القص في الخادم (ProductionLineWriter)
+- **الملف المعدل:** `kyApp_API/app/Support/Production/ProductionLineWriter.php`
+- **التغييرات:**
+  - استخدام `$data['date'] ?? $data['dat']` في `insertMaster` و`insertDetail` لأن `receive()` يمرر المفتاح `'dat'` بدلاً من `'date'`.
+  - تعديل التحقق في `resolvePieces()` ليقارن عدد `OHDID` الفريدة الموجودة (`$foundOhdids`) بعدد `OHDID` المطلوبة (`$requested`) بدلاً من مقارنة إجمالي الصفوف، لدعم الحالات التي تحتوي فيها `ACCOUNTS.MULTI_CLOTHS` على أكثر من صف بنفس `OHDID`.
+
+## 2026-12-01 19:39 (+03:00) — إصلاح خطأ stdClass في ProductionLineWriter::resolvePieces
+- **الملف المعدل:** `kyApp_API/app/Support/Production/ProductionLineWriter.php`
+- **التغيير:** تحويل `$row` إلى `(array) $row` عند استدعاء `$this->value((array) $row, 'OHDID')` داخل `resolvePieces()` لأن `DB::select` يعيد `stdClass`.
+
+## 2026-12-01 20:13 (+03:00) — فلتر المستعجل، القصاصين النشطين، وترتيب الفواتير في التسليم والاستلام من القص
+- **الملفات المعدلة:**
+  - `lib/features/production_line/presentation/screens/cutting_delivery_screen.dart`
+  - `lib/features/production_line/presentation/screens/cutting_receipt_screen.dart`
+  - `kyApp_API/app/Support/Production/ProductionQuery.php`
+- **التغييرات:**
+  - إضافة `'urgent': 'المستعجل'` إلى `_classificationOptions` في الواجهتين، ودعم `$classification === 'urgent'` (`NVL(sb.BILLS_KINDS, 1) = 2`) في `cutDeliveryList` و`cutReceiptList`.
+  - تصفية القصاصين على `NVL(CUTTER_STATUS, 0) = 1` في `cuttersForDelivery()` و`cuttersWithWork()`.
+  - تعديل `ORDER BY` في `cutDeliveryList` و`cutReceiptList` ليفرز حسب `CASE WHEN NVL(sb.BILLS_KINDS, 1) = 2 THEN 0 ELSE 1 END ASC, sb.DAT $sort, sb.BILL_NO $sort`.
+
+## 2026-12-01 20:47 (+03:00) — تصحيح حقل المستعجل إلى SALES_BILL.URGENT في ProductionQuery
+- **الملف المعدل:** `kyApp_API/app/Support/Production/ProductionQuery.php`
+- **التغيير:** استبدال `NVL(sb.BILLS_KINDS, 1) = 2` بـ `NVL(sb.URGENT, 0) = 1` في فلترة `urgent` وفي `ORDER BY` لكل من `cutDeliveryList()` و`cutReceiptList()`.
+
+## 2026-12-01 21:15 (+03:00) — إصلاح خطأ ORA-01036 في ProductionLineWriter
+- **الملف المعدل:** `kyApp_API/app/Support/Production/ProductionLineWriter.php`
+- **التغيير:** إزالة `'cutter_id' => $cutterNo` غير المستخدم في استعلامي `UPDATE ACCOUNTS.MULTI_CLOTHS` (في `deliver()` و`receive()`) لأن الاستعلام لا يحتوي على `:cutter_id`.
+
+## 2026-12-01 21:36 (+03:00) — تصحيح فلترة المستعجل في cutDeliveryList
+- **الملف المعدل:** `kyApp_API/app/Support/Production/ProductionQuery.php`
+- **التغيير:** تصحيح `NVL(sb.urgent, 1) = 1` إلى `NVL(sb.URGENT, 0) = 1` في `cutDeliveryList()` بحيث لا يُرجع الفواتير غير المستعجلة (التي قيمتها NULL).
+
+## 2026-12-01 21:41 (+03:00) — إصلاح خطأ ORA-00979 في ORDER BY داخل ProductionQuery
+- **الملف المعدل:** `kyApp_API/app/Support/Production/ProductionQuery.php`
+- **التغيير:** استخدام `MAX(NVL(sb.URGENT, 0))` بدلاً من `NVL(sb.URGENT, 0)` في `ORDER BY` لكل من `cutDeliveryList()` و`cutReceiptList()` لأن الاستعلام يستخدم `GROUP BY`.

@@ -1607,6 +1607,12 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       return 'اختر العامل المرتبط من جاري العاملين';
     }
 
+    final phone = _phoneCtl.text.trim();
+    if (phone.isNotEmpty &&
+        !RegExp(r'^(77|78|73|71|70)\d{7}$').hasMatch(phone)) {
+      return 'رقم الهاتف يجب أن يتكون من 9 أرقام ويبدأ بـ 77 أو 78 أو 73 أو 71 أو 70';
+    }
+
     if (_isEdit) {
       if (int.tryParse(_manualNo.text.trim()) == null) {
         return 'الرقم اليدوي مطلوب';
@@ -2862,7 +2868,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                             // Enter في الهاتف يفتح نافذة موديل جديد (طلب المستخدم الحرفي)
                             // Enter on the phone opens the new-model window (literal request).
                             onEditingComplete: _openModelFromPhone,
-                            maxLength: 15,
+                            maxLength: 9,
                             keyboardType: TextInputType.phone,
                             inputFormatters: [
                               FilteringTextInputFormatter.digitsOnly,

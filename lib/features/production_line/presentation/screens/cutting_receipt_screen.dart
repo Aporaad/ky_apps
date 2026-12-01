@@ -1,3 +1,5 @@
+// ignore_for_file: curly_braces_in_flow_control_structures
+
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -46,6 +48,7 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
     'all': 'الكل',
     'detail': 'تفصيل',
     'ready': 'جاهز',
+    'urgent': 'المستعجل',
   };
 
   static const _sortOptions = <String, String>{
@@ -89,8 +92,9 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
     }
     _cancelReasonCtrls.clear();
     for (final fabric in rows) {
-      _cancelReasonCtrls[fabric.ohdid] =
-          TextEditingController(text: fabric.cancelNote ?? '');
+      _cancelReasonCtrls[fabric.ohdid] = TextEditingController(
+        text: fabric.cancelNote ?? '',
+      );
     }
   }
 
@@ -191,12 +195,15 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
       // يُعاد الاختيار أيضاً إن اختفى القصاص المحدد من القائمة بعد التحديث.
       // The first cutter is auto-selected on open, loading its invoices and fabrics
       // at once. Re-selected too when the chosen cutter disappears after a refresh.
-      final stillListed = workers.any((worker) => worker.no == _selectedCutterNo);
+      final stillListed = workers.any(
+        (worker) => worker.no == _selectedCutterNo,
+      );
       if (workers.isNotEmpty && (_selectedCutterNo == null || !stillListed)) {
         await _selectCutter(workers.first);
       }
     } catch (error) {
-      if (!mounted || (error is DioException && CancelToken.isCancel(error))) return;
+      if (!mounted || (error is DioException && CancelToken.isCancel(error)))
+        return;
       setState(() => _workersError = error.toString());
     } finally {
       if (mounted) setState(() => _workersLoading = false);
@@ -221,7 +228,8 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
         _rebuildCancelReasonCtrls(rows);
       });
     } catch (error) {
-      if (!mounted || (error is DioException && CancelToken.isCancel(error))) return;
+      if (!mounted || (error is DioException && CancelToken.isCancel(error)))
+        return;
       setState(() => _distributedError = error.toString());
     } finally {
       if (mounted) setState(() => _distributedLoading = false);
@@ -248,7 +256,8 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
       if (!mounted) return;
       setState(() => _invoiceFabrics = rows);
     } catch (error) {
-      if (!mounted || (error is DioException && CancelToken.isCancel(error))) return;
+      if (!mounted || (error is DioException && CancelToken.isCancel(error)))
+        return;
       setState(() => _invoiceFabrics = const []);
     } finally {
       if (mounted) setState(() => _fabricsLoading = false);
@@ -332,8 +341,9 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
 
   /// هوية ترويسة التقرير من إعدادات التطبيق
   /// Report letterhead identity from the effective app config.
-  ReportLetterheadInfo get _letterhead =>
-      ReportLetterheadInfo.fromConfig(ref.read(appConfigNotifierProvider).config);
+  ReportLetterheadInfo get _letterhead => ReportLetterheadInfo.fromConfig(
+    ref.read(appConfigNotifierProvider).config,
+  );
 
   Future<void> _printReport(Future<List<int>> Function() build) async {
     try {
@@ -359,7 +369,12 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
       final rows = await ref
           .read(productionLineRepositoryProvider)
           .fetchCutReceiptQtyReport(_fmt(from), _fmt(to), cancelToken: _token);
-      return buildCuttingReceiptQtyPdf(rows: rows, fromDate: _fmt(from), toDate: _fmt(to), letterhead: _letterhead);
+      return buildCuttingReceiptQtyPdf(
+        rows: rows,
+        fromDate: _fmt(from),
+        toDate: _fmt(to),
+        letterhead: _letterhead,
+      );
     });
   }
 
@@ -372,7 +387,12 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
       final rows = await ref
           .read(productionLineRepositoryProvider)
           .fetchCutReceiptReportDet(_fmt(from), _fmt(to), cancelToken: _token);
-      return buildCuttingReceiptDetPdf(rows: rows, fromDate: _fmt(from), toDate: _fmt(to), letterhead: _letterhead);
+      return buildCuttingReceiptDetPdf(
+        rows: rows,
+        fromDate: _fmt(from),
+        toDate: _fmt(to),
+        letterhead: _letterhead,
+      );
     });
   }
 
@@ -414,7 +434,12 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
             cutterNo: worker.no,
             cancelToken: _token,
           );
-      return buildCuttingFromDonePdf(rows: rows, fromDate: _fmt(from), toDate: _fmt(to), letterhead: _letterhead);
+      return buildCuttingFromDonePdf(
+        rows: rows,
+        fromDate: _fmt(from),
+        toDate: _fmt(to),
+        letterhead: _letterhead,
+      );
     });
   }
 
@@ -425,8 +450,16 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
     await _printReport(() async {
       final rows = await ref
           .read(productionLineRepositoryProvider)
-          .fetchCutReceiptUnReport(_fmt(to), cutterNo: worker.no, cancelToken: _token);
-      return buildCuttingReceiptUnPdf(rows: rows, toDate: _fmt(to), letterhead: _letterhead);
+          .fetchCutReceiptUnReport(
+            _fmt(to),
+            cutterNo: worker.no,
+            cancelToken: _token,
+          );
+      return buildCuttingReceiptUnPdf(
+        rows: rows,
+        toDate: _fmt(to),
+        letterhead: _letterhead,
+      );
     });
   }
 
@@ -466,7 +499,10 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
         title: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('الاستلام من القص', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+            Text(
+              'الاستلام من القص',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+            ),
             Text(
               'التقارير والطباعة والاستلام من الجداول',
               style: TextStyle(fontSize: 10, color: AppColors.textMuted),
@@ -571,36 +607,45 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
     );
   }
 
-    Widget _searchField() {
+  Widget _searchField() {
     return TextField(
       controller: _searchCtrl,
-      onChanged: (value) =>
-          ref.read(productionListProvider(_args).notifier).search(value),
+      onChanged:
+          (value) =>
+              ref.read(productionListProvider(_args).notifier).search(value),
       style: const TextStyle(fontSize: 12),
       decoration: InputDecoration(
         isDense: true,
         hintText: 'رقم الطلب أو الفاتورة أو اسم العميل أو الهاتف…',
         hintStyle: const TextStyle(fontSize: 11),
         prefixIcon: const Icon(Icons.search_rounded, size: 18),
-        suffixIcon: _searchCtrl.text.isEmpty
-            ? null
-            : IconButton(
-                onPressed: () {
-                  _searchCtrl.clear();
-                  ref.read(productionListProvider(_args).notifier).search('');
-                },
-                icon: const Icon(Icons.close_rounded, size: 16),
-              ),
+        suffixIcon:
+            _searchCtrl.text.isEmpty
+                ? null
+                : IconButton(
+                  onPressed: () {
+                    _searchCtrl.clear();
+                    ref.read(productionListProvider(_args).notifier).search('');
+                  },
+                  icon: const Icon(Icons.close_rounded, size: 16),
+                ),
         filled: true,
         fillColor: AppColors.surface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 10,
+          vertical: 10,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: AppColors.border.withValues(alpha: 0.8)),
+          borderSide: BorderSide(
+            color: AppColors.border.withValues(alpha: 0.8),
+          ),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: AppColors.border.withValues(alpha: 0.8)),
+          borderSide: BorderSide(
+            color: AppColors.border.withValues(alpha: 0.8),
+          ),
         ),
       ),
     );
@@ -626,21 +671,32 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
           labelStyle: TextStyle(fontSize: 10.5, color: AppColors.textMuted),
           filled: true,
           fillColor: AppColors.surface,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 8,
+            vertical: 9,
+          ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: AppColors.border.withValues(alpha: 0.8)),
+            borderSide: BorderSide(
+              color: AppColors.border.withValues(alpha: 0.8),
+            ),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: AppColors.border.withValues(alpha: 0.8)),
+            borderSide: BorderSide(
+              color: AppColors.border.withValues(alpha: 0.8),
+            ),
           ),
         ),
         items: [
           for (final entry in options.entries)
             DropdownMenuItem(
               value: entry.key,
-              child: Text(entry.value, maxLines: 1, overflow: TextOverflow.ellipsis),
+              child: Text(
+                entry.value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
         ],
         onChanged: onChanged,
@@ -657,9 +713,10 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
   /// The four panels — equal flexible shares on normal screens (five rows minimum
   /// each), or fixed 96px heights inside the scroll on very short screens.
   List<Widget> _panels(ProductionListState state, {required bool fixedHeight}) {
-    Widget wrap(Widget panel) => fixedHeight
-        ? SizedBox(height: 96, child: panel)
-        : Expanded(child: panel);
+    Widget wrap(Widget panel) =>
+        fixedHeight
+            ? SizedBox(height: 96, child: panel)
+            : Expanded(child: panel);
 
     return [
       wrap(_cuttersPanel()),
@@ -672,7 +729,7 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
     ];
   }
 
-    /// شريط عنوان قسم قائمة القصاصين مع إجراءات التقارير الكلية
+  /// شريط عنوان قسم قائمة القصاصين مع إجراءات التقارير الكلية
   /// The cutters-panel title strip with the report actions.
   /// شريط عنوان قسم — العنوان والإجراءات في سطر واحد: العنوان يتمدد مع الاختصار،
   /// والإجراءات في نهاية السطر داخل FittedBox تتقلص معاً فلا فيض أبداً.
@@ -730,16 +787,28 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
                 if (!_showCutterSearch) _cutterSearchCtrl.clear();
               });
             }),
-            _reportButton('خلاصه استلام كلي', Icons.summarize_outlined, _qtyReportForAll),
-            _reportButton('كشف استلام كلي', Icons.list_alt_outlined, _detReportForAll),
+            _reportButton(
+              'خلاصه استلام كلي',
+              Icons.summarize_outlined,
+              _qtyReportForAll,
+            ),
+            _reportButton(
+              'كشف استلام كلي',
+              Icons.list_alt_outlined,
+              _detReportForAll,
+            ),
           ],
         ),
         Expanded(
           child: Container(
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(10)),
-              border: Border.all(color: AppColors.border.withValues(alpha: 0.8)),
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(10),
+              ),
+              border: Border.all(
+                color: AppColors.border.withValues(alpha: 0.8),
+              ),
             ),
             child: _cuttersBody(),
           ),
@@ -750,7 +819,7 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
     );
   }
 
-    Widget _cuttersBody() {
+  Widget _cuttersBody() {
     if (_workersLoading && _workers.isEmpty) {
       return _panelLoading();
     }
@@ -764,11 +833,12 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
     }
 
     final term = _cutterSearchCtrl.text.trim();
-    final workers = term.isEmpty
-        ? _workers
-        : _workers
-            .where((worker) => worker.name.contains(term))
-            .toList(growable: false);
+    final workers =
+        term.isEmpty
+            ? _workers
+            : _workers
+                .where((worker) => worker.name.contains(term))
+                .toList(growable: false);
 
     return _rowsViewport(
       count: workers.length,
@@ -786,7 +856,9 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
           decoration: BoxDecoration(
             color: selected ? AppColors.primary.withValues(alpha: 0.06) : null,
             border: Border(
-              bottom: BorderSide(color: AppColors.border.withValues(alpha: 0.4)),
+              bottom: BorderSide(
+                color: AppColors.border.withValues(alpha: 0.4),
+              ),
             ),
           ),
           child: InkWell(
@@ -812,7 +884,10 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
-                        color: selected ? AppColors.primary : AppColors.textPrimary,
+                        color:
+                            selected
+                                ? AppColors.primary
+                                : AppColors.textPrimary,
                       ),
                     ),
                   ),
@@ -828,11 +903,23 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
                       child: Row(
                         textDirection: TextDirection.rtl,
                         children: [
-                          _reportButton('خلاصه استلام', Icons.summarize_outlined, () => _qtyOneReportForOne(worker)),
+                          _reportButton(
+                            'خلاصه استلام',
+                            Icons.summarize_outlined,
+                            () => _qtyOneReportForOne(worker),
+                          ),
                           const SizedBox(width: 3),
-                          _reportButton('كشف المنجز', Icons.task_alt_outlined, () => _doneReportForOne(worker)),
+                          _reportButton(
+                            'كشف المنجز',
+                            Icons.task_alt_outlined,
+                            () => _doneReportForOne(worker),
+                          ),
                           const SizedBox(width: 3),
-                          _reportButton('الغير منجَز', Icons.pending_actions_outlined, () => _unReportForOne(worker)),
+                          _reportButton(
+                            'الغير منجَز',
+                            Icons.pending_actions_outlined,
+                            () => _unReportForOne(worker),
+                          ),
                         ],
                       ),
                     ),
@@ -846,10 +933,17 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
     );
   }
 
-    Widget _reportButton(String label, IconData icon, Future<void> Function() action) {
+  Widget _reportButton(
+    String label,
+    IconData icon,
+    Future<void> Function() action,
+  ) {
     return ActionChip(
       avatar: Icon(icon, size: 12, color: AppColors.primary),
-      label: Text(label, style: TextStyle(fontSize: 8.5, color: AppColors.primary)),
+      label: Text(
+        label,
+        style: TextStyle(fontSize: 8.5, color: AppColors.primary),
+      ),
       visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       labelPadding: const EdgeInsets.symmetric(horizontal: 2),
@@ -890,26 +984,39 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
           decoration: InputDecoration(
             isDense: true,
             isCollapsed: true,
-            prefixIcon: Icon(Icons.search_rounded, size: 14, color: AppColors.textMuted),
-            suffixIcon: controller.text.isEmpty
-                ? null
-                : GestureDetector(
-                    onTap: () {
-                      controller.clear();
-                      setState(() {});
-                    },
-                    child: Icon(Icons.close_rounded, size: 13, color: AppColors.textMuted),
-                  ),
+            prefixIcon: Icon(
+              Icons.search_rounded,
+              size: 14,
+              color: AppColors.textMuted,
+            ),
+            suffixIcon:
+                controller.text.isEmpty
+                    ? null
+                    : GestureDetector(
+                      onTap: () {
+                        controller.clear();
+                        setState(() {});
+                      },
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 13,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
             contentPadding: EdgeInsets.zero,
             filled: true,
             fillColor: AppColors.surface,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: AppColors.border.withValues(alpha: 0.7)),
+              borderSide: BorderSide(
+                color: AppColors.border.withValues(alpha: 0.7),
+              ),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: AppColors.border.withValues(alpha: 0.7)),
+              borderSide: BorderSide(
+                color: AppColors.border.withValues(alpha: 0.7),
+              ),
             ),
             hintText: hint,
             hintStyle: TextStyle(fontSize: 10, color: AppColors.textMuted),
@@ -931,13 +1038,17 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
       height: 24,
       child: FilledButton.icon(
         onPressed: action,
-        icon: busy
-            ? const SizedBox(
-                width: 11,
-                height: 11,
-                child: CircularProgressIndicator(strokeWidth: 1.6, color: Colors.white),
-              )
-            : Icon(icon, size: 12, color: Colors.white),
+        icon:
+            busy
+                ? const SizedBox(
+                  width: 11,
+                  height: 11,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 1.6,
+                    color: Colors.white,
+                  ),
+                )
+                : Icon(icon, size: 12, color: Colors.white),
         label: Text(label, style: const TextStyle(fontSize: 9.5)),
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.primary,
@@ -957,7 +1068,11 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
           'الفواتير — ${state.total}',
           actions: [
             if (state.isLoading && state.items.isNotEmpty)
-              const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2)),
+              const SizedBox(
+                width: 12,
+                height: 12,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
             PermissionGate(
               code: Perm.prodFromCutView,
               child: _panelActionButton(
@@ -973,8 +1088,12 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
           child: Container(
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(10)),
-              border: Border.all(color: AppColors.border.withValues(alpha: 0.8)),
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(10),
+              ),
+              border: Border.all(
+                color: AppColors.border.withValues(alpha: 0.8),
+              ),
             ),
             child: _invoicesBody(state),
           ),
@@ -983,7 +1102,7 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
     );
   }
 
-    Widget _invoicesBody(ProductionListState state) {
+  Widget _invoicesBody(ProductionListState state) {
     if (state.isLoading && state.items.isEmpty) {
       return _panelLoading();
     }
@@ -995,6 +1114,14 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
     if (state.items.isEmpty) {
       return _panelEmpty('لا توجد فواتير بهذه الحالة');
     }
+
+    final selectableInvoiceOhids = [
+      for (final inv in state.items)
+        if (!inv.isPrinted) inv.ohid,
+    ];
+    final allInvoicesSelected =
+        selectableInvoiceOhids.isNotEmpty &&
+        selectableInvoiceOhids.every(_selectedInvoiceOhids.contains);
 
     return _rowsViewport(
       count: state.items.length,
@@ -1009,6 +1136,22 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
         'تاريخ الطباعة',
         'المستخدم',
       ],
+      headerOverrides: {
+        0: _selectAllHeader(
+          label: 'اختيار',
+          checked: allInvoicesSelected,
+          enabled: selectableInvoiceOhids.isNotEmpty,
+          onChanged: () {
+            setState(() {
+              if (allInvoicesSelected) {
+                _selectedInvoiceOhids.removeAll(selectableInvoiceOhids);
+              } else {
+                _selectedInvoiceOhids.addAll(selectableInvoiceOhids);
+              }
+            });
+          },
+        ),
+      },
       flexes: const [0.7, 1.2, 2.2, 1.1, 0.7, 0.9, 0.9, 1.2, 1.1],
       controller: _invoicesScroll,
       itemBuilder: (context, index) {
@@ -1021,9 +1164,10 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
           behavior: HitTestBehavior.opaque,
           onTap: () => _loadInvoiceFabrics(invoice),
           child: Container(
-            color: _selectedInvoice?.ohid == invoice.ohid
-                ? AppColors.primary.withValues(alpha: 0.06)
-                : null,
+            color:
+                _selectedInvoice?.ohid == invoice.ohid
+                    ? AppColors.primary.withValues(alpha: 0.06)
+                    : null,
             child: _fitRow(
               flexes: const [0.7, 1.2, 2.2, 1.1, 0.7, 0.9, 0.9, 1.2, 1.1],
               cells: [
@@ -1065,11 +1209,12 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
   Future<void> _printSelectedInvoices() async {
     if (_printing) return;
 
-    final selected = ref
-        .read(productionListProvider(_args))
-        .items
-        .where((invoice) => _selectedInvoiceOhids.contains(invoice.ohid))
-        .toList();
+    final selected =
+        ref
+            .read(productionListProvider(_args))
+            .items
+            .where((invoice) => _selectedInvoiceOhids.contains(invoice.ohid))
+            .toList();
 
     if (selected.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1118,7 +1263,8 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
         await _loadInvoiceFabrics(_selectedInvoice!);
       }
     } catch (error) {
-      if (!mounted || (error is DioException && CancelToken.isCancel(error))) return;
+      if (!mounted || (error is DioException && CancelToken.isCancel(error)))
+        return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('تعذر طباعة الفواتير: $error'),
@@ -1130,7 +1276,7 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
     }
   }
 
-    Widget _urgentCell(ProductionInvoice invoice) {
+  Widget _urgentCell(ProductionInvoice invoice) {
     final urgent = invoice.gabzorCount > 0 || invoice.tatryzCount > 0;
     return Text(
       urgent ? 'مستعجل' : '—',
@@ -1152,7 +1298,11 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
       ),
       child: Text(
         invoice.isPrinted ? 'نعم' : 'لا',
-        style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: color),
+        style: TextStyle(
+          fontSize: 9.5,
+          fontWeight: FontWeight.bold,
+          color: color,
+        ),
       ),
     );
   }
@@ -1174,10 +1324,18 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
               });
             }),
             if (_fabricsLoading)
-              const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2)),
+              const SizedBox(
+                width: 12,
+                height: 12,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
             PermissionGate(
               code: Perm.prodFromCutReceive,
-              child: _panelActionButton('استلام', Icons.inbox_outlined, _receiveSelectedFabrics),
+              child: _panelActionButton(
+                'استلام',
+                Icons.inbox_outlined,
+                _receiveSelectedFabrics,
+              ),
             ),
           ],
         ),
@@ -1185,8 +1343,12 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
           child: Container(
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(10)),
-              border: Border.all(color: AppColors.border.withValues(alpha: 0.8)),
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(10),
+              ),
+              border: Border.all(
+                color: AppColors.border.withValues(alpha: 0.8),
+              ),
             ),
             child: _invoiceFabricsBody(invoice),
           ),
@@ -1197,7 +1359,7 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
     );
   }
 
-    Widget _invoiceFabricsBody(ProductionInvoice? invoice) {
+  Widget _invoiceFabricsBody(ProductionInvoice? invoice) {
     if (invoice == null) {
       return _panelEmpty('لم تُحدَّد فاتورة بعد');
     }
@@ -1211,14 +1373,24 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
     }
 
     final term = _fabricSearchCtrl.text.trim().toLowerCase();
-    final fabrics = term.isEmpty
-        ? _invoiceFabrics
-        : _invoiceFabrics
-            .where((piece) =>
-                (piece.clothName ?? '').toLowerCase().contains(term) ||
-                (piece.styleName ?? '').toLowerCase().contains(term) ||
-                (piece.beneficiaryName ?? '').toLowerCase().contains(term))
-            .toList(growable: false);
+    final fabrics =
+        term.isEmpty
+            ? _invoiceFabrics
+            : _invoiceFabrics
+                .where(
+                  (piece) =>
+                      (piece.clothName ?? '').toLowerCase().contains(term) ||
+                      (piece.styleName ?? '').toLowerCase().contains(term) ||
+                      (piece.beneficiaryName ?? '').toLowerCase().contains(
+                        term,
+                      ),
+                )
+                .toList(growable: false);
+
+    final selectableFabricOhdids = [for (final p in fabrics) p.ohdid];
+    final allFabricsSelected =
+        selectableFabricOhdids.isNotEmpty &&
+        selectableFabricOhdids.every(_selectedFabricOhdids.contains);
 
     return _rowsViewport(
       count: fabrics.length,
@@ -1233,6 +1405,22 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
         'العدد',
         'المستفيد',
       ],
+      headerOverrides: {
+        0: _selectAllHeader(
+          label: 'اختيار',
+          checked: allFabricsSelected,
+          enabled: selectableFabricOhdids.isNotEmpty,
+          onChanged: () {
+            setState(() {
+              if (allFabricsSelected) {
+                _selectedFabricOhdids.removeAll(selectableFabricOhdids);
+              } else {
+                _selectedFabricOhdids.addAll(selectableFabricOhdids);
+              }
+            });
+          },
+        ),
+      },
       flexes: const [0.7, 1.1, 1.2, 1.8, 1.0, 0.7, 0.7, 0.7, 1.3],
       itemBuilder: (context, index) {
         final piece = fabrics[index];
@@ -1251,7 +1439,7 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
                   enabled: true,
                   onChanged: () => _toggleFabricSelection(piece.ohdid),
                 ),
-                _cellText('${piece.seqNo1}'),
+                _cellText('${piece.ohdid}'),
                 _cellText(piece.styleName ?? '—'),
                 _cellText(piece.clothName ?? '—'),
                 _cellText(piece.colorLabel),
@@ -1326,14 +1514,17 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('تم استلام ${result.pieces} قماش من ${_selectedCutterName}'),
+          content: Text(
+            'تم استلام ${result.pieces} قماش من ${_selectedCutterName}',
+          ),
           backgroundColor: AppColors.success,
         ),
       );
       _selectedFabricOhdids.clear();
       await _refresh();
     } catch (error) {
-      if (!mounted || (error is DioException && CancelToken.isCancel(error))) return;
+      if (!mounted || (error is DioException && CancelToken.isCancel(error)))
+        return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('تعذر استلام الأقمشة: $error'),
@@ -1352,7 +1543,7 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
     return '${now.year}-$m-$d';
   }
 
-    Widget _distributedPanel() {
+  Widget _distributedPanel() {
     final name = _selectedCutterName;
 
     return Column(
@@ -1382,8 +1573,12 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
           child: Container(
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(10)),
-              border: Border.all(color: AppColors.border.withValues(alpha: 0.8)),
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(10),
+              ),
+              border: Border.all(
+                color: AppColors.border.withValues(alpha: 0.8),
+              ),
             ),
             child: _distributedBody(),
           ),
@@ -1408,19 +1603,32 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
     }
 
     if (_distributed.isEmpty) {
-      return _panelEmpty('لا توجد أقمشة مستلمة من هذا القصاص لم تنتقل للمرحلة التالية');
+      return _panelEmpty(
+        'لا توجد أقمشة مستلمة من هذا القصاص لم تنتقل للمرحلة التالية',
+      );
     }
 
     final term = _distributedSearchCtrl.text.trim().toLowerCase();
-    final distributed = term.isEmpty
-        ? _distributed
-        : _distributed
-            .where((fabric) =>
-                (fabric.clothName ?? '').toLowerCase().contains(term) ||
-                (fabric.styleName ?? '').toLowerCase().contains(term) ||
-                (fabric.custName ?? '').toLowerCase().contains(term) ||
-                '${fabric.ohdid}'.contains(term))
-            .toList(growable: false);
+    final distributed =
+        term.isEmpty
+            ? _distributed
+            : _distributed
+                .where(
+                  (fabric) =>
+                      (fabric.clothName ?? '').toLowerCase().contains(term) ||
+                      (fabric.styleName ?? '').toLowerCase().contains(term) ||
+                      (fabric.custName ?? '').toLowerCase().contains(term) ||
+                      '${fabric.ohdid}'.contains(term),
+                )
+                .toList(growable: false);
+
+    final selectableCancelOhdids = [
+      for (final f in distributed)
+        if (!f.cancelled) f.ohdid,
+    ];
+    final allCancelSelected =
+        selectableCancelOhdids.isNotEmpty &&
+        selectableCancelOhdids.every(_selectedCancelOhdids.contains);
 
     return _rowsViewport(
       count: distributed.length,
@@ -1432,10 +1640,26 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
         'تاريخ الطلب',
         'تاريخ التسليم',
         'القماش',
-        'العميل',        
+        'العميل',
         'إلغاء',
         'السبب',
       ],
+      headerOverrides: {
+        8: _selectAllHeader(
+          label: 'إلغاء',
+          checked: allCancelSelected,
+          enabled: selectableCancelOhdids.isNotEmpty,
+          onChanged: () {
+            setState(() {
+              if (allCancelSelected) {
+                _selectedCancelOhdids.removeAll(selectableCancelOhdids);
+              } else {
+                _selectedCancelOhdids.addAll(selectableCancelOhdids);
+              }
+            });
+          },
+        ),
+      },
       flexes: const [1.2, 1.0, 0.6, 0.6, 1.0, 1.0, 1.4, 1.3, 0.8, 1.4],
       itemBuilder: (context, index) {
         final fabric = distributed[index];
@@ -1443,11 +1667,14 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
 
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: fabric.cancelled ? null : () => _toggleCancelSelection(fabric.ohdid),
+          onTap:
+              fabric.cancelled
+                  ? null
+                  : () => _toggleCancelSelection(fabric.ohdid),
           child: Container(
             color: selected ? AppColors.primary.withValues(alpha: 0.09) : null,
             child: _fitRow(
-              flexes: const [1.2, 1.0, 0.6, 0.6, 1.0, 1.0, 1.4, 1.3,0.8, 1.4],
+              flexes: const [1.2, 1.0, 0.6, 0.6, 1.0, 1.0, 1.4, 1.3, 0.8, 1.4],
               cells: [
                 _cellText('${fabric.ohdid}'),
                 _cellText(fabric.styleName ?? '—'),
@@ -1508,16 +1735,23 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
         decoration: InputDecoration(
           isDense: true,
           isCollapsed: true,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 4,
+            vertical: 4,
+          ),
           filled: true,
           fillColor: AppColors.surfaceSubtle,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(6),
-            borderSide: BorderSide(color: AppColors.border.withValues(alpha: 0.7)),
+            borderSide: BorderSide(
+              color: AppColors.border.withValues(alpha: 0.7),
+            ),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(6),
-            borderSide: BorderSide(color: AppColors.border.withValues(alpha: 0.7)),
+            borderSide: BorderSide(
+              color: AppColors.border.withValues(alpha: 0.7),
+            ),
           ),
           counterText: '',
           hintText: 'سبب الإلغاء…',
@@ -1562,9 +1796,10 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
 
     try {
       final repository = ref.read(productionLineRepositoryProvider);
-      final fabrics = _distributed
-          .where((fabric) => _selectedCancelOhdids.contains(fabric.ohdid))
-          .toList();
+      final fabrics =
+          _distributed
+              .where((fabric) => _selectedCancelOhdids.contains(fabric.ohdid))
+              .toList();
 
       for (final fabric in fabrics) {
         // سبب الإلغاء يُقرأ من حقل الصف نفسه إن كُتب، وإلا يبقى بدون سبب
@@ -1574,7 +1809,10 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
 
         await repository.undoReceipt(
           items: [
-            {'ohid': fabric.ohid, 'ohdids': [fabric.ohdid]},
+            {
+              'ohid': fabric.ohid,
+              'ohdids': [fabric.ohdid],
+            },
           ],
           reason: (reason == null || reason.isEmpty) ? null : reason,
           cancelToken: _token,
@@ -1584,14 +1822,17 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('تم إلغاء استلام ${fabrics.length} قماش من ${_selectedCutterName}'),
+          content: Text(
+            'تم إلغاء استلام ${fabrics.length} قماش من ${_selectedCutterName}',
+          ),
           backgroundColor: AppColors.success,
         ),
       );
       _selectedCancelOhdids.clear();
       await _refresh();
     } catch (error) {
-      if (!mounted || (error is DioException && CancelToken.isCancel(error))) return;
+      if (!mounted || (error is DioException && CancelToken.isCancel(error)))
+        return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('تعذر إلغاء الاستلام: $error'),
@@ -1606,6 +1847,7 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
   Widget _rowsViewport({
     required int count,
     List<String>? headers,
+    Map<int, Widget> headerOverrides = const {},
     required List<double> flexes,
     required IndexedWidgetBuilder itemBuilder,
     ScrollController? controller,
@@ -1619,15 +1861,19 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
     // floored at 20 — never an overflow, never fewer than five rows.
     return Column(
       children: [
-        headers != null && headers.isNotEmpty ? _fitHeader(headers, flexes) : SizedBox.shrink(),
+        headers != null && headers.isNotEmpty
+            ? _fitHeader(headers, flexes, headerOverrides: headerOverrides)
+            : SizedBox.shrink(),
         Expanded(
           child: LayoutBuilder(
             builder: (context, constraints) {
               // أرضية 18 تكفي محتوى السطر وتضمن خمسة أسطر حتى في أضيق قسم
               // A floor of 18 fits the row content and keeps five rows in the
               // narrowest panel.
-              final extent =
-                  (constraints.maxHeight / _kVisibleRows).clamp(22.0, _kRowHeight);
+              final extent = (constraints.maxHeight / _kVisibleRows).clamp(
+                22.0,
+                _kRowHeight,
+              );
 
               return ListView.builder(
                 controller: controller,
@@ -1647,7 +1893,11 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
 
   /// صف رأس الجدول — أعمدة مرنة بنِسَب معكوسة RTL
   /// The table header row — RTL-reversed flex columns.
-  Widget _fitHeader(List<String> headers, List<double> flexes) {
+  Widget _fitHeader(
+    List<String> headers,
+    List<double> flexes, {
+    Map<int, Widget> headerOverrides = const {},
+  }) {
     return Container(
       height: _kRowHeight,
       decoration: BoxDecoration(
@@ -1660,18 +1910,58 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
         flexes: flexes,
         isHeader: true,
         cells: [
-          for (final header in headers)
+          for (var i = 0; i < headers.length; i++)
+            headerOverrides[i] ??
+                Text(
+                  headers[i],
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+        ],
+      ),
+    );
+  }
+
+  /// عنوان عمود اختيار قابل للتحديد لتحديد/إلغاء تحديد جميع الصفوف القابلة للاختيار
+  /// Selectable column header to toggle selection of all eligible rows.
+  Widget _selectAllHeader({
+    required String label,
+    required bool checked,
+    required bool enabled,
+    required VoidCallback onChanged,
+  }) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: enabled ? onChanged : null,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Checkbox(
+              value: checked,
+              tristate: false,
+              onChanged: enabled ? (_) => onChanged() : null,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
+            ),
             Text(
-              header,
+              label,
               maxLines: 1,
-              textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
+                color:
+                    enabled ? AppColors.textPrimary : AppColors.textSecondary,
               ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1761,7 +2051,11 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
     return const Padding(
       padding: EdgeInsets.all(12),
       child: Center(
-        child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+        child: SizedBox(
+          width: 18,
+          height: 18,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
       ),
     );
   }
@@ -1797,14 +2091,19 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
   Widget _auditStrip(ProductionListState state) {
     final invoice = _selectedInvoice;
     final audit = invoice?.auditLabel ?? '';
-    final cutter = _selectedCutterName.isEmpty ? '' : 'القصاص المحدد: $_selectedCutterName';
+    final cutter =
+        _selectedCutterName.isEmpty
+            ? ''
+            : 'القصاص المحدد: $_selectedCutterName';
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.border.withValues(alpha: 0.7))),
+        border: Border(
+          top: BorderSide(color: AppColors.border.withValues(alpha: 0.7)),
+        ),
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
@@ -1812,7 +2111,10 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
         child: Text(
           audit.isEmpty && cutter.isEmpty
               ? 'حدد فاتورة لعرض التدقيق · حدد قصاصاً لعرض الأقمشة المسلمة من القصاص'
-              : [cutter, audit].where((part) => part.isNotEmpty).join('   ·   '),
+              : [
+                cutter,
+                audit,
+              ].where((part) => part.isNotEmpty).join('   ·   '),
           style: TextStyle(fontSize: 10.5, color: AppColors.textMuted),
         ),
       ),

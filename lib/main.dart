@@ -28,7 +28,9 @@ class KyApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // نراقب التهيئة: أي حفظ جديد يعيد بناء ThemeData من `AppPalette` المحدَّث
     // Watch the config: any save rebuilds ThemeData from the updated AppPalette.
-    final appName = ref.watch(appConfigNotifierProvider.select((s) => s.config.appName));
+    final appName = ref.watch(
+      appConfigNotifierProvider.select((s) => s.config.appName),
+    );
     // أي سقوط من «مُصادق» إلى «غير مُصادق» يذهب لشاشة الدخول، من أي مسار جاء
     // Any fall from signed-in to signed-out routes to the login screen, wherever it came from.
     //
@@ -39,26 +41,26 @@ class KyApp extends ConsumerWidget {
     // request), an idle timeout (a local check with no request at all), and a normal logout. Letting
     // each screen navigate is how one of them always ends up missing — and why dead sessions kept
     // drawing the portal.
-    ref.listen(
-      authNotifierProvider.select((s) => s.isAuthenticated),
-      (previous, next) {
-        if (previous == true && !next) {
-          // تفريغ حالة البحث/الفلاتر لكل الأقسام قبل الانتقال إلى /login —
-          // ثلاث مخارج للجلسة (إنهاء المدير، مهلة الخمول، الخروج العادي)
-          // تسقط كلُّها من «مُصادق» إلى لا مُصادق، فمسارٌ واحدٌ للتنظيف
-          // يعني أنه لا مخرجٍ يُنسى. `reload: false` داخل الدالة: لن يعود
-          // المستخدم إلى أي قسم، فإعادة جلب قائمةٍ لن تُرى هدرٌ للشبكة.
-          // Wipe every section's transient search/filter state before routing
-          // away. All three session endings (admin termination, idle timeout,
-          // normal logout) fall from signed-in to signed-out, and one cleanup
-          // path means none is ever missed — the same lesson as routing.
-          // The helper passes `reload: false`: no section is coming back into
-          // view, so refetching would only burn bandwidth.
-          resetSessionViewState(ref);
-          appRouter.go('/login');
-        }
-      },
-    );
+    ref.listen(authNotifierProvider.select((s) => s.isAuthenticated), (
+      previous,
+      next,
+    ) {
+      if (previous == true && !next) {
+        // تفريغ حالة البحث/الفلاتر لكل الأقسام قبل الانتقال إلى /login —
+        // ثلاث مخارج للجلسة (إنهاء المدير، مهلة الخمول، الخروج العادي)
+        // تسقط كلُّها من «مُصادق» إلى لا مُصادق، فمسارٌ واحدٌ للتنظيف
+        // يعني أنه لا مخرجٍ يُنسى. `reload: false` داخل الدالة: لن يعود
+        // المستخدم إلى أي قسم، فإعادة جلب قائمةٍ لن تُرى هدرٌ للشبكة.
+        // Wipe every section's transient search/filter state before routing
+        // away. All three session endings (admin termination, idle timeout,
+        // normal logout) fall from signed-in to signed-out, and one cleanup
+        // path means none is ever missed — the same lesson as routing.
+        // The helper passes `reload: false`: no section is coming back into
+        // view, so refetching would only burn bandwidth.
+        resetSessionViewState(ref);
+        appRouter.go('/login');
+      }
+    });
 
     return MaterialApp.router(
       title: appName,
