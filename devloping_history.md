@@ -8093,3 +8093,6 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
   - إضافة `MAX(NVL(sb.URGENT, 0)) AS URGENT` إلى `SELECT` في `cutDeliveryList()` و`cutReceiptList()`.
   - إضافة `isUrgent` إلى `ProductionInvoice` (يُقرأ من `urgent` / `URGENT == 1`).
   - تحديث `_urgentCell()` في الواجهتين ليعتمد على `invoice.isUrgent` بدلاً من `gabzorCount > 0 || tatryzCount > 0`.
+
+### 2026-12-02 18:37 — تحسين انتقال التركيز في شاشة تسجيل الدخول
+- إضافة `_passwordFocusNode` في `lib/features/auth/presentation/screens/login_screen.dart` وربطه بحقل كلمة المرور، وتوجيه `onFieldSubmitted` في حقل اسم المستخدم إلى `_passwordFocusNode.requestFocus()`، وتغليف زر مسح اسم المستخدم بـ `ExcludeFocus` ليتجاوز `Tab` الزر وينتقل مباشرة إلى حقل كلمة المرور.

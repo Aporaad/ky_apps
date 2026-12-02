@@ -4451,3 +4451,7 @@ ORA-00979: not a GROUP BY expression
 
 مع العلم انه الحقل الدال على المستعجل هوا sales_bill.urgent اذا كان 1 يعني الفاتوره مستعجل اذا كان فارغ يعني الفاتوره  ليست مستعجله
 ```
+
+### 2026-12-02 18:37 | Gemini 4 Hydrogen
+> @[c:\Users\Mujeeb\Desktop\arslan\ky_apps\lib\features\auth\presentation\screens\login_screen.dart:L315-L398]
+> اريد عند النقر علز رز التالي/انتر/تاب في حقل اسم المستخدم ان ينتقل الى حقل كلمه المرور مباشره

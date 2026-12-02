@@ -27,6 +27,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _passwordFocusNode = FocusNode();
   bool _obscurePassword = true;
 
   /// هل حقل اسم المستخدم غير فارغ؟ — يتحكم بظهور زر المسح وحده
@@ -47,6 +48,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _usernameController.removeListener(_syncUsernameText);
     _usernameController.dispose();
     _passwordController.dispose();
+    _passwordFocusNode.dispose();
     super.dispose();
   }
 
@@ -65,8 +67,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (remembered.isEmpty || _usernameController.text.isNotEmpty) return;
 
     _usernameController.text = remembered;
-    _usernameController.selection =
-        TextSelection.collapsed(offset: remembered.length);
+    _usernameController.selection = TextSelection.collapsed(
+      offset: remembered.length,
+    );
     _hasUsernameText = true;
   }
 
@@ -89,7 +92,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final success = await ref.read(authNotifierProvider.notifier).login(
+    final success = await ref
+        .read(authNotifierProvider.notifier)
+        .login(
           username: _usernameController.text.trim(),
           password: _passwordController.text,
         );
@@ -143,15 +148,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final authState = ref.watch(authNotifierProvider);
     // اسم الشركة من التهيئة — ينعكس فوراً على شاشة الدخول
     // Company name from config — reflects on the login screen immediately.
-    final companyName =
-        ref.watch(appConfigNotifierProvider.select((s) => s.config.companyName));
+    final companyName = ref.watch(
+      appConfigNotifierProvider.select((s) => s.config.companyName),
+    );
     // رقم التواصل الفعّال: `contactPhone` يعود للافتراضي المضمّن إن كانت القيمة المخزَّنة فارغة
     // (كاش قديم أو جهاز جديد بلا اتصال) — فالأيقونتان لا تختفيان لمجرد تعذّر الوصول إلى الـ API.
     // The effective contact number: `contactPhone` falls back to the baked-in default when the
     // stored value is blank (stale cache or a fresh device with no network), so the two icons never
     // disappear just because the API is unreachable.
-    final contactPhone =
-        ref.watch(appConfigNotifierProvider.select((s) => s.config.contactPhone));
+    final contactPhone = ref.watch(
+      appConfigNotifierProvider.select((s) => s.config.contactPhone),
+    );
 
     // مقاسات مشتقة من ارتفاع النافذة: البطاقة كلها على شاشة واحدة بلا تمرير
     // Metrics derived from the window height: the whole card on one screen, no scrolling.
@@ -204,7 +211,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             child: Card(
               elevation: 0,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10)
+                borderRadius: BorderRadius.circular(10),
                 // side: const BorderSide(color: AppColors.border),
               ),
               child: Padding(
@@ -313,34 +320,36 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                       // حقل اسم المستخدم
                       TextFormField(
-                        controller: _usernameController,                        
+                        controller: _usernameController,
                         keyboardType: TextInputType.emailAddress,
                         textDirection: TextDirection.ltr,
                         textInputAction: TextInputAction.next,
                         autocorrect: false,
                         // enableSuggestions: false,
-                        onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+                        onFieldSubmitted:
+                            (_) => _passwordFocusNode.requestFocus(),
                         // onTap: TextEditingController.next(),
                         autofillHints: const [AutofillHints.username],
                         decoration: InputDecoration(
                           labelText: 'اسم المستخدم',
                           hintText: 'أدخل اسم المستخدم أو رقم الحساب',
-                          prefixIcon: const Icon(Icons.person_outline_rounded),                          
+                          prefixIcon: const Icon(Icons.person_outline_rounded),
                           // زر المسح يظهر فقط إن وُجد اسم محفوظ والحقل غير فارغ
                           // The clear button appears only with a stored name and a non-empty field.
                           suffix:
-                              authState.lastUsername != null &&
-                                  _hasUsernameText
-                              ? IconButton(
-                                  icon: const Icon(
-                                    Icons.close_rounded,
-                                    size: 20,
-                                  ),
-                                  color: AppColors.textSecondary,
-                                  tooltip: 'مسح اسم المستخدم المحفوظ',
-                                  onPressed: _forgetUsername,
-                                )
-                              : null,
+                              authState.lastUsername != null && _hasUsernameText
+                                  ? ExcludeFocus(
+                                    child: IconButton(
+                                      icon: const Icon(
+                                        Icons.close_rounded,
+                                        size: 20,
+                                      ),
+                                      color: AppColors.textSecondary,
+                                      tooltip: 'مسح اسم المستخدم المحفوظ',
+                                      onPressed: _forgetUsername,
+                                    ),
+                                  )
+                                  : null,
                         ),
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
@@ -354,28 +363,37 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       // حقل كلمة المرور
                       TextFormField(
                         controller: _passwordController,
+                        focusNode: _passwordFocusNode,
                         obscureText: _obscurePassword,
                         textInputAction: TextInputAction.done,
                         keyboardAppearance: Brightness.light,
                         // ينفذ تسجيل الدخول عند الضغط على Enter فقط إذا لم يكن التطبيق في حالة تحميل
-                        onFieldSubmitted: (authState.isLoading || authState.isBiometricLoading)
-                            ? null
-                            : (_) => _handleLogin(),
+                        onFieldSubmitted:
+                            (authState.isLoading ||
+                                    authState.isBiometricLoading)
+                                ? null
+                                : (_) => _handleLogin(),
                         decoration: InputDecoration(
                           labelText: 'كلمة المرور',
                           hintText: '••••••••',
                           prefixIcon: const Icon(Icons.lock_outline_rounded),
-                          
-                          suffixIcon: (authState.isBiometricEnabled && authState.biometricCapability != BiometricCapability.notSupported && authState.biometricCapability != BiometricCapability.notEnrolled)
-                              ? BiometricLoginButton(
+
+                          suffixIcon:
+                              (authState.isBiometricEnabled &&
+                                      authState.biometricCapability !=
+                                          BiometricCapability.notSupported &&
+                                      authState.biometricCapability !=
+                                          BiometricCapability.notEnrolled)
+                                  ? BiometricLoginButton(
                                     capability: authState.biometricCapability,
                                     isLoading: authState.isBiometricLoading,
-                                    onPressed: authState.isLoading
-                                        ? null
-                                        : _handleBiometricLogin
+                                    onPressed:
+                                        authState.isLoading
+                                            ? null
+                                            : _handleBiometricLogin,
                                   )
-                              : null,
-                        suffix: IconButton(
+                                  : null,
+                          suffix: IconButton(
                             icon: Icon(
                               _obscurePassword
                                   ? Icons.visibility_off_outlined
@@ -400,20 +418,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                       // زر تسجيل الدخول مع مؤشر التحميل
                       ElevatedButton(
-                        onPressed: (authState.isLoading || authState.isBiometricLoading)
-                            ? null
-                            : _handleLogin,
-                        child: authState.isLoading
-                            ? const SizedBox(
-                                height: 20,
-                                width: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor:
-                                      AlwaysStoppedAnimation<Color>(Colors.white),
-                                ),
-                              )
-                            : const Text('دخول'),
+                        onPressed:
+                            (authState.isLoading ||
+                                    authState.isBiometricLoading)
+                                ? null
+                                : _handleLogin,
+                        child:
+                            authState.isLoading
+                                ? const SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      Colors.white,
+                                    ),
+                                  ),
+                                )
+                                : const Text('دخول'),
                       ),
                       SizedBox(height: metrics.gap(8)),
 
