@@ -4455,3 +4455,10 @@ ORA-00979: not a GROUP BY expression
 ### 2026-12-02 18:37 | Gemini 4 Hydrogen
 > @[c:\Users\Mujeeb\Desktop\arslan\ky_apps\lib\features\auth\presentation\screens\login_screen.dart:L315-L398]
 > اريد عند النقر علز رز التالي/انتر/تاب في حقل اسم المستخدم ان ينتقل الى حقل كلمه المرور مباشره
+
+
+### 2026-12-02 19:15 | Gemini 4 Hydrogen
+```
+هناك مشكله في واجهه انشاء فاتوره تقفصيل عند فتح نافذه الموديلات ومحاوله الخروج منها يظهر خطاء ويهنج التطبيق
+'package:flutter/src/widgets/ framework.dart': Failed assertion: line 6179 pos 14: '_dependents.isEmpty':" is not true.
+```

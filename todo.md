@@ -4254,3 +4254,6 @@ the root scope, and the portal's `IndexedStack` keeps sections mounted across ta
 - [x] **2026-12-02 02:49 (+03:00):** إضافة `MAX(NVL(sb.URGENT, 0)) AS URGENT` إلى استعلامات الفواتير في `ProductionQuery.php`، وإضافة `isUrgent` إلى `ProductionInvoice`، وتحديث `_urgentCell` في واجهتي التسليم والاستلام لقراءة `invoice.isUrgent` بدلاً من `gabzorCount`/`tatryzCount`.
 
 - [x] (2026-12-02 18:37) توجيه التركيز مباشرة من حقل اسم المستخدم إلى حقل كلمة المرور عند الضغط على التالي/Enter/Tab في `login_screen.dart`.
+
+
+- [x] (2026-12-02 19:15) إصلاح خطأ الخروج من نافذة الموديلات في شاشة إنشاء فاتورة التفصيل (`A TextEditingController was used after being disposed` / `_dependents.isEmpty`)

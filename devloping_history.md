@@ -8096,3 +8096,9 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
 
 ### 2026-12-02 18:37 — تحسين انتقال التركيز في شاشة تسجيل الدخول
 - إضافة `_passwordFocusNode` في `lib/features/auth/presentation/screens/login_screen.dart` وربطه بحقل كلمة المرور، وتوجيه `onFieldSubmitted` في حقل اسم المستخدم إلى `_passwordFocusNode.requestFocus()`، وتغليف زر مسح اسم المستخدم بـ `ExcludeFocus` ليتجاوز `Tab` الزر وينتقل مباشرة إلى حقل كلمة المرور.
+
+
+### 2026-12-02 19:15
+- **إصلاح خطأ الخروج من نافذة الموديلات في شاشة إنشاء فاتورة التفصيل:**
+  - تأجيل استدعاء `working.dispose()` في `_openModelEditor` داخل `lib/features/tailoring/presentation/screens/create_invoice_screen.dart` بمقدار 250ms حتى تنتهي حركة إغلاق النافذة ولا يتم التخلص من `TextEditingController`s أثناء إعادة بناء حقول الإدخال.
+  - استدعاء `FocusManager.instance.primaryFocus?.unfocus()` قبل `Navigator.of(dialogContext).pop()` في زر الإغلاق داخل `lib/features/tailoring/presentation/widgets/create/tailoring_centered_dialog.dart`.

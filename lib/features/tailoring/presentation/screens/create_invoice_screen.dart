@@ -1018,7 +1018,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
 
     // خروج بلا حفظ — النسخة تُهمل ولا يُنشأ الموديل / left without saving — discarded.
     if (saved != true) {
-      working.dispose();
+      Future.delayed(const Duration(milliseconds: 250), working.dispose);
       return;
     }
 

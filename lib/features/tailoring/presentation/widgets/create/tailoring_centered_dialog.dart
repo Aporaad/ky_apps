@@ -163,8 +163,10 @@ Future<T?> showTailoringCenteredDialog<T>({
                                 tooltip: 'إغلاق',
                                 visualDensity: VisualDensity.compact,
                                 icon: const Icon(Icons.close_rounded, size: 19),
-                                onPressed:
-                                    () => Navigator.of(dialogContext).pop(),
+                                onPressed: () {
+                                  FocusManager.instance.primaryFocus?.unfocus();
+                                  Navigator.of(dialogContext).pop();
+                                },
                               ),
                             ],
                           ),
