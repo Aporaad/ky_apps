@@ -1277,7 +1277,7 @@ class _CuttingReceiptScreenState extends ConsumerState<CuttingReceiptScreen> {
   }
 
   Widget _urgentCell(ProductionInvoice invoice) {
-    final urgent = invoice.gabzorCount > 0 || invoice.tatryzCount > 0;
+    final urgent = invoice.isUrgent;
     return Text(
       urgent ? 'مستعجل' : '—',
       style: TextStyle(

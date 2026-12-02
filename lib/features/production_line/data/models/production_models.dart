@@ -54,6 +54,7 @@ class ProductionInvoice {
   final String? beneficiaryName;
   final int? groupNo;
   final int billsKinds;
+  final bool isUrgent;
   final int ordsid;
   final int pieces;
   final int pendingPieces;
@@ -86,6 +87,7 @@ class ProductionInvoice {
     this.beneficiaryName,
     this.groupNo,
     this.billsKinds = 1,
+    this.isUrgent = false,
     this.ordsid = 0,
     this.pieces = 0,
     this.pendingPieces = 0,
@@ -121,6 +123,7 @@ class ProductionInvoice {
           _textOrNull(json['beneficiary_name'] ?? json['BENEFICIARY_NAME']),
       groupNo: _intOrNull(json['group_no'] ?? json['GROUP_NO']),
       billsKinds: _int(json['bills_kinds'] ?? json['BILLS_KINDS'], fallback: 1),
+      isUrgent: _int(json['urgent'] ?? json['URGENT']) == 1,
       ordsid: _int(json['ordsid'] ?? json['ORDSID']),
       pieces: _int(json['pieces'] ?? json['PIECES']),
       pendingPieces: _int(json['pending_pieces'] ?? json['PENDING_PIECES']),

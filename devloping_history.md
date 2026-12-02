@@ -8082,3 +8082,14 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
 ## 2026-12-01 21:41 (+03:00) — إصلاح خطأ ORA-00979 في ORDER BY داخل ProductionQuery
 - **الملف المعدل:** `kyApp_API/app/Support/Production/ProductionQuery.php`
 - **التغيير:** استخدام `MAX(NVL(sb.URGENT, 0))` بدلاً من `NVL(sb.URGENT, 0)` في `ORDER BY` لكل من `cutDeliveryList()` و`cutReceiptList()` لأن الاستعلام يستخدم `GROUP BY`.
+
+## 2026-12-02 02:49 (+03:00) — ربط عمود مستعجل في جدول الفواتير بحقل SALES_BILL.URGENT
+- **الملفات المعدلة:**
+  - `kyApp_API/app/Support/Production/ProductionQuery.php`
+  - `lib/features/production_line/data/models/production_models.dart`
+  - `lib/features/production_line/presentation/screens/cutting_delivery_screen.dart`
+  - `lib/features/production_line/presentation/screens/cutting_receipt_screen.dart`
+- **التغييرات:**
+  - إضافة `MAX(NVL(sb.URGENT, 0)) AS URGENT` إلى `SELECT` في `cutDeliveryList()` و`cutReceiptList()`.
+  - إضافة `isUrgent` إلى `ProductionInvoice` (يُقرأ من `urgent` / `URGENT == 1`).
+  - تحديث `_urgentCell()` في الواجهتين ليعتمد على `invoice.isUrgent` بدلاً من `gabzorCount > 0 || tatryzCount > 0`.
