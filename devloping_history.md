@@ -8111,3 +8111,26 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
 
 ### 2026-12-04 02:48
 - تعديل ملف `kyApp_API/app/Http/Controllers/Tailoring/TailoringLookupController.php` (السطر 319): تصحيح اسم الجدول في الاستعلام الفرعي من `ACCOUNTS.CUSTOMERS` إلى `ACCOUNTS.CUST` لحل خطأ `ORA-00942: table or view does not exist`.
+
+
+### 2026-12-04 03:45
+- رفع رقم الإصدار في `pubspec.yaml` من `1.1.0+2` إلى `1.2.0+3`.
+- تنفيذ `flutter clean` ثم `flutter pub get` و`flutter analyze` (`No issues found!`).
+- بناء نسخ APK الخفيفة والمقسّمة حسب المعمارية (`flutter build apk --release --split-per-abi`):
+  - `app-armeabi-v7a-release.apk` (34.5MB)
+  - `app-arm64-v8a-release.apk` (36.0MB)
+  - `app-x86_64-release.apk` (37.8MB)
+- التحقق من التوقيع الرقمي (`apksigner verify --print-certs`) وبيانات الحزمة (`aapt2 dump badging`: `com.alkaboudy.app`, `versionCode=2003`, `versionName=1.2.0`).
+
+
+### 2026-12-04 03:47
+- إنشاء ملف توثيق البناء [v1.2.0_build_report.md](file:///c:/Users/Mujeeb/Desktop/arslan/ky_apps/release_artifacts/v1.2.0_build_report.md) داخل مجلد `release_artifacts/`.
+
+
+### 2026-12-04 03:48
+- إنشاء المجلد `release_artifacts/v1.2.0+3/` ووضع مخرجات البناء النهائية فيه بنفس تنسيق الإصدارات السابقة:
+  - `ky_apps-v1.2.0-arm64-v8a.apk`
+  - `ky_apps-v1.2.0-armeabi-v7a.apk`
+  - `ky_apps-v1.2.0-x86_64.apk`
+  - `mapping-v1.2.0.txt`
+  - `v1.2.0_build_report.md`

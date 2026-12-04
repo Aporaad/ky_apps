@@ -4266,3 +4266,15 @@ the root scope, and the portal's `IndexedStack` keeps sections mounted across ta
 - [x] (2026-12-03 23:32) إصلاح استعلام مقاسات العميل في `TailoringLookupController.php` ليشمل مقاساته كمستفيد في فواتير عملاء آخرين عبر `s.BENEFICIARYNAME = (SELECT c.CUST_NAME FROM ACCOUNTS.CUSTOMERS c WHERE c.CUST_NO = :cust_ben)` دون تقييد `b.CUST_NO = :cust`.
 
 - [x] (2026-12-04 02:48) تصحيح اسم جدول العملاء في `TailoringLookupController.php` من `ACCOUNTS.CUSTOMERS` إلى `ACCOUNTS.CUST` لحل خطأ `ORA-00942`.
+
+
+### 2026-12-04 03:45
+- [x] تنظيف الملفات المؤقتة (`flutter clean`) وبناء الإصدار `1.2.0+3` من تطبيق الأندرويد (`--split-per-abi`) والتحقق من التوقيع والبيانات.
+
+
+### 2026-12-04 03:47
+- [x] توثيق بناء الإصدار `v1.2.0` في `release_artifacts/v1.2.0_build_report.md`.
+
+
+### 2026-12-04 03:48
+- [x] إنشاء مجلد `release_artifacts/v1.2.0+3/` ونقل/نسخ ملفات الـ APK النهائية وملف `mapping-v1.2.0.txt` وتقرير البناء إليه.

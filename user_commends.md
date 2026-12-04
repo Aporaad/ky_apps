@@ -4487,3 +4487,17 @@ b.CUST_NO = :cust AND b.CUTTING_OR_SLAES = :k'                    .' AND s.BENEF
 هناك مشكله في عرض نافذه المقاسات السابقه ويظهر خطاء 
 ... ORA-00942: table or view does not exist ...
 ```
+
+
+### 2026-12-04 03:32 - Gemini 4 Hydrogen
+> @[c:\Users\Mujeeb\Desktop\arslan\ky_apps\android_release_guide.md] 
+> تمام الان اريدك ان تقوم ببناء الاصدار 1.2.0 من نسخه تطبيق الاندرويد 
+> طبعا بعد تنضيف الملفات المؤقته والمخلفات واريد انشاء نسخه نضيفه وخفيفه
+
+
+### 2026-12-04 03:46 - Gemini 4 Hydrogen
+> قم بعم توثيق للبناء في مجلد C:\Users\Mujeeb\Desktop\arslan\ky_apps\release_artifacts
+
+
+### 2026-12-04 03:47 - Gemini 4 Hydrogen
+> ياحيوان قم بانشاء مجلد باسم الاصدار وانقل مخرجات البناء والنسخ النهائيه اليه كما هوا موجود سابقا @[c:\Users\Mujeeb\Desktop\arslan\ky_apps\release_artifacts]
