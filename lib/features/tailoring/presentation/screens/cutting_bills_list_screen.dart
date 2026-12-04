@@ -208,7 +208,7 @@ class _CuttingBillsListScreenState
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
             decoration: InputDecoration(
               hintText:
-                  'رقم الفاتورة / الرقم اليدوي / العميل / الهاتف / المستفيد',
+                  'رقم الفاتورة / الرقم اليدوي / رقم الطلب / العميل / الهاتف / المستفيد',
               hintStyle: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,

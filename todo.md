@@ -4262,3 +4262,7 @@ the root scope, and the portal's `IndexedStack` keeps sections mounted across ta
 - [x] إضافة قالب `TAILORING_BILL` في `ACCOUNTS.W_MSG_TEMPLATE`، وإنشاء الإجراء `ACCOUNTS.GENERATE_TAILORING_INVOICE_PDF` لتشغيل تقرير أوراكل `CUST_INVOICES_GROUP.rep`، وإضافة التريغر `ACCOUNTS.SALES_BILL_TAILOR_WMSG_AI` على `ACCOUNTS.SALES_BILL` لإدراج إشعار الواتساب في `ACCOUNTS.W_MSG_QUEUE`.
 
 - [x] (2026-12-03 21:22) تعديل منطق الاستعلام عن مقاسات العميل في `TailoringLookupController.php` ليشمل `s.BENEFICIARYNAME IS NULL OR s.BENEFICIARYNAME = b.CUST_NAME`.
+
+- [x] (2026-12-03 23:32) إصلاح استعلام مقاسات العميل في `TailoringLookupController.php` ليشمل مقاساته كمستفيد في فواتير عملاء آخرين عبر `s.BENEFICIARYNAME = (SELECT c.CUST_NAME FROM ACCOUNTS.CUSTOMERS c WHERE c.CUST_NO = :cust_ben)` دون تقييد `b.CUST_NO = :cust`.
+
+- [x] (2026-12-04 02:48) تصحيح اسم جدول العملاء في `TailoringLookupController.php` من `ACCOUNTS.CUSTOMERS` إلى `ACCOUNTS.CUST` لحل خطأ `ORA-00942`.
