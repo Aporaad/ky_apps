@@ -55,7 +55,7 @@ class AppConfigModel {
   /// رقم الشركة الافتراضي — يُستعمل حين تصل القيمة فارغة (كاش قديم أو صف غير مضبوط)
   /// The default company number — used when the stored value arrives blank (a stale cache or an
   /// unconfigured row).
-  static const String fallbackCompanyPhone = '780154000';
+  static const String fallbackCompanyPhone = '780160009';
 
   /// رقم التواصل الفعّال: المخزَّن، وإن كان فارغاً فالافتراضي المضمّن
   /// The effective contact number: the stored one, or the baked-in default when it is blank.
@@ -99,7 +99,7 @@ class AppConfigModel {
   factory AppConfigModel.defaults() {
     return AppConfigModel(
       companyName: 'الديرمان للخياطة الرجالية',
-      companyAddress: 'الجراف- جوار بيت الشايف',
+      companyAddress: 'شارع الخمسين امام عالم التسوق',
       companyWebsite: '',
       companyPhone: fallbackCompanyPhone,
       appName: 'الديرمان للخياطة الرجاليه',

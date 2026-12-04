@@ -47,9 +47,9 @@ class ReportLetterheadInfo {
   // ── قيم الترويسة المطبوعة الافتراضية / printed-letterhead fallbacks ──
   static const String kFallbackNameAr = 'الديرمان للخياطة الرجالية';
   static const String kFallbackNameEn = 'DEAR MAN TAILORING';
-  static const String kFallbackAddressAr = 'الجرhف - شارع بيت الشايف';
-  static const String kFallbackAddressEn = 'Airport Street - Next to Al-shayef House';
-  static const String kFallbackPhone = '780154000 - 780164000 - 777430907';
+  static const String kFallbackAddressAr = 'شارع الخمسين امام عالم التسوق';
+  static const String kFallbackAddressEn = '50th Street - In front of Shopping World';
+  static const String kFallbackPhone = '780160009';
 
   final String companyName;
   final String companyNameEn;
