@@ -4257,3 +4257,8 @@ the root scope, and the portal's `IndexedStack` keeps sections mounted across ta
 
 
 - [x] (2026-12-02 19:15) إصلاح خطأ الخروج من نافذة الموديلات في شاشة إنشاء فاتورة التفصيل (`A TextEditingController was used after being disposed` / `_dependents.isEmpty`)
+
+## 2026-12-02 22:35
+- [x] إضافة قالب `TAILORING_BILL` في `ACCOUNTS.W_MSG_TEMPLATE`، وإنشاء الإجراء `ACCOUNTS.GENERATE_TAILORING_INVOICE_PDF` لتشغيل تقرير أوراكل `CUST_INVOICES_GROUP.rep`، وإضافة التريغر `ACCOUNTS.SALES_BILL_TAILOR_WMSG_AI` على `ACCOUNTS.SALES_BILL` لإدراج إشعار الواتساب في `ACCOUNTS.W_MSG_QUEUE`.
+
+- [x] (2026-12-03 21:22) تعديل منطق الاستعلام عن مقاسات العميل في `TailoringLookupController.php` ليشمل `s.BENEFICIARYNAME IS NULL OR s.BENEFICIARYNAME = b.CUST_NAME`.

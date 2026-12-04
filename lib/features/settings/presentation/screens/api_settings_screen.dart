@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:ky_apps/features/settings/data/repositories/api_config_repository.dart';
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/restart_widget.dart';
 import '../providers/api_config_notifier.dart';
+import '../providers/api_config_state.dart';
 
 /// شاشة إعدادات خادم الـ API فقط
 /// تُعرض من شاشة تسجيل الدخول ومن قسم الإعدادات (تبويبة API)
@@ -16,19 +19,23 @@ class ApiSettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
-  final _formKey = GlobalKey<FormState>();
   late final TextEditingController _urlController;
+  late final TextEditingController _localUrlController;
   bool _isDirty = false;
+  bool _syncingControllers = false;
 
   @override
   void initState() {
     super.initState();
-    final activeUrl = ref.read(apiConfigNotifierProvider).activeApiUrl;
-    _urlController = TextEditingController(text: activeUrl);
+    final config = ref.read(apiConfigNotifierProvider);
+    _urlController = TextEditingController(text: config.internetApiUrl);
+    _localUrlController = TextEditingController(text: config.localApiUrl);
     _urlController.addListener(_onUrlChanged);
+    _localUrlController.addListener(_onUrlChanged);
   }
 
   void _onUrlChanged() {
+    if (_syncingControllers) return;
     if (!_isDirty && mounted) {
       setState(() => _isDirty = true);
     }
@@ -37,44 +44,61 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
   @override
   void dispose() {
     _urlController.removeListener(_onUrlChanged);
+    _localUrlController.removeListener(_onUrlChanged);
     _urlController.dispose();
+    _localUrlController.dispose();
     super.dispose();
   }
 
   // ──────────────────────────────────────────────
   // فحص الاتصال
   // ──────────────────────────────────────────────
-  Future<void> _handleTestConnection() async {
-    final url = _urlController.text.trim();
+  Future<void> _handleTestConnection({required bool local}) async {
+    final url = (local ? _localUrlController : _urlController).text.trim();
     if (url.isEmpty) {
       _showSnack('يرجى إدخال رابط الـ API أولاً', AppColors.warning);
       return;
     }
-    await ref.read(apiConfigNotifierProvider.notifier).testConnection(url);
+    final notifier = ref.read(apiConfigNotifierProvider.notifier);
+    if (local) {
+      await notifier.testLocalConnection(url);
+    } else {
+      await notifier.testInternetConnection(url);
+    }
   }
 
-  // ──────────────────────────────────────────────
-  // حفظ الإعدادات
-  // ──────────────────────────────────────────────
-  Future<void> _showConfirmationAndSave() async {
-    if (!_formKey.currentState!.validate()) return;
-    final targetUrl = _urlController.text.trim();
+  Future<void> _saveEndpoint({required bool local}) async {
+    final selectedUrl =
+        (local ? _localUrlController : _urlController).text.trim();
+    if (selectedUrl.isEmpty ||
+        (!selectedUrl.startsWith('http://') &&
+            !selectedUrl.startsWith('https://'))) {
+      _showSnack(
+        'يرجى إدخال رابط صالح يبدأ بـ http:// أو https://',
+        AppColors.warning,
+      );
+      return;
+    }
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => _ConfirmChangeDialog(targetUrl: targetUrl),
-    );
+    final currentSavedUrl = local
+        ? ref.read(apiConfigNotifierProvider).localApiUrl
+        : ref.read(apiConfigNotifierProvider).internetApiUrl;
+    final hasChanged = ApiConfigRepository.normalizeUrl(selectedUrl) !=
+        ApiConfigRepository.normalizeUrl(currentSavedUrl);
 
-    if (confirmed == true && mounted) {
-      final success = await ref
-          .read(apiConfigNotifierProvider.notifier)
-          .saveApiUrl(targetUrl);
-
-      if (success && mounted) {
-        setState(() => _isDirty = false);
-        _showSnack('تم حفظ رابط الـ API الجديد بنجاح ✓', AppColors.success);
+    final success = await ref
+        .read(apiConfigNotifierProvider.notifier)
+        .saveEndpoint(local: local, url: selectedUrl);
+    if (success && mounted) {
+      setState(() => _isDirty = false);
+      if (hasChanged) {
+        RestartWidget.restart(() {});
+        return;
       }
+      _showSnack(
+        'لم يتغير الرابط، لم تتم إعادة تشغيل التطبيق',
+        AppColors.success,
+      );
     }
   }
 
@@ -84,28 +108,32 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
   Future<void> _handleResetToDefault() async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text('استعادة الرابط الافتراضي'),
-        content: const Text(
-          'هل تريد إعادة تعيين رابط الـ API إلى الرابط الافتراضي؟',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('إلغاء'),
+      builder:
+          (ctx) => AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
+            title: const Text('استعادة الرابط الافتراضي'),
+            content: const Text(
+              'هل تريد إعادة تعيين رابط الـ API إلى الرابط الافتراضي؟',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('إلغاء'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('استعادة'),
+              ),
+            ],
           ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('استعادة'),
-          ),
-        ],
-      ),
     );
 
     if (confirmed == true && mounted) {
       await ref.read(apiConfigNotifierProvider.notifier).resetToDefault();
-      _urlController.text = ApiConstants.defaultBaseUrl;
+      _urlController.text = ApiConstants.defaultInternetApiUrl;
+      _localUrlController.text = ApiConstants.defaultLocalApiUrl;
       setState(() => _isDirty = false);
       _showSnack('تمت استعادة رابط الـ API الافتراضي', AppColors.info);
     }
@@ -128,12 +156,25 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(apiConfigNotifierProvider);
+    ref.listen<ApiConfigState>(apiConfigNotifierProvider, (_, next) {
+      if (_isDirty) return;
+      _syncingControllers = true;
+      if (next.internetApiUrl.isNotEmpty &&
+          _urlController.text != next.internetApiUrl) {
+        _urlController.text = next.internetApiUrl;
+      }
+      if (next.localApiUrl.isNotEmpty &&
+          _localUrlController.text != next.localApiUrl) {
+        _localUrlController.text = next.localApiUrl;
+      }
+      _syncingControllers = false;
+    });
     final size = MediaQuery.sizeOf(context);
     final textScaler = MediaQuery.textScalerOf(context);
     final isNarrow = size.width < 600;
-    final hPad = isNarrow ? 16.0 : 24.0;
-    final scaledTitle = textScaler.scale(isNarrow ? 16.0 : 18.0).clamp(13.0, 22.0);
-    final scaledLabel = textScaler.scale(isNarrow ? 13.0 : 14.0).clamp(11.0, 18.0);
+    final scaledTitle = textScaler
+        .scale(isNarrow ? 16.0 : 18.0)
+        .clamp(13.0, 22.0);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -163,266 +204,101 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
           ),
         ],
       ),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 20),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 540),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // ── بطاقة المعلومات ──────────────────────────
-                  _InfoCard(textScaler: textScaler, isNarrow: isNarrow),
-                  const SizedBox(height: 18),
-
-                  // ── البطاقة الرئيسية لإدخال الرابط ──────────
-                  Card(
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      side: const BorderSide(color: AppColors.border),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(18),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // عنوان البطاقة
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.dns_rounded,
-                                color: AppColors.primary,
-                                size: 20,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  'عنوان الـ API الأساسي (Base URL)',
-                                  style: TextStyle(
-                                    fontSize: scaledLabel-4,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-
-                          // حقل الإدخال
-                          Directionality(
-                            textDirection: TextDirection.ltr,
-                            child: TextFormField(
-                              controller: _urlController,
-                              style: TextStyle(
-                                fontSize: textScaler.scale(11.5).clamp(8.0,11.0),
-                                fontFamily: 'monospace',
-                                fontWeight: FontWeight.w600,
-                              ),
-                              decoration: InputDecoration(
-                                hintText: 'http://192.168.0.9:8000/api',
-                                hintStyle: TextStyle(
-                                  fontFamily: 'monospace',
-                                  fontSize: textScaler.scale(9.5).clamp(8.0, 11.0),
-                                  color: AppColors.textMuted,
-                                ),
-                                prefixIcon: Icon(
-                                  Icons.link_rounded,
-                                  color: AppColors.primary,
-                                ),
-                                suffixIcon: _urlController.text.isNotEmpty
-                                    ? IconButton(
-                                        icon: const Icon(Icons.clear, size: 17),
-                                        onPressed: () {
-                                          _urlController.clear();
-                                          setState(() => _isDirty = true);
-                                        },
-                                      )
-                                    : null,
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                  borderSide: BorderSide(
-                                    color: AppColors.primary,
-                                    width: 1.5,
-                                  ),
-                                ),
-                              ),
-                              validator: (val) {
-                                if (val == null || val.trim().isEmpty) {
-                                  return 'يرجى إدخال عنوان خادم الـ API';
-                                }
-                                final t = val.trim();
-                                if (!t.startsWith('http://') &&
-                                    !t.startsWith('https://')) {
-                                  return 'يجب أن يبدأ العنوان بـ http:// أو https://';
-                                }
-                                return null;
-                              },
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-
-                          // اختصارات سريعة
-                          Wrap(
-                            spacing: 3,
-                            runSpacing: 3,
-                            children: [
-                              _QuickChip(
-                                icon: Icons.refresh,
-                                label: 'الافتراضي',
-                                onTap: () {
-                                  _urlController.text = ApiConstants.defaultBaseUrl;
-                                  setState(() => _isDirty = true);
-                                },
-                              ),
-                              _QuickChip(
-                                icon: Icons.computer,
-                                label: '127.0.0.1',
-                                onTap: () {
-                                  _urlController.text = 'http://127.0.0.1:8000/api';
-                                  setState(() => _isDirty = true);
-                                },
-                              ),
-                              _QuickChip(
-                                icon: Icons.phone_android,
-                                label: '192.168.0.9',
-                                onTap: () {
-                                  _urlController.text = 'http://192.168.0.9:8000/api';
-                                  setState(() => _isDirty = true);
-                                },
-                              ),
-                              _QuickChip(
-                                icon: Icons.phone_android,
-                                label: 'النشط حاليا',
-                                onTap: () {
-                                  _urlController.text =state.activeApiUrl;
-                                  setState(() => _isDirty = true);
-                                },
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 18),
-
-                          // زر الفحص
-                          OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 13),
-                              side: BorderSide(color: AppColors.primary),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                            onPressed: state.isTesting ? null : _handleTestConnection,
-                            icon: state.isTesting
-                                ? SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: AppColors.primary,
-                                    ),
-                                  )
-                                : const Icon(Icons.wifi_find_rounded),
-                            label: Text(
-                              state.isTesting
-                                  ? 'جاري فحص الاتصال...'
-                                  : 'فحص الاتصال بالخادم',
-                              style: const TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                          ),
-
-                          // نتيجة الفحص
-                          if (state.testResult != null) ...[
-                            const SizedBox(height: 12),
-                            _TestResultCard(result: state.testResult!),
-                          ],
-
-                          const Divider(height: 28),
-
-                          // زر الحفظ
-                          ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 13),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                            onPressed: state.isSaving ? null : _showConfirmationAndSave,
-                            icon: state.isSaving
-                                ? const SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Icon(Icons.save_rounded),
-                            label: Text(
-                              state.isSaving ? 'جاري الحفظ...' : 'حفظ الإعدادات',
-                              style: const TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // ── الرابط النشط حالياً ───────────────────────
-                  _ActiveUrlCard(activeUrl: state.activeApiUrl, textScaler: textScaler),
-                ],
-              ),
-            ),
-          ),
-        ),
+      body: _ApiEndpointTabs(
+        state: state,
+        internetController: _urlController,
+        localController: _localUrlController,
+        textScaler: textScaler,
+        onTest: _handleTestConnection,
+        onSave: _saveEndpoint,
+        onUseLocalChanged:
+            (value) => ref
+                .read(apiConfigNotifierProvider.notifier)
+                .setUseLocalUrl(value),
       ),
     );
   }
 }
 
-// ─────────────────────────────────────────────
-// بطاقة المعلومات
-// ─────────────────────────────────────────────
-class _InfoCard extends StatelessWidget {
+class _ApiEndpointTabs extends StatelessWidget {
+  final ApiConfigState state;
+  final TextEditingController internetController;
+  final TextEditingController localController;
   final TextScaler textScaler;
-  final bool isNarrow;
+  final Future<void> Function({required bool local}) onTest;
+  final Future<void> Function({required bool local}) onSave;
+  final Future<void> Function(bool value) onUseLocalChanged;
 
-  const _InfoCard({required this.textScaler, required this.isNarrow});
+  const _ApiEndpointTabs({
+    required this.state,
+    required this.internetController,
+    required this.localController,
+    required this.textScaler,
+    required this.onTest,
+    required this.onSave,
+    required this.onUseLocalChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final scaledText = textScaler.scale(isNarrow ? 12.0 : 12.5).clamp(10.0, 16.0);
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return DefaultTabController(
+      length: 2,
+      child: Column(
         children: [
-          Icon(Icons.info_outline_rounded, color: AppColors.primary, size: 22),
-          const SizedBox(width: 12),
+          Material(
+            color: AppColors.surface,
+            child: const TabBar(
+              tabs: [
+                Tab(icon: Icon(Icons.public_rounded), text: 'api_internet_url'),
+                Tab(icon: Icon(Icons.lan_rounded), text: 'api_local_url'),
+              ],
+            ),
+          ),
           Expanded(
-            child: Text(              
-              'اكتب الرابط بالصيغة: http://ip:port/api\nمثال: http://192.168.1.1:8000/api',
-              style: TextStyle(
-                fontSize: scaledText-5,
-                height: 1.6,
-                color: AppColors.textPrimary,
-              ),
+            child: TabBarView(
+              children: [
+                _EndpointTab(
+                  title: 'رابط الإنترنت',
+                  description: 'يُستخدم افتراضياً عند عدم تحديد «بدون انترنت».',
+                  controller: internetController,
+                  savedUrl: state.internetApiUrl,
+                  isLocal: false,
+                  isActive: !state.useLocalUrl,
+                  result: state.internetTestResult,
+                  defaultUrl: ApiConstants.defaultInternetApiUrl,
+                  textScaler: textScaler,
+                  isTesting: state.isTestingInternet,
+                  isSaving: state.isSaving,
+                  suggestions: const [
+                    ApiConstants.defaultInternetApiUrl,
+                    'http://kyapi.alkaboudy.com/api',
+                  ],
+                  onTest: () => onTest(local: false),
+                  onSave: () => onSave(local: false),
+                  onActiveChanged: (value) => onUseLocalChanged(!value),
+                ),
+                _EndpointTab(
+                  title: 'رابط الشبكة الداخلية',
+                  description:
+                      'يُستخدم عند تحديد «بدون انترنت» في شاشة الدخول.',
+                  controller: localController,
+                  savedUrl: state.localApiUrl,
+                  isLocal: true,
+                  isActive: state.useLocalUrl,
+                  result: state.localTestResult,
+                  defaultUrl: ApiConstants.defaultLocalApiUrl,
+                  textScaler: textScaler,
+                  isTesting: state.isTestingLocal,
+                  isSaving: state.isSaving,
+                  suggestions: const [
+                    ApiConstants.defaultLocalApiUrl,
+                    'http://192.168.0.11:8000/api',
+                  ],
+                  onTest: () => onTest(local: true),
+                  onSave: () => onSave(local: true),
+                  onActiveChanged: onUseLocalChanged,
+                ),
+              ],
             ),
           ),
         ],
@@ -431,28 +307,192 @@ class _InfoCard extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────
-// اختصار سريع للرابط
-// ─────────────────────────────────────────────
-class _QuickChip extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
+class _EndpointTab extends StatelessWidget {
+  final String title;
+  final String description;
+  final TextEditingController controller;
+  final String savedUrl;
+  final bool isLocal;
+  final bool isActive;
+  final ApiConnectionTestResult? result;
+  final String defaultUrl;
+  final TextScaler textScaler;
+  final bool isTesting;
+  final bool isSaving;
+  final List<String> suggestions;
+  final VoidCallback onTest;
+  final VoidCallback onSave;
+  final ValueChanged<bool> onActiveChanged;
 
-  const _QuickChip({
-    required this.icon,
-    required this.label,
-    required this.onTap,
+  const _EndpointTab({
+    required this.title,
+    required this.description,
+    required this.controller,
+    required this.savedUrl,
+    required this.isLocal,
+    required this.isActive,
+    required this.result,
+    required this.defaultUrl,
+    required this.textScaler,
+    required this.isTesting,
+    required this.isSaving,
+    required this.suggestions,
+    required this.onTest,
+    required this.onSave,
+    required this.onActiveChanged,
   });
 
   @override
   Widget build(BuildContext context) {
-    return ActionChip(
-      avatar: Icon(icon, size: 12),
-      label: Text(label, style: const TextStyle(fontSize: 10)),
-      onPressed: onTap,
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      visualDensity: VisualDensity.compact,
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 540),
+        child: Card(
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: AppColors.border),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  description,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: TextField(
+                    controller: controller,
+                    style: TextStyle(
+                      fontSize: textScaler.scale(12).clamp(9.0, 13.0),
+                      fontFamily: 'monospace',
+                      fontWeight: FontWeight.w600,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: isLocal ? 'api_local_url' : 'api_internet_url',
+                      hintText: defaultUrl,
+                      prefixIcon: Icon(
+                        isLocal ? Icons.lan_rounded : Icons.public_rounded,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'اقتراحات سريعة',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children:
+                      suggestions
+                          .map(
+                            (url) => ActionChip(
+                              avatar: Icon(
+                                isLocal
+                                    ? Icons.lan_rounded
+                                    : Icons.public_rounded,
+                                size: 14,
+                              ),
+                              label: Text(
+                                url,
+                                textDirection: TextDirection.ltr,
+                                style: const TextStyle(fontSize: 10),
+                              ),
+                              onPressed: () => controller.text = url,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          )
+                          .toList(),
+                ),
+                const SizedBox(height: 12),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  value: isActive,
+                  onChanged: onActiveChanged,
+                  title: Text(
+                    isActive
+                        ? 'هذا هو الرابط النشط حالياً'
+                        : 'استخدام هذا الرابط',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: Text(
+                    isLocal
+                        ? 'وضع بدون انترنت'
+                        : 'الوضع الافتراضي عبر الإنترنت',
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: isTesting ? null : onTest,
+                  icon:
+                      isTesting
+                          ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                          : Icon(
+                            isLocal ? Icons.lan_rounded : Icons.public_rounded,
+                          ),
+                  label: Text(isTesting ? 'جاري الفحص...' : 'فحص هذا الرابط'),
+                ),
+                if (result != null) ...[
+                  const SizedBox(height: 10),
+                  _TestResultCard(result: result!),
+                ],
+                const SizedBox(height: 14),
+                ElevatedButton.icon(
+                  onPressed: isSaving ? null : onSave,
+                  icon: const Icon(Icons.save_rounded),
+                  label: Text(
+                    isSaving
+                        ? 'جاري الحفظ...'
+                        : 'حفظ ${isLocal ? 'api_local_url' : 'api_internet_url'}',
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _ActiveUrlCard(
+                  title: 'القيمة الحالية المحفوظة',
+                  activeUrl: savedUrl,
+                  textScaler: textScaler,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -498,7 +538,10 @@ class _TestResultCard extends StatelessWidget {
               ),
               if (result.latencyMs != null)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: color.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(6),
@@ -545,10 +588,15 @@ class _TestResultCard extends StatelessWidget {
 // بطاقة الرابط النشط
 // ─────────────────────────────────────────────
 class _ActiveUrlCard extends StatelessWidget {
+  final String title;
   final String activeUrl;
   final TextScaler textScaler;
 
-  const _ActiveUrlCard({required this.activeUrl, required this.textScaler});
+  const _ActiveUrlCard({
+    required this.title,
+    required this.activeUrl,
+    required this.textScaler,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -564,11 +612,14 @@ class _ActiveUrlCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.check_circle_outline_rounded,
-                  color: AppColors.success, size: 16),
+              Icon(
+                Icons.check_circle_outline_rounded,
+                color: AppColors.success,
+                size: 16,
+              ),
               SizedBox(width: 6),
               Text(
-                'الرابط النشط حالياً:',
+                title,
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
@@ -600,119 +651,6 @@ class _ActiveUrlCard extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────
-// حوار تأكيد تغيير الرابط
-// ─────────────────────────────────────────────
-class _ConfirmChangeDialog extends StatelessWidget {
-  final String targetUrl;
-
-  const _ConfirmChangeDialog({required this.targetUrl});
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      title: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(7),
-            decoration: BoxDecoration(
-              color: AppColors.warning.withValues(alpha: 0.15),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.warning_amber_rounded,
-              color: AppColors.warning,
-              size: 22,
-            ),
-          ),
-          const SizedBox(width: 10),
-          const Expanded(
-            child: Text(
-              'تأكيد التغيير',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
-      ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Divider(height: 1),
-            const SizedBox(height: 12),
-            const Text(
-              '⚠️ تنبيه:',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: AppColors.error,
-                fontSize: 13,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'تغيير رابط الـ API سيؤثر على جميع عمليات التطبيق فوراً.\n'
-              'في حال كان الرابط غير صحيح، لن تتمكن من تسجيل الدخول.',
-              style: TextStyle(
-                fontSize: 12.5,
-                height: 1.5,
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(9),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceSubtle,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.link_rounded,
-                      size: 15, color: AppColors.primary),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: Text(
-                      targetUrl,
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
-                      ),
-                      textDirection: TextDirection.ltr,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text('إلغاء',
-              style: TextStyle(color: AppColors.textSecondary)),
-        ),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(9),
-            ),
-          ),
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('تأكيد وحفظ'),
-        ),
-      ],
     );
   }
 }

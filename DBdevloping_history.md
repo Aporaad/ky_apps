@@ -3009,3 +3009,8 @@ SUM(CASE WHEN m.P_QTY < 0 AND NVL(m.BILL_DOC_TYPE, -1) <> 2
 - **التحقق:** تمت التأكد من أن عملية التعديل لا تؤدي إلى رفض بسبب اختلاف المعرفات، وأن القماش يتم تحديثه داخل نفس الصف في قاعدة البيانات Oracle.
 - **الحدود:** لا تغييرات في هيكل الجداول أو DDL/DML دائم؛ التغييرات تقتصر على منطق التطبيق وواجهة المستخدم.
 - **النموذج:** Qoder • **الوقت:** 2026-11-30 17:42.
+
+## 2026-12-02 22:35 (Gemini 4 Hydrogen)
+- إضافة قالب إشعار فاتورة التفصيل `TAILORING_BILL` إلى جدول `ACCOUNTS.W_MSG_TEMPLATE`.
+- إنشاء الإجراء المخزن `ACCOUNTS.GENERATE_TAILORING_INVOICE_PDF` لاستدعاء `C:\dev6i\bin\RWRUN60.EXE` وتوليد ملف PDF عبر `CUST_INVOICES_GROUP.rep` وحفظه في `ACCOUNTS.CORP.FILE_PATH`.
+- إنشاء التريغر `ACCOUNTS.SALES_BILL_TAILOR_WMSG_AI` (`AFTER INSERT` على `ACCOUNTS.SALES_BILL`) لتوليد ملف الفاتورة وإدراج رسالة الواتساب في `ACCOUNTS.W_MSG_QUEUE`.

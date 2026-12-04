@@ -19,6 +19,9 @@ class DioClient {
   /// The deadline slides on every request, so the device only learns it from a response; it feeds
   /// AuthNotifier's local watchdog, which can then evict the user without waiting for another call.
   final void Function(String deadline, String? serverNow)? onSessionDeadline;
+  bool _useLocalUrl = false;
+  String _localUrl = ApiConstants.defaultLocalApiUrl;
+  String _internetUrl = ApiConstants.defaultInternetApiUrl;
 
   DioClient({
     required this.storage,
@@ -58,6 +61,26 @@ class DioClient {
           }
           handler.next(options);
         },
+        onError: (error, handler) async {
+          final isNetworkFailure = error.type == DioExceptionType.connectionError ||
+              error.type == DioExceptionType.connectionTimeout ||
+              error.type == DioExceptionType.receiveTimeout;
+          final alreadyRetried = error.requestOptions.extra['api_fallback_retry'] == true;
+          if (_useLocalUrl && isNetworkFailure && !alreadyRetried) {
+            final retryOptions = error.requestOptions.copyWith(
+              baseUrl: _internetUrl,
+              extra: {...error.requestOptions.extra, 'api_fallback_retry': true},
+            );
+            try {
+              handler.resolve(await dio.fetch(retryOptions));
+              return;
+            } on DioException catch (retryError) {
+              handler.next(retryError);
+              return;
+            }
+          }
+          handler.next(error);
+        },
       ),
     );
 
@@ -82,11 +105,38 @@ class DioClient {
     dio.options.baseUrl = newUrl.trim();
   }
 
+  bool get useLocalUrl => _useLocalUrl;
+  String get localUrl => _localUrl;
+  String get internetUrl => _internetUrl;
+
+  void setConnectionUrls({required String local, required String internet}) {
+    _localUrl = local.trim();
+    _internetUrl = internet.trim();
+    updateBaseUrl(_useLocalUrl ? _localUrl : _internetUrl);
+  }
+
+  /// تغيير وضع الاتصال وحفظه؛ يبقى الاختيار بعد إغلاق التطبيق.
+  /// Change and persist the connection mode; the choice survives app restarts.
+  Future<void> setUseLocalUrl(bool value) async {
+    _useLocalUrl = value;
+    await storage.saveApiUseLocal(value);
+    updateBaseUrl(value ? _localUrl : _internetUrl);
+  }
+
   /// تهيئة الرابط الأساسي من الذاكرة المشفرة إذا كان موجوداً
   Future<void> initializeBaseUrl() async {
-    final savedUrl = await storage.getApiBaseUrl();
-    if (savedUrl != null && savedUrl.trim().isNotEmpty) {
-      dio.options.baseUrl = savedUrl.trim();
-    }
+    final savedLocal = await storage.getApiLocalUrl();
+    final savedInternet = await storage.getApiInternetUrl();
+    final legacyUrl = await storage.getApiBaseUrl();
+    _localUrl = savedLocal?.trim().isNotEmpty == true
+        ? savedLocal!.trim()
+        : ApiConstants.defaultLocalApiUrl;
+    _internetUrl = savedInternet?.trim().isNotEmpty == true
+        ? savedInternet!.trim()
+        : (legacyUrl?.trim().isNotEmpty == true
+              ? legacyUrl!.trim()
+              : ApiConstants.defaultInternetApiUrl);
+    _useLocalUrl = await storage.getApiUseLocal();
+    updateBaseUrl(_useLocalUrl ? _localUrl : _internetUrl);
   }
 }

@@ -4426,3 +4426,8 @@ php kyApp_API/vendor/bin/pint kyApp_API/app/Http/Controllers/TailoringController
 - **النتيجة:** Pest **19 ناجحاً / 491 تأكيداً** · Flutter تفصيل **169 ناجحاً** · التحليل نظيف · Pint نظيف.
 - **الحدود:** لم تُعدّل بنية Oracle أو بياناته، ولم يُنفّذ commit للمستودع.
 - **النموذج:** Qoder • **الوقت:** 2026-11-28 04:59.
+
+## 2026-12-02 22:35 — Gemini 4 Hydrogen
+- `MERGE INTO ACCOUNTS.W_MSG_TEMPLATE` لإضافة/تحديث قالب `TAILORING_BILL`.
+- `CREATE OR REPLACE PROCEDURE ACCOUNTS.GENERATE_TAILORING_INVOICE_PDF` لتشغيل `RWRUN60.EXE` عبر `DBMS_SCHEDULER`.
+- `CREATE OR REPLACE TRIGGER ACCOUNTS.SALES_BILL_TAILOR_WMSG_AI` على `ACCOUNTS.SALES_BILL` لإدراج إشعار الواتساب في `ACCOUNTS.W_MSG_QUEUE`.

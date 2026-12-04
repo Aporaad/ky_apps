@@ -1,9 +1,11 @@
 /// ثوابت الروابط والإعدادات الخاصة بواجهة الـ API
 /// API endpoints and configuration constants
 class ApiConstants {
-  // الرابط الأساسي للـ API
-  // الرابط الأساسي الافتراضي للـ API
-  static const String defaultBaseUrl = 'http://ky.alx.luxe/api';
+  // رابطا الوصول إلى الـ API: الخارجي هو الافتراضي، والداخلي يُستخدم عند اختيار «بدون انترنت».
+  // The external URL is the default; the local URL is selected by the “without internet” option.
+  static const String defaultInternetApiUrl = 'http://ky.alx.luxe/api';
+  static const String defaultLocalApiUrl = 'http://192.168.0.9:8000/api';
+  static const String defaultBaseUrl = defaultInternetApiUrl;
   static const String baseUrl = defaultBaseUrl;
 
   // مسار فحص الاتصال بالخادم

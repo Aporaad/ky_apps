@@ -22,7 +22,7 @@ class ApiConfigRepository {
   final SecureStorageService _storage;
 
   ApiConfigRepository({required SecureStorageService storage})
-      : _storage = storage;
+    : _storage = storage;
 
   /// قراءة عنوان الـ API النشط حالياً (من التخزين المشفر أو القيمة الافتراضية)
   Future<String> getActiveApiUrl() async {
@@ -32,6 +32,29 @@ class ApiConfigRepository {
     }
     return ApiConstants.defaultBaseUrl;
   }
+
+  Future<String> getLocalApiUrl() async =>
+      (await _storage.getApiLocalUrl())?.trim().isNotEmpty == true
+          ? (await _storage.getApiLocalUrl())!.trim()
+          : ApiConstants.defaultLocalApiUrl;
+
+  Future<String> getInternetApiUrl() async {
+    final saved = await _storage.getApiInternetUrl();
+    if (saved?.trim().isNotEmpty == true) return saved!.trim();
+    return getActiveApiUrl();
+  }
+
+  Future<bool> getUseLocalUrl() => _storage.getApiUseLocal();
+
+  Future<void> saveConnectionUrls({
+    required String localUrl,
+    required String internetUrl,
+  }) async {
+    await _storage.saveApiLocalUrl(normalizeUrl(localUrl));
+    await _storage.saveApiInternetUrl(normalizeUrl(internetUrl));
+  }
+
+  Future<void> saveUseLocalUrl(bool value) => _storage.saveApiUseLocal(value);
 
   /// حفظ عنوان جديد للـ API
   Future<void> saveApiUrl(String url) async {
@@ -65,7 +88,8 @@ class ApiConfigRepository {
       );
     }
 
-    if (!normalized.startsWith('http://') && !normalized.startsWith('https://')) {
+    if (!normalized.startsWith('http://') &&
+        !normalized.startsWith('https://')) {
       return const ApiConnectionTestResult(
         success: false,
         message: 'يجب أن يبدأ الرابط بـ http:// أو https://',
@@ -76,10 +100,9 @@ class ApiConfigRepository {
       BaseOptions(
         connectTimeout: ApiConstants.testTimeout,
         receiveTimeout: ApiConstants.testTimeout,
-        headers: {
-          'Accept': 'application/json',
-        },
-        validateStatus: (status) => true,
+        headers: {'Accept': 'application/json'},
+        followRedirects: false,
+        validateStatus: (status) => status == 200,
       ),
     );
 
@@ -88,47 +111,29 @@ class ApiConfigRepository {
     try {
       // محاولة فحص نقطة النهاية /hello إذا كانت متوفرة
       final testUrl = normalized.endsWith('/api')
-          ? '$normalized/hello'
+          ? '$normalized/hello?_probe=${DateTime.now().microsecondsSinceEpoch}'
           : normalized;
 
       final response = await testDio.get(testUrl);
       stopwatch.stop();
       final latency = stopwatch.elapsedMilliseconds;
 
-      if (response.statusCode != null &&
-          response.statusCode! >= 200 &&
-          response.statusCode! < 400) {
-        String detailMessage = 'تم الاتصال بنجاح!';
-        if (response.data is Map && response.data['message'] != null) {
-          detailMessage = '${response.data['message']}';
-        }
+      final data = response.data;
+      final isExpectedApiResponse = data is Map &&
+          data['message'] == 'Hello from Laravel API';
+      if (response.statusCode == 200 && isExpectedApiResponse) {
         return ApiConnectionTestResult(
           success: true,
-          message: 'تم الاتصال بنجاح ($detailMessage)',
-          statusCode: response.statusCode,
-          latencyMs: latency,
-        );
-      } else if (response.statusCode == 404) {
-        // فحص الرابط الأساسي مباشرة
-        final fallbackResponse = await testDio.get(normalized);
-        if (fallbackResponse.statusCode != null && fallbackResponse.statusCode! < 500) {
-          return ApiConnectionTestResult(
-            success: true,
-            message: 'تم الوصول إلى الخادم بنجاح (رمز الاستجابة: ${fallbackResponse.statusCode})',
-            statusCode: fallbackResponse.statusCode,
-            latencyMs: stopwatch.elapsedMilliseconds,
-          );
-        }
-        return ApiConnectionTestResult(
-          success: false,
-          message: 'الخادم متصل ولكن المسار غير موجود (404 Not Found)',
+          message: 'تم الاتصال بخادم API بنجاح.',
           statusCode: response.statusCode,
           latencyMs: latency,
         );
       } else {
         return ApiConnectionTestResult(
           success: false,
-          message: 'استجاب الخادم برمز خطأ: ${response.statusCode}',
+          message: response.statusCode == 200
+              ? 'تم الوصول إلى العنوان، لكن الاستجابة ليست من خادم API المتوقع.'
+              : 'تعذر الوصول إلى نقطة فحص API (رمز الاستجابة: ${response.statusCode}).',
           statusCode: response.statusCode,
           latencyMs: latency,
         );
@@ -140,10 +145,12 @@ class ApiConfigRepository {
         case DioExceptionType.connectionTimeout:
         case DioExceptionType.sendTimeout:
         case DioExceptionType.receiveTimeout:
-          errText = 'انتهت مهلة محاولة الاتصال بالخادم. تأكد من أن السيرفر يعمل ومن عنوان IP ورقم المنفذ.';
+          errText =
+              'انتهت مهلة محاولة الاتصال بالخادم. تأكد من أن السيرفر يعمل ومن عنوان IP ورقم المنفذ.';
           break;
         case DioExceptionType.connectionError:
-          errText = 'فشل الاتصال بالشبكة أو تعذر الوصول إلى الخادم. تأكد من تشغيل Laravel أو تواجد الجهاز على نفس الشبكة.';
+          errText =
+              'فشل الاتصال بالشبكة أو تعذر الوصول إلى الخادم. تأكد من تشغيل Laravel أو تواجد الجهاز على نفس الشبكة.';
           break;
         default:
           errText = dioErr.message ?? 'حدث خطأ أثناء محاولة فحص الاتصال';

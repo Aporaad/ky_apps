@@ -10,6 +10,7 @@ import '../../../app_info/presentation/screens/app_info_screen.dart';
 import '../../../app_info/presentation/utils/external_links.dart';
 import '../../../app_info/presentation/widgets/contact_icon_button.dart';
 import '../../../app_info/presentation/widgets/whatsapp_icon.dart';
+import '../../../settings/presentation/providers/api_config_notifier.dart';
 import '../providers/auth_notifier.dart';
 import '../widgets/biometric_login_button.dart';
 import '../widgets/user_type_selector.dart';
@@ -159,6 +160,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final contactPhone = ref.watch(
       appConfigNotifierProvider.select((s) => s.config.contactPhone),
     );
+    final apiConfig = ref.watch(apiConfigNotifierProvider);
 
     // مقاسات مشتقة من ارتفاع النافذة: البطاقة كلها على شاشة واحدة بلا تمرير
     // Metrics derived from the window height: the whole card on one screen, no scrolling.
@@ -318,6 +320,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         SizedBox(height: metrics.gap(12)),
                       ],
 
+                      // اختيار رابط الشبكة الداخلية — يبقى محفوظاً حتى يلغيه المستخدم.
+                      // Local-network endpoint preference — stays selected until the user clears it.
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: InkWell(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Checkbox(
+                                value: apiConfig.useLocalUrl,
+                                onChanged: apiConfig.isLoading
+                                    ? null
+                                    : (value) => ref
+                                        .read(apiConfigNotifierProvider.notifier)
+                                        .setUseLocalUrl(value ?? false),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              const Text('بدون انترنت', style: TextStyle(fontSize: 11)),
+                            ],
+                          ),
+                        ),
+                      ),
                       // حقل اسم المستخدم
                       TextFormField(
                         controller: _usernameController,

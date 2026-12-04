@@ -8102,3 +8102,12 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
 - **إصلاح خطأ الخروج من نافذة الموديلات في شاشة إنشاء فاتورة التفصيل:**
   - تأجيل استدعاء `working.dispose()` في `_openModelEditor` داخل `lib/features/tailoring/presentation/screens/create_invoice_screen.dart` بمقدار 250ms حتى تنتهي حركة إغلاق النافذة ولا يتم التخلص من `TextEditingController`s أثناء إعادة بناء حقول الإدخال.
   - استدعاء `FocusManager.instance.primaryFocus?.unfocus()` قبل `Navigator.of(dialogContext).pop()` في زر الإغلاق داخل `lib/features/tailoring/presentation/widgets/create/tailoring_centered_dialog.dart`.
+
+### 2026-12-03 21:22
+- تعديل ملف `kyApp_API/app/Http/Controllers/Tailoring/TailoringLookupController.php` (السطور 316-319): تحديث شرط الفلتر الافتراضي لمقاسات العميل ليصبح `AND (s.BENEFICIARYNAME IS NULL OR s.BENEFICIARYNAME = b.CUST_NAME)` بدلاً من `AND s.BENEFICIARYNAME IS NULL`.
+
+### 2026-12-03 23:32
+- تعديل ملف `kyApp_API/app/Http/Controllers/Tailoring/TailoringLookupController.php` (السطور 316-321): فصل شرط `b.CUST_NO = :cust` عن شرط المستفيد ليصبح `WHERE b.CUTTING_OR_SLAES = :k AND ((b.CUST_NO = :cust AND s.BENEFICIARYNAME IS NULL) OR s.BENEFICIARYNAME = (SELECT c.CUST_NAME FROM ACCOUNTS.CUSTOMERS c WHERE c.CUST_NO = :cust_ben))` حتى تظهر مقاسات العميل سواء كان هو العميل أو مستفيداً في فاتورة عميل آخر.
+
+### 2026-12-04 02:48
+- تعديل ملف `kyApp_API/app/Http/Controllers/Tailoring/TailoringLookupController.php` (السطر 319): تصحيح اسم الجدول في الاستعلام الفرعي من `ACCOUNTS.CUSTOMERS` إلى `ACCOUNTS.CUST` لحل خطأ `ORA-00942: table or view does not exist`.

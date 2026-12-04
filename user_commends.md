@@ -4462,3 +4462,28 @@ ORA-00979: not a GROUP BY expression
 هناك مشكله في واجهه انشاء فاتوره تقفصيل عند فتح نافذه الموديلات ومحاوله الخروج منها يظهر خطاء ويهنج التطبيق
 'package:flutter/src/widgets/ framework.dart': Failed assertion: line 6179 pos 14: '_dependents.isEmpty':" is not true.
 ```
+
+## 2026-12-02 22:35 — Gemini 4 Hydrogen
+> يالله قم بتنفيذ الخطه بكل دقه وتركيز وقم بالوصول لقاعده البيانات باستخدام موصل @mcp:oracledb3
+
+### 2026-12-03 21:22:35+03:00 | النموذج: Gemini 4 Hydrogen (Low)
+```
+@[c:\Users\Mujeeb\Desktop\arslan\ky_apps\kyApp_API\app\Http\Controllers\Tailoring\TailoringLookupController.php:L316-L319] قم بتعديل منطق الاستعلام عن مقاسات العميل وجعله يجلب المقاسات الخاصه بالعميل عندما 
+b.CUST_NO = :cust AND b.CUTTING_OR_SLAES = :k'                    .' AND s.BENEFICIARYNAME IS NULL
+او 
+ s.BENEFICIARYNAME =<اسم العميل >
+```
+
+### 2026-12-03 23:32:53+03:00 | النموذج: Gemini 4 Hydrogen (Low)
+```
+مازال لايظهر مقاسات العميل السابقه التي كان فيها مستفيد بفاتوره عميل اخر 
+ويظهر فقط المقاسات السابقه التي كان فيها عميل فقط 
+وانا اريد ان يظهر المقاسات السابقه التي كان فيها عميل والمقاسات السابقه التي كان فيها مستفيد 
+تاكد من ذالك واصلحه 
+```
+
+### 2026-12-04 02:48:04+03:00 | النموذج: Gemini 4 Hydrogen (Low)
+```
+هناك مشكله في عرض نافذه المقاسات السابقه ويظهر خطاء 
+... ORA-00942: table or view does not exist ...
+```

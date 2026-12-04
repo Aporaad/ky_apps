@@ -21,6 +21,8 @@ void main() {
 
     test('ApiConstants defaults are properly defined', () {
       expect(ApiConstants.defaultBaseUrl, isNotEmpty);
+      expect(ApiConstants.defaultBaseUrl, ApiConstants.defaultInternetApiUrl);
+      expect(ApiConstants.defaultLocalApiUrl, 'http://192.168.0.9:8000/api');
       expect(ApiConstants.baseUrl, ApiConstants.defaultBaseUrl);
       expect(ApiConstants.testConnectionEndpoint, '/hello');
     });

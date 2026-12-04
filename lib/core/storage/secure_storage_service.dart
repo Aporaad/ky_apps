@@ -20,6 +20,9 @@ class SecureStorageService {
   static const String _userTypeKey = 'ky_user_type';
   static const String _userDataKey = 'ky_user_data';
   static const String _apiBaseUrlKey = 'ky_api_base_url';
+  static const String _apiLocalUrlKey = 'ky_api_local_url';
+  static const String _apiInternetUrlKey = 'ky_api_internet_url';
+  static const String _apiUseLocalKey = 'ky_api_use_local';
   // مفاتيح المقاييس الحيوية
   static const String _biometricEnabledKey = 'ky_biometric_enabled';
   static const String _biometricUserIdKey = 'ky_biometric_user_id';
@@ -100,6 +103,25 @@ class SecureStorageService {
   Future<String?> getApiBaseUrl() async {
     return await _storage.read(key: _apiBaseUrlKey);
   }
+
+  /// حفظ رابط الـ API الداخلي والخارجي وتفضيل الاتصال الداخلي.
+  /// Store both API URLs and the local-network preference.
+  Future<void> saveApiLocalUrl(String url) async =>
+      _storage.write(key: _apiLocalUrlKey, value: url);
+
+  Future<String?> getApiLocalUrl() async => _storage.read(key: _apiLocalUrlKey);
+
+  Future<void> saveApiInternetUrl(String url) async =>
+      _storage.write(key: _apiInternetUrlKey, value: url);
+
+  Future<String?> getApiInternetUrl() async =>
+      _storage.read(key: _apiInternetUrlKey);
+
+  Future<void> saveApiUseLocal(bool value) async =>
+      _storage.write(key: _apiUseLocalKey, value: value ? '1' : '0');
+
+  Future<bool> getApiUseLocal() async =>
+      (await _storage.read(key: _apiUseLocalKey)) == '1';
 
   /// حذف عنوان ورابط الـ API المخصص (للعودة للافتراضي)
   Future<void> deleteApiBaseUrl() async {
