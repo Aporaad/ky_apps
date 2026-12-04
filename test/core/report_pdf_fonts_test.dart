@@ -3,8 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 // فحص داخلي: نتأكّد أن الخط المضمّن يغطي صور العربية الاتصالّية التي يُنتجها pdfArabic
 import 'package:pdf/src/pdf/font/ttf_parser.dart';
 import 'package:pdf/src/widgets/font.dart' show TtfFont;
-import 'package:ky_apps/core/utils/report_pdf_arabic.dart';
-import 'package:ky_apps/core/utils/report_pdf_fonts.dart';
+import 'package:dm_app/core/utils/report_pdf_arabic.dart';
+import 'package:dm_app/core/utils/report_pdf_fonts.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

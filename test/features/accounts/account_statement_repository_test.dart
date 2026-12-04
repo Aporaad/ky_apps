@@ -3,9 +3,9 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/network/dio_client.dart';
-import 'package:ky_apps/core/storage/secure_storage_service.dart';
-import 'package:ky_apps/features/accounts/data/repositories/account_repository.dart';
+import 'package:dm_app/core/network/dio_client.dart';
+import 'package:dm_app/core/storage/secure_storage_service.dart';
+import 'package:dm_app/features/accounts/data/repositories/account_repository.dart';
 
 /// اختبارات كشف الحساب: هل يُرسل المستودع `limit` من نفسه؟
 /// Statement repo tests: does the repository inject a `limit` on its own?

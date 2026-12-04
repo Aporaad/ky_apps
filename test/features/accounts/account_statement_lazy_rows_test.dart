@@ -1,8 +1,8 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/widgets/lazy_report_table.dart';
-import 'package:ky_apps/features/accounts/data/models/chart_account_model.dart';
-import 'package:ky_apps/features/accounts/presentation/widgets/account_statement_report_table.dart';
+import 'package:dm_app/core/widgets/lazy_report_table.dart';
+import 'package:dm_app/features/accounts/data/models/chart_account_model.dart';
+import 'package:dm_app/features/accounts/presentation/widgets/account_statement_report_table.dart';
 
 /// كشف بحجم حقيقي: آلاف الحركات — الحالة التي كانت تعرض 50 سطراً فقط، والتي كانت
 /// تُفجّر الذاكرة لو بُنيت كلها داخل `Table` واحد.

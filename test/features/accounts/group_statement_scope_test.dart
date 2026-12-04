@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/accounts/presentation/utils/group_statement_scope.dart';
+import 'package:dm_app/features/accounts/presentation/utils/group_statement_scope.dart';
 
 void main() {
   group('resolveStatementScope', () {

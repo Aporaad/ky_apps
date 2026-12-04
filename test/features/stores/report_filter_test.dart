@@ -5,11 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/stores/data/models/report_model.dart';
-import 'package:ky_apps/features/stores/data/models/store_reference.dart';
-import 'package:ky_apps/features/stores/data/repositories/store_reports_repository.dart';
-import 'package:ky_apps/features/stores/presentation/providers/reports_providers.dart';
-import 'package:ky_apps/features/stores/presentation/widgets/report_filter_sheet.dart';
+import 'package:dm_app/features/stores/data/models/report_model.dart';
+import 'package:dm_app/features/stores/data/models/store_reference.dart';
+import 'package:dm_app/features/stores/data/repositories/store_reports_repository.dart';
+import 'package:dm_app/features/stores/presentation/providers/reports_providers.dart';
+import 'package:dm_app/features/stores/presentation/widgets/report_filter_sheet.dart';
 
 /// اختبارات معطيات تقرير المخازن — نافذة التحديد قبل أي استعلام
 /// Store report parameter tests — the filter sheet in front of any query.

@@ -1,11 +1,11 @@
 {
-    "name": "ky_apps",
-    "short_name": "ky_apps",
+    "name": "Dear Man — الديرمان",
+    "short_name": "الديرمان",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#21586F",
+    "theme_color": "#21586F",
+    "description": "Dear Man Tailoring",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

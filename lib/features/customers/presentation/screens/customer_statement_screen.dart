@@ -127,7 +127,7 @@ class _CustomerStatementPickerScreenState
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'حدد العميل لعرض تقرير كشف حسابه بالتنسيق الرسمي لشركة الكبودي للخياطة الرجالية مع إمكانية التصفية بالتواريخ',
+                  'حدد العميل لعرض تقرير كشف حسابه بالتنسيق الرسمي لشركة الديرمان للخياطة الرجالية مع إمكانية التصفية بالتواريخ',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 13,
@@ -699,7 +699,7 @@ class _CustomerStatementScreenState
             .toString();
     final currency = (summary['currency'] ?? 'يمني YR').toString();
     final accountTitle =
-        (summary['account_title'] ?? '$displayAccNo عملاء الكبودي للخياطة')
+        (summary['account_title'] ?? '$displayAccNo عملاء الديرمان للخياطة')
             .toString();
 
     final totalDebit = (summary['total_debit'] ?? 0.0) as num;

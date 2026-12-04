@@ -1,8 +1,8 @@
 import 'dart:ui' show Color;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/theme/app_palette.dart';
-import 'package:ky_apps/features/app_config/data/models/app_config_model.dart';
+import 'package:dm_app/core/theme/app_palette.dart';
+import 'package:dm_app/features/app_config/data/models/app_config_model.dart';
 
 /// اختبارات نموذج تهيئة التطبيق — فك/توليد/تحليل آمن بلا الاعتماد على الشبكة
 /// App-config model tests — parse/serialize/safe-decoding without touching the network.
@@ -53,7 +53,7 @@ void main() {
 
     test('يتجاهل النصوص الفارغة ويعوّضها بالافتراضي', () {
       final m = AppConfigModel.fromJson({'company_name': '   '});
-      expect(m.companyName, 'الكبودي للخياطة الرجالية');
+      expect(m.companyName, 'الديرمان للخياطة الرجالية');
     });
 
     test('يقرأ الحقول الإنجليزية بفتحتي حالة ويسقط الفارغ للافتراضي', () {

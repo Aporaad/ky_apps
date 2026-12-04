@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/theme/app_colors.dart';
-import 'package:ky_apps/features/support/data/models/support_inquiry_model.dart';
+import 'package:dm_app/core/theme/app_colors.dart';
+import 'package:dm_app/features/support/data/models/support_inquiry_model.dart';
 
 /// اختبارات نموذج تذكرة الدعم — قراءة مزدوجة الحالة، إصلاح العربية، وتسميات الحالة
 /// Support ticket model tests — dual-case reads, Arabic repair, and status labels.

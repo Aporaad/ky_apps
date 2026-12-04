@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/widgets/report_signature_footer.dart';
-import 'package:ky_apps/core/utils/report_print_identity.dart';
+import 'package:dm_app/core/widgets/report_signature_footer.dart';
+import 'package:dm_app/core/utils/report_print_identity.dart';
 
 // حرّاس سطر «بواسطة» في التذييل الرسمي الموحّد: من يطبع المستند يُنسب إليه بالاسم،
 // وبلا جلسة لا تظهر النسبة إطلاقاً (مستند رسمي لا يوقّع باسم مجهول).

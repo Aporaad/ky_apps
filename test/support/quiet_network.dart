@@ -4,10 +4,10 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:ky_apps/core/network/dio_client.dart';
-import 'package:ky_apps/core/storage/secure_storage_service.dart';
-import 'package:ky_apps/features/auth/data/models/permission_snapshot_model.dart';
-import 'package:ky_apps/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:dm_app/core/network/dio_client.dart';
+import 'package:dm_app/core/storage/secure_storage_service.dart';
+import 'package:dm_app/features/auth/data/models/permission_snapshot_model.dart';
+import 'package:dm_app/features/auth/presentation/providers/auth_notifier.dart';
 
 /// شبكة صامتة للاختبارات: مغلف نجاح فارغ لكل طلب، ومسارات الطلبات تُسجَّل لاختبار
 /// «هل جُلب شيء؟» — بلا منصة، بلا تخزين آمن، وبلا شبكة حقيقية.

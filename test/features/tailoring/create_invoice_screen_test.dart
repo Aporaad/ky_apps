@@ -5,11 +5,11 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/network/dio_client.dart';
-import 'package:ky_apps/core/storage/secure_storage_service.dart';
-import 'package:ky_apps/features/tailoring/data/repositories/tailoring_create_repository.dart';
-import 'package:ky_apps/features/tailoring/presentation/providers/tailoring_create_providers.dart';
-import 'package:ky_apps/features/tailoring/presentation/screens/create_invoice_screen.dart';
+import 'package:dm_app/core/network/dio_client.dart';
+import 'package:dm_app/core/storage/secure_storage_service.dart';
+import 'package:dm_app/features/tailoring/data/repositories/tailoring_create_repository.dart';
+import 'package:dm_app/features/tailoring/presentation/providers/tailoring_create_providers.dart';
+import 'package:dm_app/features/tailoring/presentation/screens/create_invoice_screen.dart';
 
 /// شاشة إنشاء فاتورة التفصيل — الحالات الأربع ووقف الحفظ قبل اكتمال البيانات
 /// The creation screen — the four states and the save blocking on incomplete data.

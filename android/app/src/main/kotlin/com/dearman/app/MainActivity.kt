@@ -1,4 +1,4 @@
-package com.alkaboudy.app
+package com.dearman.app
 
 import io.flutter.embedding.android.FlutterFragmentActivity
 

@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/widgets/report_a4_sheet.dart';
-import 'package:ky_apps/core/widgets/report_letterhead_branding.dart';
-import 'package:ky_apps/core/widgets/report_signature_footer.dart';
-import 'package:ky_apps/core/widgets/report_zoom_view.dart';
-import 'package:ky_apps/features/stores/data/models/order_model.dart';
-import 'package:ky_apps/features/stores/data/models/store_reference.dart';
-import 'package:ky_apps/features/stores/data/repositories/store_orders_repository.dart';
-import 'package:ky_apps/features/stores/presentation/providers/orders_providers.dart';
-import 'package:ky_apps/features/stores/presentation/providers/stores_providers.dart';
-import 'package:ky_apps/features/stores/presentation/screens/order_view_screen.dart';
+import 'package:dm_app/core/widgets/report_a4_sheet.dart';
+import 'package:dm_app/core/widgets/report_letterhead_branding.dart';
+import 'package:dm_app/core/widgets/report_signature_footer.dart';
+import 'package:dm_app/core/widgets/report_zoom_view.dart';
+import 'package:dm_app/features/stores/data/models/order_model.dart';
+import 'package:dm_app/features/stores/data/models/store_reference.dart';
+import 'package:dm_app/features/stores/data/repositories/store_orders_repository.dart';
+import 'package:dm_app/features/stores/presentation/providers/orders_providers.dart';
+import 'package:dm_app/features/stores/presentation/providers/stores_providers.dart';
+import 'package:dm_app/features/stores/presentation/screens/order_view_screen.dart';
 
 /// اختبار شاشة استعراض المستند — هل تُرسم كقالب النظام المطبوع فعلاً؟
 /// Tests of the document view — does it really render as the desktop's printed template?

@@ -5,20 +5,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/network/dio_client.dart';
-import 'package:ky_apps/core/storage/secure_storage_service.dart';
-import 'package:ky_apps/features/auth/data/models/permission_snapshot_model.dart';
-import 'package:ky_apps/features/auth/presentation/providers/auth_notifier.dart';
-import 'package:ky_apps/features/customers/data/models/measurement_customer_model.dart';
-import 'package:ky_apps/features/customers/data/models/measurement_model_ref.dart';
-import 'package:ky_apps/features/customers/data/repositories/customer_measurement_repository.dart';
-import 'package:ky_apps/features/customers/presentation/providers/customer_measurement_providers.dart';
-import 'package:ky_apps/features/customers/presentation/screens/measurement_view_screen.dart';
-import 'package:ky_apps/features/customers/presentation/screens/measurements_customers_screen.dart';
-import 'package:ky_apps/features/customers/presentation/widgets/measurement_model_picker_sheet.dart';
-import 'package:ky_apps/features/tailoring/data/models/cutting_bill_detail_model.dart';
-import 'package:ky_apps/features/tailoring/data/models/cutting_model_item.dart';
-import 'package:ky_apps/features/tailoring/data/models/cutting_piece_item.dart';
+import 'package:dm_app/core/network/dio_client.dart';
+import 'package:dm_app/core/storage/secure_storage_service.dart';
+import 'package:dm_app/features/auth/data/models/permission_snapshot_model.dart';
+import 'package:dm_app/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:dm_app/features/customers/data/models/measurement_customer_model.dart';
+import 'package:dm_app/features/customers/data/models/measurement_model_ref.dart';
+import 'package:dm_app/features/customers/data/repositories/customer_measurement_repository.dart';
+import 'package:dm_app/features/customers/presentation/providers/customer_measurement_providers.dart';
+import 'package:dm_app/features/customers/presentation/screens/measurement_view_screen.dart';
+import 'package:dm_app/features/customers/presentation/screens/measurements_customers_screen.dart';
+import 'package:dm_app/features/customers/presentation/widgets/measurement_model_picker_sheet.dart';
+import 'package:dm_app/features/tailoring/data/models/cutting_bill_detail_model.dart';
+import 'package:dm_app/features/tailoring/data/models/cutting_model_item.dart';
+import 'package:dm_app/features/tailoring/data/models/cutting_piece_item.dart';
 
 /// لقطات بصرية لمقاسات العملاء بخط عربي حقيقي — أداة مراجعة، لا اختبار انحدار
 /// Visual snapshots of the customer-measurements screens with a real Arabic font — a review tool,

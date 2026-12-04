@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/widgets/report_a4_sheet.dart';
-import 'package:ky_apps/core/widgets/report_signature_footer.dart';
+import 'package:dm_app/core/widgets/report_a4_sheet.dart';
+import 'package:dm_app/core/widgets/report_signature_footer.dart';
 
 // ورقة التقرير على الشاشة لم تعد مقاس A4 ثابت: أصبحت بطاقة تملأ العرض حتى سقف
 // معقول وتمتد بارتفاع محتواها الطبيعي، والتذييل يأتي بعد المتن فيسند الصفحة كاملة.

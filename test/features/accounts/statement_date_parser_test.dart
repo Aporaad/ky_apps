@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/accounts/presentation/utils/statement_date_parser.dart';
+import 'package:dm_app/features/accounts/presentation/utils/statement_date_parser.dart';
 
 void main() {
   group('parseStatementServerDate — regression: PHP format bug', () {

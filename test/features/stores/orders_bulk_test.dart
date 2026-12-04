@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/stores/data/models/order_model.dart';
-import 'package:ky_apps/features/stores/presentation/providers/orders_providers.dart';
+import 'package:dm_app/features/stores/data/models/order_model.dart';
+import 'package:dm_app/features/stores/presentation/providers/orders_providers.dart';
 
 /// اختبارات التحديد المتعدد في قوائم الأوامر — الأساس الذي تعمل عليه الإجراءات الجماعية
 /// Multi-select tests of the order lists — the basis every bulk action runs on.

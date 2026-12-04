@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/tailoring/data/models/cutting_bill_detail_model.dart';
-import 'package:ky_apps/features/tailoring/data/models/cutting_bill_filter_options_model.dart';
-import 'package:ky_apps/features/tailoring/data/models/cutting_bill_summary_model.dart';
-import 'package:ky_apps/features/tailoring/data/models/cutting_model_item.dart';
-import 'package:ky_apps/features/tailoring/data/models/cutting_movement_model.dart';
-import 'package:ky_apps/features/tailoring/data/models/cutting_piece_item.dart';
-import 'package:ky_apps/features/tailoring/data/models/tailoring_parse.dart';
-import 'package:ky_apps/features/tailoring/data/models/tailoring_reference_model.dart';
+import 'package:dm_app/features/tailoring/data/models/cutting_bill_detail_model.dart';
+import 'package:dm_app/features/tailoring/data/models/cutting_bill_filter_options_model.dart';
+import 'package:dm_app/features/tailoring/data/models/cutting_bill_summary_model.dart';
+import 'package:dm_app/features/tailoring/data/models/cutting_model_item.dart';
+import 'package:dm_app/features/tailoring/data/models/cutting_movement_model.dart';
+import 'package:dm_app/features/tailoring/data/models/cutting_piece_item.dart';
+import 'package:dm_app/features/tailoring/data/models/tailoring_parse.dart';
+import 'package:dm_app/features/tailoring/data/models/tailoring_reference_model.dart';
 
 /// اختبارات نماذج قسم التفصيل — كل التطبيع الذي يجعل ردّ أوراكل قابلاً للعرض
 /// Tailoring model tests — the whole normalisation that makes an Oracle reply displayable.

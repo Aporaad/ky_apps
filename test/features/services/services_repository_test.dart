@@ -3,13 +3,13 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/network/dio_client.dart';
-import 'package:ky_apps/core/storage/secure_storage_service.dart';
-import 'package:ky_apps/features/services/data/models/message_filter.dart';
-import 'package:ky_apps/features/services/data/models/message_model.dart';
-import 'package:ky_apps/features/services/data/models/subscription_probe_result.dart';
-import 'package:ky_apps/features/services/data/repositories/message_repository.dart';
-import 'package:ky_apps/features/services/data/repositories/provider_repository.dart';
+import 'package:dm_app/core/network/dio_client.dart';
+import 'package:dm_app/core/storage/secure_storage_service.dart';
+import 'package:dm_app/features/services/data/models/message_filter.dart';
+import 'package:dm_app/features/services/data/models/message_model.dart';
+import 'package:dm_app/features/services/data/models/subscription_probe_result.dart';
+import 'package:dm_app/features/services/data/repositories/message_repository.dart';
+import 'package:dm_app/features/services/data/repositories/provider_repository.dart';
 
 /// اختبارات المستودع — Dio حقيقي بمحوّل adapter وهمي، بلا منصة ولا شبكة
 /// Repository tests — a real Dio with a fake adapter, no platform and no network.

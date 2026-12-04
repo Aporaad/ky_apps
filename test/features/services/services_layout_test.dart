@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/services/data/models/message_filter.dart';
-import 'package:ky_apps/features/services/data/models/message_model.dart';
-import 'package:ky_apps/features/services/presentation/widgets/message_card.dart';
-import 'package:ky_apps/features/services/presentation/widgets/message_filter_sheet.dart';
+import 'package:dm_app/features/services/data/models/message_filter.dart';
+import 'package:dm_app/features/services/data/models/message_model.dart';
+import 'package:dm_app/features/services/presentation/widgets/message_card.dart';
+import 'package:dm_app/features/services/presentation/widgets/message_filter_sheet.dart';
 
 /// تجاوزات المساحة في واجهات الرسائل — تُقاس على أضيق هاتف قبل أي مراجعة بصرية
 /// Message-screen overflows — measured on the narrowest phone before any visual review.
@@ -30,7 +30,7 @@ MessageModel _message({int actions = 6}) {
     mobileNo: '967776326329',
     customerName: 'عبدالرحمن محمد العمري',
     messageText:
-        'الاخ عبدالرحمن محمد العمري، تهنئتكم مؤسسة الكبودي للخياطة الرجالية اطيب التحايا، ونود افادتكم',
+        'الاخ عبدالرحمن محمد العمري، تهنئتكم مؤسسة الديرمان للخياطة الرجالية اطيب التحايا، ونود افادتكم',
     attempts: 5,
     attemptLimit: 5,
     createdAt: '2026-11-24 23:40:56',

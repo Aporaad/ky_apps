@@ -1,14 +1,14 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/network/dio_client.dart';
-import 'package:ky_apps/core/storage/secure_storage_service.dart';
-import 'package:ky_apps/features/services/data/models/message_filter.dart';
-import 'package:ky_apps/features/services/data/models/message_model.dart';
-import 'package:ky_apps/features/services/data/models/message_page.dart';
-import 'package:ky_apps/features/services/data/repositories/sms_repository.dart';
-import 'package:ky_apps/features/services/providers/messages_provider.dart';
-import 'package:ky_apps/features/services/providers/services_providers.dart';
+import 'package:dm_app/core/network/dio_client.dart';
+import 'package:dm_app/core/storage/secure_storage_service.dart';
+import 'package:dm_app/features/services/data/models/message_filter.dart';
+import 'package:dm_app/features/services/data/models/message_model.dart';
+import 'package:dm_app/features/services/data/models/message_page.dart';
+import 'package:dm_app/features/services/data/repositories/sms_repository.dart';
+import 'package:dm_app/features/services/providers/messages_provider.dart';
+import 'package:dm_app/features/services/providers/services_providers.dart';
 
 /// اختبار مُزوِّد سجل الرسائل: إهالة البحث (300ms) وحارس التسابق بالرقم الرقمي للنسخة
 /// Message-log notifier test: the 300ms search debounce and the version race guard.

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/stores/data/models/store_model.dart';
-import 'package:ky_apps/features/stores/data/models/store_reference.dart';
-import 'package:ky_apps/features/stores/presentation/providers/stores_providers.dart';
-import 'package:ky_apps/features/stores/presentation/screens/item_form_screen.dart';
+import 'package:dm_app/features/stores/data/models/store_model.dart';
+import 'package:dm_app/features/stores/data/models/store_reference.dart';
+import 'package:dm_app/features/stores/presentation/providers/stores_providers.dart';
+import 'package:dm_app/features/stores/presentation/screens/item_form_screen.dart';
 
 /// اختبارات نموذج الصنف — الشروط التي بلاها لا يظهر الصنف في أي رصيد
 /// Item form tests — the conditions without which an item never reaches a balance.

@@ -29,7 +29,7 @@ class AppLogo extends ConsumerWidget {
 
   /// الأصل الافتراضي المضمّن — الشعار الوحيد (شعار الشركة = شعار التطبيق)
   /// The bundled default asset — the single logo (company logo == app logo).
-  static const String defaultAsset = 'assets/logo3.jpg';
+  static const String defaultAsset = 'assets/logo.png';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

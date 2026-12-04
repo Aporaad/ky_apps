@@ -4,16 +4,16 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/constants/permission_codes.dart';
-import 'package:ky_apps/core/network/dio_client.dart';
-import 'package:ky_apps/core/storage/secure_storage_service.dart';
-import 'package:ky_apps/features/auth/data/models/permission_snapshot_model.dart';
-import 'package:ky_apps/features/auth/presentation/providers/auth_notifier.dart';
-import 'package:ky_apps/features/customers/data/models/measurement_model_ref.dart';
-import 'package:ky_apps/features/customers/data/repositories/customer_measurement_repository.dart';
-import 'package:ky_apps/features/customers/presentation/providers/customer_measurement_providers.dart';
-import 'package:ky_apps/features/customers/presentation/screens/measurement_view_screen.dart';
-import 'package:ky_apps/features/tailoring/data/models/cutting_bill_detail_model.dart';
+import 'package:dm_app/core/constants/permission_codes.dart';
+import 'package:dm_app/core/network/dio_client.dart';
+import 'package:dm_app/core/storage/secure_storage_service.dart';
+import 'package:dm_app/features/auth/data/models/permission_snapshot_model.dart';
+import 'package:dm_app/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:dm_app/features/customers/data/models/measurement_model_ref.dart';
+import 'package:dm_app/features/customers/data/repositories/customer_measurement_repository.dart';
+import 'package:dm_app/features/customers/presentation/providers/customer_measurement_providers.dart';
+import 'package:dm_app/features/customers/presentation/screens/measurement_view_screen.dart';
+import 'package:dm_app/features/tailoring/data/models/cutting_bill_detail_model.dart';
 
 /// شاشة عرض المقاسات على مستودع وهمي: المحروس هو السلوك لا البيانات
 /// The measurements screen over a fake repository: behaviour is under test, not data.

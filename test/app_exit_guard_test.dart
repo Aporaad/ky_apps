@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:ky_apps/core/widgets/app_exit_guard.dart';
+import 'package:dm_app/core/widgets/app_exit_guard.dart';
 
 /// اختبارات حارس الخروج: لا خروج بلا تأكيد، والتأكيد يخرج فعلًا
 /// Exit-guard tests: no exit without confirmation, and confirmation really exits.

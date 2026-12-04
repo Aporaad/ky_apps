@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/constants/permission_codes.dart';
-import 'package:ky_apps/features/production_line/data/models/production_models.dart';
-import 'package:ky_apps/features/production_line/domain/production_sections.dart';
+import 'package:dm_app/core/constants/permission_codes.dart';
+import 'package:dm_app/features/production_line/data/models/production_models.dart';
+import 'package:dm_app/features/production_line/domain/production_sections.dart';
 
 /// نماذج خط الإنتاج وسجل الأقسام — لا تلمس الشبكة ولا القاعدة
 /// Production models and the section registry — no network, no database.

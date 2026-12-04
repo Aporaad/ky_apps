@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/finance/data/models/journal_entry_model.dart';
-import 'package:ky_apps/features/finance/data/models/voucher_model.dart';
-import 'package:ky_apps/features/finance/presentation/utils/finance_document_tables.dart';
-import 'package:ky_apps/features/finance/presentation/widgets/entry_lines_table.dart';
+import 'package:dm_app/features/finance/data/models/journal_entry_model.dart';
+import 'package:dm_app/features/finance/data/models/voucher_model.dart';
+import 'package:dm_app/features/finance/presentation/utils/finance_document_tables.dart';
+import 'package:dm_app/features/finance/presentation/widgets/entry_lines_table.dart';
 
 /// جدول سطور القيد: كل الأعمدة داخل عرض الشاشة، ورأس واحد ثابت لا يتكسّر
 /// The entry lines table: every column inside the viewport, and one fixed header that never

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/home/data/models/home_layout.dart';
-import 'package:ky_apps/features/home/domain/home_card_size.dart';
-import 'package:ky_apps/features/home/domain/home_shortcut.dart';
-import 'package:ky_apps/features/home/presentation/widgets/home_tokens.dart';
+import 'package:dm_app/features/home/data/models/home_layout.dart';
+import 'package:dm_app/features/home/domain/home_card_size.dart';
+import 'package:dm_app/features/home/domain/home_shortcut.dart';
+import 'package:dm_app/features/home/presentation/widgets/home_tokens.dart';
 
 /// اختصار اصطناعي للاختبار — لا يلمس الكتالوج الحقيقي ولا يستورد شاشة
 /// A synthetic shortcut for tests — touches neither the real catalog nor any screen.

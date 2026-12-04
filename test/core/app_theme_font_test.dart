@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/theme/app_palette.dart';
-import 'package:ky_apps/core/theme/app_theme.dart';
+import 'package:dm_app/core/theme/app_palette.dart';
+import 'package:dm_app/core/theme/app_theme.dart';
 
 void main() {
   group('AppTheme — bundled Cairo family (no synthetic bold)', () {

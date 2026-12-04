@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/stores/data/models/report_model.dart';
-import 'package:ky_apps/features/stores/presentation/providers/stock_sheet_providers.dart';
+import 'package:dm_app/features/stores/data/models/report_model.dart';
+import 'package:dm_app/features/stores/presentation/providers/stock_sheet_providers.dart';
 
 /// اختبارات كشف الجرد — الحساب في الذاكرة فقط
 /// Stocktake sheet tests — the arithmetic lives in memory only.

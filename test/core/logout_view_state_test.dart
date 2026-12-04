@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/storage/secure_storage_service.dart';
-import 'package:ky_apps/features/auth/presentation/providers/auth_notifier.dart';
-import 'package:ky_apps/features/auth/presentation/providers/permissions_notifier.dart';
-import 'package:ky_apps/features/tailoring/presentation/providers/tailoring_providers.dart';
-import 'package:ky_apps/main.dart';
+import 'package:dm_app/core/storage/secure_storage_service.dart';
+import 'package:dm_app/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:dm_app/features/auth/presentation/providers/permissions_notifier.dart';
+import 'package:dm_app/features/tailoring/presentation/providers/tailoring_providers.dart';
+import 'package:dm_app/main.dart';
 
 import '../support/quiet_network.dart';
 

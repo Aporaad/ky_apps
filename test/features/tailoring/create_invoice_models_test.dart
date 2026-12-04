@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/tailoring/data/models/tailoring_create_models.dart';
+import 'package:dm_app/features/tailoring/data/models/tailoring_create_models.dart';
 
 /// نماذج إنشاء فاتورة التفصيل — التحليل والتعبئة الافتراضية والمجاميع والاقتراحات
 /// The creation models — parsing, the default fill mirror, totals and suggestions.

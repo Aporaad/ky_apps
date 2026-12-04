@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:ky_apps/features/accounts/presentation/screens/accounts_dashboard_screen.dart';
+import 'package:dm_app/features/accounts/presentation/screens/accounts_dashboard_screen.dart';
 
 /// واجهة قسم الحسابات المتكاملة
 class AccountsSection extends StatelessWidget {

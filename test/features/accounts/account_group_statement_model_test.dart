@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/accounts/data/models/account_group_statement_model.dart';
+import 'package:dm_app/features/accounts/data/models/account_group_statement_model.dart';
 
 /// اختبارات ترقيم ميزان المراجعة: قراءة `meta` ودمج الصفحات تدريجياً.
 /// Trial-balance pagination: reading `meta` and merging streamed pages.

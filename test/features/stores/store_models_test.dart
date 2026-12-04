@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/stores/data/models/item_model.dart';
-import 'package:ky_apps/features/stores/data/models/order_model.dart';
-import 'package:ky_apps/features/stores/data/models/store_model.dart';
-import 'package:ky_apps/features/stores/data/repositories/store_result.dart';
+import 'package:dm_app/features/stores/data/models/item_model.dart';
+import 'package:dm_app/features/stores/data/models/order_model.dart';
+import 'package:dm_app/features/stores/data/models/store_model.dart';
+import 'package:dm_app/features/stores/data/repositories/store_result.dart';
 
 /// اختبارات نماذج قسم المخازن — قراءة دفاعية من صفوف أوراكل
 /// Stores model tests — defensive parsing of Oracle rows.

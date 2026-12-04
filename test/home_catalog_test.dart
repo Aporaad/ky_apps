@@ -1,10 +1,10 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/constants/permission_codes.dart';
-import 'package:ky_apps/features/employee_portal/domain/portal_section_titles.dart';
-import 'package:ky_apps/features/employee_portal/domain/portal_sections.dart';
-import 'package:ky_apps/features/home/domain/home_shortcut.dart';
-import 'package:ky_apps/features/home/domain/home_shortcut_catalog.dart';
+import 'package:dm_app/core/constants/permission_codes.dart';
+import 'package:dm_app/features/employee_portal/domain/portal_section_titles.dart';
+import 'package:dm_app/features/employee_portal/domain/portal_sections.dart';
+import 'package:dm_app/features/home/domain/home_shortcut.dart';
+import 'package:dm_app/features/home/domain/home_shortcut_catalog.dart';
 
 /// الاختصارات المسموحة كمعرّفات، بترتيب الكتالوج — أوضح في رسائل الفشل
 /// The allowed shortcuts as ids, in catalog order — clearer in failure messages.

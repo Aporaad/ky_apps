@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/constants/permission_codes.dart';
-import 'package:ky_apps/core/utils/session_clock.dart';
-import 'package:ky_apps/features/auth/data/models/permission_snapshot_model.dart';
-import 'package:ky_apps/features/auth/presentation/providers/auth_notifier.dart';
-import 'package:ky_apps/features/auth/presentation/providers/permissions_notifier.dart';
-import 'package:ky_apps/features/employee_portal/presentation/screens/employee_main_layout.dart';
+import 'package:dm_app/core/constants/permission_codes.dart';
+import 'package:dm_app/core/utils/session_clock.dart';
+import 'package:dm_app/features/auth/data/models/permission_snapshot_model.dart';
+import 'package:dm_app/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:dm_app/features/auth/presentation/providers/permissions_notifier.dart';
+import 'package:dm_app/features/employee_portal/presentation/screens/employee_main_layout.dart';
 
 /// مزود مصادقة بحالة ثابتة — بلا فحص حالة وبلا شبكة
 /// Stub auth notifier with a fixed state: no status check, no network.

@@ -1,10 +1,10 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/network/dio_client.dart';
-import 'package:ky_apps/core/storage/secure_storage_service.dart';
-import 'package:ky_apps/features/accounts/data/models/account_model.dart';
-import 'package:ky_apps/features/accounts/data/repositories/account_repository.dart';
-import 'package:ky_apps/features/accounts/presentation/providers/accounts_provider.dart';
+import 'package:dm_app/core/network/dio_client.dart';
+import 'package:dm_app/core/storage/secure_storage_service.dart';
+import 'package:dm_app/features/accounts/data/models/account_model.dart';
+import 'package:dm_app/features/accounts/data/repositories/account_repository.dart';
+import 'package:dm_app/features/accounts/presentation/providers/accounts_provider.dart';
 
 /// اختبارات الحامل الكسول للشجرة: الهيكل، كاش الأبناء بترقيم صفحات، حارس سباق
 /// البحث، وإلغاء الطلبات عند الخروج — بلا شبكة فعلية.

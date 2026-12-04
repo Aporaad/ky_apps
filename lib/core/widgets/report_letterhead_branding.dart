@@ -17,7 +17,7 @@ class ReportLetterheadBranding extends StatelessWidget {
   const ReportLetterheadBranding({
     super.key,
     required this.info,
-    this.logoAsset = 'assets/logo3.jpg',
+    this.logoAsset = 'assets/logo.png',
     this.logoHeight = 78,
   });
 

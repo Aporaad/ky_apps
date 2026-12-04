@@ -1,15 +1,15 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/utils/report_letterhead_info.dart';
-import 'package:ky_apps/features/sales/data/models/sales_invoice_detail_model.dart';
-import 'package:ky_apps/features/sales/data/models/sales_report_model.dart';
-import 'package:ky_apps/features/sales/data/models/sales_return_model.dart';
-import 'package:ky_apps/features/sales/presentation/providers/sales_providers.dart';
-import 'package:ky_apps/features/sales/presentation/utils/sales_invoice_pdf_builder.dart';
-import 'package:ky_apps/features/sales/presentation/utils/sales_report_excel_builder.dart';
-import 'package:ky_apps/features/sales/presentation/utils/sales_report_pdf_builder.dart';
-import 'package:ky_apps/features/sales/presentation/utils/sales_return_pdf_builder.dart';
+import 'package:dm_app/core/utils/report_letterhead_info.dart';
+import 'package:dm_app/features/sales/data/models/sales_invoice_detail_model.dart';
+import 'package:dm_app/features/sales/data/models/sales_report_model.dart';
+import 'package:dm_app/features/sales/data/models/sales_return_model.dart';
+import 'package:dm_app/features/sales/presentation/providers/sales_providers.dart';
+import 'package:dm_app/features/sales/presentation/utils/sales_invoice_pdf_builder.dart';
+import 'package:dm_app/features/sales/presentation/utils/sales_report_excel_builder.dart';
+import 'package:dm_app/features/sales/presentation/utils/sales_report_pdf_builder.dart';
+import 'package:dm_app/features/sales/presentation/utils/sales_return_pdf_builder.dart';
 
 /// اختبارات توليد ملفات المبيعات — نتحقّق من الرأس المبدئي فقط، بلا تحويل الصور.
 /// Sales file-generation tests — assert the PDF header / XLSX bytes, no rasterizing.
@@ -17,7 +17,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const letterhead = ReportLetterheadInfo(
-    companyName: 'الكبودي للخياطة الرجالية',
+    companyName: 'الديرمان للخياطة الرجالية',
     address: 'الجهيف',
     phone: '780154000',
     website: 'ky.alx.luxe',

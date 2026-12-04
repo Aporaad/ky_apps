@@ -2,16 +2,16 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/constants/permission_codes.dart';
-import 'package:ky_apps/features/admin/data/models/paged_result.dart';
-import 'package:ky_apps/features/admin/data/models/user_activity_model.dart';
-import 'package:ky_apps/features/admin/data/repositories/admin_user_repository.dart';
-import 'package:ky_apps/features/admin/presentation/providers/admin_users_provider.dart';
-import 'package:ky_apps/features/admin/presentation/providers/cash_boxes_provider.dart';
-import 'package:ky_apps/features/admin/presentation/providers/security_settings_provider.dart';
-import 'package:ky_apps/features/admin/presentation/screens/activity_log_screen.dart';
-import 'package:ky_apps/features/admin/presentation/widgets/user_form_widget.dart';
-import 'package:ky_apps/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:dm_app/core/constants/permission_codes.dart';
+import 'package:dm_app/features/admin/data/models/paged_result.dart';
+import 'package:dm_app/features/admin/data/models/user_activity_model.dart';
+import 'package:dm_app/features/admin/data/repositories/admin_user_repository.dart';
+import 'package:dm_app/features/admin/presentation/providers/admin_users_provider.dart';
+import 'package:dm_app/features/admin/presentation/providers/cash_boxes_provider.dart';
+import 'package:dm_app/features/admin/presentation/providers/security_settings_provider.dart';
+import 'package:dm_app/features/admin/presentation/screens/activity_log_screen.dart';
+import 'package:dm_app/features/admin/presentation/widgets/user_form_widget.dart';
+import 'package:dm_app/features/auth/presentation/providers/auth_notifier.dart';
 
 import '../../support/quiet_network.dart';
 

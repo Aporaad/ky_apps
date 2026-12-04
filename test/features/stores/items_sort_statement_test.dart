@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/stores/data/models/item_model.dart';
-import 'package:ky_apps/features/stores/data/models/report_model.dart';
-import 'package:ky_apps/features/stores/data/models/store_reference.dart';
-import 'package:ky_apps/features/stores/presentation/providers/items_providers.dart';
-import 'package:ky_apps/features/stores/presentation/providers/reports_providers.dart';
-import 'package:ky_apps/features/stores/presentation/providers/stores_providers.dart';
-import 'package:ky_apps/features/stores/presentation/screens/item_detail_screen.dart';
-import 'package:ky_apps/features/stores/presentation/screens/items_list_screen.dart';
-import 'package:ky_apps/features/stores/presentation/screens/store_reports_screen.dart';
+import 'package:dm_app/features/stores/data/models/item_model.dart';
+import 'package:dm_app/features/stores/data/models/report_model.dart';
+import 'package:dm_app/features/stores/data/models/store_reference.dart';
+import 'package:dm_app/features/stores/presentation/providers/items_providers.dart';
+import 'package:dm_app/features/stores/presentation/providers/reports_providers.dart';
+import 'package:dm_app/features/stores/presentation/providers/stores_providers.dart';
+import 'package:dm_app/features/stores/presentation/screens/item_detail_screen.dart';
+import 'package:dm_app/features/stores/presentation/screens/items_list_screen.dart';
+import 'package:dm_app/features/stores/presentation/screens/store_reports_screen.dart';
 
 /// ترتيب الأصناف وتوجيه كشف الحركة إلى قالب التقارير
 /// Item sorting and routing the movement statement into the report template.

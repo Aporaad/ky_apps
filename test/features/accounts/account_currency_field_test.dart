@@ -2,15 +2,15 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/network/dio_client.dart';
-import 'package:ky_apps/core/storage/secure_storage_service.dart';
-import 'package:ky_apps/features/accounts/data/models/account_model.dart';
-import 'package:ky_apps/features/accounts/data/models/tree_export_row_model.dart';
-import 'package:ky_apps/features/accounts/data/repositories/account_repository.dart';
-import 'package:ky_apps/features/accounts/presentation/providers/accounts_provider.dart';
-import 'package:ky_apps/features/accounts/presentation/screens/create_account_screen.dart';
-import 'package:ky_apps/features/auth/data/models/permission_snapshot_model.dart';
-import 'package:ky_apps/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:dm_app/core/network/dio_client.dart';
+import 'package:dm_app/core/storage/secure_storage_service.dart';
+import 'package:dm_app/features/accounts/data/models/account_model.dart';
+import 'package:dm_app/features/accounts/data/models/tree_export_row_model.dart';
+import 'package:dm_app/features/accounts/data/repositories/account_repository.dart';
+import 'package:dm_app/features/accounts/presentation/providers/accounts_provider.dart';
+import 'package:dm_app/features/accounts/presentation/screens/create_account_screen.dart';
+import 'package:dm_app/features/auth/data/models/permission_snapshot_model.dart';
+import 'package:dm_app/features/auth/presentation/providers/auth_notifier.dart';
 
 /// حقل العملة في نموذج الإنشاء: قائمة عملات جاهزة، لا رقم يُكتب باليد.
 /// The account form used to ask for a raw `CUR_NO`. Staff had to memorise the id and

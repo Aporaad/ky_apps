@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/constants/app_info.dart';
-import 'package:ky_apps/features/app_info/presentation/utils/external_links.dart';
+import 'package:dm_app/core/constants/app_info.dart';
+import 'package:dm_app/features/app_info/presentation/utils/external_links.dart';
 
 /// اختبارات تحويل رقم الهاتف إلى رابط `tel:` — دالة نقية بلا منصة ولا إطلاق فعلي
 /// Tests for turning a stored phone number into a `tel:` URI — a pure function, no platform

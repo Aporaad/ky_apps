@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/utils/arabic_encoding_utils.dart';
-import 'package:ky_apps/core/utils/report_letterhead_info.dart';
-import 'package:ky_apps/features/tailoring/data/models/cutting_bill_detail_model.dart';
-import 'package:ky_apps/features/tailoring/presentation/utils/cutting_bill_official_receipt_pdf_builder.dart';
+import 'package:dm_app/core/utils/arabic_encoding_utils.dart';
+import 'package:dm_app/core/utils/report_letterhead_info.dart';
+import 'package:dm_app/features/tailoring/data/models/cutting_bill_detail_model.dart';
+import 'package:dm_app/features/tailoring/presentation/utils/cutting_bill_official_receipt_pdf_builder.dart';
 
 import 'pdf_probe.dart';
 

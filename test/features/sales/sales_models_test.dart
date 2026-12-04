@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/sales/data/models/sales_filter_options_model.dart';
-import 'package:ky_apps/features/sales/data/models/sales_invoice_detail_model.dart';
-import 'package:ky_apps/features/sales/data/models/sales_invoice_summary_model.dart';
-import 'package:ky_apps/features/sales/data/models/sales_report_model.dart';
-import 'package:ky_apps/features/sales/data/models/sales_return_model.dart';
+import 'package:dm_app/features/sales/data/models/sales_filter_options_model.dart';
+import 'package:dm_app/features/sales/data/models/sales_invoice_detail_model.dart';
+import 'package:dm_app/features/sales/data/models/sales_invoice_summary_model.dart';
+import 'package:dm_app/features/sales/data/models/sales_report_model.dart';
+import 'package:dm_app/features/sales/data/models/sales_return_model.dart';
 
 /// اختبارات نماذج المبيعات — قراءة متسامحة من صفوف أوراكل/الخادم.
 /// Sales model tests — the defensive reads over server rows.

@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/purchases/data/models/purchase_form_models.dart';
-import 'package:ky_apps/features/purchases/data/models/purchase_invoice_models.dart';
-import 'package:ky_apps/features/purchases/data/models/purchase_meta_models.dart';
-import 'package:ky_apps/features/purchases/data/models/purchase_return_models.dart';
-import 'package:ky_apps/features/purchases/data/models/purchase_supplier_models.dart';
+import 'package:dm_app/features/purchases/data/models/purchase_form_models.dart';
+import 'package:dm_app/features/purchases/data/models/purchase_invoice_models.dart';
+import 'package:dm_app/features/purchases/data/models/purchase_meta_models.dart';
+import 'package:dm_app/features/purchases/data/models/purchase_return_models.dart';
+import 'package:dm_app/features/purchases/data/models/purchase_supplier_models.dart';
 
 /// اختبارات نماذج المشتريات — القراءة الدفاعية والحساب المطابق للخادم
 /// Purchases model tests — defensive reading and arithmetic that matches the server.

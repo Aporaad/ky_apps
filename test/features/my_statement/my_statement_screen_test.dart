@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/app_config/data/models/app_config_model.dart';
-import 'package:ky_apps/features/app_config/presentation/providers/app_config_notifier.dart';
-import 'package:ky_apps/features/auth/data/models/permission_snapshot_model.dart';
-import 'package:ky_apps/features/auth/presentation/providers/auth_notifier.dart';
-import 'package:ky_apps/features/my_statement/presentation/screens/my_financial_statement_screen.dart';
-import 'package:ky_apps/features/my_statement/presentation/screens/my_work_statement_screen.dart';
+import 'package:dm_app/features/app_config/data/models/app_config_model.dart';
+import 'package:dm_app/features/app_config/presentation/providers/app_config_notifier.dart';
+import 'package:dm_app/features/auth/data/models/permission_snapshot_model.dart';
+import 'package:dm_app/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:dm_app/features/my_statement/presentation/screens/my_financial_statement_screen.dart';
+import 'package:dm_app/features/my_statement/presentation/screens/my_work_statement_screen.dart';
 
 /// Auth stub: `build()` returns a fixed state, so no secure-storage or Dio call runs.
 /// A null `user` means `accNo == null`, which short-circuits the statement notifiers

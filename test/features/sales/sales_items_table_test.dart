@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/sales/presentation/widgets/sales_items_table.dart';
+import 'package:dm_app/features/sales/presentation/widgets/sales_items_table.dart';
 
 /// اختبارات جدول الأصناف — حارس ضد عاصفة أخطاء التخطيط التي تجمد الشاشة.
 /// Sales items-table tests — a guard against the layout-exception storm that froze the screens.

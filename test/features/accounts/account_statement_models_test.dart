@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/accounts/data/models/account_group_statement_model.dart';
-import 'package:ky_apps/features/accounts/data/models/chart_account_model.dart';
+import 'package:dm_app/features/accounts/data/models/account_group_statement_model.dart';
+import 'package:dm_app/features/accounts/data/models/chart_account_model.dart';
 
 void main() {
   group('AccountTransactionModel.fromJson', () {

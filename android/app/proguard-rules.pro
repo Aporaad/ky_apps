@@ -9,7 +9,7 @@
 # حماية أذونات/فئات بيئات Android المستخدمة عبر reflection من الإزالة
 # Keep Android classes referenced reflectively (biometric / embedding).
 -keep class io.flutter.** { *; }
--keep class com.alkaboudy.app.MainActivity { *; }
+-keep class com.dearman.app.MainActivity { *; }
 
 # تجاهل مراجع Play Core غير الموجودة — التطبيق لا يستخدم المكوّنات المؤجّلة
 # (deferred components) لكن تغليف Flutter يشير إليها في كود غير مفعّل.

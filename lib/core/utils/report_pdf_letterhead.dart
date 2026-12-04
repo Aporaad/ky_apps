@@ -80,7 +80,7 @@ pw.Widget _pdfInfoColumn(List<String> lines, bool arabic) {
 /// Loads the letterhead logo from the Flutter asset bundle as a PDF image; returns null on
 /// any failure so a missing asset can never break report generation.
 Future<pw.Widget?> loadPdfLetterheadLogo({
-  String asset = 'assets/logo3.jpg',
+  String asset = 'assets/logo.png',
   double height = 46,
 }) async {
   try {

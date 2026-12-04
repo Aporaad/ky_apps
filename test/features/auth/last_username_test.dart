@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/constants/app_info.dart';
-import 'package:ky_apps/core/network/dio_client.dart';
-import 'package:ky_apps/core/storage/secure_storage_service.dart';
-import 'package:ky_apps/core/widgets/app_logo.dart';
-import 'package:ky_apps/features/app_config/data/models/app_config_model.dart';
-import 'package:ky_apps/features/app_config/presentation/providers/app_config_notifier.dart';
-import 'package:ky_apps/features/app_info/presentation/widgets/whatsapp_icon.dart';
-import 'package:ky_apps/features/auth/data/models/auth_response.dart';
-import 'package:ky_apps/features/auth/data/models/user_model.dart';
-import 'package:ky_apps/features/auth/data/repositories/auth_repository.dart';
-import 'package:ky_apps/features/auth/presentation/providers/auth_notifier.dart';
-import 'package:ky_apps/features/auth/presentation/screens/login_screen.dart';
+import 'package:dm_app/core/constants/app_info.dart';
+import 'package:dm_app/core/network/dio_client.dart';
+import 'package:dm_app/core/storage/secure_storage_service.dart';
+import 'package:dm_app/core/widgets/app_logo.dart';
+import 'package:dm_app/features/app_config/data/models/app_config_model.dart';
+import 'package:dm_app/features/app_config/presentation/providers/app_config_notifier.dart';
+import 'package:dm_app/features/app_info/presentation/widgets/whatsapp_icon.dart';
+import 'package:dm_app/features/auth/data/models/auth_response.dart';
+import 'package:dm_app/features/auth/data/models/user_model.dart';
+import 'package:dm_app/features/auth/data/repositories/auth_repository.dart';
+import 'package:dm_app/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:dm_app/features/auth/presentation/screens/login_screen.dart';
 
 /// مخزن في الذاكرة: لا قناة منصة ولا قرص
 /// An in-memory store: no platform channel and no disk.

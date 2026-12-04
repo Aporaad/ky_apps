@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/stores/data/models/order_model.dart';
-import 'package:ky_apps/features/stores/data/models/store_reference.dart';
-import 'package:ky_apps/features/stores/presentation/providers/orders_providers.dart';
-import 'package:ky_apps/features/stores/presentation/providers/stores_providers.dart';
-import 'package:ky_apps/features/stores/presentation/screens/orders_list_screen.dart';
+import 'package:dm_app/features/stores/data/models/order_model.dart';
+import 'package:dm_app/features/stores/data/models/store_reference.dart';
+import 'package:dm_app/features/stores/presentation/providers/orders_providers.dart';
+import 'package:dm_app/features/stores/presentation/providers/stores_providers.dart';
+import 'package:dm_app/features/stores/presentation/screens/orders_list_screen.dart';
 
 /// اختبار شاشة قائمة الأوامر — تُرسم فعلاً ولا ترمي عطب تخطيط
 /// Tests of the orders list screen — it actually renders instead of throwing a layout fault.

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/customers/data/models/measurement_customer_model.dart';
-import 'package:ky_apps/features/customers/data/models/measurement_model_ref.dart';
+import 'package:dm_app/features/customers/data/models/measurement_customer_model.dart';
+import 'package:dm_app/features/customers/data/models/measurement_model_ref.dart';
 
 /// نماذج مقاسات العملاء — الصيغة التي تصل بها أوراكل فعلياً
 /// Customer-measurement models — in the shape Oracle actually sends.

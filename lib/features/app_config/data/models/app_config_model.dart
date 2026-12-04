@@ -98,11 +98,11 @@ class AppConfigModel {
   /// is down, the worst possible time to leave the user without a way to reach the company.
   factory AppConfigModel.defaults() {
     return AppConfigModel(
-      companyName: 'الكبودي للخياطة الرجالية',
+      companyName: 'الديرمان للخياطة الرجالية',
       companyAddress: 'الجراف- جوار بيت الشايف',
       companyWebsite: '',
       companyPhone: fallbackCompanyPhone,
-      appName: 'الكبودي للخياطة الرجاليه',
+      appName: 'الديرمان للخياطة الرجاليه',
       companyNameEn: "ALKABODI FOR MEN's TAILORING",
       companyAddressEn: '',
       companyServices: '',
@@ -128,11 +128,11 @@ class AppConfigModel {
     }
 
     return AppConfigModel(
-      companyName: _readString(src['company_name'], 'الكبودي للخياطة الرجالية'),
+      companyName: _readString(src['company_name'], 'الديرمان للخياطة الرجالية'),
       companyAddress: _readString(src['company_address'], ''),
       companyWebsite: _readString(src['company_website'], ''),
       companyPhone: _readString(src['company_phone'], ''),
-      appName: _readString(src['app_name'], 'الكبودي للخياطة الرجاليه'),
+      appName: _readString(src['app_name'], 'الديرمان للخياطة الرجاليه'),
       // قراءة بفتحتي حالة كما في بقية النماذج: الخادم يمرّر صفوف أوراكل الخام
       // Dual-case read like every other model: the API proxies raw Oracle rows.
       companyNameEn: _readString(

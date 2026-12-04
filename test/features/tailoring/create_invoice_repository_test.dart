@@ -3,10 +3,10 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/network/dio_client.dart';
-import 'package:ky_apps/core/storage/secure_storage_service.dart';
-import 'package:ky_apps/features/tailoring/data/models/tailoring_create_models.dart';
-import 'package:ky_apps/features/tailoring/data/repositories/tailoring_create_repository.dart';
+import 'package:dm_app/core/network/dio_client.dart';
+import 'package:dm_app/core/storage/secure_storage_service.dart';
+import 'package:dm_app/features/tailoring/data/models/tailoring_create_models.dart';
+import 'package:dm_app/features/tailoring/data/repositories/tailoring_create_repository.dart';
 
 /// مستودع الإنشاء على عميل Dio وهمي — المسارات والمعاملات وأخطاء الرفض
 /// The creation repository over a fake Dio client — the paths, parameters and refusal errors.

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/workers/data/models/worker_group_work_report_model.dart';
-import 'package:ky_apps/features/workers/data/models/worker_work_report_model.dart' show WorkReportType;
+import 'package:dm_app/features/workers/data/models/worker_group_work_report_model.dart';
+import 'package:dm_app/features/workers/data/models/worker_work_report_model.dart' show WorkReportType;
 
 // ================================================================
 // اختبارات موديل كشف عمل المجموعة (FOR_CUTTER_CALC)

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/constants/permission_codes.dart';
-import 'package:ky_apps/features/admin/data/models/app_user_model.dart';
-import 'package:ky_apps/features/admin/presentation/providers/cash_boxes_provider.dart';
-import 'package:ky_apps/features/admin/presentation/providers/security_settings_provider.dart';
-import 'package:ky_apps/features/admin/presentation/widgets/user_form_widget.dart';
-import 'package:ky_apps/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:dm_app/core/constants/permission_codes.dart';
+import 'package:dm_app/features/admin/data/models/app_user_model.dart';
+import 'package:dm_app/features/admin/presentation/providers/cash_boxes_provider.dart';
+import 'package:dm_app/features/admin/presentation/providers/security_settings_provider.dart';
+import 'package:dm_app/features/admin/presentation/widgets/user_form_widget.dart';
+import 'package:dm_app/features/auth/presentation/providers/auth_notifier.dart';
 
 /// بديل ثابت للمصادقة: `build()` يعيد حالة جاهزة فلا تشغيل للتخزين الآمن أو الشبكة.
 /// A fixed auth stub: `build()` returns a ready state, so no secure-storage or Dio runs.

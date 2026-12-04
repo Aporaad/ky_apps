@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/services/data/models/message_model.dart';
-import 'package:ky_apps/features/services/data/models/oracle_job_model.dart';
-import 'package:ky_apps/features/services/data/models/provider_model.dart';
+import 'package:dm_app/features/services/data/models/message_model.dart';
+import 'package:dm_app/features/services/data/models/oracle_job_model.dart';
+import 'package:dm_app/features/services/data/models/provider_model.dart';
 
 /// اختبارات نماذج قسم الخدمات — نقية بلا شبكة: المفاتيح المزدوجة، الأرقام كنص، والموجيباك
 /// Services-section model tests — pure, no network: dual-case keys, numbers-as-text, mojibake.

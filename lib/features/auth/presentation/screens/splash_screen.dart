@@ -145,7 +145,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              'KY Enterprise Accounts',
+                              'DM Enterprise Accounts',
                               style: TextStyle(
                                 fontSize: 13,
                                 color: AppColors.textSecondary,

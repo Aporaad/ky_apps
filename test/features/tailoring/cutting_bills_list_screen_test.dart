@@ -2,16 +2,16 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/network/dio_client.dart';
-import 'package:ky_apps/core/storage/secure_storage_service.dart';
-import 'package:ky_apps/features/auth/data/models/permission_snapshot_model.dart';
-import 'package:ky_apps/features/auth/presentation/providers/auth_notifier.dart';
-import 'package:ky_apps/features/tailoring/data/models/cutting_bill_filter_options_model.dart';
-import 'package:ky_apps/features/tailoring/data/models/cutting_bill_summary_model.dart';
-import 'package:ky_apps/features/tailoring/data/models/tailoring_reference_model.dart';
-import 'package:ky_apps/features/tailoring/data/repositories/tailoring_repository.dart';
-import 'package:ky_apps/features/tailoring/presentation/providers/tailoring_providers.dart';
-import 'package:ky_apps/features/tailoring/presentation/screens/cutting_bills_list_screen.dart';
+import 'package:dm_app/core/network/dio_client.dart';
+import 'package:dm_app/core/storage/secure_storage_service.dart';
+import 'package:dm_app/features/auth/data/models/permission_snapshot_model.dart';
+import 'package:dm_app/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:dm_app/features/tailoring/data/models/cutting_bill_filter_options_model.dart';
+import 'package:dm_app/features/tailoring/data/models/cutting_bill_summary_model.dart';
+import 'package:dm_app/features/tailoring/data/models/tailoring_reference_model.dart';
+import 'package:dm_app/features/tailoring/data/repositories/tailoring_repository.dart';
+import 'package:dm_app/features/tailoring/presentation/providers/tailoring_providers.dart';
+import 'package:dm_app/features/tailoring/presentation/screens/cutting_bills_list_screen.dart';
 
 /// بديل الحالة المصادقة: `build()` يعيد الحالة الجاهزة بلا تخزين آمن ولا شبكة
 /// Auth stub: `build()` returns the ready state, without secure storage or network.

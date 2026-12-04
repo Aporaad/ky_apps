@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/auth/data/models/permission_snapshot_model.dart';
-import 'package:ky_apps/features/auth/presentation/providers/auth_notifier.dart';
-import 'package:ky_apps/features/sales/data/models/sales_invoice_detail_model.dart';
-import 'package:ky_apps/features/sales/data/models/sales_invoice_summary_model.dart';
-import 'package:ky_apps/features/sales/data/models/sales_report_model.dart';
-import 'package:ky_apps/features/sales/data/models/sales_return_model.dart';
-import 'package:ky_apps/features/sales/presentation/providers/sales_providers.dart';
-import 'package:ky_apps/features/sales/presentation/screens/sales_invoice_view_screen.dart';
-import 'package:ky_apps/features/sales/presentation/screens/sales_reports_screen.dart';
-import 'package:ky_apps/features/sales/presentation/screens/sales_return_view_screen.dart';
+import 'package:dm_app/features/auth/data/models/permission_snapshot_model.dart';
+import 'package:dm_app/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:dm_app/features/sales/data/models/sales_invoice_detail_model.dart';
+import 'package:dm_app/features/sales/data/models/sales_invoice_summary_model.dart';
+import 'package:dm_app/features/sales/data/models/sales_report_model.dart';
+import 'package:dm_app/features/sales/data/models/sales_return_model.dart';
+import 'package:dm_app/features/sales/presentation/providers/sales_providers.dart';
+import 'package:dm_app/features/sales/presentation/screens/sales_invoice_view_screen.dart';
+import 'package:dm_app/features/sales/presentation/screens/sales_reports_screen.dart';
+import 'package:dm_app/features/sales/presentation/screens/sales_return_view_screen.dart';
 
 /// اختبارات تخطيط شاشات الاستعراض والتقارير — حارس تجميد الشاشة.
 /// The view/report screens' layout tests — a guard against the screen freeze.

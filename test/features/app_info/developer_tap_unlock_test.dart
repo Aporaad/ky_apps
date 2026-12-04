@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/app_info/presentation/utils/developer_tap_unlock.dart';
+import 'package:dm_app/features/app_info/presentation/utils/developer_tap_unlock.dart';
 
 /// اختبارات عدّاد النقر الخفي — منطق نقي بلا واجهة ولا ساعة حقيقية
 /// Tests for the hidden tap counter — pure logic, no widgets and no real clock.

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/tailoring/data/models/cutting_bill_summary_model.dart';
-import 'package:ky_apps/features/tailoring/data/models/tailoring_edit_models.dart';
+import 'package:dm_app/features/tailoring/data/models/cutting_bill_summary_model.dart';
+import 'package:dm_app/features/tailoring/data/models/tailoring_edit_models.dart';
 
 Map<String, dynamic> _snapshotJson() => {
   'identity': {

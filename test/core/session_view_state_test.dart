@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/state/session_view_state.dart';
-import 'package:ky_apps/features/auth/presentation/providers/auth_notifier.dart';
-import 'package:ky_apps/features/employee_portal/domain/portal_sections.dart';
-import 'package:ky_apps/features/stores/presentation/providers/items_providers.dart';
-import 'package:ky_apps/features/stores/presentation/providers/stores_providers.dart';
-import 'package:ky_apps/features/tailoring/presentation/providers/tailoring_providers.dart';
-import 'package:ky_apps/features/workers/data/models/worker_model.dart';
-import 'package:ky_apps/features/workers/presentation/providers/workers_provider.dart';
+import 'package:dm_app/core/state/session_view_state.dart';
+import 'package:dm_app/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:dm_app/features/employee_portal/domain/portal_sections.dart';
+import 'package:dm_app/features/stores/presentation/providers/items_providers.dart';
+import 'package:dm_app/features/stores/presentation/providers/stores_providers.dart';
+import 'package:dm_app/features/tailoring/presentation/providers/tailoring_providers.dart';
+import 'package:dm_app/features/workers/data/models/worker_model.dart';
+import 'package:dm_app/features/workers/presentation/providers/workers_provider.dart';
 
 import '../support/quiet_network.dart';
 

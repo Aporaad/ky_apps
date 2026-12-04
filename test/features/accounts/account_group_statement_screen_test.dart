@@ -4,17 +4,17 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/network/dio_client.dart';
-import 'package:ky_apps/core/storage/secure_storage_service.dart';
-import 'package:ky_apps/features/accounts/data/models/account_group_statement_model.dart';
-import 'package:ky_apps/features/accounts/data/models/account_model.dart';
-import 'package:ky_apps/features/accounts/data/repositories/account_repository.dart';
-import 'package:ky_apps/features/accounts/presentation/providers/accounts_provider.dart';
-import 'package:ky_apps/features/accounts/presentation/screens/account_group_statement_screen.dart';
-import 'package:ky_apps/features/accounts/presentation/widgets/account_group_statement_report_table.dart';
-import 'package:ky_apps/features/accounts/presentation/widgets/tree_export_menu.dart';
-import 'package:ky_apps/features/auth/data/models/permission_snapshot_model.dart';
-import 'package:ky_apps/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:dm_app/core/network/dio_client.dart';
+import 'package:dm_app/core/storage/secure_storage_service.dart';
+import 'package:dm_app/features/accounts/data/models/account_group_statement_model.dart';
+import 'package:dm_app/features/accounts/data/models/account_model.dart';
+import 'package:dm_app/features/accounts/data/repositories/account_repository.dart';
+import 'package:dm_app/features/accounts/presentation/providers/accounts_provider.dart';
+import 'package:dm_app/features/accounts/presentation/screens/account_group_statement_screen.dart';
+import 'package:dm_app/features/accounts/presentation/widgets/account_group_statement_report_table.dart';
+import 'package:dm_app/features/accounts/presentation/widgets/tree_export_menu.dart';
+import 'package:dm_app/features/auth/data/models/permission_snapshot_model.dart';
+import 'package:dm_app/features/auth/presentation/providers/auth_notifier.dart';
 
 /// Notifier stub: `build()` returns the pre-set state so no secure-storage or
 /// Dio call is made — same pattern as the admin/responsive widget tests.

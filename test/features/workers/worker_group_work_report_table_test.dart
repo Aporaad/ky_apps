@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/workers/data/models/worker_group_work_report_model.dart';
-import 'package:ky_apps/features/workers/presentation/widgets/worker_group_work_report_table.dart';
+import 'package:dm_app/features/workers/data/models/worker_group_work_report_model.dart';
+import 'package:dm_app/features/workers/presentation/widgets/worker_group_work_report_table.dart';
 
 // ================================================================
 // اختبارات العرض لجدول "كشف عمل المجموعة" — التحقق من الدمج الرأسي

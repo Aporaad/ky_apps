@@ -3,10 +3,10 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/network/dio_client.dart';
-import 'package:ky_apps/core/storage/secure_storage_service.dart';
-import 'package:ky_apps/features/customers/data/models/measurement_model_ref.dart';
-import 'package:ky_apps/features/customers/data/repositories/customer_measurement_repository.dart';
+import 'package:dm_app/core/network/dio_client.dart';
+import 'package:dm_app/core/storage/secure_storage_service.dart';
+import 'package:dm_app/features/customers/data/models/measurement_model_ref.dart';
+import 'package:dm_app/features/customers/data/repositories/customer_measurement_repository.dart';
 
 /// مستودع مقاسات العملاء على عميل Dio وهمي — نفس نمط مستودع قسم التفصيل
 /// The measurements repository over a fake Dio client — the tailoring repository's own pattern.

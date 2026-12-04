@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/stores/data/models/item_model.dart';
-import 'package:ky_apps/features/stores/presentation/widgets/order_line_editor.dart';
+import 'package:dm_app/features/stores/data/models/item_model.dart';
+import 'package:dm_app/features/stores/presentation/widgets/order_line_editor.dart';
 
 /// اختبارات محرر سطور المستند — الإجمالي والتحقق من المتاح
 /// Document line editor tests — the line total and the availability check.

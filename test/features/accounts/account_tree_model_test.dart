@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/utils/arabic_encoding_utils.dart';
-import 'package:ky_apps/features/accounts/data/models/account_model.dart';
-import 'package:ky_apps/features/accounts/presentation/providers/accounts_provider.dart'
+import 'package:dm_app/core/utils/arabic_encoding_utils.dart';
+import 'package:dm_app/features/accounts/data/models/account_model.dart';
+import 'package:dm_app/features/accounts/presentation/providers/accounts_provider.dart'
     show AccountTreeNotifier;
-import 'package:ky_apps/features/accounts/presentation/utils/account_tree_flatten.dart';
+import 'package:dm_app/features/accounts/presentation/utils/account_tree_flatten.dart';
 
 /// اختبارات نماذج الشجرة والتسطيح — لا Dio ولا شبكة: فقط ما يصل من الغلاف
 /// `{success,data,meta}` وخريطة الحقول المزدوجة.

@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/constants/permission_codes.dart';
-import 'package:ky_apps/core/utils/permission_check.dart';
-import 'package:ky_apps/features/admin/data/models/app_permission_model.dart';
-import 'package:ky_apps/features/admin/data/models/app_user_model.dart';
-import 'package:ky_apps/features/admin/presentation/providers/admin_permissions_catalog_provider.dart';
-import 'package:ky_apps/features/admin/presentation/widgets/permissions_picker_widget.dart';
-import 'package:ky_apps/features/employee_portal/domain/portal_sections.dart';
+import 'package:dm_app/core/constants/permission_codes.dart';
+import 'package:dm_app/core/utils/permission_check.dart';
+import 'package:dm_app/features/admin/data/models/app_permission_model.dart';
+import 'package:dm_app/features/admin/data/models/app_user_model.dart';
+import 'package:dm_app/features/admin/presentation/providers/admin_permissions_catalog_provider.dart';
+import 'package:dm_app/features/admin/presentation/widgets/permissions_picker_widget.dart';
+import 'package:dm_app/features/employee_portal/domain/portal_sections.dart';
 
 /// كتالوج صغير ثابت — نسخة حرفية من شكل استجابة `/permissions`
 /// A small fixed catalog — the exact shape of the `/permissions` response.

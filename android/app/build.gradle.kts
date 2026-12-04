@@ -17,7 +17,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.alkaboudy.app"
+    namespace = "com.dearman.app"
     compileSdk = 36
     ndkVersion = "27.0.12077973"
 
@@ -33,7 +33,7 @@ android {
     defaultConfig {
         // معرّف التطبيق النهائي للنشر — لا يجب تغييره بعد إصدار أول نسخة
         // Final published application ID — must never change after first release.
-        applicationId = "com.alkaboudy.app"
+        applicationId = "com.dearman.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 23

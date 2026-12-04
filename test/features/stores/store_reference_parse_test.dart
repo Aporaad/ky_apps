@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/stores/data/models/store_model.dart';
-import 'package:ky_apps/features/stores/data/models/store_reference.dart';
+import 'package:dm_app/features/stores/data/models/store_model.dart';
+import 'package:dm_app/features/stores/data/models/store_reference.dart';
 
 /// اختبارات قراءة حزمة المراجع — عطل حقيقي كان يُفرغ قائمة الأصناف
 /// Reference bundle parsing tests — a real defect that emptied the items list.

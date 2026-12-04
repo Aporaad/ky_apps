@@ -1,21 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/theme/app_colors.dart';
-import 'package:ky_apps/core/widgets/report_a4_sheet.dart';
-import 'package:ky_apps/core/widgets/report_zoom_view.dart';
-import 'package:ky_apps/features/stores/data/models/report_model.dart';
-import 'package:ky_apps/features/stores/data/models/store_model.dart';
-import 'package:ky_apps/features/stores/data/models/store_reference.dart';
-import 'package:ky_apps/features/stores/data/repositories/store_reports_repository.dart';
-import 'package:ky_apps/features/stores/presentation/utils/report_columns.dart';
-import 'package:ky_apps/features/stores/presentation/utils/report_parameters.dart';
-import 'package:ky_apps/features/stores/presentation/utils/report_templates.dart';
-import 'package:ky_apps/features/stores/presentation/utils/report_totals.dart';
-import 'package:ky_apps/features/stores/presentation/utils/store_export.dart';
-import 'package:ky_apps/features/stores/presentation/widgets/multi_select_field.dart';
-import 'package:ky_apps/features/stores/presentation/widgets/report_data_table.dart';
-import 'package:ky_apps/features/stores/presentation/widgets/report_stats_band.dart';
-import 'package:ky_apps/features/stores/presentation/widgets/store_ui.dart';
+import 'package:dm_app/core/theme/app_colors.dart';
+import 'package:dm_app/core/widgets/report_a4_sheet.dart';
+import 'package:dm_app/core/widgets/report_zoom_view.dart';
+import 'package:dm_app/features/stores/data/models/report_model.dart';
+import 'package:dm_app/features/stores/data/models/store_model.dart';
+import 'package:dm_app/features/stores/data/models/store_reference.dart';
+import 'package:dm_app/features/stores/data/repositories/store_reports_repository.dart';
+import 'package:dm_app/features/stores/presentation/utils/report_columns.dart';
+import 'package:dm_app/features/stores/presentation/utils/report_parameters.dart';
+import 'package:dm_app/features/stores/presentation/utils/report_templates.dart';
+import 'package:dm_app/features/stores/presentation/utils/report_totals.dart';
+import 'package:dm_app/features/stores/presentation/utils/store_export.dart';
+import 'package:dm_app/features/stores/presentation/widgets/multi_select_field.dart';
+import 'package:dm_app/features/stores/presentation/widgets/report_data_table.dart';
+import 'package:dm_app/features/stores/presentation/widgets/report_stats_band.dart';
+import 'package:dm_app/features/stores/presentation/widgets/store_ui.dart';
 
 /// قالب تقارير المخازن: الأعمدة والمعطيات وحقول الاختيار المتعدد
 /// The stores-report template: columns, parameters and the multi-select fields.

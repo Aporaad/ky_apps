@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/utils/report_letterhead_info.dart';
-import 'package:ky_apps/core/widgets/report_letterhead_branding.dart';
-import 'package:ky_apps/features/accounts/data/models/chart_account_model.dart';
-import 'package:ky_apps/features/accounts/presentation/widgets/account_statement_report_footer.dart';
-import 'package:ky_apps/features/accounts/presentation/widgets/account_statement_report_table.dart';
+import 'package:dm_app/core/utils/report_letterhead_info.dart';
+import 'package:dm_app/core/widgets/report_letterhead_branding.dart';
+import 'package:dm_app/features/accounts/data/models/chart_account_model.dart';
+import 'package:dm_app/features/accounts/presentation/widgets/account_statement_report_footer.dart';
+import 'package:dm_app/features/accounts/presentation/widgets/account_statement_report_table.dart';
 
 /// هوية الترويسة كما تأتي من إعدادات التطبيق — بالعربية وبالإنجليزية.
 /// Letterhead identity as it comes from app config: Arabic and English sides.
 const _letterhead = ReportLetterheadInfo(
-  companyName: 'الكبودي للخياطة الرجالية',
+  companyName: 'الديرمان للخياطة الرجالية',
   companyNameEn: "ALKABODI FOR MEN's TAILORING",
   address: 'صنعاء - شارع الحسن',
   addressEn: 'Al-Hassan Street - Sanaa',
@@ -117,7 +117,7 @@ void main() {
 
       // نفس المعلومات على الجانبين: العربي بالأرقام الهندية والإنجليزي باللاتينية
       // Same information on both sides: Arabic-Indic digits vs Latin ones.
-      expect(find.text('الكبودي للخياطة الرجالية'), findsOneWidget);
+      expect(find.text('الديرمان للخياطة الرجالية'), findsOneWidget);
       expect(find.text("ALKABODI FOR MEN's TAILORING"), findsOneWidget);
       expect(find.text('صنعاء - شارع الحسن'), findsOneWidget);
       expect(find.text('Al-Hassan Street - Sanaa'), findsOneWidget);
@@ -135,7 +135,7 @@ void main() {
       final logo = find.byType(Image);
       expect(logo, findsOneWidget);
 
-      final arabicName = tester.getTopLeft(find.text('الكبودي للخياطة الرجالية'));
+      final arabicName = tester.getTopLeft(find.text('الديرمان للخياطة الرجالية'));
       final englishName = tester.getTopLeft(find.text("ALKABODI FOR MEN's TAILORING"));
       final logoLeft = tester.getTopLeft(logo);
 

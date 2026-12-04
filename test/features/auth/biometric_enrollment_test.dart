@@ -4,13 +4,13 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/network/dio_client.dart';
-import 'package:ky_apps/core/storage/secure_storage_service.dart';
-import 'package:ky_apps/core/utils/biometric_service.dart';
-import 'package:ky_apps/features/auth/data/models/biometric_enrollment_result.dart';
-import 'package:ky_apps/features/auth/data/repositories/auth_repository.dart';
-import 'package:ky_apps/features/auth/presentation/providers/auth_notifier.dart';
-import 'package:ky_apps/features/settings/presentation/providers/biometric_settings_notifier.dart';
+import 'package:dm_app/core/network/dio_client.dart';
+import 'package:dm_app/core/storage/secure_storage_service.dart';
+import 'package:dm_app/core/utils/biometric_service.dart';
+import 'package:dm_app/features/auth/data/models/biometric_enrollment_result.dart';
+import 'package:dm_app/features/auth/data/repositories/auth_repository.dart';
+import 'package:dm_app/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:dm_app/features/settings/presentation/providers/biometric_settings_notifier.dart';
 
 /// ردّ آلي لطبقة Dio — بلا شبكة ولا تخزين آمن
 /// A scripted Dio adapter — no network, no secure storage.

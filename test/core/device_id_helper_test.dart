@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/storage/secure_storage_service.dart';
-import 'package:ky_apps/core/utils/device_id_helper.dart';
+import 'package:dm_app/core/storage/secure_storage_service.dart';
+import 'package:dm_app/core/utils/device_id_helper.dart';
 
 /// تخزين آمن في الذاكرة — لا لمس لمخزن المفاتيح الحقيقي
 /// In-memory secure storage — the real keystore is never touched.

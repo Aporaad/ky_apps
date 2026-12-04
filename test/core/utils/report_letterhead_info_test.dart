@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/utils/report_letterhead_info.dart';
-import 'package:ky_apps/features/app_config/data/models/app_config_model.dart';
+import 'package:dm_app/core/utils/report_letterhead_info.dart';
+import 'package:dm_app/features/app_config/data/models/app_config_model.dart';
 
 void main() {
   group('ReportLetterheadInfo.arabicLines', () {
     test('lays the name over the address and the Arabic-Indic contact numbers', () {
       const info = ReportLetterheadInfo(
-        companyName: 'الكبودي للخياطة الرجالية',
+        companyName: 'الديرمان للخياطة الرجالية',
         companyNameEn: 'ALKABODI FOR MEN TAILORING',
         address: 'صنعاء - شارع الحسن',
         addressEn: 'Sanaa - Al-Hassan Street',
@@ -15,7 +15,7 @@ void main() {
       );
 
       expect(info.arabicLines, [
-        'الكبودي للخياطة الرجالية',
+        'الديرمان للخياطة الرجالية',
         'صنعاء - شارع الحسن',
         // الأرقام بالهندية كما في الترويسة المطبوعة / Arabic-Indic digits, as printed
         'هاتف: ٧٨٠١٥٤٠٠٠ - ٧٨٠١٦٤٠٠٠',
@@ -38,8 +38,8 @@ void main() {
   group('ReportLetterheadInfo.englishLines', () {
     test('mirrors the Arabic block in Latin script with LTR phone numbers', () {
       const info = ReportLetterheadInfo(
-        companyName: 'الكبودي للخياطة الرجالية',
-        companyNameEn: "ALKABODI FOR MEN's TAILORING",
+        companyName: 'الديرمان للخياطة الرجالية',
+        companyNameEn: "DEAR MAN TAILORING",
         address: 'الجرف - شارع بيت الشايف',
         addressEn: 'Airport Street - Next to Al-shayef House',
         phone: '780154000 - 780164000 - 777430907',
@@ -47,7 +47,7 @@ void main() {
       );
 
       expect(info.englishLines, [
-        "ALKABODI FOR MEN's TAILORING",
+        "DEAR MAN TAILORING",
         'Airport Street - Next to Al-shayef House',
         'Tel: 780154000 - 780164000 - 777430907',
       ]);
@@ -132,8 +132,8 @@ void main() {
       // `company_address_en` إلى `APP_SETTINGS`.
       // The payload as GET /app-config now answers it, with the two new APP_SETTINGS rows in place.
       final config = AppConfigModel.fromJson(const {
-        'company_name': 'الكبودي للخياطة الرجالية',
-        'company_name_en': "ALKABODI FOR MEN's TAILORING",
+        'company_name': 'الديرمان للخياطة الرجالية',
+        'company_name_en': "DEAR MAN TAILORING",
         'company_address': 'الجرف - بيت الشايف',
         'company_address_en': 'Airport Street - Next to Al-shayef House',
         'company_phone': '780154000',
@@ -141,9 +141,9 @@ void main() {
 
       final info = ReportLetterheadInfo.fromConfig(config);
 
-      expect(info.arabicLines.first, 'الكبودي للخياطة الرجالية');
+      expect(info.arabicLines.first, 'الديرمان للخياطة الرجالية');
       expect(info.englishLines, [
-        "ALKABODI FOR MEN's TAILORING",
+        "DEAR MAN TAILORING",
         'Airport Street - Next to Al-shayef House',
         'Tel: 780154000',
       ]);

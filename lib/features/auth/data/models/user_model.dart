@@ -1,4 +1,4 @@
-import 'package:ky_apps/core/utils/arabic_encoding_utils.dart';
+import 'package:dm_app/core/utils/arabic_encoding_utils.dart';
 
 /// نموذج بيانات المستخدم المطابق لقاعدة بيانات النظام
 /// User data model matching Oracle schema and API response

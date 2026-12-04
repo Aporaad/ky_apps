@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/utils/arabic_number_words.dart';
-import 'package:ky_apps/features/stores/data/models/order_model.dart';
-import 'package:ky_apps/features/stores/presentation/utils/store_document_layout.dart';
+import 'package:dm_app/core/utils/arabic_number_words.dart';
+import 'package:dm_app/features/stores/data/models/order_model.dart';
+import 'package:dm_app/features/stores/presentation/utils/store_document_layout.dart';
 
 /// اختبارات قالب المستند: الأعمدة المشتركة والتفقيط وقراءة الحقول الجديدة
 /// Document-template tests: the shared columns, the amount in words, and the new field parsing.

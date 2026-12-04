@@ -2,14 +2,14 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/constants/permission_codes.dart';
-import 'package:ky_apps/core/storage/secure_storage_service.dart';
-import 'package:ky_apps/features/auth/data/models/permission_snapshot_model.dart';
-import 'package:ky_apps/features/auth/data/models/user_model.dart';
-import 'package:ky_apps/features/auth/presentation/providers/auth_notifier.dart';
-import 'package:ky_apps/features/home/data/models/home_layout.dart';
-import 'package:ky_apps/features/home/domain/home_card_size.dart';
-import 'package:ky_apps/features/home/presentation/providers/home_layout_notifier.dart';
+import 'package:dm_app/core/constants/permission_codes.dart';
+import 'package:dm_app/core/storage/secure_storage_service.dart';
+import 'package:dm_app/features/auth/data/models/permission_snapshot_model.dart';
+import 'package:dm_app/features/auth/data/models/user_model.dart';
+import 'package:dm_app/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:dm_app/features/home/data/models/home_layout.dart';
+import 'package:dm_app/features/home/domain/home_card_size.dart';
+import 'package:dm_app/features/home/presentation/providers/home_layout_notifier.dart';
 
 /// مخزن في الذاكرة: لا قناة منصة ولا قرص
 /// An in-memory store: no platform channel and no disk.

@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/utils/report_letterhead_info.dart';
-import 'package:ky_apps/features/purchases/data/models/purchase_invoice_models.dart';
-import 'package:ky_apps/features/purchases/data/models/purchase_meta_models.dart';
-import 'package:ky_apps/features/purchases/data/models/purchase_return_models.dart';
-import 'package:ky_apps/features/purchases/data/models/purchase_supplier_models.dart';
-import 'package:ky_apps/features/purchases/presentation/providers/purchases_providers.dart';
-import 'package:ky_apps/features/purchases/presentation/utils/purchase_excel_builder.dart';
-import 'package:ky_apps/features/purchases/presentation/utils/purchase_invoice_pdf_builder.dart';
-import 'package:ky_apps/features/purchases/presentation/utils/purchase_report_pdf_builder.dart';
-import 'package:ky_apps/features/purchases/presentation/utils/purchase_return_pdf_builder.dart';
-import 'package:ky_apps/features/purchases/presentation/utils/supplier_statement_pdf_builder.dart';
-import 'package:ky_apps/features/purchases/presentation/widgets/purchase_document_sheet.dart';
+import 'package:dm_app/core/utils/report_letterhead_info.dart';
+import 'package:dm_app/features/purchases/data/models/purchase_invoice_models.dart';
+import 'package:dm_app/features/purchases/data/models/purchase_meta_models.dart';
+import 'package:dm_app/features/purchases/data/models/purchase_return_models.dart';
+import 'package:dm_app/features/purchases/data/models/purchase_supplier_models.dart';
+import 'package:dm_app/features/purchases/presentation/providers/purchases_providers.dart';
+import 'package:dm_app/features/purchases/presentation/utils/purchase_excel_builder.dart';
+import 'package:dm_app/features/purchases/presentation/utils/purchase_invoice_pdf_builder.dart';
+import 'package:dm_app/features/purchases/presentation/utils/purchase_report_pdf_builder.dart';
+import 'package:dm_app/features/purchases/presentation/utils/purchase_return_pdf_builder.dart';
+import 'package:dm_app/features/purchases/presentation/utils/supplier_statement_pdf_builder.dart';
+import 'package:dm_app/features/purchases/presentation/widgets/purchase_document_sheet.dart';
 
 /// اختبارات مخرجات المشتريات: PDF وXLSX تُبنى فعلاً ولا تعود فارغة
 /// Purchases output tests: the PDF and XLSX really build and never come back empty.
@@ -24,7 +24,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const letterhead = ReportLetterheadInfo(
-    companyName: 'الكبودي للخياطة الرجالية',
+    companyName: 'الديرمان للخياطة الرجالية',
     address: 'الجرحف - شارع بيت الشايف',
     phone: '780154000',
     website: 'alkabodi.com',

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/constants/api_constants.dart';
-import 'package:ky_apps/features/settings/data/repositories/api_config_repository.dart';
+import 'package:dm_app/core/constants/api_constants.dart';
+import 'package:dm_app/features/settings/data/repositories/api_config_repository.dart';
 
 void main() {
   group('ApiConfigRepository Tests', () {

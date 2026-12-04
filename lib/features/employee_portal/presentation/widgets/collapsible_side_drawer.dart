@@ -68,7 +68,7 @@ class CollapsibleSideDrawer extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'الكبودي للخياطة الرجالية',
+                      'الديرمان للخياطة الرجالية',
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,

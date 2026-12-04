@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/constants/permission_codes.dart';
-import 'package:ky_apps/features/auth/presentation/providers/auth_notifier.dart';
-import 'package:ky_apps/features/production_line/data/models/production_models.dart';
-import 'package:ky_apps/features/production_line/domain/production_sections.dart';
-import 'package:ky_apps/features/production_line/presentation/providers/production_line_providers.dart';
-import 'package:ky_apps/features/production_line/presentation/widgets/section_picker_dialog.dart';
+import 'package:dm_app/core/constants/permission_codes.dart';
+import 'package:dm_app/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:dm_app/features/production_line/data/models/production_models.dart';
+import 'package:dm_app/features/production_line/domain/production_sections.dart';
+import 'package:dm_app/features/production_line/presentation/providers/production_line_providers.dart';
+import 'package:dm_app/features/production_line/presentation/widgets/section_picker_dialog.dart';
 
 /// أداة اختبار النافذة: زر يفتحها ويحفظ القسم العائد
 /// The picker harness: a button that opens it and captures the returned station.

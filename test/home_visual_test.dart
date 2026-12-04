@@ -4,14 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/features/auth/data/models/permission_snapshot_model.dart';
-import 'package:ky_apps/features/auth/data/models/user_model.dart';
-import 'package:ky_apps/features/auth/presentation/providers/auth_notifier.dart';
-import 'package:ky_apps/features/employee_portal/presentation/widgets/portal_section_scope.dart';
-import 'package:ky_apps/features/home/data/models/home_layout.dart';
-import 'package:ky_apps/features/home/domain/home_card_size.dart';
-import 'package:ky_apps/features/home/presentation/providers/home_layout_notifier.dart';
-import 'package:ky_apps/features/home/presentation/screens/home_dashboard_screen.dart';
+import 'package:dm_app/features/auth/data/models/permission_snapshot_model.dart';
+import 'package:dm_app/features/auth/data/models/user_model.dart';
+import 'package:dm_app/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:dm_app/features/employee_portal/presentation/widgets/portal_section_scope.dart';
+import 'package:dm_app/features/home/data/models/home_layout.dart';
+import 'package:dm_app/features/home/domain/home_card_size.dart';
+import 'package:dm_app/features/home/presentation/providers/home_layout_notifier.dart';
+import 'package:dm_app/features/home/presentation/screens/home_dashboard_screen.dart';
 
 /// لقطات بصرية للرئيسية بخط عربي حقيقي — أداة مراجعة، لا اختبار انحدار
 /// Visual snapshots of the home screen with a real Arabic font — a review tool, not a regression

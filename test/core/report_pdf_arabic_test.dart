@@ -1,7 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/utils/report_pdf_arabic.dart';
+import 'package:dm_app/core/utils/report_pdf_arabic.dart';
 
 /// ترتيب محارف النص كما يرسمها محرك النص فعلياً، من اليسار إلى اليمين — أي ما تراه
 /// العين على الشاشة، وهي المرجعية التي يجب أن يطابقها المطبوع.
@@ -45,7 +45,7 @@ void main() {
   group('pdfArabic — Arabic shaping for PDF (fix "ي" collision)', () {
     test('shapes pure-Arabic complaint words into presentation forms', () {
       // كل كلمة عربية يجب أن تتحول إلى أشكال اتصالّية (U+FED0..FEFF / FE70..FEAF)
-      for (final word in ['قطري', 'حجازي', 'الشميري', 'الكبودي للخياطة الرجالية']) {
+      for (final word in ['قطري', 'حجازي', 'الشميري', 'الديرمان للخياطة الرجالية']) {
         final shaped = pdfArabic(word);
         expect(shaped, isNotEmpty);
         // وجود محرف في نطاق Arabic Presentation Forms يدل على نجاح التشكيل

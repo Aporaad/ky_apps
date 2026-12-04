@@ -3,14 +3,14 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/network/dio_client.dart';
-import 'package:ky_apps/core/storage/secure_storage_service.dart';
-import 'package:ky_apps/features/finance/data/models/finance_form_models.dart';
-import 'package:ky_apps/features/finance/data/models/finance_list_query.dart';
-import 'package:ky_apps/features/finance/data/models/finance_parse.dart';
-import 'package:ky_apps/features/finance/data/models/finance_search_result_model.dart';
-import 'package:ky_apps/features/finance/data/models/journal_entry_model.dart';
-import 'package:ky_apps/features/finance/data/repositories/finance_repository.dart';
+import 'package:dm_app/core/network/dio_client.dart';
+import 'package:dm_app/core/storage/secure_storage_service.dart';
+import 'package:dm_app/features/finance/data/models/finance_form_models.dart';
+import 'package:dm_app/features/finance/data/models/finance_list_query.dart';
+import 'package:dm_app/features/finance/data/models/finance_parse.dart';
+import 'package:dm_app/features/finance/data/models/finance_search_result_model.dart';
+import 'package:dm_app/features/finance/data/models/journal_entry_model.dart';
+import 'package:dm_app/features/finance/data/repositories/finance_repository.dart';
 
 import 'finance_models_test.dart'
     show cash, counter, entryFixture, voucherFixture;

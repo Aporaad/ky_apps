@@ -1,14 +1,14 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/utils/report_letterhead_info.dart';
-import 'package:ky_apps/features/finance/data/models/journal_entry_model.dart';
-import 'package:ky_apps/features/finance/data/models/voucher_model.dart';
-import 'package:ky_apps/features/finance/data/repositories/finance_repository.dart';
-import 'package:ky_apps/features/finance/presentation/utils/entry_pdf_builder.dart';
-import 'package:ky_apps/features/finance/presentation/utils/finance_document_tables.dart';
-import 'package:ky_apps/features/finance/presentation/utils/finance_excel_builder.dart';
-import 'package:ky_apps/features/finance/presentation/utils/voucher_pdf_builder.dart';
+import 'package:dm_app/core/utils/report_letterhead_info.dart';
+import 'package:dm_app/features/finance/data/models/journal_entry_model.dart';
+import 'package:dm_app/features/finance/data/models/voucher_model.dart';
+import 'package:dm_app/features/finance/data/repositories/finance_repository.dart';
+import 'package:dm_app/features/finance/presentation/utils/entry_pdf_builder.dart';
+import 'package:dm_app/features/finance/presentation/utils/finance_document_tables.dart';
+import 'package:dm_app/features/finance/presentation/utils/finance_excel_builder.dart';
+import 'package:dm_app/features/finance/presentation/utils/voucher_pdf_builder.dart';
 
 /// مخرجات قسم القيود والسندات: جداول المستند وملفات PDF/Excel
 /// The entries & vouchers output: the document tables and the PDF/Excel files.
@@ -21,7 +21,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const letterhead = ReportLetterheadInfo(
-    companyName: 'الكبودي للخياطة الرجالية',
+    companyName: 'الديرمان للخياطة الرجالية',
     address: 'الجهيف',
     phone: '780154000',
     website: 'ky.alx.luxe',
