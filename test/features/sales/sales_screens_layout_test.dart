@@ -135,9 +135,18 @@ const _report = SalesReport(
     netAfterReturns: 23000,
   ),
   byStatus: [SalesReportSlice(key: 'مدفوعة', count: 2, amount: 25000)],
-  byMonth: [SalesReportSlice(key: '2026-10', count: 2, amount: 26000)],
+  byCategory: [SalesReportSlice(key: 'أثواب', count: 2, amount: 25000)],
+  byPeriod: [SalesReportSlice(key: '2026-10', count: 2, amount: 26000)],
+  mainGroupsStats: [
+    SalesReportGroupStat(id: 1, name: 'مجموعة 1', salesCount: 2, netAmount: 15000),
+    SalesReportGroupStat(id: 2, name: 'مجموعة 2', salesCount: 1, netAmount: 10000),
+  ],
+  subGroupsStats: [
+    SalesReportGroupStat(id: 10, name: 'فرعية 1', salesCount: 2, netAmount: 15000),
+    SalesReportGroupStat(id: 11, name: 'فرعية 2', salesCount: 1, netAmount: 10000),
+  ],
   topItems: [
-    SalesReportRank(label: 'ثوب جاهز مؤقت', value: 20000, count: 2),
+    SalesReportRank(label: 'ثوب جاهز مؤقت', value: 20000, count: 2, billsCount: 2, qty: 4),
   ],
   rows: [
     SalesReportRow(
@@ -150,6 +159,18 @@ const _report = SalesReport(
       net: 25000,
       remaining: 0,
       paymentStatus: SalesPaymentStatus.paid,
+    ),
+  ],
+  returnRows: [
+    SalesReportReturnRow(
+      returnNo: 3311,
+      year: 2026,
+      date: '2026-10-31',
+      custName: 'عميل مرتجع',
+      total: 2000,
+      discount: 0,
+      net: 2000,
+      billType: 1,
     ),
   ],
 );
@@ -221,7 +242,14 @@ void main() {
           authNotifierProvider.overrideWith(() => _StubAuthNotifier(_adminState())),
           salesReportProvider.overrideWith(
             () => _StubReportNotifier(
-              const SalesReportState(report: _report),
+              const SalesReportState(
+                report: _report,
+                params: SalesReportParams(
+                  mainGroups: [1, 2],
+                  subGroups: [10, 11],
+                  periodType: 'weekly',
+                ),
+              ),
             ),
           ),
         ],
@@ -234,6 +262,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
+    expect(find.text('قيمة المردود'), findsOneWidget);
+    expect(find.text('التوزيع حسب الفئة'), findsOneWidget);
+    expect(find.text('المبيعات حسب الفترة'), findsOneWidget);
+    expect(find.text('المجموعات الرئيسية (2)'), findsOneWidget);
+    expect(find.text('المجموعات الفرعية (2)'), findsOneWidget);
     expect(find.text('21509 / 2026'), findsOneWidget);
+    expect(find.text('3311 / 2026'), findsOneWidget);
   });
 }

@@ -1,5 +1,27 @@
 import 'sales_parse.dart';
 
+/// عنصر مرجعي للفلترة (نوع مبيعات / مجموعة رئيسية / مجموعة فرعية / فئة).
+/// A filter reference option (bill type / main group / sub group / category).
+class SalesFilterOptionItem {
+  final int id;
+  final String name;
+  final int? groupNo;
+
+  const SalesFilterOptionItem({
+    required this.id,
+    required this.name,
+    this.groupNo,
+  });
+
+  factory SalesFilterOptionItem.fromJson(Map<String, dynamic> json) {
+    return SalesFilterOptionItem(
+      id: salesInt(json, 'id') ?? 0,
+      name: salesText(json, 'name') ?? '',
+      groupNo: salesInt(json, 'group_no'),
+    );
+  }
+}
+
 /// خيارات فلترة قائمة المبيعات (facets) كما يجمعها الخادم من القاعدة.
 /// The sales-list filter options (facets) as the server aggregates them.
 ///
@@ -11,6 +33,10 @@ class SalesFilterOptions {
   final List<int> years;
   final List<int> branches;
   final List<int> billTypes;
+  final List<SalesFilterOptionItem> billTypeOptions;
+  final List<SalesFilterOptionItem> mainGroups;
+  final List<SalesFilterOptionItem> subGroups;
+  final List<SalesFilterOptionItem> categories;
 
   /// وسائل السداد المميزة (PAYMENT_METHOD) — فارغة في المردودات.
   /// The distinct payment methods (PAYMENT_METHOD) — empty for returns.
@@ -20,18 +46,50 @@ class SalesFilterOptions {
     this.years = const [],
     this.branches = const [],
     this.billTypes = const [],
+    this.billTypeOptions = const [],
+    this.mainGroups = const [],
+    this.subGroups = const [],
+    this.categories = const [],
     this.paymentMethods = const [],
   });
 
   static const SalesFilterOptions empty = SalesFilterOptions();
 
   factory SalesFilterOptions.fromJson(Map<String, dynamic> json) {
+    final billTypes = _ints(salesField(json, 'bill_types'));
+    final parsedBillTypeOptions = _items(salesField(json, 'bill_type_options'));
+
     return SalesFilterOptions(
       years: _ints(salesField(json, 'years')),
       branches: _ints(salesField(json, 'branches')),
-      billTypes: _ints(salesField(json, 'bill_types')),
+      billTypes: billTypes,
+      billTypeOptions: parsedBillTypeOptions.isNotEmpty
+          ? parsedBillTypeOptions
+          : [
+              for (final bt in billTypes)
+                SalesFilterOptionItem(
+                  id: bt,
+                  name: switch (bt) {
+                    1 => 'نقدي',
+                    2 => 'آجل',
+                    _ => 'نوع $bt',
+                  },
+                ),
+            ],
+      mainGroups: _items(salesField(json, 'main_groups')),
+      subGroups: _items(salesField(json, 'sub_groups')),
+      categories: _items(salesField(json, 'categories')),
       paymentMethods: _strings(salesField(json, 'payment_methods')),
     );
+  }
+
+  static List<SalesFilterOptionItem> _items(dynamic raw) {
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => SalesFilterOptionItem.fromJson(Map<String, dynamic>.from(e)))
+        .where((item) => item.id != 0 || item.name.isNotEmpty)
+        .toList();
   }
 
   static List<int> _ints(dynamic raw) {

@@ -677,25 +677,53 @@ final salesReturnDetailProvider =
 class SalesReportParams {
   final DateTime? fromDate;
   final DateTime? toDate;
-  final int? billType;
-  final String? paymentStatus;
-  final String? paymentMethod;
+  final List<int> billTypes;
+  final List<String> paymentStatuses;
   final double? minAmount;
   final double? maxAmount;
-  final int? branch;
-  final int? year;
+  final List<int> mainGroups;
+  final List<int> subGroups;
+  final List<int> categories;
+  final String periodType;
 
   const SalesReportParams({
     this.fromDate,
     this.toDate,
-    this.billType,
-    this.paymentStatus,
-    this.paymentMethod,
+    this.billTypes = const [],
+    this.paymentStatuses = const [],
     this.minAmount,
     this.maxAmount,
-    this.branch,
-    this.year,
+    this.mainGroups = const [],
+    this.subGroups = const [],
+    this.categories = const [],
+    this.periodType = 'monthly',
   });
+
+  SalesReportParams copyWith({
+    DateTime? fromDate,
+    DateTime? toDate,
+    List<int>? billTypes,
+    List<String>? paymentStatuses,
+    double? minAmount,
+    double? maxAmount,
+    List<int>? mainGroups,
+    List<int>? subGroups,
+    List<int>? categories,
+    String? periodType,
+  }) {
+    return SalesReportParams(
+      fromDate: fromDate ?? this.fromDate,
+      toDate: toDate ?? this.toDate,
+      billTypes: billTypes ?? this.billTypes,
+      paymentStatuses: paymentStatuses ?? this.paymentStatuses,
+      minAmount: minAmount ?? this.minAmount,
+      maxAmount: maxAmount ?? this.maxAmount,
+      mainGroups: mainGroups ?? this.mainGroups,
+      subGroups: subGroups ?? this.subGroups,
+      categories: categories ?? this.categories,
+      periodType: periodType ?? this.periodType,
+    );
+  }
 }
 
 class SalesReportState {
@@ -728,19 +756,24 @@ class SalesReportNotifier extends Notifier<SalesReportState> {
     _cancelToken?.cancel();
     final token = CancelToken();
     _cancelToken = token;
-    state = SalesReportState(isLoading: true, params: params);
+    state = SalesReportState(
+      isLoading: true,
+      report: state.report,
+      params: params,
+    );
 
     try {
       final report = await ref.read(salesRepositoryProvider).fetchReport(
         fromDate: params.fromDate,
         toDate: params.toDate,
-        billType: params.billType,
-        paymentStatus: params.paymentStatus,
-        paymentMethod: params.paymentMethod,
+        billTypes: params.billTypes,
+        paymentStatuses: params.paymentStatuses,
         minAmount: params.minAmount,
         maxAmount: params.maxAmount,
-        branch: params.branch,
-        year: params.year,
+        mainGroups: params.mainGroups,
+        subGroups: params.subGroups,
+        categories: params.categories,
+        periodType: params.periodType,
         cancelToken: token,
       );
       state = SalesReportState(report: report, params: params);
@@ -753,6 +786,21 @@ class SalesReportNotifier extends Notifier<SalesReportState> {
         params: params,
       );
     }
+  }
+
+  Future<void> changePeriodType(String periodType) async {
+    final p = state.params;
+    if (p == null || p.periodType == periodType) return;
+    final currentReport = state.report;
+    if (currentReport != null &&
+        currentReport.byPeriods.containsKey(periodType)) {
+      state = SalesReportState(
+        report: currentReport.withPeriodType(periodType),
+        params: p.copyWith(periodType: periodType),
+      );
+      return;
+    }
+    await run(p.copyWith(periodType: periodType));
   }
 
   Future<void> rerun() async {

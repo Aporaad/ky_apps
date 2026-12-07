@@ -42,6 +42,7 @@ class SecureStorageService {
   // مفاتيح تهيئة التطبيق — على مستوى الجهاز، تبقى بعد تسجيل الخروج كالرابط المخصص
   // App-config keys — device-level, kept across logout just like the custom API URL.
   static const String _appConfigKey = 'ky_app_config'; // كاش JSON للتهيئة العامة
+  static const String _appConfigSourceUrlKey = 'ky_app_config_source_url';
   static const String _appLogoPathKey = 'ky_app_logo_path'; // مسار ملف الشعار المحلي
   static const String _apiPasswordHashKey = 'ky_api_pw_hash'; // تجزئة محلية للاحتياط دون اتصال
 
@@ -176,6 +177,30 @@ class SecureStorageService {
     // ولا آخر اسم مستخدم: الميزة كلها أن يظهر تلقائياً في شاشة الدخول التالية.
     // Biometric enrollment and the last username both survive: the first keeps fingerprint
     // sign-in working, the second is the whole point of the login-screen prefill.
+  }
+
+  /// مسح كل حالة مرتبطة بخادم API قبل الانتقال إلى فرع آخر، مع إبقاء إعدادات الجهاز العامة
+  /// Clear all API-scoped state before switching branches while preserving device-wide settings.
+  ///
+  /// لا يجوز نقل جلسة أو صلاحيات أو تهيئة شركة من قاعدة بيانات إلى أخرى. يبقى معرّف تثبيت
+  /// البصمة لأن تغييره يكسر عقد الخادم، بينما تُمسح عملية التسجيل نفسها حتى لا تُستخدم هوية
+  /// مستخدم من الفرع السابق في الفرع الجديد.
+  /// A session, grants, or company branding must never cross database boundaries. The install id
+  /// remains because changing it breaks the server contract, but the enrollment is cleared so a
+  /// user identity from the previous branch cannot be reused on the new one.
+  Future<void> clearApiScopedData() async {
+    await _storage.delete(key: _tokenKey);
+    await _storage.delete(key: _userTypeKey);
+    await _storage.delete(key: _userDataKey);
+    await _storage.delete(key: _permissionsKey);
+    await _storage.delete(key: _isAdminKey);
+    await _storage.delete(key: _sessionExpiresAtKey);
+    await _storage.delete(key: _sessionDeadlineLocalKey);
+    await _storage.delete(key: _biometricEnabledKey);
+    await _storage.delete(key: _biometricUserIdKey);
+    await _storage.delete(key: _appConfigKey);
+    await _storage.delete(key: _appConfigSourceUrlKey);
+    await _storage.delete(key: _homeLayoutKey);
   }
 
   // ── حالة الصلاحيات والجلسة (IBAC) ────────────────────────
@@ -340,6 +365,24 @@ class SecureStorageService {
   /// Delete the config cache.
   Future<void> deleteAppConfig() async {
     await _storage.delete(key: _appConfigKey);
+  }
+
+  /// حفظ رابط الخادم الذي أُخذت منه تهيئة التطبيق
+  /// Store the server URL that produced the cached app configuration.
+  Future<void> saveAppConfigSourceUrl(String url) async {
+    await _storage.write(key: _appConfigSourceUrlKey, value: url);
+  }
+
+  /// قراءة مصدر كاش تهيئة التطبيق
+  /// Read the source URL of the cached app configuration.
+  Future<String?> getAppConfigSourceUrl() async {
+    return _storage.read(key: _appConfigSourceUrlKey);
+  }
+
+  /// حذف مصدر كاش تهيئة التطبيق
+  /// Delete the cached app-configuration source URL.
+  Future<void> deleteAppConfigSourceUrl() async {
+    await _storage.delete(key: _appConfigSourceUrlKey);
   }
 
   /// حفظ المسار المطلق لملف الشعار المحفوظ محلياً على الجهاز

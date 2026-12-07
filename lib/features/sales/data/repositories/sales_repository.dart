@@ -245,11 +245,15 @@ class SalesRepository {
   Future<SalesReport> fetchReport({
     DateTime? fromDate,
     DateTime? toDate,
-    int? billType,
-    String? paymentStatus,
+    List<int> billTypes = const [],
+    List<String> paymentStatuses = const [],
     String? paymentMethod,
     double? minAmount,
     double? maxAmount,
+    List<int> mainGroups = const [],
+    List<int> subGroups = const [],
+    List<int> categories = const [],
+    String periodType = 'monthly',
     int? branch,
     int? year,
     CancelToken? cancelToken,
@@ -260,13 +264,17 @@ class SalesRepository {
         queryParameters: {
           if (fromDate != null) 'from_date': _isoDate(fromDate),
           if (toDate != null) 'to_date': _isoDate(toDate),
-          if (billType != null) 'bill_type': billType,
-          if (paymentStatus != null && paymentStatus.isNotEmpty)
-            'payment_status': paymentStatus,
+          if (billTypes.isNotEmpty) 'bill_types': billTypes.join(','),
+          if (paymentStatuses.isNotEmpty)
+            'payment_statuses': paymentStatuses.join(','),
           if (paymentMethod != null && paymentMethod.isNotEmpty)
             'payment_method': paymentMethod,
           if (minAmount != null) 'min_amount': minAmount,
           if (maxAmount != null) 'max_amount': maxAmount,
+          if (mainGroups.isNotEmpty) 'main_groups': mainGroups.join(','),
+          if (subGroups.isNotEmpty) 'sub_groups': subGroups.join(','),
+          if (categories.isNotEmpty) 'categories': categories.join(','),
+          'period_type': periodType,
           if (branch != null) 'branch': branch,
           if (year != null) 'year': year,
         },

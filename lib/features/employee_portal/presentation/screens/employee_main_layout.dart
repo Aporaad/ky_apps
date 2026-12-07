@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:ky_apps/features/app_config/presentation/providers/app_config_notifier.dart';
+import 'package:ky_apps/features/app_config/presentation/screens/app_config_screen.dart';
+import 'package:ky_apps/features/app_info/presentation/screens/app_info_screen.dart';
 import '../../../../core/state/session_view_state.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_exit_guard.dart';
@@ -36,12 +39,88 @@ class _EmployeeMainLayoutState extends ConsumerState<EmployeeMainLayout> {
   /// آخر قسم اختاره المستخدم من الشريط السفلي — يُستخدم حين يكون القسم المفتوح خارج الشريط
   /// The last section picked from the bottom bar — used while the open section is outside the bar.
   String _lastBarSectionId = portalSections.first.id;
-  bool _isCollapsed = false;
+  bool _isCollapsed = true;
 
   /// مرة واحدة فقط: بعد توجيه بلا منح إلى الدخول لا نُعيد جدولة الخروج عند كل بناء لاحق
   /// Fire-once: after a no-grants session is redirected to login, later builds must not reschedule it.
   bool _noGrantsRedirectScheduled = false;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  Widget _buildOptionsMenu() {
+    return PopupMenuButton<String>(
+      icon: Icon(Icons.more_vert_rounded, color: AppColors.primary),
+      tooltip: 'خيارات',
+      onSelected: (value) {
+        switch (value) {
+          case 'settings':
+            _switchSection('settings');
+          case 'customize':
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const AppConfigScreen()),
+            );
+          case 'about':
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const AppInfoScreen()),
+            );
+          case 'logout':
+            _handleLogout();
+        }
+      },
+      itemBuilder:
+          (context) => [
+            const PopupMenuItem<String>(
+              value: 'settings',
+              child: Row(
+                children: [
+                  Icon(Icons.settings_outlined, size: 20),
+                  SizedBox(width: 10),
+                  Text('الإعدادات'),
+                ],
+              ),
+            ),
+            const PopupMenuItem<String>(
+              value: 'customize',
+              child: Row(
+                children: [
+                  Icon(Icons.palette_outlined, size: 20),
+                  SizedBox(width: 10),
+                  Text('تخصيص الواجهة'),
+                ],
+              ),
+            ),
+            const PopupMenuItem<String>(
+              value: 'about',
+              child: Row(
+                children: [
+                  Icon(Icons.info_outline_rounded, size: 20),
+                  SizedBox(width: 10),
+                  Text('عن البرنامج'),
+                ],
+              ),
+            ),
+            const PopupMenuDivider(),
+            const PopupMenuItem<String>(
+              value: 'logout',
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.power_settings_new_rounded,
+                    color: AppColors.error,
+                    size: 20,
+                  ),
+                  SizedBox(width: 10),
+                  Text(
+                    'تسجيل الخروج',
+                    style: TextStyle(color: AppColors.error),
+                  ),
+                ],
+              ),
+            ),
+          ],
+    );
+  }
 
   Future<void> _handleLogout() async {
     final confirm = await showDialog<bool>(
@@ -324,7 +403,9 @@ class _EmployeeMainLayoutState extends ConsumerState<EmployeeMainLayout> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'بوابة الموظف',
+                  ref.watch(
+                    appConfigNotifierProvider.select((s) => s.config.appName),
+                  ),
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -346,47 +427,39 @@ class _EmployeeMainLayoutState extends ConsumerState<EmployeeMainLayout> {
           centerTitle: false,
           actions: [
             if (user?.branchNo != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceSubtle,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.storefront_outlined,
-                        size: 14,
-                        color: AppColors.primary,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'فرع ${user!.branchNo}',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            IconButton(
-              onPressed: _handleLogout,
-              icon: const Icon(
-                Icons.power_settings_new_rounded,
-                color: AppColors.error,
-                size: 22,
-              ),
-              tooltip: 'خروج',
-            ),
+              // Padding(
+              //   padding: const EdgeInsets.symmetric(vertical: 12),
+              //   child: Container(
+              //     padding: const EdgeInsets.symmetric(
+              //       horizontal: 8,
+              //       vertical: 2,
+              //     ),
+              //     decoration: BoxDecoration(
+              //       color: AppColors.surfaceSubtle,
+              //       borderRadius: BorderRadius.circular(12),
+              //       border: Border.all(color: AppColors.border),
+              //     ),
+              //     child: Row(
+              //       mainAxisSize: MainAxisSize.min,
+              //       children: [
+              //         Icon(
+              //           Icons.storefront_outlined,
+              //           size: 14,
+              //           color: AppColors.primary,
+              //         ),
+              //         const SizedBox(width: 4),
+              //         Text(
+              //           'فرع ${user!.branchNo}',
+              //           style: const TextStyle(
+              //             fontSize: 11,
+              //             fontWeight: FontWeight.bold,
+              //           ),
+              //         ),
+              //       ],
+              //     ),
+              //   ),
+              // ),
+              _buildOptionsMenu(),
           ],
         ),
         body: portalStack,
@@ -428,106 +501,115 @@ class _EmployeeMainLayoutState extends ConsumerState<EmployeeMainLayout> {
     // 💻 تخطيط الأجهزة اللوحية والمكتبية (Tablet & Desktop Layout)
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Row(
-        children: [
-          sideDrawer,
-          Expanded(
-            child: Column(
-              children: [
-                // الشريط العلوي للشاشات الكبيرة مع حماية تامة ضد التجاوز
-                Container(
-                  height: 64,
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    border: Border(bottom: BorderSide(color: AppColors.border)),
-                  ),
-                  child: Row(
-                    children: [
-                      Text(
-                        'بوابة الموظف',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primary,
-                        ),
+      body: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragEnd: (details) {
+          final velocity = details.primaryVelocity ?? 0;
+          if (velocity < -300 && _isCollapsed) {
+            setState(() => _isCollapsed = false);
+          } else if (velocity > 300 && !_isCollapsed) {
+            setState(() => _isCollapsed = true);
+          }
+        },
+        child: Row(
+          children: [
+            sideDrawer,
+            Expanded(
+              child: Column(
+                children: [
+                  // الشريط العلوي للشاشات الكبيرة مع حماية تامة ضد التجاوز
+                  Container(
+                    height: 64,
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      border: Border(
+                        bottom: BorderSide(color: AppColors.border),
                       ),
-                      const SizedBox(width: 10),
-                      const Text(
-                        '•',
-                        style: TextStyle(color: AppColors.textMuted),
-                      ),
-                      const SizedBox(width: 10),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.accent.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: const BoxDecoration(
-                                color: AppColors.success,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'متصل',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.accent,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Spacer(),
-
-                      if (user?.branchNo != null) ...[
-                        Chip(
-                          avatar: Icon(
-                            Icons.storefront_outlined,
-                            size: 16,
+                    ),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          onPressed: () {
+                            setState(() {
+                              _isCollapsed = !_isCollapsed;
+                            });
+                          },
+                          icon: Icon(
+                            _isCollapsed
+                                ? Icons.menu_open_rounded
+                                : Icons.menu_rounded,
                             color: AppColors.primary,
                           ),
-                          label: Text('فرع رقم: ${user!.branchNo}'),
-                          backgroundColor: AppColors.surfaceSubtle,
-                          side: const BorderSide(color: AppColors.border),
+                          tooltip:
+                              _isCollapsed
+                                  ? 'فتح القائمة الجانبية'
+                                  : 'إغلاق القائمة الجانبية',
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 8),
+                        Text(
+                          ref.watch(
+                            appConfigNotifierProvider.select(
+                              (s) => s.config.appName,
+                            ),
+                          ),
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.accent.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.success,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                            ],
+                          ),
+                        ),
+                        const Spacer(),
+
+                        // if (user?.branchNo != null) ...[
+                        //   Chip(
+                        //     avatar: Icon(
+                        //       Icons.storefront_outlined,
+                        //       size: 16,
+                        //       color: AppColors.primary,
+                        //     ),
+                        //     label: Text('فرع رقم: ${user!.branchNo}'),
+                        //     backgroundColor: AppColors.surfaceSubtle,
+                        //     side: const BorderSide(color: AppColors.border),
+                        //   ),
+                        //   const SizedBox(width: 12),
+                        // ],
+                        _buildOptionsMenu(),
                       ],
-
-                      IconButton(
-                        onPressed: _handleLogout,
-                        icon: const Icon(
-                          Icons.power_settings_new_rounded,
-                          color: AppColors.error,
-                        ),
-                        tooltip: 'خروج',
-                      ),
-                      IconButton(
-                        onPressed: _handleLogout,
-                        icon: Icon(Icons.key, color: AppColors.primary),
-                        tooltip: 'خيارات',
-                      ),
-                    ],
+                    ),
                   ),
-                ),
 
-                Expanded(child: portalStack),
-              ],
+                  Expanded(child: portalStack),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

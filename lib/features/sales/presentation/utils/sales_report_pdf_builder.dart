@@ -31,51 +31,74 @@ Future<Uint8List> buildSalesReportPdf({
       pageFormat: PdfPageFormat.a4,
       margin: const pw.EdgeInsets.all(24),
       textDirection: pw.TextDirection.rtl,
-      header: (context) => buildReportPdfHeader(
-        letterhead: letterhead,
-        title: 'تقرير المبيعات',
-        logo: logo,
-        metaSection: _metaSection(params),
-      ),
-      footer: (context) => buildReportPdfFooter(context),
-      build: (context) => [
-        _summaryGrid(report.summary),
-        pw.SizedBox(height: 10),
-        _sectionTitle('التوزيع حسب حالة السداد'),
-        _sliceTable(report.byStatus, 'الحالة'),
-        pw.SizedBox(height: 10),
-        if (report.topItems.isNotEmpty || report.topCustomers.isNotEmpty) ...[
-          pw.Row(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              pw.Expanded(
-                child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    _sectionTitle('أعلى الأصناف مبيعاً'),
-                    _rankTable(report.topItems, 'الصنف'),
-                  ],
-                ),
-              ),
-              pw.SizedBox(width: 10),
-              pw.Expanded(
-                child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    _sectionTitle('أعلى العملاء'),
-                    _rankTable(report.topCustomers, 'العميل'),
-                  ],
-                ),
-              ),
-            ],
+      header:
+          (context) => buildReportPdfHeader(
+            letterhead: letterhead,
+            title: 'تقرير المبيعات',
+            logo: logo,
+            metaSection: _metaSection(params),
           ),
-          pw.SizedBox(height: 10),
-        ],
-        _sectionTitle('تفاصيل الفواتير (${report.rows.length})'),
-        _detailTable(report.rows, report.summary),
-        pw.SizedBox(height: 12),
-        pdfSignatures(),
-      ],
+      footer: (context) => buildReportPdfFooter(context),
+      build:
+          (context) => [
+            _summaryGrid(report.summary),
+            pw.SizedBox(height: 10),
+            _sectionTitle('التوزيع حسب حالة السداد'),
+            _sliceTable(report.byStatus, 'الحالة'),
+            if (report.byCategory.isNotEmpty) ...[
+              pw.SizedBox(height: 10),
+              _sectionTitle('التوزيع حسب الفئة'),
+              _sliceTable(report.byCategory, 'الفئة'),
+            ],
+            if (report.mainGroupsStats.isNotEmpty) ...[
+              pw.SizedBox(height: 10),
+              _sectionTitle('المجموعات الرئيسية'),
+              _groupTable(report.mainGroupsStats, 'المجموعة الرئيسية'),
+            ],
+            if (report.subGroupsStats.isNotEmpty) ...[
+              pw.SizedBox(height: 10),
+              _sectionTitle('المجموعات الفرعية'),
+              _groupTable(report.subGroupsStats, 'المجموعة الفرعية'),
+            ],
+            pw.SizedBox(height: 10),
+            if (report.topItems.isNotEmpty ||
+                report.topCustomers.isNotEmpty) ...[
+              pw.Row(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Expanded(
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        _sectionTitle('أعلى الأصناف مبيعاً'),
+                        _rankTable(report.topItems, 'الصنف'),
+                      ],
+                    ),
+                  ),
+                  pw.SizedBox(width: 10),
+                  pw.Expanded(
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        _sectionTitle('أعلى العملاء'),
+                        _rankTable(report.topCustomers, 'العميل'),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              pw.SizedBox(height: 10),
+            ],
+            _sectionTitle('تفاصيل الفواتير (${report.rows.length})'),
+            _detailTable(report.rows, report.summary),
+            if (report.returnRows.isNotEmpty) ...[
+              pw.SizedBox(height: 10),
+              _sectionTitle('مردود المبيعات (${report.returnRows.length})'),
+              _returnsTable(report.returnRows, report.summary),
+            ],
+            pw.SizedBox(height: 12),
+            pdfSignatures(),
+          ],
     ),
   );
 
@@ -83,28 +106,44 @@ Future<Uint8List> buildSalesReportPdf({
 }
 
 pw.Widget _metaSection(SalesReportParams params) {
+  final periodLabel = switch (params.periodType) {
+    'daily' => 'يومي',
+    'weekly' => 'أسبوعي',
+    'yearly' => 'سنوي',
+    _ => 'شهري',
+  };
   final filters = <String>[
     if (params.fromDate != null || params.toDate != null)
-      'الفترة: ${params.fromDate == null ? '' : 'من ${_d(params.fromDate!)}'} ${params.toDate == null ? '' : 'إلى ${_d(params.toDate!)}'}'.trim(),
-    if (params.year != null) 'السنة: ${params.year}',
-    if (params.branch != null) 'فرع ${params.branch}',
-    if (params.billType != null) 'نوع الفاتورة: ${params.billType}',
-    if (params.paymentStatus != null)
-      'حالة السداد: ${SalesPaymentStatus.fromKey(params.paymentStatus)?.label ?? params.paymentStatus}',
-    if (params.paymentMethod != null) 'نوع السداد: ${params.paymentMethod}',
+      'الفترة: ${params.fromDate == null ? '' : 'من ${_d(params.fromDate!)}'} ${params.toDate == null ? '' : 'إلى ${_d(params.toDate!)}'}'
+          .trim(),
+    if (params.billTypes.isNotEmpty) 'نوع المبيعات: ${params.billTypes.map((e) => e == 1
+          ? 'نقدي'
+          : e == 2
+          ? 'آجل'
+          : 'متعدد').join('، ')}',
+    if (params.paymentStatuses.isNotEmpty)
+      'حالة السداد: ${params.paymentStatuses.map((k) => SalesPaymentStatus.fromKey(k)?.label ?? k).join('، ')}',
+    if (params.minAmount != null || params.maxAmount != null)
+      'المبلغ: ${params.minAmount ?? 0} - ${params.maxAmount ?? '∞'}',
+    'العرض: $periodLabel',
   ];
 
   return pw.Row(
     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
     children: [
       pw.Text(
-        pdfArabic(filters.isEmpty ? 'جميع الفترات والبيانات' : filters.join('   |   ')),
+        pdfArabic(
+          filters.isEmpty ? 'جميع الفترات والبيانات' : filters.join('   |   '),
+        ),
         style: const pw.TextStyle(fontSize: 8.5),
         textDirection: kPdfShapedTextDirection,
       ),
       pw.Text(
         pdfArabic('تاريخ التقرير: ${_d(DateTime.now())}'),
-        style: const pw.TextStyle(fontSize: 8, color: ReportPdfColors.subtleText),
+        style: const pw.TextStyle(
+          fontSize: 8,
+          color: ReportPdfColors.subtleText,
+        ),
         textDirection: kPdfShapedTextDirection,
       ),
     ],
@@ -124,32 +163,36 @@ pw.Widget _sectionTitle(String text) => pw.Padding(
 );
 
 pw.Widget _summaryGrid(SalesReportSummary s) {
-  pw.Widget cell(String label, String value, {bool highlight = false}) => pw.Container(
-    padding: const pw.EdgeInsets.all(6),
-    decoration: pw.BoxDecoration(
-      border: pw.Border.all(color: ReportPdfColors.border, width: 0.4),
-      color: highlight ? ReportPdfColors.rowStripe : null,
-    ),
-    child: pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Text(
-          pdfArabic(label),
-          style: const pw.TextStyle(fontSize: 7, color: ReportPdfColors.subtleText),
-          textDirection: kPdfShapedTextDirection,
+  pw.Widget cell(String label, String value, {bool highlight = false}) =>
+      pw.Container(
+        padding: const pw.EdgeInsets.all(6),
+        decoration: pw.BoxDecoration(
+          border: pw.Border.all(color: ReportPdfColors.border, width: 0.4),
+          color: highlight ? ReportPdfColors.rowStripe : null,
         ),
-        pw.Text(
-          pdfArabic(value),
-          style: pw.TextStyle(
-            fontSize: 8.5,
-            fontWeight: pw.FontWeight.bold,
-            color: highlight ? ReportPdfColors.accentBlue : PdfColors.black,
-          ),
-          textDirection: kPdfShapedTextDirection,
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(
+              pdfArabic(label),
+              style: const pw.TextStyle(
+                fontSize: 7,
+                color: ReportPdfColors.subtleText,
+              ),
+              textDirection: kPdfShapedTextDirection,
+            ),
+            pw.Text(
+              pdfArabic(value),
+              style: pw.TextStyle(
+                fontSize: 8.5,
+                fontWeight: pw.FontWeight.bold,
+                color: highlight ? ReportPdfColors.accentBlue : PdfColors.black,
+              ),
+              textDirection: kPdfShapedTextDirection,
+            ),
+          ],
         ),
-      ],
-    ),
-  );
+      );
 
   return pw.Column(
     children: [
@@ -161,7 +204,9 @@ pw.Widget _summaryGrid(SalesReportSummary s) {
           pw.SizedBox(width: 4),
           pw.Expanded(child: cell('الخصم', salesNumber(s.discount))),
           pw.SizedBox(width: 4),
-          pw.Expanded(child: cell('الصافي', salesNumber(s.net), highlight: true)),
+          pw.Expanded(
+            child: cell('الصافي', salesNumber(s.net), highlight: true),
+          ),
         ],
       ),
       pw.SizedBox(height: 4),
@@ -171,10 +216,19 @@ pw.Widget _summaryGrid(SalesReportSummary s) {
           pw.SizedBox(width: 4),
           pw.Expanded(child: cell('المتبقي', salesNumber(s.remaining))),
           pw.SizedBox(width: 4),
-          pw.Expanded(child: cell('المردودات (${s.returnsCount})', salesNumber(s.returnsTotal))),
+          pw.Expanded(
+            child: cell(
+              'المردودات (${s.returnsCount})',
+              salesNumber(s.returnsTotal),
+            ),
+          ),
           pw.SizedBox(width: 4),
           pw.Expanded(
-            child: cell('الصافي بعد المردودات', salesNumber(s.netAfterReturns), highlight: true),
+            child: cell(
+              'الصافي بعد المردودات',
+              salesNumber(s.netAfterReturns),
+              highlight: true,
+            ),
           ),
         ],
       ),
@@ -207,6 +261,85 @@ pw.Widget _sliceTable(List<SalesReportSlice> slices, String firstCol) {
             pdfTd(s.key, align: pw.TextAlign.right),
             pdfTd('${s.count}'),
             pdfTd(salesNumber(s.amount)),
+          ]),
+        ),
+      ),
+    ],
+  );
+}
+
+pw.Widget _groupTable(List<SalesReportGroupStat> items, String firstCol) {
+  if (items.isEmpty) return _empty();
+
+  return pw.Table(
+    border: pw.TableBorder.all(color: ReportPdfColors.border, width: 0.4),
+    columnWidths: const {
+      0: pw.FlexColumnWidth(3),
+      1: pw.FlexColumnWidth(1.2),
+      2: pw.FlexColumnWidth(2),
+    },
+    children: [
+      pw.TableRow(
+        decoration: const pw.BoxDecoration(color: ReportPdfColors.headerBg),
+        children: reversedCells([
+          pdfTh(firstCol),
+          pdfTh('عدد المبيعات'),
+          pdfTh('صافي إجمالي المبلغ'),
+        ]),
+      ),
+      ...items.map(
+        (g) => pw.TableRow(
+          children: reversedCells([
+            pdfTd(g.name, align: pw.TextAlign.right),
+            pdfTd('${g.salesCount}'),
+            pdfTd(salesNumber(g.netAmount)),
+          ]),
+        ),
+      ),
+    ],
+  );
+}
+
+pw.Widget _returnsTable(List<SalesReportReturnRow> rows, SalesReportSummary s) {
+  if (rows.isEmpty) return _empty();
+
+  return pw.Table(
+    border: pw.TableBorder.all(color: ReportPdfColors.border, width: 0.4),
+    columnWidths: const {
+      0: pw.FlexColumnWidth(1.2),
+      1: pw.FlexColumnWidth(1.4),
+      2: pw.FlexColumnWidth(2.6),
+      3: pw.FlexColumnWidth(1.2),
+      4: pw.FlexColumnWidth(1.1),
+      5: pw.FlexColumnWidth(1.2),
+      6: pw.FlexColumnWidth(1.1),
+    },
+    children: [
+      pw.TableRow(
+        decoration: const pw.BoxDecoration(color: ReportPdfColors.headerBg),
+        children: reversedCells([
+          pdfTh('رقم'),
+          pdfTh('التاريخ'),
+          pdfTh('العميل'),
+          pdfTh('الإجمالي'),
+          pdfTh('الخصم'),
+          pdfTh('الصافي'),
+          pdfTh('النوع'),
+        ]),
+      ),
+      ...rows.map(
+        (r) => pw.TableRow(
+          children: reversedCells([
+            pdfTd(r.referenceLabel),
+            pdfTd(r.date ?? '—'),
+            pdfTd(
+              r.custName.isEmpty ? '—' : r.custName,
+              align: pw.TextAlign.right,
+            ),
+            pdfTd(salesNumber(r.total)),
+            pdfTd(salesNumber(r.discount)),
+            pdfTd(salesNumber(r.net)),
+            pdfTd(r.billTypeLabel),
           ]),
         ),
       ),

@@ -92,9 +92,9 @@ const List<HomeShortcut> homeShortcutCatalog = [
     sectionId: 'home',
     target: ScreenTarget(MyWorkStatementScreen.new),
     codes: [Perm.myStatementWork],
-    defaultOn: true,
+    defaultOn: false,
   ),
-    HomeShortcut(
+  HomeShortcut(
     id: 'accounts.statement',
     title: 'كشف حساب مالي',
     icon: Icons.request_quote_rounded,
@@ -141,6 +141,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     sectionId: 'tailoring',
     target: ScreenTarget(CuttingBillAddScreen.new),
     codes: [Perm.tailoringCreate],
+    defaultOn: true,
   ),
   HomeShortcut(
     id: 'tailoring.edit',
@@ -475,7 +476,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     sectionId: 'workers',
     target: ScreenTarget(WorkerGroupWorkReportScreen.new),
     codes: [Perm.cuttersGroupWorkReport, Perm.tailorsGroupWorkReport],
-    defaultOn: true,
+    // defaultOn: true,
   ),
   HomeShortcut(
     id: 'workers.employees',
@@ -493,7 +494,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     sectionId: 'workers',
     target: ScreenTarget(CuttersListScreen.new),
     codes: [Perm.cuttersView],
-    defaultOn: true,
+    // defaultOn: true,
   ),
   HomeShortcut(
     id: 'workers.tailors',
@@ -502,7 +503,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     sectionId: 'workers',
     target: ScreenTarget(TailorsListScreen.new),
     codes: [Perm.tailorsView],
-    defaultOn: true,
+    // defaultOn: true,
   ),
 
 
@@ -538,7 +539,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     icon: Icons.account_balance_rounded,
     sectionId: 'accounts',
     target: SectionTarget('accounts'),
-    codes: [Perm.accountsView],    
+    codes: [Perm.accountsView],
   ),
   HomeShortcut(
     id: 'accounts.tree',
@@ -859,7 +860,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     sectionId: 'tailoring',
     target: ScreenTarget(ProductionLineLauncherScreen.new),
     codes: Perm.productionViewCodes,
-    defaultOn: true,
+    // defaultOn: true,
   ),
 
   // ── الرئيسية / home ──────────────────────────────────────

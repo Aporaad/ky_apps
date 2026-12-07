@@ -131,10 +131,16 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
     );
 
     if (confirmed == true && mounted) {
-      await ref.read(apiConfigNotifierProvider.notifier).resetToDefault();
+      final changed = await ref
+          .read(apiConfigNotifierProvider.notifier)
+          .resetToDefault();
       _urlController.text = ApiConstants.defaultInternetApiUrl;
       _localUrlController.text = ApiConstants.defaultLocalApiUrl;
       setState(() => _isDirty = false);
+      if (changed) {
+        RestartWidget.restart(() {});
+        return;
+      }
       _showSnack('تمت استعادة رابط الـ API الافتراضي', AppColors.info);
     }
   }
@@ -148,6 +154,13 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
+  }
+
+  Future<void> _handleUseLocalChanged(bool value) async {
+    final changed = await ref
+        .read(apiConfigNotifierProvider.notifier)
+        .setUseLocalUrl(value);
+    if (changed && mounted) RestartWidget.restart(() {});
   }
 
   // ──────────────────────────────────────────────
@@ -211,10 +224,7 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
         textScaler: textScaler,
         onTest: _handleTestConnection,
         onSave: _saveEndpoint,
-        onUseLocalChanged:
-            (value) => ref
-                .read(apiConfigNotifierProvider.notifier)
-                .setUseLocalUrl(value),
+        onUseLocalChanged: _handleUseLocalChanged,
       ),
     );
   }

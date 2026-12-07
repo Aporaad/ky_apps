@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/biometric_service.dart';
 import '../../../../core/widgets/app_logo.dart';
+import '../../../../core/widgets/restart_widget.dart';
 import '../../../app_config/presentation/providers/app_config_notifier.dart';
 import '../../../app_info/presentation/screens/app_info_screen.dart';
 import '../../../app_info/presentation/utils/external_links.dart';
@@ -150,7 +151,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     // اسم الشركة من التهيئة — ينعكس فوراً على شاشة الدخول
     // Company name from config — reflects on the login screen immediately.
     final companyName = ref.watch(
-      appConfigNotifierProvider.select((s) => s.config.companyName),
+      appConfigNotifierProvider.select((s) => s.config.appName),
     );
     // رقم التواصل الفعّال: `contactPhone` يعود للافتراضي المضمّن إن كانت القيمة المخزَّنة فارغة
     // (كاش قديم أو جهاز جديد بلا اتصال) — فالأيقونتان لا تختفيان لمجرد تعذّر الوصول إلى الـ API.
@@ -332,9 +333,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 value: apiConfig.useLocalUrl,
                                 onChanged: apiConfig.isLoading
                                     ? null
-                                    : (value) => ref
-                                        .read(apiConfigNotifierProvider.notifier)
-                                        .setUseLocalUrl(value ?? false),
+                                    : (value) async {
+                                        final changed = await ref
+                                            .read(
+                                              apiConfigNotifierProvider.notifier,
+                                            )
+                                            .setUseLocalUrl(value ?? false);
+                                        if (changed && mounted) {
+                                          RestartWidget.restart(() {});
+                                        }
+                                      },
                                 visualDensity: VisualDensity.compact,
                               ),
                               const Text('بدون انترنت', style: TextStyle(fontSize: 11)),

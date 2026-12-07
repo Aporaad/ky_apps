@@ -66,7 +66,14 @@ class DioClient {
               error.type == DioExceptionType.connectionTimeout ||
               error.type == DioExceptionType.receiveTimeout;
           final alreadyRetried = error.requestOptions.extra['api_fallback_retry'] == true;
-          if (_useLocalUrl && isNetworkFailure && !alreadyRetried) {
+          // لا نخلط هوية الفرع: app-config يجب أن يأتي من الرابط المختار فقط.
+          // Never mix branch branding: app-config must come from the selected URL only.
+          final isAppConfigRequest =
+              error.requestOptions.path == ApiConstants.appConfig;
+          if (_useLocalUrl &&
+              isNetworkFailure &&
+              !alreadyRetried &&
+              !isAppConfigRequest) {
             final retryOptions = error.requestOptions.copyWith(
               baseUrl: _internetUrl,
               extra: {...error.requestOptions.extra, 'api_fallback_retry': true},
