@@ -152,6 +152,29 @@ class TailoringCreateRepository {
     String? search,
     CancelToken? cancelToken,
   }) async {
+    final page = await fetchPreviousModelsPage(
+      custNo,
+      all: all,
+      beneficiary: beneficiary,
+      search: search,
+      page: 1,
+      limit: 30,
+      cancelToken: cancelToken,
+    );
+    return page.items;
+  }
+
+  /// تحميل صفحة من المقاسات السابقة مع إمكانية متابعة النتائج.
+  /// Fetch one page of previous models so the caller can load more incrementally.
+  Future<TailoringPreviousModelsPage> fetchPreviousModelsPage(
+    int custNo, {
+    bool all = false,
+    String? beneficiary,
+    String? search,
+    int page = 1,
+    int limit = 30,
+    CancelToken? cancelToken,
+  }) async {
     try {
       final resp = await client.dio.get(
         ApiConstants.tailoringCreatePreviousModels(custNo),
@@ -162,18 +185,23 @@ class TailoringCreateRepository {
           // البحث الحرفي يمرّ على كل النظام — أي عميل أو مستفيد
           // The free-text search sweeps the whole system — any customer or beneficiary.
           if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+          'page': page,
+          'limit': limit,
         },
         cancelToken: cancelToken,
       );
 
-      final body = resp.data as Map<String, dynamic>;
+      final body = _responseBodyOrThrow(
+        resp.data,
+        'تعذّر الاتصال بخادم المقاسات — تحقّق من تشغيل الخادم والشبكة',
+      );
       if (body['success'] != true) {
         throw TailoringCreateException(
           (body['message'] ?? 'تعذّر جلب المقاسات السابقة').toString(),
         );
       }
 
-      return (body['data'] as List? ?? const [])
+      final items = (body['data'] as List? ?? const [])
           .whereType<Map>()
           .map(
             (e) => TailoringPreviousModelRef.fromJson(
@@ -181,10 +209,32 @@ class TailoringCreateRepository {
             ),
           )
           .toList();
+      final meta = Map<String, dynamic>.from(body['meta'] as Map? ?? const {});
+
+      return TailoringPreviousModelsPage(
+        items: items,
+        page: _intValue(meta['page']) ?? page,
+        limit: _intValue(meta['limit']) ?? limit,
+        hasMore: meta['has_more'] == true || meta['has_more'] == 1,
+        scope: (meta['scope'] ?? (all ? 'all' : 'customer')).toString(),
+      );
     } on DioException catch (e) {
       if (CancelToken.isCancel(e)) rethrow;
       throw _toException(e, 'تعذّر جلب المقاسات السابقة');
     }
+  }
+
+  static int? _intValue(Object? value) {
+    if (value is int) return value;
+    return int.tryParse(value?.toString() ?? '');
+  }
+
+  static Map<String, dynamic> _responseBodyOrThrow(
+    Object? data,
+    String message,
+  ) {
+    if (data is Map) return Map<String, dynamic>.from(data);
+    throw TailoringCreateException(message);
   }
 
   /// تفصيل موديل سابق / one previous model in full.

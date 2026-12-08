@@ -653,6 +653,24 @@ class TailoringPreviousModelRef {
   ]);
 }
 
+/// صفحة من المقاسات السابقة مع حالة وجود صفحات لاحقة.
+/// A page of previous models with an indicator for more results.
+class TailoringPreviousModelsPage {
+  final List<TailoringPreviousModelRef> items;
+  final int page;
+  final int limit;
+  final bool hasMore;
+  final String scope;
+
+  const TailoringPreviousModelsPage({
+    required this.items,
+    required this.page,
+    required this.limit,
+    required this.hasMore,
+    required this.scope,
+  });
+}
+
 /// تفصيل موديل سابق — المقاسات والمواصفات بلا أقمشة (تُختار من جديد).
 /// One previous model in full — measurements and specs, no fabrics (picked fresh).
 class TailoringPreviousModelDetail {

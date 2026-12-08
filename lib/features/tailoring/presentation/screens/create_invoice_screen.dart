@@ -1189,13 +1189,16 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     }
 
     try {
-      final models = await ref
+      final initialPage = await ref
           .read(tailoringCreateRepositoryProvider)
-          .fetchPreviousModels(
+          .fetchPreviousModelsPage(
             custNo,
             all: isNewCustomer,
+            page: 1,
+            limit: 30,
             cancelToken: _cancel,
           );
+      final models = initialPage.items;
 
       if (!mounted) return;
 
@@ -1222,6 +1225,8 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
               repo: ref.read(tailoringCreateRepositoryProvider),
               cancelToken: _cancel,
               custNo: custNo,
+              initialAll: isNewCustomer,
+              initialHasMore: initialPage.hasMore,
             ),
       );
 
@@ -5367,12 +5372,16 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
 
     try {
       final repo = widget.repo;
-      var models = await repo.fetchPreviousModels(
+      var initialPage = await repo.fetchPreviousModelsPage(
         custNo,
         beneficiary: byBeneficiary ? beneficiary : null,
         all: !byBeneficiary && custNo <= 0,
+        page: 1,
+        limit: 30,
         cancelToken: widget.cancelToken,
       );
+      var models = initialPage.items;
+      var initialAll = !byBeneficiary && custNo <= 0;
 
       if (!mounted) return;
 
@@ -5383,12 +5392,16 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
       // (literal request).
       String? initialSearch;
       if (models.isEmpty && byBeneficiary) {
-        models = await repo.fetchPreviousModels(
+        initialPage = await repo.fetchPreviousModelsPage(
           custNo,
           all: custNo <= 0,
+          page: 1,
+          limit: 30,
           cancelToken: widget.cancelToken,
         );
         if (!mounted) return;
+        models = initialPage.items;
+        initialAll = custNo <= 0;
         initialSearch = beneficiary;
       } else if (models.isEmpty && !byBeneficiary && custNo > 0) {
         showTailoringDialogMessage(context, 'لا مقاسات سابقة لهذا العميل');
@@ -5415,6 +5428,8 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                   cancelToken: widget.cancelToken,
                   custNo: custNo,
                   initialSearch: initialSearch,
+                  initialAll: initialAll,
+                  initialHasMore: initialPage.hasMore,
                 ),
           );
 
@@ -6023,6 +6038,8 @@ class _PreviousModelsBody extends StatefulWidget {
   final List<TailoringPreviousModelRef> models;
   final TailoringCreateRepository repo;
   final CancelToken cancelToken;
+  final bool initialAll;
+  final bool initialHasMore;
 
   /// العميل صاحب القائمة — والصفر يعني «بلا عميل» (قائمة مستفيد عبر كل العملاء).
   /// The list's customer — zero means "no customer" (a beneficiary's list across all).
@@ -6039,6 +6056,8 @@ class _PreviousModelsBody extends StatefulWidget {
     required this.models,
     required this.repo,
     required this.cancelToken,
+    this.initialAll = false,
+    this.initialHasMore = false,
     this.custNo = 0,
     this.initialSearch,
   });
@@ -6049,7 +6068,7 @@ class _PreviousModelsBody extends StatefulWidget {
 
 class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
   final TextEditingController _search = TextEditingController();
-  final CancelToken _cancel = CancelToken();
+  CancelToken _cancel = CancelToken();
 
   /// نبضة إعادة بناء للشريط السفلي الثابت — يُقرأ عبره حالة القائمة.
   /// A rebuild pulse for the fixed bottom bar — it reads the list state through it.
@@ -6057,14 +6076,17 @@ class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
 
   late List<TailoringPreviousModelRef> _models = widget.models;
   late List<TailoringPreviousModelRef> _filtered = widget.models;
-  bool _all = false;
+  late bool _all = widget.initialAll;
   bool _loading = false;
+  bool _hasMore = false;
+  int _page = 1;
   int _searchVersion = 0;
   String? _error;
 
   @override
   void initState() {
     super.initState();
+    _hasMore = widget.initialHasMore;
     // اسم المستفيد المكتوب يُحمَّل في البحث تلقائياً (طلب المستخدم الحرفي)
     // The typed beneficiary's name lands in the search automatically (literal).
     _search.text = widget.initialSearch ?? '';
@@ -6081,6 +6103,11 @@ class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
     _search.dispose();
     tick.dispose();
     super.dispose();
+  }
+
+  void _cancelActiveRequest() {
+    if (!_cancel.isCancelled) _cancel.cancel();
+    _cancel = CancelToken();
   }
 
   /// تسمية النطاق المعروض / the shown scope's caption.
@@ -6101,26 +6128,36 @@ class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
 
     if (q.isEmpty) {
       if (!mounted) return;
-      setState(() => _filtered = _models);
+      _searchVersion++;
+      _cancelActiveRequest();
+      setState(() {
+        _filtered = _models;
+        _error = null;
+      });
       tick.value++;
       return;
     }
 
     final version = ++_searchVersion;
+    _cancelActiveRequest();
     setState(() => _loading = true);
 
     try {
       // البحث دائماً على كل النظام بغض النظر عن مربع «كل المقاسات»
       // The search always spans the whole system regardless of the "all" checkbox.
-      final results = await widget.repo.fetchPreviousModels(
+      final page = await widget.repo.fetchPreviousModelsPage(
         widget.custNo,
         all: true,
         search: q,
+        page: 1,
+        limit: 30,
         cancelToken: _cancel,
       );
       if (!mounted || version != _searchVersion) return;
       setState(() {
-        _filtered = results;
+        _filtered = page.items;
+        _page = page.page;
+        _hasMore = page.hasMore;
         _loading = false;
         _error = null;
       });
@@ -6139,31 +6176,83 @@ class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
     tick.value++;
   }
 
-  /// التبديل بين مقاسات العميل وكل مقاسات النظام لكل العملاء والمستفيدين.
-  /// Switch between the customer's models and every model in the system.
-  Future<void> toggleScope() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  Future<void> _loadMore() async {
+    if (_loading || !_hasMore) return;
+
+    final query = _search.text.trim();
+    setState(() => _loading = true);
     tick.value++;
 
-    final all = !_all;
-
     try {
-      final models = await widget.repo.fetchPreviousModels(
+      final nextPage = await widget.repo.fetchPreviousModelsPage(
         widget.custNo,
-        all: all,
-        cancelToken: widget.cancelToken,
+        all: query.isNotEmpty || _all,
+        search: query.isNotEmpty ? query : null,
+        page: _page + 1,
+        limit: 30,
+        cancelToken: _cancel,
       );
 
       if (!mounted) return;
       setState(() {
-        _models = models;
-        _all = all;
+        if (query.isNotEmpty) {
+          _filtered = [..._filtered, ...nextPage.items];
+        } else {
+          _models = [..._models, ...nextPage.items];
+          _filtered = _models;
+        }
+        _page = nextPage.page;
+        _hasMore = nextPage.hasMore;
         _loading = false;
       });
-      _applySearch(_search.text);
+    } on TailoringCreateException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.displayMessage;
+        _loading = false;
+      });
+    } on DioException catch (e) {
+      if (!mounted || CancelToken.isCancel(e)) return;
+      setState(() {
+        _error = 'تعذّر تحميل المزيد من المقاسات';
+        _loading = false;
+      });
+    }
+    tick.value++;
+  }
+
+  /// التبديل بين مقاسات العميل وكل مقاسات النظام لكل العملاء والمستفيدين.
+  /// Switch between the customer's models and every model in the system.
+  Future<void> toggleScope() async {
+    final all = !_all;
+    _cancelActiveRequest();
+    setState(() {
+      _loading = true;
+      _error = null;
+      _page = 1;
+      _hasMore = false;
+    });
+    tick.value++;
+
+    try {
+      final page = await widget.repo.fetchPreviousModelsPage(
+        widget.custNo,
+        all: all,
+        page: 1,
+        limit: 30,
+        cancelToken: _cancel,
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _models = page.items;
+        _filtered = page.items;
+        _all = all;
+        _page = page.page;
+        _hasMore = page.hasMore;
+        _loading = false;
+        _error = null;
+      });
     } on TailoringCreateException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -6216,7 +6305,7 @@ class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
             _error!,
             style: TextStyle(fontSize: 12.5, color: AppColors.error),
           )
-        else if (_loading)
+        else if (_loading && _filtered.isEmpty)
           const Center(
             child: Padding(
               padding: EdgeInsets.all(18),
@@ -6241,9 +6330,41 @@ class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
           // (literal request: display speed).
           SizedBox(
             height: (_filtered.length * 96).clamp(120.0, 380.0).toDouble(),
-            child: ListView.builder(
-              itemCount: _filtered.length,
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (notification) {
+                if (notification is ScrollEndNotification &&
+                    notification.metrics.pixels >=
+                        notification.metrics.maxScrollExtent - 120) {
+                  _loadMore();
+                }
+                return false;
+              },
+              child: ListView.builder(
+              itemCount: _filtered.length + (_hasMore ? 1 : 0),
               itemBuilder: (context, index) {
+                if (index >= _filtered.length) {
+                  return InkWell(
+                    onTap: _loadMore,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Center(
+                        child: _loading
+                            ? const SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : Text(
+                                'اسحب أو اضغط لتحميل المزيد',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                      ),
+                    ),
+                  );
+                }
                 final m = _filtered[index];
                 return InkWell(
                   onTap: () => Navigator.of(context).pop(m),
@@ -6300,6 +6421,7 @@ class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
                   ),
                 );
               },
+              ),
             ),
           ),
       ],

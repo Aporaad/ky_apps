@@ -63,19 +63,21 @@ class SalesFilterOptions {
       years: _ints(salesField(json, 'years')),
       branches: _ints(salesField(json, 'branches')),
       billTypes: billTypes,
-      billTypeOptions: parsedBillTypeOptions.isNotEmpty
-          ? parsedBillTypeOptions
-          : [
-              for (final bt in billTypes)
-                SalesFilterOptionItem(
-                  id: bt,
-                  name: switch (bt) {
-                    1 => 'نقدي',
-                    2 => 'آجل',
-                    _ => 'نوع $bt',
-                  },
-                ),
-            ],
+      billTypeOptions:
+          parsedBillTypeOptions.isNotEmpty
+              ? parsedBillTypeOptions
+              : [
+                for (final bt in billTypes)
+                  SalesFilterOptionItem(
+                    id: bt,
+                    name: switch (bt) {
+                      1 => 'نقدي',
+                      2 => 'آجل',
+                      3 => 'متعدد',
+                      _ => 'نوع $bt',
+                    },
+                  ),
+              ],
       mainGroups: _items(salesField(json, 'main_groups')),
       subGroups: _items(salesField(json, 'sub_groups')),
       categories: _items(salesField(json, 'categories')),
@@ -87,7 +89,9 @@ class SalesFilterOptions {
     if (raw is! List) return const [];
     return raw
         .whereType<Map>()
-        .map((e) => SalesFilterOptionItem.fromJson(Map<String, dynamic>.from(e)))
+        .map(
+          (e) => SalesFilterOptionItem.fromJson(Map<String, dynamic>.from(e)),
+        )
         .where((item) => item.id != 0 || item.name.isNotEmpty)
         .toList();
   }
@@ -96,11 +100,12 @@ class SalesFilterOptions {
     if (raw is! List) return const [];
     final result = <int>[];
     for (final value in raw) {
-      final parsed = value is int
-          ? value
-          : value is double
-          ? value.toInt()
-          : int.tryParse(value.toString().trim());
+      final parsed =
+          value is int
+              ? value
+              : value is double
+              ? value.toInt()
+              : int.tryParse(value.toString().trim());
       if (parsed != null) result.add(parsed);
     }
     return result;
@@ -172,9 +177,7 @@ enum SalesReturnSortField {
   final String key;
   final String label;
 
-  static SalesReturnSortField fromKey(String? key) =>
-      SalesReturnSortField.values.firstWhere(
-        (f) => f.key == key,
-        orElse: () => SalesReturnSortField.date,
-      );
+  static SalesReturnSortField fromKey(String? key) => SalesReturnSortField
+      .values
+      .firstWhere((f) => f.key == key, orElse: () => SalesReturnSortField.date);
 }

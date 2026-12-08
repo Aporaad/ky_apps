@@ -45,6 +45,13 @@ Future<Uint8List> buildSalesReportPdf({
             pw.SizedBox(height: 10),
             _sectionTitle('التوزيع حسب حالة السداد'),
             _sliceTable(report.byStatus, 'الحالة'),
+            _sectionTitle('التوزيع حسب نوع الفاتورة'),
+            _sliceTable(
+              report.byBillType.isNotEmpty
+                  ? report.byBillType
+                  : report.byStatus,
+              'نوع الفاتورة',
+            ),
             if (report.byCategory.isNotEmpty) ...[
               pw.SizedBox(height: 10),
               _sectionTitle('التوزيع حسب الفئة'),
@@ -120,7 +127,14 @@ pw.Widget _metaSection(SalesReportParams params) {
           ? 'نقدي'
           : e == 2
           ? 'آجل'
-          : 'متعدد').join('، ')}',
+          : 'نوع $e').join('، ')}',
+    'نوع المبيعات: ${params.billTypes.map((e) => e == 1
+        ? 'نقدي'
+        : e == 2
+        ? 'آجل'
+        : e == 3
+        ? 'متعدد'
+        : 'نوع $e').join('، ')}',
     if (params.paymentStatuses.isNotEmpty)
       'حالة السداد: ${params.paymentStatuses.map((k) => SalesPaymentStatus.fromKey(k)?.label ?? k).join('، ')}',
     if (params.minAmount != null || params.maxAmount != null)

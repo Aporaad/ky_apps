@@ -135,18 +135,49 @@ const _report = SalesReport(
     netAfterReturns: 23000,
   ),
   byStatus: [SalesReportSlice(key: 'مدفوعة', count: 2, amount: 25000)],
+  byBillType: [
+    SalesReportSlice(key: 'نقدي', count: 1, amount: 15000),
+    SalesReportSlice(key: 'آجل', count: 1, amount: 8000),
+    SalesReportSlice(key: 'متعدد', count: 1, amount: 2000),
+  ],
   byCategory: [SalesReportSlice(key: 'أثواب', count: 2, amount: 25000)],
   byPeriod: [SalesReportSlice(key: '2026-10', count: 2, amount: 26000)],
   mainGroupsStats: [
-    SalesReportGroupStat(id: 1, name: 'مجموعة 1', salesCount: 2, netAmount: 15000),
-    SalesReportGroupStat(id: 2, name: 'مجموعة 2', salesCount: 1, netAmount: 10000),
+    SalesReportGroupStat(
+      id: 1,
+      name: 'مجموعة 1',
+      salesCount: 2,
+      netAmount: 15000,
+    ),
+    SalesReportGroupStat(
+      id: 2,
+      name: 'مجموعة 2',
+      salesCount: 1,
+      netAmount: 10000,
+    ),
   ],
   subGroupsStats: [
-    SalesReportGroupStat(id: 10, name: 'فرعية 1', salesCount: 2, netAmount: 15000),
-    SalesReportGroupStat(id: 11, name: 'فرعية 2', salesCount: 1, netAmount: 10000),
+    SalesReportGroupStat(
+      id: 10,
+      name: 'فرعية 1',
+      salesCount: 2,
+      netAmount: 15000,
+    ),
+    SalesReportGroupStat(
+      id: 11,
+      name: 'فرعية 2',
+      salesCount: 1,
+      netAmount: 10000,
+    ),
   ],
   topItems: [
-    SalesReportRank(label: 'ثوب جاهز مؤقت', value: 20000, count: 2, billsCount: 2, qty: 4),
+    SalesReportRank(
+      label: 'ثوب جاهز مؤقت',
+      value: 20000,
+      count: 2,
+      billsCount: 2,
+      qty: 4,
+    ),
   ],
   rows: [
     SalesReportRow(
@@ -180,94 +211,107 @@ const _report = SalesReport(
 // ── No shared wrapper here because the `Override` type is not exported by flutter_riverpod 3;
 //    each test builds its own ProviderScope and the type is inferred from the literal.
 void main() {
-  testWidgets('the invoice view renders its whole sheet without a layout exception',
-      (tester) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          authNotifierProvider.overrideWith(() => _StubAuthNotifier(_adminState())),
-          salesInvoiceDetailProvider(
-            const SalesBillKey(billNo: 21509, year: 2026),
-          ).overrideWith((ref) async => _invoiceDetail()),
-        ],
-        child: MaterialApp(
-          home: const SalesInvoiceViewScreen(
-            billKey: SalesBillKey(billNo: 21509, year: 2026),
+  testWidgets(
+    'the invoice view renders its whole sheet without a layout exception',
+    (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authNotifierProvider.overrideWith(
+              () => _StubAuthNotifier(_adminState()),
+            ),
+            salesInvoiceDetailProvider(
+              const SalesBillKey(billNo: 21509, year: 2026),
+            ).overrideWith((ref) async => _invoiceDetail()),
+          ],
+          child: MaterialApp(
+            home: const SalesInvoiceViewScreen(
+              billKey: SalesBillKey(billNo: 21509, year: 2026),
+            ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
 
-    expect(tester.takeException(), isNull);
-    expect(find.text('ثوب جاهز مؤقت'), findsOneWidget);
-    expect(find.text('لحافات رجالي كلاسيك'), findsOneWidget);
-    expect(find.text('الأصناف (2)'), findsOneWidget);
-  });
+      expect(tester.takeException(), isNull);
+      expect(find.text('ثوب جاهز مؤقت'), findsOneWidget);
+      expect(find.text('لحافات رجالي كلاسيك'), findsOneWidget);
+      expect(find.text('الأصناف (2)'), findsOneWidget);
+    },
+  );
 
-  testWidgets('the return view renders its whole sheet without a layout exception',
-      (tester) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          authNotifierProvider.overrideWith(() => _StubAuthNotifier(_adminState())),
-          salesReturnDetailProvider(
-            const SalesReturnKey(returnNo: 3311, year: 2026),
-          ).overrideWith((ref) async => _returnDetail()),
-        ],
-        child: MaterialApp(
-          home: const SalesReturnViewScreen(
-            returnKey: SalesReturnKey(returnNo: 3311, year: 2026),
+  testWidgets(
+    'the return view renders its whole sheet without a layout exception',
+    (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authNotifierProvider.overrideWith(
+              () => _StubAuthNotifier(_adminState()),
+            ),
+            salesReturnDetailProvider(
+              const SalesReturnKey(returnNo: 3311, year: 2026),
+            ).overrideWith((ref) async => _returnDetail()),
+          ],
+          child: MaterialApp(
+            home: const SalesReturnViewScreen(
+              returnKey: SalesReturnKey(returnNo: 3311, year: 2026),
+            ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
 
-    expect(tester.takeException(), isNull);
-    expect(find.text('ثوب جاهز مؤقت'), findsOneWidget);
-  });
+      expect(tester.takeException(), isNull);
+      expect(find.text('ثوب جاهز مؤقت'), findsOneWidget);
+    },
+  );
 
-  testWidgets('the reports screen lays out its stats, charts and table without a freeze',
-      (tester) async {
-    tester.view.physicalSize = const Size(360, 800);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
+  testWidgets(
+    'the reports screen lays out its stats, charts and table without a freeze',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          authNotifierProvider.overrideWith(() => _StubAuthNotifier(_adminState())),
-          salesReportProvider.overrideWith(
-            () => _StubReportNotifier(
-              const SalesReportState(
-                report: _report,
-                params: SalesReportParams(
-                  mainGroups: [1, 2],
-                  subGroups: [10, 11],
-                  periodType: 'weekly',
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authNotifierProvider.overrideWith(
+              () => _StubAuthNotifier(_adminState()),
+            ),
+            salesReportProvider.overrideWith(
+              () => _StubReportNotifier(
+                const SalesReportState(
+                  report: _report,
+                  params: SalesReportParams(
+                    mainGroups: [1, 2],
+                    subGroups: [10, 11],
+                    periodType: 'weekly',
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
-        child: const MaterialApp(home: SalesReportsScreen()),
-      ),
-    );
+          ],
+          child: const MaterialApp(home: SalesReportsScreen()),
+        ),
+      );
 
-    // الشاشة تفتح بلا حوار لأن التقرير جاهز؛ انتظر اكتمال الإطار كاملاً.
-    // The screen opens without the dialog because a report is ready; wait for the whole frame.
-    await tester.pumpAndSettle();
+      // الشاشة تفتح بلا حوار لأن التقرير جاهز؛ انتظر اكتمال الإطار كاملاً.
+      // The screen opens without the dialog because a report is ready; wait for the whole frame.
+      await tester.pumpAndSettle();
 
-    expect(tester.takeException(), isNull);
-    expect(find.text('قيمة المردود'), findsOneWidget);
-    expect(find.text('التوزيع حسب الفئة'), findsOneWidget);
-    expect(find.text('المبيعات حسب الفترة'), findsOneWidget);
-    expect(find.text('المجموعات الرئيسية (2)'), findsOneWidget);
-    expect(find.text('المجموعات الفرعية (2)'), findsOneWidget);
-    expect(find.text('21509 / 2026'), findsOneWidget);
-    expect(find.text('3311 / 2026'), findsOneWidget);
-  });
+      expect(tester.takeException(), isNull);
+      expect(find.text('قيمة المردود'), findsOneWidget);
+      expect(find.text('التوزيع حسب نوع الفاتورة'), findsOneWidget);
+      expect(find.text('التوزيع حسب الفئة'), findsOneWidget);
+      expect(find.text('المبيعات حسب الفترة'), findsOneWidget);
+      expect(find.text('المجموعات الرئيسية (2)'), findsOneWidget);
+      expect(find.text('المجموعات الفرعية (2)'), findsOneWidget);
+      expect(find.text('21509 / 2026'), findsOneWidget);
+      expect(find.text('3311 / 2026'), findsOneWidget);
+    },
+  );
 }

@@ -50,6 +50,7 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
     // No report yet — the params dialog opens only on the first build.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && ref.read(salesReportProvider).report == null)
+        // ignore: curly_braces_in_flow_control_structures
         _openParams();
     });
   }
@@ -237,7 +238,7 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
       onRefresh: () => ref.read(salesReportProvider.notifier).rerun(),
       child: ReportZoomView(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 20),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -247,9 +248,9 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
                   child: LinearProgressIndicator(minHeight: 2.5),
                 ),
               SalesReportStats(summary: report.summary),
-              const SizedBox(height: 10),
+              const SizedBox(height: 5),
               SalesSectionCard(
-                title: 'التوزيع حسب حالة السداد والفئة',
+                title: 'التوزيع حسب نوع الفاتورة والفئة',
                 icon: Icons.donut_small_rounded,
                 child: IntrinsicHeight(
                   child: Row(
@@ -259,7 +260,7 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
                         child: Column(
                           children: [
                             Text(
-                              'التوزيع حسب حالة السداد',
+                              'التوزيع حسب نوع الفاتورة',
                               style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.bold,
@@ -270,7 +271,7 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
                             SalesDonutChart(
                               compact: true,
                               slices: [
-                                for (final s in report.byStatus)
+                                for (final s in report.byBillType)
                                   (label: s.key, value: s.amount),
                               ],
                             ),
@@ -397,7 +398,7 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
                   ],
                   flexes: const [1.3, 1.5, 2.6, 1.2, 1.2, 1.2, 1.3],
                   linkColumns: const {0},
-                  maxVisibleRows: 50,
+                  maxVisibleRows: 15,
                   emptyMessage: 'لا توجد فواتير ضمن المعطيات المحددة',
                   onCellTap: (rowIndex, _) {
                     final r = report.rows[rowIndex];
