@@ -1246,12 +1246,13 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
 
       if (!mounted) return;
 
-      final seed = TailoringModelDraft(family: detail.family)
-        ..loadFromPrevious(detail, _reference!)
-        // الاسم المعروض في القائمة يُحمَّل في حقل المستفيد (طلب المستخدم الحرفي)
-        // للمستفيد الآخر يُحفظ اسمه؛ وللعميل نفسه تبقى خانة المستفيد فارغة
-        ..beneficiary = (detail.beneficiary ?? picked.beneficiary ?? '')
-                .trim();
+      final seed =
+          TailoringModelDraft(family: detail.family)
+            ..loadFromPrevious(detail, _reference!)
+            // الاسم المعروض في القائمة يُحمَّل في حقل المستفيد (طلب المستخدم الحرفي)
+            // للمستفيد الآخر يُحفظ اسمه؛ وللعميل نفسه تبقى خانة المستفيد فارغة
+            ..beneficiary =
+                (detail.beneficiary ?? picked.beneficiary ?? '').trim();
 
       // موديل جديد من مقاسات سابقة — لا يستبدل أي موديل قائم (طلب المستخدم الحرفي)
       // A new model from previous measurements — it replaces no existing model.
@@ -1499,8 +1500,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
         // No deposit, no known customer and no worker link sends the bill suspended (4).
         'bill_kind':
             _isEdit
-            ? _billKind
-            : (_paidValue == 0 && !_custKnown && _workerType == null ? 4 : 1),
+                ? _billKind
+                : (_paidValue == 0 && !_custKnown && _workerType == null
+                    ? 4
+                    : 1),
         if (_isEdit) 'manual_bill_no': int.tryParse(_manualNo.text.trim()),
         if (_isEdit) 'date': _date.text.trim(),
         'ref_no': _refNo.text.trim(),
@@ -2465,8 +2468,15 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                     onEditingComplete: () => _chainComplete('refNo'),
                     // كيبورد أرقام لحقل رقم المرجع (طلب المستخدم الحرفي)
                     // A numeric keyboard for the reference number (literal request).
-                    keyboardType: TextInputType.numberWithOptions(decimal: true, signed: true),
-                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9\p{P}\p{S}]', unicode: true))],
+                    keyboardType: TextInputType.numberWithOptions(
+                      decimal: true,
+                      signed: true,
+                    ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(
+                        RegExp(r'[0-9\p{P}\p{S}]', unicode: true),
+                      ),
+                    ],
                     maxLength: 20,
                     style: TextStyle(fontSize: 12),
                     decoration: _inputDecoration('رقم المرجع'),
@@ -3975,19 +3985,20 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     try {
       final repo = ref.read(tailoringCreateRepositoryProvider);
       final key = widget.billKey!;
-      final snapshot = _contentLocked
-          ? await repo.patchBillFinancial(
-              key.billNo,
-              key.year,
-              _buildFinancialPayload(),
-              cancelToken: _cancel,
-            )
-          : await repo.updateBillFull(
-              key.billNo,
-              key.year,
-              _buildPayload(),
-              cancelToken: _cancel,
-            );
+      final snapshot =
+          _contentLocked
+              ? await repo.patchBillFinancial(
+                key.billNo,
+                key.year,
+                _buildFinancialPayload(),
+                cancelToken: _cancel,
+              )
+              : await repo.updateBillFull(
+                key.billNo,
+                key.year,
+                _buildPayload(),
+                cancelToken: _cancel,
+              );
 
       if (!mounted) return false;
 
@@ -5446,10 +5457,7 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
       if (!mounted) return;
       // الاسم المعروض في القائمة (المستفيد أو العميل) هو ما يظهر في حقل المستفيد
       // The name the list displayed (beneficiary or customer) is what the field gets.
-      loadPrevious(
-        detail,
-        fallbackBeneficiary: picked.beneficiary,
-      );
+      loadPrevious(detail, fallbackBeneficiary: picked.beneficiary);
     } on TailoringCreateException catch (e) {
       if (!mounted) return;
       showTailoringDialogMessage(context, e.displayMessage);
@@ -5466,7 +5474,10 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
   /// [fallbackBeneficiary] carries the name shown in the list (the beneficiary's or
   /// the customer's) so the field always loads it even when the detail returns a
   /// blank beneficiary.
-  void loadPrevious(TailoringPreviousModelDetail d, {String? fallbackBeneficiary}) {
+  void loadPrevious(
+    TailoringPreviousModelDetail d, {
+    String? fallbackBeneficiary,
+  }) {
     final typedNotes = _notesCtrl().text;
 
     _model.loadFromPrevious(d, widget.reference);
@@ -5475,8 +5486,7 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
     // من بيانات التفصيل، وإلا الاسم المعروض في القائمة نفسها (طلب المستخدم الحرفي).
     // The beneficiary's name always lands in the field from the picked model — from
     // the detail's data, else the very name the list displayed (literal request).
-    _model.beneficiary =
-        (d.beneficiary ?? fallbackBeneficiary ?? '').trim();
+    _model.beneficiary = (d.beneficiary ?? fallbackBeneficiary ?? '').trim();
     if (typedNotes.trim().isNotEmpty) _model.notes = typedNotes;
 
     _beneficiaryCtrl().text = _model.beneficiary;
@@ -5626,7 +5636,7 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                       ],
                       onChanged: (v) {
                         setState(() {
-                          _grade = v ?? tailoringGrades.first;
+                          _grade = v!;
                           _model.tailorGrade = _grade.display;
                           _model.specs.tipperType = _grade.label;
                           // _model.family = tailoringComposeFamily(
@@ -6340,87 +6350,90 @@ class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
                 return false;
               },
               child: ListView.builder(
-              itemCount: _filtered.length + (_hasMore ? 1 : 0),
-              itemBuilder: (context, index) {
-                if (index >= _filtered.length) {
+                itemCount: _filtered.length + (_hasMore ? 1 : 0),
+                itemBuilder: (context, index) {
+                  if (index >= _filtered.length) {
+                    return InkWell(
+                      onTap: _loadMore,
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Center(
+                          child:
+                              _loading
+                                  ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                  : Text(
+                                    'اسحب أو اضغط لتحميل المزيد',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                        ),
+                      ),
+                    );
+                  }
+                  final m = _filtered[index];
                   return InkWell(
-                    onTap: _loadMore,
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Center(
-                        child: _loading
-                            ? const SizedBox(
-                                height: 20,
-                                width: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : Text(
-                                'اسحب أو اضغط لتحميل المزيد',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.primary,
-                                ),
-                              ),
+                    onTap: () => Navigator.of(context).pop(m),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 7,
                       ),
-                    ),
-                  );
-                }
-                final m = _filtered[index];
-                return InkWell(
-                  onTap: () => Navigator.of(context).pop(m),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(color: AppColors.border),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(color: AppColors.border),
+                        ),
                       ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'النوع: ${m.typeName ?? '—'}',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        Text(
-                          // المقاس لمستفيد يعرض اسم المستفيد، والمقاس للعميل نفسه
-                          // يعرض اسم العميل (طلب المستخدم الحرفي).
-                          // A beneficiary's model shows the beneficiary's name; the
-                          // customer's own model shows the customer's name (literal).
-                          'المستفيد: ${m.beneficiary ?? m.custName ?? '—'}',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: AppColors.textMuted,
-                          ),
-                        ),
-                        if (_all)
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            'العميل: ${m.custName ?? '—'}',
+                            'النوع: ${m.typeName ?? '—'}',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            // المقاس لمستفيد يعرض اسم المستفيد، والمقاس للعميل نفسه
+                            // يعرض اسم العميل (طلب المستخدم الحرفي).
+                            // A beneficiary's model shows the beneficiary's name; the
+                            // customer's own model shows the customer's name (literal).
+                            'المستفيد: ${m.beneficiary ?? m.custName ?? '—'}',
                             style: TextStyle(
                               fontSize: 11.5,
                               color: AppColors.textMuted,
                             ),
                           ),
-                        Text(
-                          'فاتورة ${m.manualBillNo ?? m.billNo} (${m.year}) · '
-                          '${m.piecesCount} قطعة · ${m.date ?? '—'}',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: AppColors.textMuted,
+                          if (_all)
+                            Text(
+                              'العميل: ${m.custName ?? '—'}',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          Text(
+                            'فاتورة ${m.manualBillNo ?? m.billNo} (${m.year}) · '
+                            '${m.piecesCount} قطعة · ${m.date ?? '—'}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textMuted,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
               ),
             ),
           ),
@@ -7500,10 +7513,7 @@ class _FabricBottomBar extends StatelessWidget {
   final GlobalKey<_FabricDetailBodyState> detailKey;
   final String confirmLabel;
 
-  const _FabricBottomBar({
-    required this.detailKey,
-    required this.confirmLabel,
-  });
+  const _FabricBottomBar({required this.detailKey, required this.confirmLabel});
 
   @override
   Widget build(BuildContext context) {

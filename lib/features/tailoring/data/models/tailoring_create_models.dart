@@ -1394,7 +1394,7 @@ class TailoringModelDraft {
 
   /// فئة الخياط المختارة بنصها المعروض (1-A / 2-B / 3-AA / 4-BB) — كما حددها المستخدم.
   /// The selected tailor grade's display text, exactly as the user defines the options.
-  String tailorGrade = '1-A';
+  String tailorGrade = '';
   String beneficiary = '';
   String notes = '';
   bool gabzorHand = false;
