@@ -174,6 +174,11 @@ class AccountTreeNotifier extends StateNotifier<AccountTreeState> {
   /// لأن ألف مجموعة تعني ألف طلب في لحظة واحدة.
   static const int _autoLoadCap = 30;
 
+  /// سقف صفحات التحميل التلقائي التدريجي لكل عقدة: بعده يبقى سطر السهم اليدوي.
+  /// Cap for the progressive auto-paging chain per node; beyond it the (icon-only)
+  /// manual row stays so nothing loads forever.
+  static const int _autoPageCap = 8;
+
   AccountTreeNotifier(this._repo) : super(const AccountTreeState()) {
     loadTree();
   }
@@ -214,6 +219,30 @@ class AccountTreeNotifier extends StateNotifier<AccountTreeState> {
       );
       if (token.isCancelled) return;
       state = state.copyWith(isLoading: false, tree: tree);
+
+      // تحميل تدريجي تلقائي عند فتح القسم: الصفحة الأولى لكل مجموعة تُجلب بالتتابع
+      // (مع تأخير قصير يمنع ضغط الخادم)، والحسابات الفرعية تبقى مغلقة افتراضياً —
+      // فالتوسيع يصبح لحظياً بلا سطر «تحميل» يدوي.
+      // Progressive pre-fetch on section open: each group's first page loads one
+      // after another with a small gap; children stay collapsed by default, so
+      // expanding is instant and no manual load row is ever needed.
+      var preloaded = 0;
+      for (final root in tree) {
+        for (final main in root.children) {
+          for (final sub in main.children) {
+            for (final group in sub.children) {
+              if (preloaded >= _autoLoadCap) return;
+              if (!isFinancialHost(group)) continue;
+              if (state.childrenCache.containsKey(group.id)) continue;
+              preloaded++;
+              final host = group;
+              Future.delayed(Duration(milliseconds: 120 * preloaded), () {
+                if (!token.isCancelled) loadChildren(host);
+              });
+            }
+          }
+        }
+      }
     } catch (e) {
       if (e is DioException && CancelToken.isCancel(e)) return;
       state = state.copyWith(isLoading: false, error: e.toString());
@@ -287,6 +316,21 @@ class AccountTreeNotifier extends StateNotifier<AccountTreeState> {
         childHasMore: Map.of(state.childHasMore)..[key] = res.hasMore,
         loadingChildren: state.loadingChildren.difference({key}),
       );
+
+      // تحميل تدريجي تلقائي: ما دام هناك صفحة تالية وسقف الصفحات لم يبلغ، تُجلب
+      // الصفحة التالية تلقائياً بلا لمسة من المستخدم ولا سطر نصي.
+      // Progressive auto-paging: the next page chains automatically while the
+      // cap allows, so the node fills itself gradually without any manual row.
+      if (res.hasMore && res.page < _autoPageCap && !token.isCancelled) {
+        // تأخير تدريجي حتى لا تُضغط الشاشة والخادم بطلبات متتالية، مع تحقّق من
+        // بقاء الكاش قبل جلب الصفحة التالية.
+        Future.delayed(const Duration(milliseconds: 500), () {
+          if (token.isCancelled) return;
+          if (state.childrenCache[key] == null) return;
+          if (!(state.childHasMore[key] ?? false)) return;
+          loadChildren(node, append: true);
+        });
+      }
     } catch (e) {
       if (e is DioException && CancelToken.isCancel(e)) return;
       state = state.copyWith(

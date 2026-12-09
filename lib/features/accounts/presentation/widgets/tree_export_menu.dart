@@ -61,7 +61,6 @@ class TreeExportMenu extends ConsumerStatefulWidget {
 class _TreeExportMenuState extends ConsumerState<TreeExportMenu> {
   /// صفوف النطاق الذي جهّزه المستخدم آخر مرة — لا تُقرأ الشجرة إطلاقاً هنا.
   List<AccountTreeRow>? _preparedRows;
-  String? _scopeNote;
   CancelToken? _token;
 
   @override
@@ -106,19 +105,9 @@ class _TreeExportMenuState extends ConsumerState<TreeExportMenu> {
     }
     if (!mounted) return false;
 
-    // عدّ المستويات من الرد نفسه: المستند يصف محتواه بدل أن يُخمَّن.
-    final levelCounts = <String, int>{};
-    for (final row in raw) {
-      levelCounts[row.level] = (levelCounts[row.level] ?? 0) + 1;
-    }
     final rows = treeExportRowsToDisplay(raw);
     setState(() {
       _preparedRows = rows;
-      _scopeNote = describeTreeExport(
-        scope: scope,
-        totalRows: rows.length,
-        levelCounts: levelCounts,
-      );
     });
     return true;
   }
@@ -167,7 +156,6 @@ class _TreeExportMenuState extends ConsumerState<TreeExportMenu> {
         rows: _preparedRows ?? const [],
         title: widget.title,
         periodLabel: widget.periodLabel,
-        filterNote: _scopeNote ?? widget.filterNote,
       ),
       buildXlsx: () => buildAccountTreeXlsx(
         rows: _preparedRows ?? const [],

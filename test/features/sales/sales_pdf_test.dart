@@ -20,7 +20,7 @@ void main() {
     companyName: 'الكبودي للخياطة الرجالية',
     address: 'الجهيف',
     phone: '780154000',
-    website: 'ky.alx.luxe',
+    website: 'wwww.alkaboudy.com',
   );
 
   final invoice = SalesInvoiceDetail.fromJson(const {
@@ -57,7 +57,12 @@ void main() {
   });
 
   final report = SalesReport.fromJson(const {
-    'summary': {'bills_count': 2, 'returns_count': 1, 'net': 500, 'remaining': 150},
+    'summary': {
+      'bills_count': 2,
+      'returns_count': 1,
+      'net': 500,
+      'remaining': 150,
+    },
     'by_status': [
       {'status': 'paid', 'count': 1, 'amount': 350},
     ],
@@ -68,7 +73,13 @@ void main() {
       {'sanf_name': 'قماش', 'amount': 500, 'qty': 4},
     ],
     'rows': [
-      {'bill_no': 1, 'year': 2024, 'cust_name': 'زبون', 'net': 500, 'remaining': 150},
+      {
+        'bill_no': 1,
+        'year': 2024,
+        'cust_name': 'زبون',
+        'net': 500,
+        'remaining': 150,
+      },
     ],
   });
 
@@ -78,12 +89,18 @@ void main() {
   }
 
   test('the invoice PDF builds with a valid header', () async {
-    final Uint8List bytes = await buildSalesInvoicePdf(letterhead: letterhead, detail: invoice);
+    final Uint8List bytes = await buildSalesInvoicePdf(
+      letterhead: letterhead,
+      detail: invoice,
+    );
     expectPdf(bytes);
   });
 
   test('the return PDF builds with a valid header', () async {
-    final Uint8List bytes = await buildSalesReturnPdf(letterhead: letterhead, detail: returnDetail);
+    final Uint8List bytes = await buildSalesReturnPdf(
+      letterhead: letterhead,
+      detail: returnDetail,
+    );
     expectPdf(bytes);
   });
 

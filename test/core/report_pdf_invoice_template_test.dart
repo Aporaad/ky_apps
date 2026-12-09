@@ -30,7 +30,7 @@ void main() {
     companyName: 'الكبودي للخياطة الرجالية',
     address: 'الجهيف',
     phone: '780154000',
-    website: 'ky.alx.luxe',
+    website: 'www.alkaboudy.com',
   );
 
   void expectPdf(List<int> bytes) {
@@ -68,37 +68,43 @@ void main() {
     });
   });
 
-  test('the field block lays out without a single field box or exception', () async {
-    // يبني صفحة كاملة بالقالب: لو ارتسم أي إطار حول حقل لانكسر التخطيط هنا
-    // A whole page through the template: any field frame would surface as an exception.
-    final doc = pw.Document();
-    doc.addPage(
-      pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(24),
-        textDirection: pw.TextDirection.rtl,
-        build: (context) => [
-          invoiceInfoBlock(const [
-            InvoiceSection('بيانات الفاتورة', [
-              InvoiceField.key('رقم الفاتورة', '199 / 2026'),
-              InvoiceField('الرقم اليدوي', '303'),
-              InvoiceField('حقل مفقود', '—'),
-              InvoiceField.last('نوع الفاتورة', 'آجل'),
-            ]),
-            InvoiceSection('قسم سيختفي', [InvoiceField('لا قيمة', '')]),
-            InvoiceSection('البيان', [InvoiceField.note('ملاحظات', 'سطر\nاثنان')]),
-          ]),
-          invoiceTotalsRow(const [
-            InvoiceTotalsItem('الإجمالي', '20'),
-            InvoiceTotalsItem('الصافي', '20', highlight: true),
-            InvoiceTotalsItem('غير المتوفر', ''),
-          ]),
-        ],
-      ),
-    );
+  test(
+    'the field block lays out without a single field box or exception',
+    () async {
+      // يبني صفحة كاملة بالقالب: لو ارتسم أي إطار حول حقل لانكسر التخطيط هنا
+      // A whole page through the template: any field frame would surface as an exception.
+      final doc = pw.Document();
+      doc.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(24),
+          textDirection: pw.TextDirection.rtl,
+          build:
+              (context) => [
+                invoiceInfoBlock(const [
+                  InvoiceSection('بيانات الفاتورة', [
+                    InvoiceField.key('رقم الفاتورة', '199 / 2026'),
+                    InvoiceField('الرقم اليدوي', '303'),
+                    InvoiceField('حقل مفقود', '—'),
+                    InvoiceField.last('نوع الفاتورة', 'آجل'),
+                  ]),
+                  InvoiceSection('قسم سيختفي', [InvoiceField('لا قيمة', '')]),
+                  InvoiceSection('البيان', [
+                    InvoiceField.note('ملاحظات', 'سطر\nاثنان'),
+                  ]),
+                ]),
+                invoiceTotalsRow(const [
+                  InvoiceTotalsItem('الإجمالي', '20'),
+                  InvoiceTotalsItem('الصافي', '20', highlight: true),
+                  InvoiceTotalsItem('غير المتوفر', ''),
+                ]),
+              ],
+        ),
+      );
 
-    expectPdf(await doc.save());
-  });
+      expectPdf(await doc.save());
+    },
+  );
 
   test('the sales invoice PDF builds from a minimal payload', () async {
     // أقل رأس ممكن: بلا سطور، بلا بيان، بلا عميل — القالب لا يسقط ولا يترك حقولاً يتيمة
@@ -109,7 +115,9 @@ void main() {
       'total': 0,
     });
 
-    expectPdf(await buildSalesInvoicePdf(letterhead: letterhead, detail: detail));
+    expectPdf(
+      await buildSalesInvoicePdf(letterhead: letterhead, detail: detail),
+    );
   });
 
   test('the sales return PDF builds from a minimal payload', () async {
@@ -119,77 +127,89 @@ void main() {
       'net': 0,
     });
 
-    expectPdf(await buildSalesReturnPdf(letterhead: letterhead, detail: detail));
-  });
-
-  test('the purchase invoice PDF builds with an excluded store and no note', () async {
-    final detail = PurchaseInvoiceDetail(
-      billNo: 199,
-      year: 2026,
-      billType: 2,
-      date: DateTime(2026, 10, 10),
-      manualBillNo: null,
-      provBill: null,
-      provNo: null,
-      provName: null,
-      storeNo: 9,
-      storeName: 'مخزن قديم',
-      storeIsStock: false,
-      accNo: null,
-      accName: null,
-      accNo1: null,
-      accName1: null,
-      curNo1: 1,
-      curPrice1: 1,
-      total: 0,
-      discount: 0,
-      net: 0,
-      netBase: 0,
-      entryNo: null,
-      posted: false,
-      details: '   ',
-      createdByName: null,
-      updatedByName: null,
-      lines: const [],
-      returns: const [],
+    expectPdf(
+      await buildSalesReturnPdf(letterhead: letterhead, detail: detail),
     );
-
-    expectPdf(await buildPurchaseInvoicePdf(
-      letterhead: letterhead,
-      detail: detail,
-      printedBy: 'المحاسب',
-    ));
   });
 
-  test('the purchase return PDF builds with a riyal currency and no origin', () async {
-    // عملة 1 (ريال): سعر الصرف ومعادل الريال لا معنى لهما — يجب ألا يُطبع الحقلان
-    // Currency 1 (riyal): the rate and the equivalent are meaningless and must be dropped.
-    final detail = PurchaseReturnDetail(
-      returnNo: 45,
-      year: 2026,
-      billNo: null,
-      billYear: null,
-      billType: 1,
-      date: DateTime(2026, 10, 20),
-      provName: 'مورد',
-      storeNo: null,
-      accNo: null,
-      accNo1: null,
-      curNo: 1,
-      curPrice: 1,
-      total: 0,
-      discount: 0,
-      net: 0,
-      netBase: 0,
-      entryNo: null,
-      posted: false,
-      details: null,
-      createdByName: null,
-      lines: const [],
-    );
+  test(
+    'the purchase invoice PDF builds with an excluded store and no note',
+    () async {
+      final detail = PurchaseInvoiceDetail(
+        billNo: 199,
+        year: 2026,
+        billType: 2,
+        date: DateTime(2026, 10, 10),
+        manualBillNo: null,
+        provBill: null,
+        provNo: null,
+        provName: null,
+        storeNo: 9,
+        storeName: 'مخزن قديم',
+        storeIsStock: false,
+        accNo: null,
+        accName: null,
+        accNo1: null,
+        accName1: null,
+        curNo1: 1,
+        curPrice1: 1,
+        total: 0,
+        discount: 0,
+        net: 0,
+        netBase: 0,
+        entryNo: null,
+        posted: false,
+        details: '   ',
+        createdByName: null,
+        updatedByName: null,
+        lines: const [],
+        returns: const [],
+      );
 
-    expect(detail.typeLabel, 'نقدية');
-    expect(purchaseFormatDate(detail.date), '20/10/2026');
-    expectPdf(await buildPurchaseReturnPdf(letterhead: letterhead, detail: detail));
-  });
+      expectPdf(
+        await buildPurchaseInvoicePdf(
+          letterhead: letterhead,
+          detail: detail,
+          printedBy: 'المحاسب',
+        ),
+      );
+    },
+  );
+
+  test(
+    'the purchase return PDF builds with a riyal currency and no origin',
+    () async {
+      // عملة 1 (ريال): سعر الصرف ومعادل الريال لا معنى لهما — يجب ألا يُطبع الحقلان
+      // Currency 1 (riyal): the rate and the equivalent are meaningless and must be dropped.
+      final detail = PurchaseReturnDetail(
+        returnNo: 45,
+        year: 2026,
+        billNo: null,
+        billYear: null,
+        billType: 1,
+        date: DateTime(2026, 10, 20),
+        provName: 'مورد',
+        storeNo: null,
+        accNo: null,
+        accNo1: null,
+        curNo: 1,
+        curPrice: 1,
+        total: 0,
+        discount: 0,
+        net: 0,
+        netBase: 0,
+        entryNo: null,
+        posted: false,
+        details: null,
+        createdByName: null,
+        lines: const [],
+      );
+
+      expect(detail.typeLabel, 'نقدية');
+      expect(purchaseFormatDate(detail.date), '20/10/2026');
+      expectPdf(
+        await buildPurchaseReturnPdf(letterhead: letterhead, detail: detail),
+      );
+    },
+  );
 }

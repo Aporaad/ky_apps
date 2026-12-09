@@ -84,7 +84,9 @@ class AccountTreeRowTile extends StatelessWidget {
       ),
       AccountTreeRowKind.loadMore => _statusRow(
         icon: Icons.expand_more_rounded,
-        text: 'تحميل حسابات هذه العقدة',
+        // نص «تحميل حسابات هذه العقدة» حُذف بطلب المستخدم: أيقونة سهم صغيرة تكفي،
+        // والتحميل ذاته أصبح تلقائياً تدريجياً دون لمسة.
+        text: '',
         color: AppColors.primary,
         onTap: onLoadMore,
       ),
@@ -114,9 +116,10 @@ class AccountTreeRowTile extends StatelessWidget {
         // A max, not a clamp: clamp throws when lowerLimit > upperLimit, which is
         // exactly what the widest density produced. Status rows are at least as tall
         // as the rows they sit between, and comfortably taller on the tiny ones.
-        height: metrics.height > _comfortableHeight - 8
-            ? metrics.height
-            : _comfortableHeight - 8,
+        height:
+            metrics.height > _comfortableHeight - 8
+                ? metrics.height
+                : _comfortableHeight - 8,
         padding: EdgeInsets.only(
           right: metrics.indentFor(row.depth + 1) + 8,
           left: 12,
@@ -128,15 +131,17 @@ class AccountTreeRowTile extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(icon, size: 15, color: color),
-            const SizedBox(width: 6),
-            Text(
-              text,
-              style: TextStyle(
-                fontSize: 11.5,
-                color: color,
-                fontWeight: FontWeight.w600,
+            if (text.isNotEmpty) ...[
+              const SizedBox(width: 6),
+              Text(
+                text,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),
@@ -146,7 +151,29 @@ class AccountTreeRowTile extends StatelessWidget {
   Widget _dataRow(BuildContext context) {
     final node = row.node;
     final balance = row.balance ?? 0;
-    final hasBalance = balance.abs() >= 0.005;
+    final foreign = row.foreignCurrency;
+    final accountCurrency = row.currencyInfo?.label ?? '';
+    final accountCurrencyNo =
+        row.leaf?.curNo ?? row.node?.curNo ?? row.currencyInfo?.curNo;
+    final hasForeignAccountCurrency =
+        accountCurrencyNo != null && accountCurrencyNo != 1;
+    final originalBalance =
+        foreign?.net ?? (hasForeignAccountCurrency ? 0.0 : null);
+    final originalCurrency =
+        foreign?.symbol ??
+        row.currencyInfo?.label ??
+        (hasForeignAccountCurrency ? 'عملة $accountCurrencyNo' : '');
+    final localBalance =
+        foreign == null
+            ? balance
+            : foreign.localNet.abs() < 0.005 && balance.abs() >= 0.005
+            ? balance
+            : foreign.localNet;
+    final localCurrency =
+        foreign?.localCurrency?.label ??
+        (hasForeignAccountCurrency ? '' : accountCurrency);
+    final hasOriginalBalance = (originalBalance ?? 0).abs() >= 0.005;
+    final hasLocalBalance = localBalance.abs() >= 0.005;
     final isLeaf = row.kind == AccountTreeRowKind.leaf;
     final expandable = !isLeaf && (node?.hasChildren ?? false);
     final m = metrics;
@@ -163,9 +190,8 @@ class AccountTreeRowTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 6),
         decoration: BoxDecoration(
           // تلوين خافت للأوراق المالية فقط، ليتميّز الدفتر عن الهيكل بلا ضجيج.
-          color: isLeaf
-              ? AppColors.surfaceSubtle.withValues(alpha: 0.45)
-              : null,
+          color:
+              isLeaf ? AppColors.surfaceSubtle.withValues(alpha: 0.45) : null,
           border: Border(
             bottom: BorderSide(color: AppColors.divider, width: 0.6),
           ),
@@ -201,15 +227,13 @@ class AccountTreeRowTile extends StatelessWidget {
             // ── الرقم ──
             SizedBox(
               width: m.codeW,
-              child: Text(
-                row.code,
-                maxLines: 1,
-                overflow: TextOverflow.clip,
-                textAlign: TextAlign.start,
-                style: TextStyle(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: _accountCodeText(
+                  code: row.code,
+                  isFinancialAccount: isLeaf || node?.level == 'chart',
                   fontSize: m.fontSize,
-                  color: AppColors.textMuted,
-                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ),
@@ -220,50 +244,42 @@ class AccountTreeRowTile extends StatelessWidget {
 
             const SizedBox(width: 4),
 
-            // ── شارة المستوى ──
-            if (m.showBadge) ...[
-              SizedBox(
-                width: m.badgeW,
-                child: _LevelBadge(label: row.levelLabel, color: row.levelColor),
-              ),
-              const SizedBox(width: 6),
-            ],
-
-            // ── العدد / مدين / دائن ──
-            if (m.showColumns) ...[
-              SizedBox(
-                width: m.movementsW,
-                child: Text(
-                  '${node != null ? (node.childrenCount ?? node.children.length) : (row.leaf?.movements ?? 0)}',
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  style: TextStyle(fontSize: m.fontSize - 1.5, color: AppColors.textMuted),
-                ),
-              ),
-              _moneyCell(row.debit ?? 0, m.debitW, AppColors.textPrimary, m),
-              _moneyCell(row.credit ?? 0, m.creditW, AppColors.textPrimary, m),
-              const SizedBox(width: 6),
-            ],
-
-            // ── الرصيد المجمَّع ──
+            // ── عمودا الرصيد: الأصلي أولاً ثم المقابل المحلي ──
             SizedBox(
               width: m.balanceW,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerRight,
-                child: Text(
-                  hasBalance ? formatTreeAmount(balance) : '—',
-                  maxLines: 1,
-                  softWrap: false,
-                  textAlign: TextAlign.end,
-                  style: TextStyle(
-                    fontSize: m.fontSize,
-                    fontWeight: FontWeight.w700,
-                    color: hasBalance
-                        ? (balance > 0 ? AppColors.success : AppColors.error)
-                        : AppColors.textMuted,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child:
+                    originalBalance == null
+                        ? const SizedBox.shrink()
+                        : _amountText(
+                          '${formatTreeAmount(originalBalance)} $originalCurrency',
+                          fontSize: m.fontSize,
+                          color:
+                              hasOriginalBalance
+                                  ? ((originalBalance ?? 0) > 0
+                                      ? AppColors.success
+                                      : AppColors.error)
+                                  : AppColors.textMuted,
+                          bold: true,
+                        ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            SizedBox(
+              width: m.localBalanceW,
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: _amountText(
+                  '${formatTreeAmount(localBalance)}${localCurrency.isEmpty ? '' : ' $localCurrency'}',
+                  fontSize: m.fontSize,
+                  color:
+                      hasLocalBalance
+                          ? (localBalance > 0
+                              ? AppColors.success
+                              : AppColors.error)
+                          : AppColors.textMuted,
+                  bold: true,
                 ),
               ),
             ),
@@ -272,12 +288,82 @@ class AccountTreeRowTile extends StatelessWidget {
             // تُحجز في فتحة بعرض ثلاثة أزرار دائماً (m.actionsW): لو خُصص لها قدرها
             // الفعلي لاختلّ عمود الرصيد بين سطر بثلاثة أزرار وسطر بزرّ واحد.
             if (m.showActions)
-              SizedBox(width: m.actionsW, child: Row(children: _actions(isLeaf: isLeaf, node: node))),
+              SizedBox(
+                width: m.actionsW,
+                child: Row(children: _actions(isLeaf: isLeaf, node: node)),
+              ),
           ],
         ),
       ),
     );
   }
+
+  Widget _accountCodeText({
+    required String code,
+    required bool isFinancialAccount,
+    required double fontSize,
+  }) {
+    final baseStyle = TextStyle(
+      fontSize: fontSize,
+      color: AppColors.textMuted,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+
+    if (!isFinancialAccount || code.length < 4) {
+      return Text(
+        code,
+        maxLines: 1,
+        softWrap: false,
+        textAlign: TextAlign.start,
+        style: baseStyle,
+      );
+    }
+
+    return Tooltip(
+      message: 'الخانة الملوّنة تحدد عملة الحساب',
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(text: code.substring(0, 3)),
+            TextSpan(
+              text: code.substring(3, 4),
+              style: TextStyle(
+                color: AppColors.info,
+                fontWeight: FontWeight.w900,
+                backgroundColor: AppColors.info.withValues(alpha: 0.14),
+              ),
+            ),
+            TextSpan(text: code.substring(4)),
+          ],
+        ),
+        maxLines: 1,
+        softWrap: false,
+        textAlign: TextAlign.start,
+        style: baseStyle,
+      ),
+    );
+  }
+
+  Widget _amountText(
+    String text, {
+    required double fontSize,
+    required Color color,
+    required bool bold,
+  }) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: AlignmentDirectional.centerEnd,
+    child: Text(
+      text,
+      maxLines: 1,
+      softWrap: false,
+      style: TextStyle(
+        fontSize: fontSize,
+        fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+        color: color,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    ),
+  );
 
   /// الاسم كاملاً في سطر واحد: `FittedBox` يصغّر النص بدل قصّه، فاسم طويل مثل
   /// «مدينون من العملاء والممثلون القانونيون» يظل مقروءاً كاملاً على هاتف.
@@ -297,29 +383,13 @@ class AccountTreeRowTile extends StatelessWidget {
         softWrap: false,
         style: TextStyle(
           fontSize: metrics.nameFontSize,
-          fontWeight: isLeaf
-              ? FontWeight.w400
-              : (node != null && node.level == 'account'
-                    ? FontWeight.bold
-                    : FontWeight.w600),
+          fontWeight:
+              isLeaf
+                  ? FontWeight.w400
+                  : (node != null && node.level == 'account'
+                      ? FontWeight.bold
+                      : FontWeight.w600),
           color: AppColors.textPrimary,
-        ),
-      ),
-    );
-  }
-
-  Widget _moneyCell(double value, double width, Color color, TreeRowMetrics m) {
-    return SizedBox(
-      width: width,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerRight,
-        child: Text(
-          value.abs() >= 0.005 ? formatTreeAmount(value) : '—',
-          maxLines: 1,
-          softWrap: false,
-          textAlign: TextAlign.end,
-          style: TextStyle(fontSize: m.fontSize, color: color),
         ),
       ),
     );
@@ -328,7 +398,10 @@ class AccountTreeRowTile extends StatelessWidget {
   /// الأزرار المصغّرة: مساحة اللمس ٢٦ بدل ٤٠، لأن ثلاثة أزرار قياسية كانت تأكل
   /// ثلث عرض السطر على الهاتف. الكشف والتفاصيل يبقيان، والتعديل يُدمج في التفاصيل
   /// على الكثافات الضيقة.
-  List<Widget> _actions({required bool isLeaf, required AccountTreeNode? node}) {
+  List<Widget> _actions({
+    required bool isLeaf,
+    required AccountTreeNode? node,
+  }) {
     final canEditHere = canEdit && (isLeaf || node?.level == 'chart');
     return [
       const SizedBox(width: 2),
@@ -386,36 +459,40 @@ class _ExpandHandle extends StatelessWidget {
     return SizedBox(
       width: TreeRowMetrics.handleW,
       height: metrics.height,
-      child: expandable
-          ? Tooltip(
-              message: expanded ? 'إخفاء الحسابات الفرعية' : 'إظهار الحسابات الفرعية',
-              waitDuration: const Duration(milliseconds: 600),
-              child: InkWell(
-                onTap: onPressed,
-                borderRadius: BorderRadius.circular(5),
-                child: Center(
-                  child: AnimatedRotation(
-                    // دوران السهم بدل تبديل أيقونتين: حالة الفهم أرخص من حالة التخمين.
-                    turns: expanded ? 0.25 : -0.25,
-                    duration: const Duration(milliseconds: 140),
-                    child: Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: iconSize,
-                      color: color,
+      child:
+          expandable
+              ? Tooltip(
+                message:
+                    expanded
+                        ? 'إخفاء الحسابات الفرعية'
+                        : 'إظهار الحسابات الفرعية',
+                waitDuration: const Duration(milliseconds: 600),
+                child: InkWell(
+                  onTap: onPressed,
+                  borderRadius: BorderRadius.circular(5),
+                  child: Center(
+                    child: AnimatedRotation(
+                      // دوران السهم بدل تبديل أيقونتين: حالة الفهم أرخص من حالة التخمين.
+                      turns: expanded ? 0.25 : -0.25,
+                      duration: const Duration(milliseconds: 140),
+                      child: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: iconSize,
+                        color: color,
+                      ),
                     ),
                   ),
                 ),
+              )
+              : Center(
+                child: Icon(
+                  isLeaf
+                      ? Icons.bookmark_border_rounded
+                      : Icons.horizontal_rule_rounded,
+                  size: (metrics.height * 0.72).clamp(12.0, 20.0),
+                  color: color.withValues(alpha: 0.75),
+                ),
               ),
-            )
-          : Center(
-              child: Icon(
-                isLeaf
-                    ? Icons.bookmark_border_rounded
-                    : Icons.horizontal_rule_rounded,
-                size: (metrics.height * 0.72).clamp(12.0, 20.0),
-                color: color.withValues(alpha: 0.75),
-              ),
-            ),
     );
   }
 }
@@ -461,39 +538,6 @@ class _MiniAction extends StatelessWidget {
   }
 }
 
-/// شارة المستوى — نص قصير ملوّن يجعل بنية السطر مقروءة بلا توسيع.
-class _LevelBadge extends StatelessWidget {
-  const _LevelBadge({required this.label, required this.color});
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      // العرض يأتي من m.badgeW لا من طول النص: فتتساوى أعمدة «رئيسي/فرعي/جزئي/
-      // مجموعة/حساب» ويصير المستوى نفسه قابلًا للمقارنة سطرًا بسطر.
-      alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: color.withValues(alpha: 0.35), width: 0.6),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.clip,
-        style: TextStyle(
-          fontSize: 8.5,
-          fontWeight: FontWeight.w700,
-          color: color,
-        ),
-      ),
-    );
-  }
-}
-
 /// ترويسة أعمدة الشاشات العريضة — تقرأ نفس `TreeRowMetrics` التي يقرأها السطر.
 /// Reads the very same metrics object as the rows, which is why the columns line up.
 /// The old header hardcoded its own widths (78 px for the code against the row's 68),
@@ -509,15 +553,21 @@ class AccountTreeColumnsHeader extends StatelessWidget {
 
     Widget cell(String text, double width, {bool end = false}) => SizedBox(
       width: width,
-      child: Text(
-        text,
-        textAlign: end ? TextAlign.end : TextAlign.start,
-        overflow: TextOverflow.clip,
-        maxLines: 1,
-        style: const TextStyle(
-          fontSize: 9.5,
-          fontWeight: FontWeight.w700,
-          color: AppColors.textMuted,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment:
+            end
+                ? AlignmentDirectional.centerEnd
+                : AlignmentDirectional.centerStart,
+        child: Text(
+          text,
+          textAlign: end ? TextAlign.end : TextAlign.start,
+          maxLines: 1,
+          style: const TextStyle(
+            fontSize: 9.5,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textMuted,
+          ),
         ),
       ),
     );
@@ -549,14 +599,9 @@ class AccountTreeColumnsHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 4),
-          if (m.showBadge) ...[cell('المستوى', m.badgeW), const SizedBox(width: 6)],
-          if (m.showColumns) ...[
-            cell('العدد', m.movementsW),
-            cell('مدين', m.debitW, end: true),
-            cell('دائن', m.creditW, end: true),
-            const SizedBox(width: 6),
-          ],
-          cell('الرصيد', m.balanceW, end: true),
+          cell('الرصيد الأصلي', m.balanceW, end: true),
+          const SizedBox(width: 4),
+          cell('المقابل المحلي', m.localBalanceW, end: true),
           if (m.showActions) SizedBox(width: m.actionsW),
         ],
       ),

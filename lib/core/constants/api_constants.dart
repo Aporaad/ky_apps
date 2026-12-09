@@ -3,7 +3,7 @@
 class ApiConstants {
   // رابطا الوصول إلى الـ API: الخارجي هو الافتراضي، والداخلي يُستخدم عند اختيار «بدون انترنت».
   // The external URL is the default; the local URL is selected by the “without internet” option.
-  static const String defaultInternetApiUrl = 'http://ky.alx.luxe/api';
+  static const String defaultInternetApiUrl = 'http://kyapi.alkaboudy.com/api';
   static const String defaultLocalApiUrl = 'http://192.168.0.9:8000/api';
   static const String defaultBaseUrl = defaultInternetApiUrl;
   static const String baseUrl = defaultBaseUrl;
@@ -28,9 +28,9 @@ class ApiConstants {
   static const String appConfig = '/app-config';
 
   // مسارات المقاييس الحيوية
-  static const String biometricLogin    = '/auth/biometric/login';
+  static const String biometricLogin = '/auth/biometric/login';
   static const String biometricRegister = '/auth/biometric/register';
-  static const String biometricRevoke   = '/auth/biometric/revoke';
+  static const String biometricRevoke = '/auth/biometric/revoke';
 
   // الكشوفات الشخصية — خاص بالموظف الحالي
   // Personal statements — scoped to the logged-in employee.
@@ -48,7 +48,7 @@ class ApiConstants {
   // The bill identity is the composite (number, year) because the number alone is not unique.
   static const String tailoringBills = '/tailoring/bills';
   static const String tailoringReference = '/tailoring/reference';
-  
+
   // خيارات فلترة القائمة (facets): الأنواع والسنوات والفروع المميزة من الخادم.
   // The list filter options (facets): distinct kinds, years and branches from the server.
   static const String tailoringBillFilters = '/tailoring/bills/filters';
@@ -86,8 +86,7 @@ class ApiConstants {
     int billNo,
     int year,
     int seqNo,
-  ) =>
-      '$tailoringCreateCustomers/$custNo/previous-models/$billNo/$year/$seqNo';
+  ) => '$tailoringCreateCustomers/$custNo/previous-models/$billNo/$year/$seqNo';
 
   static String tailoringCreateBeneficiaries(int custNo) =>
       '$tailoringCreateCustomers/$custNo/beneficiaries';
@@ -185,12 +184,8 @@ class ApiConstants {
   static String measurementModels(int custNo) =>
       '$measurementCustomers/$custNo/models';
 
-  static String measurementModel(
-    int custNo,
-    int billNo,
-    int year,
-    int seqNo,
-  ) => '$measurementCustomers/$custNo/models/$billNo/$year/$seqNo';
+  static String measurementModel(int custNo, int billNo, int year, int seqNo) =>
+      '$measurementCustomers/$custNo/models/$billNo/$year/$seqNo';
 
   static String measurementActivity(
     int custNo,
@@ -211,8 +206,9 @@ class ApiConstants {
   // Account lookup for the document header picker — 30 names, no balances.
   static const String storeAccounts = '/stores/accounts';
   static const String storeItems = '/stores/items';
-    /// تبويب الأصناف الفرعية على مستوى كل الأصناف / the sub-items tab across every item.
-    static const String storeSubItems = '/stores/items/sub';
+
+  /// تبويب الأصناف الفرعية على مستوى كل الأصناف / the sub-items tab across every item.
+  static const String storeSubItems = '/stores/items/sub';
   static const String storeBalances = '/stores/balances';
   static const String storeReportMovement = '/stores/reports/movement';
   static const String storeReportSummary = '/stores/reports/summary';
@@ -225,8 +221,7 @@ class ApiConstants {
   static String storeOrders(String kind) => '/stores/$kind';
 
   /// أمر واحد برقمه / one order by its bill number.
-  static String storeOrder(String kind, int billNo) =>
-      '/stores/$kind/$billNo';
+  static String storeOrder(String kind, int billNo) => '/stores/$kind/$billNo';
 
   /// مرجعية واحدة: `groups` · `types` · `categories` · `units`
   /// One catalog kind.

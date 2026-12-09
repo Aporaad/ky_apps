@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/permission_codes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/permission_gate.dart';
+import '../../data/models/account_model.dart';
 import '../providers/accounts_provider.dart';
 import '../utils/account_tree_flatten.dart';
 
@@ -92,10 +93,36 @@ class _AccountDetailsSheetState extends ConsumerState<AccountDetailsSheet> {
     final stopping = (_field('stopping_acc') ?? (leaf?.stopped == true ? 1 : 0));
     final accDate = _field('acc_date')?.toString() ?? leaf?.accDate ?? node?.accDate;
     final seq = _field('seq') ?? leaf?.seq ?? node?.seq;
-    final curNo = node?.curNo;
+    final curNo = _field('cur_no') ?? leaf?.curNo ?? node?.curNo;
 
     final storedBalance = _field('balance') ?? node?.storedBalance ?? leaf?.storedBalance;
-    final computed = row.balance ?? node?.balance ?? leaf?.net;
+    final computedRaw = _field('computed_balance');
+    final computed = computedRaw is num
+        ? computedRaw.toDouble()
+        : double.tryParse(computedRaw?.toString() ?? '') ??
+              row.balance ?? node?.balance ?? leaf?.net;
+    final detailCurrencies = AccountCurrencyBucket.listFrom(
+      _field('currencies'),
+    );
+    AccountCurrencyBucket? foreignCurrency = row.foreignCurrency;
+    final currencyNo = int.tryParse(curNo?.toString() ?? '');
+    if (foreignCurrency == null && currencyNo != null && currencyNo != 1) {
+      for (final bucket in detailCurrencies) {
+        if (bucket.curNo == currencyNo) {
+          foreignCurrency = bucket;
+          break;
+        }
+      }
+    }
+    final isForeignAccount = currencyNo != null && currencyNo != 1;
+    final originalBalance = foreignCurrency?.net ??
+        (isForeignAccount ? 0.0 : null);
+    final localBalance = foreignCurrency == null
+        ? computed
+        : foreignCurrency.localNet.abs() < 0.005 &&
+              (computed ?? 0).abs() >= 0.005
+        ? computed
+        : foreignCurrency.localNet;
     final debit = row.debit ?? node?.debit ?? leaf?.debit;
     final credit = row.credit ?? node?.credit ?? leaf?.credit;
     final movements = row.node?.movements ?? leaf?.movements;
@@ -166,7 +193,15 @@ class _AccountDetailsSheetState extends ConsumerState<AccountDetailsSheet> {
                   const SizedBox(height: 8),
                   _MoneyBlock(
                     stored: storedBalance?.toString(),
-                    computed: computed,
+                    original: originalBalance,
+                    originalCurrency: foreignCurrency?.symbol ??
+                        row.currencyInfo?.label ??
+                        (isForeignAccount ? 'عملة $currencyNo' : ''),
+                    localBalance: localBalance,
+                    localCurrency: foreignCurrency?.localCurrency?.label ??
+                        (isForeignAccount
+                            ? 'محلي'
+                            : row.currencyInfo?.label ?? ''),
                     debit: debit,
                     credit: credit,
                     movements: movements,
@@ -344,7 +379,10 @@ class _FieldRow extends StatelessWidget {
 /// كتلة الرصيد: المحسوب من الحركات هو الأساس، والمخزّن للمقارنة فقط.
 class _MoneyBlock extends StatelessWidget {
   final String? stored;
-  final double? computed;
+  final double? original;
+  final String originalCurrency;
+  final double? localBalance;
+  final String localCurrency;
   final double? debit;
   final double? credit;
   final int? movements;
@@ -352,7 +390,10 @@ class _MoneyBlock extends StatelessWidget {
 
   const _MoneyBlock({
     required this.stored,
-    required this.computed,
+    required this.original,
+    required this.originalCurrency,
+    required this.localBalance,
+    required this.localCurrency,
     required this.debit,
     required this.credit,
     required this.movements,
@@ -388,13 +429,13 @@ class _MoneyBlock extends StatelessWidget {
       ),
     );
 
-    final net = computed ?? 0;
+    final net = localBalance ?? 0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'الرصيد المحسوب من الحركات',
+          'الأرصدة المحسوبة من الحركات',
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.bold,
@@ -406,11 +447,19 @@ class _MoneyBlock extends StatelessWidget {
           spacing: 6,
           runSpacing: 6,
           children: [
-            tile('مدين', debit == null ? '—' : formatTreeAmount(debit!)),
-            tile('دائن', credit == null ? '—' : formatTreeAmount(credit!)),
+            tile('مدين محلي', debit == null ? '—' : formatTreeAmount(debit!)),
+            tile('دائن محلي', credit == null ? '—' : formatTreeAmount(credit!)),
+            if (original != null)
+              tile(
+                'الرصيد الأصلي ${originalCurrency.isEmpty ? '' : '($originalCurrency)'}',
+                formatTreeAmount(original!),
+                color: original! > 0
+                    ? AppColors.success
+                    : (original! < 0 ? AppColors.error : AppColors.textMuted),
+              ),
             tile(
-              'الرصيد',
-              formatTreeAmount(net),
+              original == null ? 'الرصيد' : 'المقابل المحلي ${localCurrency.isEmpty ? '' : '($localCurrency)'}',
+              '${formatTreeAmount(net)}${localCurrency.isEmpty ? '' : ' $localCurrency'}',
               color: net > 0
                   ? AppColors.success
                   : (net < 0 ? AppColors.error : AppColors.textMuted),

@@ -1,4 +1,5 @@
 import '../../../../core/utils/arabic_encoding_utils.dart';
+import 'account_model.dart';
 
 // ================================================================
 // صفوف تصدير الشجرة المسطّحة + نطاق التصدير + دليل عملات النموذج
@@ -134,6 +135,7 @@ class TreeExportRow {
   final int movements;
   final double? storedBalance;
   final double? limitedBalance;
+  final List<AccountCurrencyBucket> currencies;
   final int? stoppingAcc;
   final int? seq;
   final int? curNo;
@@ -164,6 +166,7 @@ class TreeExportRow {
     this.codePath = '',
     this.storedBalance,
     this.limitedBalance,
+    this.currencies = const [],
     this.stoppingAcc,
     this.seq,
     this.curNo,
@@ -197,6 +200,7 @@ class TreeExportRow {
       movements: _parseInt(pick('movements')) ?? 0,
       storedBalance: _parseDouble(pick('stored_balance')),
       limitedBalance: _parseDouble(pick('limited_balance')),
+      currencies: AccountCurrencyBucket.listFrom(pick('currencies')),
       stoppingAcc: _parseInt(pick('stopping_acc')),
       seq: _parseInt(pick('seq')),
       curNo: _parseInt(pick('cur_no')),

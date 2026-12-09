@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:excel/excel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +11,7 @@ import 'package:ky_apps/features/accounts/data/repositories/account_repository.d
 import 'package:ky_apps/features/accounts/presentation/providers/accounts_provider.dart';
 import 'package:ky_apps/features/accounts/presentation/screens/account_tree_screen.dart';
 import 'package:ky_apps/features/accounts/presentation/utils/account_tree_flatten.dart';
+import 'package:ky_apps/features/accounts/presentation/utils/account_tree_xlsx_builder.dart';
 import 'package:ky_apps/features/accounts/presentation/utils/tree_export_adapter.dart';
 import 'package:ky_apps/features/accounts/presentation/utils/tree_row_layout.dart';
 import 'package:ky_apps/features/accounts/presentation/widgets/account_tree_row_tile.dart';
@@ -302,6 +304,28 @@ void main() {
       expect(row.accNo, 11010001);
       expect(row.rootAccNo, 1);
     });
+
+    test('parses original and local amounts from the currency bucket', () {
+      final row = TreeExportRow.fromJson(const {
+        'level': 'chart',
+        'acc_no': 12320001,
+        'cur_no': 2,
+        'name': 'حساب دولار',
+        'balance': 700,
+        'currencies': [
+          {
+            'cur_no': 2,
+            'currency': {'cur_no': 2, 'name': 'دولار'},
+            'local_currency': {'cur_no': 1, 'name': 'ريال'},
+            'net': 42.5,
+            'local_net': 700,
+          },
+        ],
+      });
+      final display = treeExportRowToDisplay(row);
+      expect(display.originalBalance, 42.5);
+      expect(display.localBalance, 700);
+    });
   });
 
   group('treeExportRowsToDisplay', () {
@@ -348,6 +372,41 @@ void main() {
     });
   });
 
+  group('account tree XLSX', () {
+    test('uses separate original/local columns and right-to-left sheets', () {
+      const foreign = AccountLeafModel(
+        accNo: 12320001,
+        accName: 'حساب دولار',
+        curNo: 2,
+        net: 42.5,
+        currencies: [
+          AccountCurrencyBucket(curNo: 2, net: 42.5, localNet: 700),
+        ],
+      );
+      const local = AccountLeafModel(
+        accNo: 12310002,
+        accName: 'حساب محلي',
+        curNo: 1,
+        net: 90,
+      );
+      final rows = [
+        AccountTreeRow.leaf(leaf: foreign, depth: 0, hostId: 'foreign'),
+        AccountTreeRow.leaf(leaf: local, depth: 0, hostId: 'local'),
+      ];
+
+      final workbook = Excel.decodeBytes(buildAccountTreeXlsx(rows: rows));
+      final tree = workbook[kTreeSheet];
+      expect(tree.isRTL, isTrue);
+      expect(workbook[kSummarySheet].isRTL, isTrue);
+      expect(tree.rows.first[6]?.value, 'الرصيد الأصلي');
+      expect(tree.rows.first[7]?.value, 'المقابل المحلي');
+      expect(tree.rows[1][6]?.value, 42.5);
+      expect(tree.rows[1][7]?.value, 700);
+      expect(tree.rows[2][6]?.value, '');
+      expect(tree.rows[2][7]?.value, 90);
+    });
+  });
+
   group('TreeRowMetrics', () {
     test('the name keeps its floor at every density on a narrow phone', () {
       // كان الاسم يُقصّ على الهاتف: القياسات تُطفئ الاختياري حتى يبلغ الاسم أرضيته.
@@ -363,13 +422,13 @@ void main() {
       }
     });
 
-    test('extra columns appear only when there is room for them', () {
+    test('debit and credit quick columns stay removed at every width', () {
       final phone = TreeRowMetrics.resolve(width: 400, density: TreeDensity.compact);
       final tablet = TreeRowMetrics.resolve(width: 900, density: TreeDensity.compact);
       expect(phone.showColumns, isFalse);
+      expect(tablet.showColumns, isFalse);
       expect(phone.showBadge, isFalse);
-      expect(tablet.showColumns, isTrue);
-      expect(tablet.showBadge, isTrue);
+      expect(tablet.showBadge, isFalse);
     });
 
     test('the action slot fits three buttons so the balance column stays put', () {

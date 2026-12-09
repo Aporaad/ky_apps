@@ -5,6 +5,122 @@ import '../../../../core/utils/arabic_encoding_utils.dart';
 // ACCOUNT > ACC_MAIN > ACC_SUB > ACC_SUB_GROUP > CHART_ACC
 // ================================================================
 
+/// دلو عملة أجنبية داخل عقدة/ورقة شجرة — يأتي من ENTRY_SUB_VIEW_NEW.
+/// A foreign-currency bucket attached to a tree node or ledger leaf.
+///
+/// المبالغ debit/credit/net بالعملة الأجنبية نفسها، وlocal_* هو المقابل المحلي
+/// المجموع من أعمدة MNT_*_CUR (المبلغ × C_PRICE). العملة المحلية (1) لا تصل
+/// أصلاً لأن مدينها ودائنها المحليان يكفيان.
+/// debit/credit/net are in the account's own currency; local_* is the rial
+/// counterpart aggregated from the view's pre-converted columns.
+class AccountCurrencyBucket {
+  final int curNo;
+  final AccountCurrencyInfo? currency;
+  final AccountCurrencyInfo? localCurrency;
+  final double debit;
+  final double credit;
+  final double net;
+  final double localDebit;
+  final double localCredit;
+  final double localNet;
+
+  /// سعر التحويل التمثيلي (أقصى سعر ورد في الحركات المجمعة).
+  final double price;
+  final int movements;
+
+  const AccountCurrencyBucket({
+    required this.curNo,
+    this.currency,
+    this.localCurrency,
+    this.debit = 0,
+    this.credit = 0,
+    this.net = 0,
+    this.localDebit = 0,
+    this.localCredit = 0,
+    this.localNet = 0,
+    this.price = 0,
+    this.movements = 0,
+  });
+
+  factory AccountCurrencyBucket.fromJson(Map<String, dynamic> json) {
+    dynamic pick(String lower, [String? upper]) =>
+        json[lower] ?? json[upper ?? lower.toUpperCase()];
+
+    return AccountCurrencyBucket(
+      curNo: _parseInt(pick('cur_no')) ?? 0,
+      currency:
+          pick('currency') is Map
+              ? AccountCurrencyInfo.fromJson(
+                Map<String, dynamic>.from(pick('currency') as Map),
+              )
+              : null,
+      localCurrency:
+          pick('local_currency') is Map
+              ? AccountCurrencyInfo.fromJson(
+                Map<String, dynamic>.from(pick('local_currency') as Map),
+              )
+              : null,
+      debit: _parseDouble(pick('debit')) ?? 0,
+      credit: _parseDouble(pick('credit')) ?? 0,
+      net: _parseDouble(pick('net')) ?? 0,
+      localDebit: _parseDouble(pick('local_debit')) ?? 0,
+      localCredit: _parseDouble(pick('local_credit')) ?? 0,
+      localNet:
+          _parseDouble(pick('local_net')) ??
+          (_parseDouble(pick('local_debit')) ?? 0) -
+              (_parseDouble(pick('local_credit')) ?? 0),
+      price: _parseDouble(pick('price')) ?? 0,
+      movements: _parseInt(pick('movements')) ?? 0,
+    );
+  }
+
+  static List<AccountCurrencyBucket> listFrom(dynamic raw) {
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map(
+          (m) => AccountCurrencyBucket.fromJson(Map<String, dynamic>.from(m)),
+        )
+        .toList();
+  }
+
+  /// الرمز مصدره جدول العملات، ولا توجد خريطة رموز ثابتة في العميل.
+  String get symbol => currency?.label ?? '';
+
+  /// تظهر العملة إذا وُجد مدين أو دائن حتى إن تعادلا وصار الصافي صفراً.
+  /// Keep the currency visible when debit and credit offset to a zero net.
+  bool get hasAmount =>
+      debit.abs() >= 0.005 || credit.abs() >= 0.005 || net.abs() >= 0.005;
+}
+
+/// معلومات العملة القادمة من CURRENCY وCUR_CODE في API.
+class AccountCurrencyInfo {
+  final int curNo;
+  final String name;
+  final String? code;
+
+  const AccountCurrencyInfo({
+    required this.curNo,
+    required this.name,
+    this.code,
+  });
+
+  factory AccountCurrencyInfo.fromJson(Map<String, dynamic> json) {
+    dynamic pick(String lower, [String? upper]) =>
+        json[lower] ?? json[upper ?? lower.toUpperCase()];
+    final rawCode = pick('code');
+    return AccountCurrencyInfo(
+      curNo: _parseInt(pick('cur_no')) ?? 0,
+      name: ArabicEncodingUtils.fix(pick('name') ?? pick('cur_name')),
+      code: rawCode == null || rawCode.toString().trim().isEmpty
+          ? null
+          : rawCode.toString().trim(),
+    );
+  }
+
+  String get label => code?.isNotEmpty == true ? code! : name;
+}
+
 /// القسم الرئيسي (ACCOUNT)
 class AccountModel {
   final int accNo;
@@ -20,11 +136,11 @@ class AccountModel {
   });
 
   factory AccountModel.fromJson(Map<String, dynamic> json) => AccountModel(
-        accNo: _parseInt(json['acc_no']) ?? 0,
-        accName: ArabicEncodingUtils.fix(json['acc_name']),
-        balance: _parseDouble(json['balance']),
-        curNo: _parseInt(json['cur_no']),
-      );
+    accNo: _parseInt(json['acc_no']) ?? 0,
+    accName: ArabicEncodingUtils.fix(json['acc_name']),
+    balance: _parseDouble(json['balance']),
+    curNo: _parseInt(json['cur_no']),
+  );
 }
 
 /// الحساب الفرعي (ACC_MAIN)
@@ -44,12 +160,12 @@ class AccMainModel {
   });
 
   factory AccMainModel.fromJson(Map<String, dynamic> json) => AccMainModel(
-        accNo: _parseInt(json['acc_no']) ?? 0,
-        accSub: _parseInt(json['acc_sub']) ?? 0,
-        subName: ArabicEncodingUtils.fix(json['sub_name']),
-        balance: _parseDouble(json['balance']),
-        curNo: _parseInt(json['cur_no']),
-      );
+    accNo: _parseInt(json['acc_no']) ?? 0,
+    accSub: _parseInt(json['acc_sub']) ?? 0,
+    subName: ArabicEncodingUtils.fix(json['sub_name']),
+    balance: _parseDouble(json['balance']),
+    curNo: _parseInt(json['cur_no']),
+  );
 }
 
 /// الحساب الجزئي (ACC_SUB)
@@ -69,12 +185,12 @@ class AccSubModel {
   });
 
   factory AccSubModel.fromJson(Map<String, dynamic> json) => AccSubModel(
-        accSub: _parseInt(json['acc_sub']) ?? 0,
-        accPart: _parseInt(json['acc_part']) ?? 0,
-        partName: ArabicEncodingUtils.fix(json['part_name']),
-        balance: _parseDouble(json['balance']),
-        curNo: _parseInt(json['cur_no']),
-      );
+    accSub: _parseInt(json['acc_sub']) ?? 0,
+    accPart: _parseInt(json['acc_part']) ?? 0,
+    partName: ArabicEncodingUtils.fix(json['part_name']),
+    balance: _parseDouble(json['balance']),
+    curNo: _parseInt(json['cur_no']),
+  );
 }
 
 /// مجموعة الحسابات الجزئي (ACC_SUB_GROUP)
@@ -89,7 +205,8 @@ class AccSubGroupModel {
     required this.accGroupName,
   });
 
-  factory AccSubGroupModel.fromJson(Map<String, dynamic> json) => AccSubGroupModel(
+  factory AccSubGroupModel.fromJson(Map<String, dynamic> json) =>
+      AccSubGroupModel(
         groupId: _parseInt(json['group_id']) ?? 0,
         accPart: _parseInt(json['acc_part']) ?? 0,
         accGroupName: ArabicEncodingUtils.fix(json['acc_group_name']),
@@ -126,6 +243,12 @@ class AccountTreeNode {
   /// الرصيد المخزّن في الجدول — يُعرض للمقارنة فقط في ورقة التفاصيل.
   final double? storedBalance;
   final int? curNo;
+  final AccountCurrencyInfo? currency;
+
+  /// تفصيل العملات الأجنبية تحت العقدة: مدين/دائن بالعملة نفسها + المقابل المحلي
+  /// من ENTRY_SUB_VIEW_NEW (MNT_*_CUR المجموع عبر C_PRICE).
+  /// Foreign-currency detail rolled up from ENTRY_SUB_VIEW_NEW.
+  final List<AccountCurrencyBucket> currencies;
   final int? childrenCount;
 
   /// هل للعقدة أبناء يُجلبون عند التوسيع؟ مجموعة لها حسابات، وجزئي له مجموعات أو
@@ -162,6 +285,8 @@ class AccountTreeNode {
     this.codePath = '',
     this.storedBalance,
     this.curNo,
+    this.currency,
+    this.currencies = const [],
     this.childrenCount,
     this.hasChildren = false,
     this.accountCount,
@@ -174,9 +299,10 @@ class AccountTreeNode {
   });
 
   factory AccountTreeNode.fromJson(Map<String, dynamic> json) {
-    final childrenList = (json['children'] as List? ?? [])
-        .map((c) => AccountTreeNode.fromJson(c as Map<String, dynamic>))
-        .toList();
+    final childrenList =
+        (json['children'] as List? ?? [])
+            .map((c) => AccountTreeNode.fromJson(c as Map<String, dynamic>))
+            .toList();
 
     // المفاتيح قد تصل من Oracle بأحرف كبيرة أو من Laravel بأحرف صغيرة
     // Keys may arrive upper-cased (Oracle) or lower-cased (Laravel envelope).
@@ -202,6 +328,13 @@ class AccountTreeNode {
       codePath: pick('code_path')?.toString() ?? '',
       storedBalance: _parseDouble(pick('stored_balance')),
       curNo: _parseInt(pick('cur_no')),
+      currency:
+          pick('currency') is Map
+              ? AccountCurrencyInfo.fromJson(
+                Map<String, dynamic>.from(pick('currency') as Map),
+              )
+              : null,
+      currencies: AccountCurrencyBucket.listFrom(pick('currencies')),
       childrenCount: _parseInt(pick('children_count')) ?? childrenList.length,
       hasChildren:
           pick('has_children') == true ||
@@ -240,10 +373,11 @@ class AccountTreeNode {
 
   AccountTreeNode filterBySearch(String query) {
     if (query.isEmpty) return this;
-    final filteredChildren = children
-        .map((c) => c.filterBySearch(query))
-        .where((c) => c.matchesSearch(query))
-        .toList();
+    final filteredChildren =
+        children
+            .map((c) => c.filterBySearch(query))
+            .where((c) => c.matchesSearch(query))
+            .toList();
     return AccountTreeNode(
       id: id,
       name: name,
@@ -261,6 +395,8 @@ class AccountTreeNode {
       codePath: codePath,
       storedBalance: storedBalance,
       curNo: curNo,
+      currency: currency,
+      currencies: currencies,
       childrenCount: childrenCount,
       hasChildren: hasChildren,
       accountCount: accountCount,
@@ -295,6 +431,10 @@ class AccountLeafModel {
   /// The currency, derived server-side from the 4th digit of acc_no; CHART_ACC
   /// stores no currency column, the number itself carries it.
   final int? curNo;
+  final AccountCurrencyInfo? currency;
+
+  /// تفصيل العملات الأجنبية للحساب الواحد (ورقة مالية)
+  final List<AccountCurrencyBucket> currencies;
 
   const AccountLeafModel({
     required this.accNo,
@@ -311,6 +451,8 @@ class AccountLeafModel {
     this.accDate,
     this.parentPath = '',
     this.curNo,
+    this.currency,
+    this.currencies = const [],
   });
 
   factory AccountLeafModel.fromJson(Map<String, dynamic> json) {
@@ -352,7 +494,15 @@ class AccountLeafModel {
       // الخادم يشتقها من الخانة الرابعة؛ احتياطٌ محلي لنفس القاعدة إن وصل رقم
       // دون cur_no (مصادر أقدم) — القراءة الحرفية للرقم، لا إعادة توليد له.
       curNo:
-          _parseInt(pick('cur_no')) ?? _currencyFromNumber(_parseInt(pick('acc_no'))),
+          _parseInt(pick('cur_no')) ??
+          _currencyFromNumber(_parseInt(pick('acc_no'))),
+      currency:
+          pick('currency') is Map
+              ? AccountCurrencyInfo.fromJson(
+                Map<String, dynamic>.from(pick('currency') as Map),
+              )
+              : null,
+      currencies: AccountCurrencyBucket.listFrom(pick('currencies')),
     );
   }
 

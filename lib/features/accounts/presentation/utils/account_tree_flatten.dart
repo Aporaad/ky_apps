@@ -49,32 +49,36 @@ class AccountTreeRow {
     hostId: hostId,
   );
 
-  factory AccountTreeRow.loading({required String hostId, required int depth}) =>
-      AccountTreeRow._(
-        kind: AccountTreeRowKind.loading,
-        depth: depth,
-        hostId: hostId,
-      );
+  factory AccountTreeRow.loading({
+    required String hostId,
+    required int depth,
+  }) => AccountTreeRow._(
+    kind: AccountTreeRowKind.loading,
+    depth: depth,
+    hostId: hostId,
+  );
 
-  factory AccountTreeRow.loadMore({required String hostId, required int depth}) =>
-      AccountTreeRow._(
-        kind: AccountTreeRowKind.loadMore,
-        depth: depth,
-        hostId: hostId,
-      );
+  factory AccountTreeRow.loadMore({
+    required String hostId,
+    required int depth,
+  }) => AccountTreeRow._(
+    kind: AccountTreeRowKind.loadMore,
+    depth: depth,
+    hostId: hostId,
+  );
 
-  factory AccountTreeRow.rowError({required String hostId, required int depth}) =>
-      AccountTreeRow._(
-        kind: AccountTreeRowKind.rowError,
-        depth: depth,
-        hostId: hostId,
-      );
+  factory AccountTreeRow.rowError({
+    required String hostId,
+    required int depth,
+  }) => AccountTreeRow._(
+    kind: AccountTreeRowKind.rowError,
+    depth: depth,
+    hostId: hostId,
+  );
 
   /// رقم السطر للعرض: رقم الحساب المالي أو رقم الهيكل/المجموعة.
   String get code =>
-      node != null
-      ? _nodeCode(node!)
-      : (leaf?.accNo.toString() ?? '');
+      node != null ? _nodeCode(node!) : (leaf?.accNo.toString() ?? '');
 
   String get title => node?.name ?? leaf?.accName ?? '';
 
@@ -84,8 +88,40 @@ class AccountTreeRow {
 
   double? get credit => node?.credit ?? leaf?.credit;
 
-  String get levelLabel =>
-      node != null ? levelBadgeLabel(node!.level) : 'حساب';
+  AccountCurrencyInfo? get currencyInfo => leaf?.currency ?? node?.currency;
+
+  /// تفصيل العملات الأجنبية للسطر (من العقدة أو الورقة المالية).
+  /// Foreign-currency detail of the row, whether structural or a ledger leaf.
+  List<AccountCurrencyBucket> get currencies =>
+      leaf?.currencies ??
+      (node?.level == 'chart' ? node?.currencies : null) ??
+      const [];
+
+  /// دلو العملة الأصلية المطابق للعملة المشفّرة في رقم الحساب، ثم احتياط للدلو الوحيد.
+  /// Prefer the ledger's encoded currency so other currencies cannot hide its balance.
+  AccountCurrencyBucket? get foreignCurrency {
+    final active = currencies.where((c) => c.hasAmount).toList();
+    final accountCurrencyNo = leaf?.curNo ?? node?.curNo;
+    if (accountCurrencyNo != null && accountCurrencyNo != 1) {
+      for (final bucket in active) {
+        if (bucket.curNo == accountCurrencyNo) return bucket;
+      }
+    }
+    return active.length == 1 ? active.first : null;
+  }
+
+  /// الرصيد بعملة الحساب المالي؛ لا ينطبق على الحسابات الهيكلية أو المحلية.
+  double? get originalBalance {
+    if (kind != AccountTreeRowKind.leaf || leaf?.curNo == 1) return null;
+    final bucket = foreignCurrency;
+    return bucket == null || bucket.curNo == 1 ? null : bucket.net;
+  }
+
+  /// المقابل بالعملة المحلية، مع إبقاء رصيد العقدة/الحساب كاحتياط للمصادر القديمة.
+  double? get localBalance =>
+      (leaf?.curNo == 1 ? null : foreignCurrency?.localNet) ?? balance;
+
+  String get levelLabel => node != null ? levelBadgeLabel(node!.level) : 'حساب';
 
   Color get levelColor =>
       node != null ? levelBadgeColor(node!.level) : AppColors.secondary;
@@ -140,9 +176,8 @@ class AccountTreeFilters {
   }) {
     return AccountTreeFilters(
       search: search ?? this.search,
-      sectionAccNo: sectionAccNo == _unset
-          ? this.sectionAccNo
-          : sectionAccNo as int?,
+      sectionAccNo:
+          sectionAccNo == _unset ? this.sectionAccNo : sectionAccNo as int?,
       maxLevel: maxLevel == _unset ? this.maxLevel : maxLevel as int?,
       hideZeroBalances: hideZeroBalances ?? this.hideZeroBalances,
       showStopped: showStopped ?? this.showStopped,
@@ -176,7 +211,8 @@ List<AccountTreeRow> flattenAccountTree({
   final query = filters.search.trim().toLowerCase();
 
   bool structuralMatches(AccountTreeNode node) {
-    if (filters.sectionAccNo != null && _sectionOf(node) != filters.sectionAccNo) {
+    if (filters.sectionAccNo != null &&
+        _sectionOf(node) != filters.sectionAccNo) {
       return false;
     }
     if (filters.hideZeroBalances && (node.balance ?? 0).abs() < 0.005) {
@@ -227,16 +263,18 @@ List<AccountTreeRow> flattenAccountTree({
       visible = visible.where((l) => l.net.abs() >= 0.005).toList();
     }
     if (query.isNotEmpty) {
-      visible = visible
-          .where(
-            (l) =>
-                l.accName.toLowerCase().contains(query) ||
-                l.accNo.toString().contains(query),
-          )
-          .toList();
+      visible =
+          visible
+              .where(
+                (l) =>
+                    l.accName.toLowerCase().contains(query) ||
+                    l.accNo.toString().contains(query),
+              )
+              .toList();
     }
     if (filters.sortBalanceDesc) {
-      visible = [...visible]..sort((a, b) => b.net.abs().compareTo(a.net.abs()));
+      visible = [...visible]
+        ..sort((a, b) => b.net.abs().compareTo(a.net.abs()));
     }
 
     for (final leaf in visible) {

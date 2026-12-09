@@ -24,7 +24,7 @@ void main() {
     companyName: 'الكبودي للخياطة الرجالية',
     address: 'الجهيف',
     phone: '780154000',
-    website: 'ky.alx.luxe',
+    website: 'wwww.alkaboudy.com',
   );
 
   JournalEntryDetail entry({bool foreign = false}) =>
@@ -175,7 +175,10 @@ void main() {
     });
 
     test('hiding sub-details removes only its column, never a money one', () {
-      final table = FinanceDocumentTable.entry(entry().lines, subDetails: false);
+      final table = FinanceDocumentTable.entry(
+        entry().lines,
+        subDetails: false,
+      );
 
       expect(
         table.columns.map((column) => column.label),
@@ -187,24 +190,27 @@ void main() {
       );
     });
 
-    test('the voucher table keeps one amount column and the customer identity', () {
-      final table = FinanceDocumentTable.voucher(voucher().lines);
+    test(
+      'the voucher table keeps one amount column and the customer identity',
+      () {
+        final table = FinanceDocumentTable.voucher(voucher().lines);
 
-      expect(
-        table.columns.map((column) => column.label),
-        ['رقم الحساب', 'اسم الحساب', 'المبلغ', 'البيان الفرعي', 'العميل'],
-      );
-      expect(table.rows.first, contains('سطر 1'));
-    });
+        expect(table.columns.map((column) => column.label), [
+          'رقم الحساب',
+          'اسم الحساب',
+          'المبلغ',
+          'البيان الفرعي',
+          'العميل',
+        ]);
+        expect(table.rows.first, contains('سطر 1'));
+      },
+    );
   });
 
   group('PDF output', () {
     test('the entry PDF builds with a balanced table and its words', () async {
       expectPdf(
-        await buildFinanceEntryPdf(
-          letterhead: letterhead,
-          detail: entry(),
-        ),
+        await buildFinanceEntryPdf(letterhead: letterhead, detail: entry()),
       );
     });
 

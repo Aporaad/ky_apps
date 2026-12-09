@@ -21,6 +21,8 @@ List<int> buildAccountTreeXlsx({
   final excel = Excel.createExcel();
   final tree = excel[kTreeSheet];
   final summary = excel[kSummarySheet];
+  tree.isRTL = true;
+  summary.isRTL = true;
 
   // الورقة الافتراضية التي تنشئها الحزمة فارغة — تُحذف كي لا يفتح المستخدم صفحة عبث
   excel.delete('Sheet1');
@@ -32,7 +34,8 @@ List<int> buildAccountTreeXlsx({
     'مسار الأب',
     'مدين',
     'دائن',
-    'الرصيد',
+    'الرصيد الأصلي',
+    'المقابل المحلي',
     'عدد الحركات',
     'الرصيد المخزّن',
   ];
@@ -62,7 +65,7 @@ List<int> buildAccountTreeXlsx({
 
     final debit = row.debit ?? 0;
     final credit = row.credit ?? 0;
-    final net = row.balance ?? 0;
+    final net = row.localBalance ?? 0;
     final level = row.levelLabel;
 
     // المجاميع تُحسب من الأوراق فقط حتى لا يتكرر رصيد الأب مع أبنائه
@@ -83,10 +86,18 @@ List<int> buildAccountTreeXlsx({
       TextCellValue(row.node?.parentPath ?? row.leaf?.parentPath ?? ''),
       DoubleCellValue(debit),
       DoubleCellValue(credit),
+      if (row.originalBalance == null)
+        TextCellValue('')
+      else
+        DoubleCellValue(row.originalBalance!),
       DoubleCellValue(net),
       IntCellValue(row.node?.movements ?? row.leaf?.movements ?? 0),
       TextCellValue('${row.node?.storedBalance ?? row.leaf?.storedBalance ?? 0}'),
     ]);
+    final rowIndex = tree.maxRows - 1;
+    for (var column = 0; column < headers.length; column++) {
+      _styleCell(tree, column, rowIndex, cellStyle: _bodyStyle);
+    }
   }
 
   // ─── ورقة الملخص ────────────────────────────────────────────────────────────
@@ -139,6 +150,11 @@ List<int> buildAccountTreeXlsx({
     _styleCell(summary, 1, r, cellStyle: _boldStyle);
   }
 
+  _alignSheetRight(summary);
+  _styleCell(summary, 0, 0, cellStyle: _titleStyle);
+  _styleCell(summary, 0, levelHeaderRow, cellStyle: _headerStyle);
+  _styleCell(summary, 1, levelHeaderRow, cellStyle: _headerStyle);
+
   final bytes = excel.save(fileName: 'chart-of-accounts.xlsx');
   return bytes ?? const <int>[];
 }
@@ -150,6 +166,7 @@ const String kSummarySheet = 'ملخص';
 // Excel wants AARRGGBB without '#'.
 final CellStyle _headerStyle = CellStyle(
   bold: true,
+  horizontalAlign: HorizontalAlign.Center,
   backgroundColorHex: ExcelColor.fromHexString('FFE2E8F0'),
   fontColorHex: ExcelColor.fromHexString('FF1D4ED8'),
 );
@@ -157,16 +174,43 @@ final CellStyle _headerStyle = CellStyle(
 final CellStyle _titleStyle = CellStyle(
   bold: true,
   fontSize: 14,
+  horizontalAlign: HorizontalAlign.Right,
   fontColorHex: ExcelColor.fromHexString('FF1D4ED8'),
 );
 
-final CellStyle _boldStyle = CellStyle(bold: true);
+final CellStyle _boldStyle = CellStyle(
+  bold: true,
+  horizontalAlign: HorizontalAlign.Right,
+);
+
+final CellStyle _bodyStyle = CellStyle(
+  horizontalAlign: HorizontalAlign.Right,
+  verticalAlign: VerticalAlign.Center,
+);
 
 /// إعادة كتابة الخلية بنفس قيمتها مع تنسيق — الحزمة لا توفّر setter للتنسيق فقط.
 void _styleCell(Sheet sheet, int column, int row, {required CellStyle cellStyle}) {
   final index = CellIndex.indexByColumnRow(columnIndex: column, rowIndex: row);
   final cell = sheet.cell(index);
   sheet.updateCell(index, cell.value, cellStyle: cellStyle);
+}
+
+void _alignSheetRight(Sheet sheet) {
+  for (var row = 0; row < sheet.maxRows; row++) {
+    for (var column = 0; column < sheet.maxColumns; column++) {
+      final index = CellIndex.indexByColumnRow(
+        columnIndex: column,
+        rowIndex: row,
+      );
+      final cell = sheet.cell(index);
+      final style = cell.cellStyle ?? CellStyle();
+      sheet.updateCell(
+        index,
+        cell.value,
+        cellStyle: style.copyWith(horizontalAlignVal: HorizontalAlign.Right),
+      );
+    }
+  }
 }
 
 /// اسم ملف مؤرّخ: chart-of-accounts-20250612-1430.xlsx

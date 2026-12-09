@@ -80,10 +80,12 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
       return;
     }
 
-    final currentSavedUrl = local
-        ? ref.read(apiConfigNotifierProvider).localApiUrl
-        : ref.read(apiConfigNotifierProvider).internetApiUrl;
-    final hasChanged = ApiConfigRepository.normalizeUrl(selectedUrl) !=
+    final currentSavedUrl =
+        local
+            ? ref.read(apiConfigNotifierProvider).localApiUrl
+            : ref.read(apiConfigNotifierProvider).internetApiUrl;
+    final hasChanged =
+        ApiConfigRepository.normalizeUrl(selectedUrl) !=
         ApiConfigRepository.normalizeUrl(currentSavedUrl);
 
     final success = await ref
@@ -131,9 +133,8 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
     );
 
     if (confirmed == true && mounted) {
-      final changed = await ref
-          .read(apiConfigNotifierProvider.notifier)
-          .resetToDefault();
+      final changed =
+          await ref.read(apiConfigNotifierProvider.notifier).resetToDefault();
       _urlController.text = ApiConstants.defaultInternetApiUrl;
       _localUrlController.text = ApiConstants.defaultLocalApiUrl;
       setState(() => _isDirty = false);
@@ -281,7 +282,7 @@ class _ApiEndpointTabs extends StatelessWidget {
                   isSaving: state.isSaving,
                   suggestions: const [
                     ApiConstants.defaultInternetApiUrl,
-                    'http://kyapi.alkaboudy.com/api',
+                    'http://ky.alx.luxe/api',
                   ],
                   onTest: () => onTest(local: false),
                   onSave: () => onSave(local: false),

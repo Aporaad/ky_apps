@@ -39,6 +39,9 @@ class _AccountTreeScreenState extends ConsumerState<AccountTreeScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
   Timer? _debounce;
   AccountTreeFilters _filters = const AccountTreeFilters();
+  final Map<int, Offset> _activePointers = {};
+  double? _pinchStartDistance;
+  int? _pinchStartDensity;
 
   /// الكثافة المختارة — خمس مستويات بدل مفتاح ثنائي، تُحسب منها قياسات السطر كلها.
   /// Five densities instead of a two-state switch. The row metrics derive from it,
@@ -133,10 +136,11 @@ class _AccountTreeScreenState extends ConsumerState<AccountTreeScreen> {
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => AccountStatementScreen(
-            initialAccNo: leaf?.accNo ?? node?.accNo,
-            initialAccName: row.title,
-          ),
+          builder:
+              (_) => AccountStatementScreen(
+                initialAccNo: leaf?.accNo ?? node?.accNo,
+                initialAccName: row.title,
+              ),
         ),
       );
       return;
@@ -146,12 +150,13 @@ class _AccountTreeScreenState extends ConsumerState<AccountTreeScreen> {
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => AccountGroupStatementScreen(
-            initialAccNo: node.accNo,
-            initialAccSub: node.accSub,
-            initialAccPart: node.accPart,
-            initialGroupId: node.groupId,
-          ),
+          builder:
+              (_) => AccountGroupStatementScreen(
+                initialAccNo: node.accNo,
+                initialAccSub: node.accSub,
+                initialAccPart: node.accPart,
+                initialGroupId: node.groupId,
+              ),
         ),
       );
     }
@@ -173,9 +178,7 @@ class _AccountTreeScreenState extends ConsumerState<AccountTreeScreen> {
   void _openCreate(AccountCreateKind kind) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => CreateAccountScreen(initialKind: kind),
-      ),
+      MaterialPageRoute(builder: (_) => CreateAccountScreen(initialKind: kind)),
     ).then((created) {
       if (created == true) {
         ref.read(accountTreeProvider.notifier).loadTree(keepExpansion: true);
@@ -186,8 +189,8 @@ class _AccountTreeScreenState extends ConsumerState<AccountTreeScreen> {
   /// زر الكشف: فردي → كشف مالي (statement_financial)، وهيكل → كشف مجموعات
   /// (statement_group). الصلاحية تحدد الظهور فلا يُعرض زر يرفضه الخادم.
   bool _canReveal(AccountTreeRow row) {
-    final isLeaf = row.kind == AccountTreeRowKind.leaf ||
-        row.node?.level == 'chart';
+    final isLeaf =
+        row.kind == AccountTreeRowKind.leaf || row.node?.level == 'chart';
     return isLeaf
         ? ref.can(Perm.accountsStatementFinancial)
         : ref.can(Perm.accountsStatementGroup);
@@ -201,8 +204,10 @@ class _AccountTreeScreenState extends ConsumerState<AccountTreeScreen> {
 
   String get _filterNote {
     final parts = <String>[];
-    if (_filters.sectionAccNo != null) parts.add('القسم ${_filters.sectionAccNo}');
-    if (_filters.maxLevel != null) parts.add('أقصى مستوى ${_filters.maxLevel! + 1}');
+    if (_filters.sectionAccNo != null)
+      parts.add('القسم ${_filters.sectionAccNo}');
+    if (_filters.maxLevel != null)
+      parts.add('أقصى مستوى ${_filters.maxLevel! + 1}');
     if (_filters.hideZeroBalances) parts.add('إخفاء الأرصدة الصفرية');
     if (!_filters.showStopped) parts.add('إخفاء الموقوفة');
     if (_filters.search.trim().isNotEmpty) parts.add('بحث: ${_filters.search}');
@@ -236,30 +241,9 @@ class _AccountTreeScreenState extends ConsumerState<AccountTreeScreen> {
               defaultSectionAccNo: _filters.sectionAccNo,
             ),
           ),
-          // فتح/إغلاق ظهور الحسابات الفرعية بلمسة واحدة، وزر المستويات لتحديد أعمق.
-          // One-tap expand/collapse of every branch, plus the level picker for depth.
-          // The chip that used to hold this lives inside the filters bar, which is
-          // itself hideable — so the control was not always on screen at all.
-          IconButton(
-            icon: Icon(
-              state.expanded.isEmpty
-                  ? Icons.unfold_more_rounded
-                  : Icons.unfold_less_rounded,
-              size: 20,
-            ),
-            tooltip: state.expanded.isEmpty
-                ? 'فتح ظهور الحسابات الفرعية'
-                : 'إغلاق ظهور الحسابات الفرعية',
-            onPressed: _toggleExpandAll,
-          ),
-          IconButton(
-            icon: const Icon(Icons.format_line_spacing_rounded, size: 20),
-            tooltip: 'كثافة الأسطر: ${_density.labelAr}',
-            onPressed: _cycleDensity,
-          ),
           IconButton(
             icon: const Icon(Icons.tune_rounded, size: 20),
-            tooltip: 'خيارات العرض',
+            tooltip: 'تخصيص عرض الشجرة',
             onPressed: _showDisplayOptions,
           ),
           IconButton(
@@ -281,9 +265,16 @@ class _AccountTreeScreenState extends ConsumerState<AccountTreeScreen> {
             children: [
               _buildSearchBar(state),
               if (_filtersVisible) _buildFilterChipsBar(state),
-              if (metrics.showColumns && rows.isNotEmpty)
-                AccountTreeColumnsHeader(metrics: metrics),
-              Expanded(child: _buildBody(state, rows, metrics)),
+              if (rows.isNotEmpty) AccountTreeColumnsHeader(metrics: metrics),
+              Expanded(
+                child: Listener(
+                  onPointerDown: _onPointerDown,
+                  onPointerMove: _onPointerMove,
+                  onPointerUp: _onPointerUp,
+                  onPointerCancel: _onPointerUp,
+                  child: _buildBody(state, rows, metrics),
+                ),
+              ),
             ],
           );
         },
@@ -299,10 +290,49 @@ class _AccountTreeScreenState extends ConsumerState<AccountTreeScreen> {
     );
   }
 
-  /// تدوير الكثافة عبر مستوياتها الخمسة — نفس الزر الذي كان يقلب حالتين فقط.
-  void _cycleDensity() {
-    final next = TreeDensity.values[(_density.index + 1) % TreeDensity.values.length];
-    setState(() => _density = next);
+  void _onPointerDown(PointerDownEvent event) {
+    _activePointers[event.pointer] = event.position;
+    if (_activePointers.length == 2) {
+      final points = _activePointers.values.toList();
+      _pinchStartDistance = (points[0] - points[1]).distance;
+      _pinchStartDensity = _density.index;
+    }
+  }
+
+  void _onPointerMove(PointerMoveEvent event) {
+    if (!_activePointers.containsKey(event.pointer)) return;
+    _activePointers[event.pointer] = event.position;
+    if (_activePointers.length < 2) return;
+    final startDistance = _pinchStartDistance;
+    final startDensity = _pinchStartDensity;
+    if (startDistance == null || startDensity == null || startDistance == 0)
+      return;
+
+    final points = _activePointers.values.toList();
+    final ratio = (points[0] - points[1]).distance / startDistance;
+    var steps = 0;
+    if (ratio >= 1.55) {
+      steps = 2;
+    } else if (ratio >= 1.18) {
+      steps = 1;
+    } else if (ratio <= 0.64) {
+      steps = -2;
+    } else if (ratio <= 0.84) {
+      steps = -1;
+    }
+    final nextIndex =
+        (startDensity + steps).clamp(0, TreeDensity.values.length - 1).toInt();
+    if (nextIndex != _density.index) {
+      setState(() => _density = TreeDensity.values[nextIndex]);
+    }
+  }
+
+  void _onPointerUp(PointerEvent event) {
+    _activePointers.remove(event.pointer);
+    if (_activePointers.length < 2) {
+      _pinchStartDistance = null;
+      _pinchStartDensity = null;
+    }
   }
 
   /// فتح كل الفروع أو طيّها. الفتح حتى مستوى المجموعات (3) لأن الحسابات المالية
@@ -332,35 +362,45 @@ class _AccountTreeScreenState extends ConsumerState<AccountTreeScreen> {
           isDense: true,
           hintText: 'بحث شامل برقم أو اسم (كل المستويات)…',
           hintStyle: const TextStyle(fontSize: 12.5),
-          prefixIcon: state.isSearching
-              ? const Padding(
-                  padding: EdgeInsets.all(12),
-                  child: SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+          prefixIcon:
+              state.isSearching
+                  ? const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                  : const Icon(
+                    Icons.search,
+                    size: 18,
+                    color: AppColors.textMuted,
                   ),
-                )
-              : const Icon(Icons.search, size: 18, color: AppColors.textMuted),
-          suffixIcon: _filters.search.isNotEmpty
-              ? IconButton(
-                  icon: const Icon(Icons.clear, size: 16),
-                  onPressed: () {
-                    _searchCtrl.clear();
-                    _onSearchChanged('');
-                    ref.read(accountTreeProvider.notifier).clearSearch();
-                  },
-                )
-              : null,
+          suffixIcon:
+              _filters.search.isNotEmpty
+                  ? IconButton(
+                    icon: const Icon(Icons.clear, size: 16),
+                    onPressed: () {
+                      _searchCtrl.clear();
+                      _onSearchChanged('');
+                      ref.read(accountTreeProvider.notifier).clearSearch();
+                    },
+                  )
+                  : null,
           filled: true,
           fillColor: AppColors.background,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: AppColors.border.withValues(alpha: 0.6)),
+            borderSide: BorderSide(
+              color: AppColors.border.withValues(alpha: 0.6),
+            ),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: AppColors.border.withValues(alpha: 0.6)),
+            borderSide: BorderSide(
+              color: AppColors.border.withValues(alpha: 0.6),
+            ),
           ),
         ),
       ),
@@ -381,20 +421,6 @@ class _AccountTreeScreenState extends ConsumerState<AccountTreeScreen> {
             const SizedBox(width: 6),
             _sortDropdown(state),
             const SizedBox(width: 6),
-            _toggleChip(
-              label: 'إخفاء الصفرية',
-              icon: Icons.visibility_off_outlined,
-              selected: _filters.hideZeroBalances,
-              onSelected: (v) =>
-                  setState(() => _filters = _filters.copyWith(hideZeroBalances: v)),
-            ),
-            _toggleChip(
-              label: 'إظهار الموقوفة',
-              icon: Icons.stop_circle_outlined,
-              selected: _filters.showStopped,
-              onSelected: (v) =>
-                  setState(() => _filters = _filters.copyWith(showStopped: v)),
-            ),
             if (_filters.hasActiveFilter)
               TextButton.icon(
                 onPressed: () {
@@ -403,17 +429,11 @@ class _AccountTreeScreenState extends ConsumerState<AccountTreeScreen> {
                   setState(() => _filters = const AccountTreeFilters());
                 },
                 icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
-                label: const Text('مسح الفلاتر', style: TextStyle(fontSize: 11)),
+                label: const Text(
+                  'مسح الفلاتر',
+                  style: TextStyle(fontSize: 11),
+                ),
               ),
-            const SizedBox(width: 6),
-            Tooltip(
-              message: 'توسيع حتى مستوى محدد',
-              child: ActionChip(
-                avatar: const Icon(Icons.unfold_more_rounded, size: 15),
-                label: const Text('توسيع', style: TextStyle(fontSize: 11)),
-                onPressed: _showExpandLevelsSheet,
-              ),
-            ),
           ],
         ),
       ),
@@ -442,8 +462,9 @@ class _AccountTreeScreenState extends ConsumerState<AccountTreeScreen> {
               ),
             ),
           ],
-          onChanged: (v) =>
-              setState(() => _filters = _filters.copyWith(sectionAccNo: v)),
+          onChanged:
+              (v) =>
+                  setState(() => _filters = _filters.copyWith(sectionAccNo: v)),
         ),
       ),
     );
@@ -473,8 +494,8 @@ class _AccountTreeScreenState extends ConsumerState<AccountTreeScreen> {
             for (final entry in labels.entries)
               DropdownMenuItem(value: entry.key, child: Text(entry.value)),
           ],
-          onChanged: (v) =>
-              setState(() => _filters = _filters.copyWith(maxLevel: v)),
+          onChanged:
+              (v) => setState(() => _filters = _filters.copyWith(maxLevel: v)),
         ),
       ),
     );
@@ -508,25 +529,11 @@ class _AccountTreeScreenState extends ConsumerState<AccountTreeScreen> {
     );
   }
 
-  Widget _toggleChip({
-    required String label,
-    required IconData icon,
-    required bool selected,
-    required ValueChanged<bool> onSelected,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4),
-      child: FilterChip(
-        selected: selected,
-        showCheckmark: false,
-        avatar: Icon(icon, size: 14, color: selected ? AppColors.primary : AppColors.textMuted),
-        label: Text(label, style: const TextStyle(fontSize: 11)),
-        onSelected: onSelected,
-      ),
-    );
-  }
-
-  Widget _buildBody(AccountTreeState state, List<AccountTreeRow> rows, TreeRowMetrics metrics) {
+  Widget _buildBody(
+    AccountTreeState state,
+    List<AccountTreeRow> rows,
+    TreeRowMetrics metrics,
+  ) {
     if (state.isLoading && state.tree.isEmpty) {
       return const _TreeSkeletonList();
     }
@@ -552,10 +559,14 @@ class _AccountTreeScreenState extends ConsumerState<AccountTreeScreen> {
     final searching = _filters.search.trim().isNotEmpty;
 
     return RefreshIndicator(
-      onRefresh: () => ref.read(accountTreeProvider.notifier).loadTree(keepExpansion: false),
-      child: state.isSearching && searching
-          ? const _SearchPendingBanner()
-          : _rowList(state, rows, searching: searching, metrics: metrics),
+      onRefresh:
+          () => ref
+              .read(accountTreeProvider.notifier)
+              .loadTree(keepExpansion: false),
+      child:
+          state.isSearching && searching
+              ? const _SearchPendingBanner()
+              : _rowList(state, rows, searching: searching, metrics: metrics),
     );
   }
 
@@ -578,9 +589,12 @@ class _AccountTreeScreenState extends ConsumerState<AccountTreeScreen> {
           return AccountTreeRowTile(
             row: row,
             metrics: metrics,
-            onLoadMore: host == null
-                ? null
-                : () => ref.read(accountTreeProvider.notifier).loadChildren(host),
+            onLoadMore:
+                host == null
+                    ? null
+                    : () => ref
+                        .read(accountTreeProvider.notifier)
+                        .loadChildren(host),
           );
         }
 
@@ -595,9 +609,11 @@ class _AccountTreeScreenState extends ConsumerState<AccountTreeScreen> {
             row: row,
             metrics: metrics,
             error: err,
-            onLoadMore: host == null
-                ? null
-                : () => ref.read(accountTreeProvider.notifier).reloadNode(host),
+            onLoadMore:
+                host == null
+                    ? null
+                    : () =>
+                        ref.read(accountTreeProvider.notifier).reloadNode(host),
           );
         }
 
@@ -608,7 +624,8 @@ class _AccountTreeScreenState extends ConsumerState<AccountTreeScreen> {
           metrics: metrics,
           expanded: expanded,
           canReveal: _canReveal(row),
-          canEdit: ref.can(Perm.accountsUpdate) &&
+          canEdit:
+              ref.can(Perm.accountsUpdate) &&
               (row.kind == AccountTreeRowKind.leaf || node?.level == 'chart'),
           onTap: () {
             if (searching && node != null) {
@@ -632,18 +649,20 @@ class _AccountTreeScreenState extends ConsumerState<AccountTreeScreen> {
           },
           onDoubleTap: _canReveal(row) ? () => _openStatement(row) : null,
           onReveal: _canReveal(row) ? () => _openStatement(row) : null,
-          onDetails: () => showAccountDetailsSheet(
-            context,
-            row: row,
-            onReveal: (_, target) => _openStatement(target),
-            onEdit: (_, accNo, name) => _openEdit(accNo, name),
-          ),
-          onEdit: (row.kind == AccountTreeRowKind.leaf || node?.level == 'chart')
-              ? () {
-                  final accNo = row.leaf?.accNo ?? node?.accNo;
-                  if (accNo != null) _openEdit(accNo, row.title);
-                }
-              : null,
+          onDetails:
+              () => showAccountDetailsSheet(
+                context,
+                row: row,
+                onReveal: (_, target) => _openStatement(target),
+                onEdit: (_, accNo, name) => _openEdit(accNo, name),
+              ),
+          onEdit:
+              (row.kind == AccountTreeRowKind.leaf || node?.level == 'chart')
+                  ? () {
+                    final accNo = row.leaf?.accNo ?? node?.accNo;
+                    if (accNo != null) _openEdit(accNo, row.title);
+                  }
+                  : null,
           onLoadMore: () {
             final host = state.findById(row.hostId ?? '');
             if (host != null) {
@@ -693,12 +712,23 @@ class _AccountTreeScreenState extends ConsumerState<AccountTreeScreen> {
                       density.labelAr,
                       style: TextStyle(fontSize: 13 + density.fontSize * 0.25),
                     ),
-                    subtitle: Text(density.hintAr, style: const TextStyle(fontSize: 10.5)),
+                    subtitle: Text(
+                      density.hintAr,
+                      style: const TextStyle(fontSize: 10.5),
+                    ),
                     onChanged: (v) {
                       if (v != null) setState(() => _density = v);
                       Navigator.pop(sheetContext);
                     },
                   ),
+                ListTile(
+                  dense: true,
+                  leading: Icon(Icons.pinch_rounded, color: AppColors.primary),
+                  title: const Text('التكبير والتصغير بالإصبعين'),
+                  subtitle: const Text(
+                    'ضمّ إصبعين أو باعد بينهما فوق الصفوف لتغيير كثافتها',
+                  ),
+                ),
                 const Divider(height: 1),
                 // ─── فتح/إغلاق ظهور الحسابات الفرعية ───
                 ListTile(
@@ -727,6 +757,28 @@ class _AccountTreeScreenState extends ConsumerState<AccountTreeScreen> {
                   value: _filtersVisible,
                   onChanged: (v) => setState(() => _filtersVisible = v),
                 ),
+                SwitchListTile(
+                  secondary: const Icon(Icons.filter_alt_off_outlined),
+                  title: const Text('إخفاء الحسابات ذات الرصيد الصفري'),
+                  value: _filters.hideZeroBalances,
+                  onChanged: (v) {
+                    setState(
+                      () => _filters = _filters.copyWith(hideZeroBalances: v),
+                    );
+                    Navigator.pop(sheetContext);
+                  },
+                ),
+                SwitchListTile(
+                  secondary: const Icon(Icons.pause_circle_outline_rounded),
+                  title: const Text('إظهار الحسابات الموقوفة'),
+                  value: _filters.showStopped,
+                  onChanged: (v) {
+                    setState(
+                      () => _filters = _filters.copyWith(showStopped: v),
+                    );
+                    Navigator.pop(sheetContext);
+                  },
+                ),
                 ListTile(
                   leading: const Icon(Icons.filter_alt_outlined),
                   title: const Text('فترة الأرصدة المجمّعة'),
@@ -753,13 +805,14 @@ class _AccountTreeScreenState extends ConsumerState<AccountTreeScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (final entry in const {
-                0: 'توسيع الأقسام',
-                1: 'توسيع حتى الفرعي',
-                2: 'توسيع حتى الجزئي',
-                3: 'توسيع حتى المجموعات',
-                -1: 'طي الكل',
-              }.entries)
+              for (final entry
+                  in const {
+                    0: 'توسيع الأقسام',
+                    1: 'توسيع حتى الفرعي',
+                    2: 'توسيع حتى الجزئي',
+                    3: 'توسيع حتى المجموعات',
+                    -1: 'طي الكل',
+                  }.entries)
                 ListTile(
                   leading: const Icon(Icons.account_tree_outlined),
                   title: Text(entry.value),
@@ -826,14 +879,15 @@ class _TreeSkeletonList extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 6),
       itemCount: 16,
       separatorBuilder: (_, __) => const SizedBox(height: 2),
-      itemBuilder: (context, i) => Container(
-        height: 32,
-        margin: EdgeInsets.only(right: (i % 4) * 14.0, left: 12),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceSubtle,
-          borderRadius: BorderRadius.circular(6),
-        ),
-      ),
+      itemBuilder:
+          (context, i) => Container(
+            height: 32,
+            margin: EdgeInsets.only(right: (i % 4) * 14.0, left: 12),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceSubtle,
+              borderRadius: BorderRadius.circular(6),
+            ),
+          ),
     );
   }
 }
@@ -852,7 +906,11 @@ class _ErrorState extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.cloud_off_rounded, size: 40, color: AppColors.error),
+            const Icon(
+              Icons.cloud_off_rounded,
+              size: 40,
+              color: AppColors.error,
+            ),
             const SizedBox(height: 10),
             const Text(
               'تعذّر تحميل الشجرة المحاسبية',
@@ -890,7 +948,9 @@ class _EmptyState extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(
-            filtered ? Icons.filter_alt_off_outlined : Icons.account_tree_outlined,
+            filtered
+                ? Icons.filter_alt_off_outlined
+                : Icons.account_tree_outlined,
             size: 42,
             color: AppColors.textMuted,
           ),
@@ -951,9 +1011,10 @@ class _PeriodPickerSheetState extends ConsumerState<_PeriodPickerSheet> {
   DateTime? _from;
   DateTime? _to;
 
-  static String? _iso(DateTime? d) => d == null
-      ? null
-      : '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  static String? _iso(DateTime? d) =>
+      d == null
+          ? null
+          : '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   @override
   Widget build(BuildContext context) {
@@ -1012,15 +1073,21 @@ class _PeriodPickerSheetState extends ConsumerState<_PeriodPickerSheet> {
               children: [
                 Expanded(
                   child: TextButton(
-                    onPressed: () =>
-                        Navigator.pop(context, const _PeriodPick(null, null)),
+                    onPressed:
+                        () => Navigator.pop(
+                          context,
+                          const _PeriodPick(null, null),
+                        ),
                     child: const Text('كامل السجل'),
                   ),
                 ),
                 Expanded(
                   child: FilledButton(
-                    onPressed: () =>
-                        Navigator.pop(context, _PeriodPick(_iso(_from), _iso(_to))),
+                    onPressed:
+                        () => Navigator.pop(
+                          context,
+                          _PeriodPick(_iso(_from), _iso(_to)),
+                        ),
                     child: const Text('تطبيق'),
                   ),
                 ),

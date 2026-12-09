@@ -32,6 +32,7 @@ AccountTreeRow treeExportRowToDisplay(TreeExportRow row) {
         accDate: row.accDate,
         parentPath: row.parentPath,
         curNo: row.curNo,
+        currencies: row.currencies,
       ),
     );
   }
@@ -59,6 +60,7 @@ AccountTreeRow treeExportRowToDisplay(TreeExportRow row) {
       codePath: row.codePath,
       storedBalance: row.storedBalance,
       curNo: row.curNo,
+      currencies: row.currencies,
       childrenCount: row.childrenCount,
       accountCount: row.accountCount,
     ),
