@@ -168,6 +168,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   }
 
   bool get _isEdit => widget.mode == TailoringInvoiceMode.edit;
+  bool get _isStopped => _billKind == 2;
   bool get _serverLocksContent =>
       _editSnapshot?.capability.locksContent ?? false;
   bool get _contentLocked => _serverLocksContent || _financialOnly;
@@ -1477,33 +1478,29 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     return {
       if (_isEdit) 'expected_revision': _editSnapshot?.revision ?? '',
       'customer': {
-        if (_customer != null) ...{
-          'mode': 'existing',
-          'cust_no': _customer!.custNo,
-          // الهاتف يُحفظ في رأس الفاتورة، والعنوان يبقى خاصاً بالإنشاء فقط.
-          // Phone is stored on the bill header; address remains creation-only.
-          if (phone != null) 'phone': phone,
-          if (!_isEdit) 'address': _addressCtl.text.trim(),
-        } else ...{
-          'mode': 'new',
-          'name': _newCustomerName?.trim() ?? '',
-          if (phone != null) 'phone': phone,
-          if (!_isEdit) 'address': _addressCtl.text.trim(),
-        },
+        if (!_isStopped ||
+            _customer != null ||
+            (_newCustomerName?.trim().isNotEmpty ?? false))
+          if (_customer != null) ...{
+            'mode': 'existing',
+            'cust_no': _customer!.custNo,
+            // الهاتف يُحفظ في رأس الفاتورة، والعنوان يبقى خاصاً بالإنشاء فقط.
+            // Phone is stored on the bill header; address remains creation-only.
+            if (phone != null) 'phone': phone,
+            if (!_isEdit) 'address': _addressCtl.text.trim(),
+          } else ...{
+            'mode': 'new',
+            'name': _newCustomerName?.trim() ?? '',
+            if (phone != null) 'phone': phone,
+            if (!_isEdit) 'address': _addressCtl.text.trim(),
+          },
         if (_workerType != null && _worker?.no != null) ...{
           'worker_type': _workerType,
           'worker_no': _worker!.no,
         },
       },
       'header': {
-        // الفاتورة بلا عربون وبلا «عميل معروف» وبلا ربط عامل تُرسل معلقة (4)
-        // No deposit, no known customer and no worker link sends the bill suspended (4).
-        'bill_kind':
-            _isEdit
-                ? _billKind
-                : (_paidValue == 0 && !_custKnown && _workerType == null
-                    ? 4
-                    : 1),
+        'bill_kind': _billKind,
         if (_isEdit) 'manual_bill_no': int.tryParse(_manualNo.text.trim()),
         if (_isEdit) 'date': _date.text.trim(),
         'ref_no': _refNo.text.trim(),
@@ -1560,6 +1557,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   Map<String, dynamic> _buildFinancialPayload() => {
     'expected_revision': _editSnapshot?.revision ?? '',
     'header': {
+      'bill_kind': _billKind,
       'ref_no': _refNo.text.trim(),
       'details': _details.text.trim(),
       'permanent_cust': _permanent,
@@ -1598,6 +1596,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     if (_isReadOnly) {
       return 'هذه الفاتورة متاحة للقراءة فقط';
     }
+
+    // الموقوفة تُحفظ دون إلزام الحقول التشغيلية / stopped bills skip operational required fields.
+    if (_isStopped) return null;
 
     if (!_contentLocked &&
         _customer == null &&
@@ -2356,6 +2357,37 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
         icon: Icon(Icons.arrow_back_ios_new_rounded, size: 20),
         onPressed: _confirmExit,
       ),
+      actions: [
+        if (!_isReadOnly && !widget.approvalMode)
+          PopupMenuButton<int>(
+            tooltip: 'فئة الفاتورة',
+            onSelected: (kind) => setState(() {
+              _billKind = kind;
+              _markDirty();
+            }),
+            itemBuilder: (context) =>
+                _billKind == 3
+                    ? [_billKindItem(3, 'ملغية')]
+                    : [
+                      _billKindItem(1, 'عادية'),
+                      _billKindItem(2, 'موقفة'),
+                      if (_isEdit) _billKindItem(3, 'ملغية'),
+                      _billKindItem(4, 'معلقة'),
+                    ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.category_outlined, size: 18),
+                  const SizedBox(width: 4),
+                  Text(_billKindLabel, style: const TextStyle(fontSize: 11)),
+                  const Icon(Icons.arrow_drop_down, size: 18),
+                ],
+              ),
+            ),
+          ),
+      ],
       titleSpacing: 0,
       title: Row(
         children: [
@@ -2420,6 +2452,18 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     );
   }
 
+  PopupMenuItem<int> _billKindItem(int value, String label) =>
+      PopupMenuItem<int>(
+        value: value,
+        child: Row(
+          children: [
+            if (_billKind == value) const Icon(Icons.check, size: 17),
+            if (_billKind == value) const SizedBox(width: 6),
+            Text('$value - $label'),
+          ],
+        ),
+      );
+
   // ── قسم بيانات الطلب — الأول / the order-data section — first ──
 
   Widget _buildHeaderCard() {
@@ -2432,7 +2476,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _lockedChip('الفئة: عادية'),
+          _lockedChip('الفئة: $_billKindLabel'),
           SizedBox(width: 6),
           _lockedChip('النوع: آجل'),
         ],

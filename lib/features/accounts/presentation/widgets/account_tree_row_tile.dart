@@ -257,7 +257,7 @@ class AccountTreeRowTile extends StatelessWidget {
                           fontSize: m.fontSize,
                           color:
                               hasOriginalBalance
-                                  ? ((originalBalance ?? 0) > 0
+                                  ? ((originalBalance) > 0
                                       ? AppColors.success
                                       : AppColors.error)
                                   : AppColors.textMuted,

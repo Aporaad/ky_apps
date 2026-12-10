@@ -140,7 +140,7 @@ void main() {
     expect(find.text('بيانات الطلب'), findsOneWidget);
   });
 
-  testWidgets('the loaded form shows the estimated numbers and locked kinds', (
+  testWidgets('the loaded form shows estimated numbers and a creation kind picker', (
     tester,
   ) async {
     final adapter = _ScriptedAdapter([_referenceBody(), _numbersBody()]);
@@ -152,8 +152,18 @@ void main() {
     expect(find.textContaining('فاتورة 22202'), findsOneWidget);
     expect(find.textContaining('دفتر 15463'), findsOneWidget);
 
-    // الفئة والنوع مقفلان على العادية/آجل / the kind and type are locked.
-    expect(find.text('الفئة: عادية'), findsOneWidget);
+    // الفئة قابلة للاختيار من الشريط، والملغية لا تظهر في الإنشاء.
+    // The top-bar kind picker is available; cancelled is hidden during creation.
+    expect(find.byTooltip('فئة الفاتورة'), findsOneWidget);
+    await tester.tap(find.byTooltip('فئة الفاتورة'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 - عادية'), findsOneWidget);
+    expect(find.text('2 - موقفة'), findsOneWidget);
+    expect(find.text('4 - معلقة'), findsOneWidget);
+    expect(find.textContaining('3 - ملغية'), findsNothing);
+    await tester.tap(find.text('2 - موقفة'));
+    await tester.pumpAndSettle();
+    expect(find.text('2-موقفة'), findsOneWidget);
     expect(find.text('النوع: آجل'), findsOneWidget);
 
     // أقسام النموذج الأربعة حاضرة / the four form sections are present.
@@ -182,6 +192,31 @@ void main() {
             .where((r) => r.method == 'POST' && r.path.contains('/bills'))
             .length;
     expect(writes, 0);
+  });
+
+  testWidgets('an empty stopped bill reaches save confirmation without validation', (
+    tester,
+  ) async {
+    final adapter = _ScriptedAdapter([_referenceBody(), _numbersBody()]);
+
+    await tester.pumpWidget(_host(_scope(adapter)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('فئة الفاتورة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2 - موقفة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حفظ الفاتورة'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('تأكيد حفظ الفاتورة'), findsOneWidget);
+    expect(find.text('اختر عميلاً أو أنشئ عميلاً جديداً'), findsNothing);
+    final writes = adapter.captured
+        .where((r) => r.method == 'POST' && r.path.contains('/bills'))
+        .length;
+    expect(writes, 0);
+
+    await tester.tap(find.text('مراجعة'));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('the model window adopts nothing when it is closed without saving', (
