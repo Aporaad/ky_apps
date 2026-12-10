@@ -11,7 +11,7 @@ import '../widgets/tailoring_action_card.dart';
 import 'cutting_bill_edit_screen.dart';
 import 'cutting_bill_progress_screen.dart';
 import 'cutting_bills_list_screen.dart';
-import 'create_invoice_screen.dart';
+import 'multi_invoice_host_screen.dart';
 
 /// لوحة قسم التفصيل — بطاقات العمليات الأربع، كل بطاقة خلف صلاحيتها
 /// The tailoring dashboard — the four action cards, each behind its own grant.
@@ -209,7 +209,9 @@ class TailoringDashboardScreen extends ConsumerWidget {
           accent: AppColors.success,
           onTap:
               () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const CreateInvoiceScreen()),
+                MaterialPageRoute(
+                  builder: (_) => const MultiInvoiceHostScreen(),
+                ),
               ),
         ),
       if (auth.can(Perm.tailoringUpdate))

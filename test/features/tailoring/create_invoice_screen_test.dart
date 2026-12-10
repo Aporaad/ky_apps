@@ -10,6 +10,7 @@ import 'package:ky_apps/core/storage/secure_storage_service.dart';
 import 'package:ky_apps/features/tailoring/data/repositories/tailoring_create_repository.dart';
 import 'package:ky_apps/features/tailoring/presentation/providers/tailoring_create_providers.dart';
 import 'package:ky_apps/features/tailoring/presentation/screens/create_invoice_screen.dart';
+import 'package:ky_apps/features/tailoring/presentation/screens/multi_invoice_host_screen.dart';
 
 /// شاشة إنشاء فاتورة التفصيل — الحالات الأربع ووقف الحفظ قبل اكتمال البيانات
 /// The creation screen — the four states and the save blocking on incomplete data.
@@ -19,14 +20,21 @@ import 'package:ky_apps/features/tailoring/presentation/screens/create_invoice_s
 /// ── An incomplete save issues no request: the local validation refuses with a SnackBar
 ///    before any network round-trip, protecting the clerk's inputs (plan §6/6).
 class _ScriptedAdapter implements HttpClientAdapter {
-  _ScriptedAdapter(this.bodies, {this.failFirst = false});
+  _ScriptedAdapter(
+    this.bodies, {
+    this.failFirst = false,
+    this.pathBodies,
+  });
 
   final List<Object> bodies;
 
   /// الرفض عند أول طلب — لمحاكاة فشل المرجع / failing the first call — a failed reference.
   final bool failFirst;
 
+  final Map<String, List<Object>>? pathBodies;
+
   final List<RequestOptions> captured = [];
+  final Map<String, int> _pathIndexes = {};
 
   @override
   Future<ResponseBody> fetch(
@@ -47,7 +55,16 @@ class _ScriptedAdapter implements HttpClientAdapter {
       );
     }
 
-    final body = index < bodies.length ? bodies[index] : bodies.last;
+    final path = options.uri.path;
+    final scripted = pathBodies?[path];
+    final Object body;
+    if (scripted != null) {
+      final pathIndex = _pathIndexes[path] ?? 0;
+      _pathIndexes[path] = pathIndex + 1;
+      body = scripted[pathIndex < scripted.length ? pathIndex : scripted.length - 1];
+    } else {
+      body = index < bodies.length ? bodies[index] : bodies.last;
+    }
     return ResponseBody.fromString(
       jsonEncode(body),
       200,
@@ -170,6 +187,74 @@ void main() {
     expect(find.text('بيانات الطلب'), findsOneWidget);
     expect(find.text('الموديلات'), findsOneWidget);
     expect(find.text('المال'), findsOneWidget);
+  });
+
+  testWidgets('host windows share one reference but fetch their own number estimates', (
+    tester,
+  ) async {
+    final numbers = [
+      {
+        'success': true,
+        'data': {
+          'bill_no': '22202',
+          'manual_bill_no': '15463',
+          'year': '2026',
+          'ohid_preview': '262115463',
+        },
+      },
+      {
+        'success': true,
+        'data': {
+          'bill_no': '22203',
+          'manual_bill_no': '15464',
+          'year': '2026',
+          'ohid_preview': '262115464',
+        },
+      },
+    ];
+    final adapter = _ScriptedAdapter(
+      const [],
+      pathBodies: {
+        '/tailoring/create/reference': [_referenceBody()],
+        '/tailoring/create/next-numbers': numbers,
+      },
+    );
+    final client = DioClient(
+      storage: SecureStorageService(),
+      baseUrl: 'http://127.0.0.1',
+    );
+    client.dio.interceptors.clear();
+    client.dio.httpClientAdapter = adapter;
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          tailoringCreateRepositoryProvider.overrideWithValue(
+            TailoringCreateRepository(client: client),
+          ),
+        ],
+        child: const MaterialApp(home: MultiInvoiceHostScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('فاتورة 22202'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('rail-add')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('فاتورة 22203'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('rail-tab-w1')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('فاتورة 22202'), findsOneWidget);
+
+    expect(
+      adapter.captured.where((r) => r.path.endsWith('/reference')).length,
+      1,
+    );
+    expect(
+      adapter.captured.where((r) => r.path.endsWith('/next-numbers')).length,
+      2,
+    );
   });
 
   testWidgets('saving an empty form is refused locally with no bills request', (

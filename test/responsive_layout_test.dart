@@ -43,6 +43,7 @@ import 'package:ky_apps/features/home/presentation/providers/home_layout_notifie
 import 'package:ky_apps/features/home/presentation/screens/home_dashboard_screen.dart';
 import 'package:ky_apps/features/home/presentation/screens/home_customize_screen.dart';
 import 'package:ky_apps/features/home/presentation/widgets/home_shortcut_card.dart';
+import 'package:ky_apps/features/tailoring/presentation/screens/multi_invoice_host_screen.dart';
 
 /// مزود مصادقة وهمي للحالات الثابتة — بلا فحص حالة وبلا شبكة
 /// Stub auth notifier with a fixed state: no status check, no network.
@@ -511,6 +512,27 @@ void main() {
           ),
         ),
       );
+    });
+
+    testWidgets('MultiInvoiceHostScreen renders without overflow on mobile and desktop', (
+      tester,
+    ) async {
+      addTearDown(tester.view.reset);
+
+      for (final size in const [Size(360, 640), Size(1280, 800)]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MultiInvoiceHostScreen(
+              windowBuilder: (_, _, _, _, _, _) => const SizedBox.expand(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'size=$size');
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
     });
 
     testWidgets(

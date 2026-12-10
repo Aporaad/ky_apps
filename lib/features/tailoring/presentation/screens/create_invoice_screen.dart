@@ -48,12 +48,41 @@ class CreateInvoiceScreen extends ConsumerStatefulWidget {
   final bool approvalMode;
   final int? approvalOhid;
 
+  /// نافذة مستضافة داخل مضيف الإنشاء المتعدد: تُستدعى بدل إغلاق المسار بعد الحفظ
+  /// الناجح — تُغلق جلسة هذه النافذة في المضيف فقط وتبقى النوافذ الأخرى كما هي.
+  /// Hosted inside the multi-window creation host: called instead of closing the
+  /// route after a successful save — closes only this window's session in the host.
+  final VoidCallback? onSessionFinished;
+
+  /// رفع علم التعديلات غير المحفوظة للمضيف — يظهر نقطة تحذير في الشريط الجانبي.
+  /// Raises the unsaved-changes flag to the host — a warning dot in the sidebar.
+  final ValueChanged<bool>? onDirtyChanged;
+
+  /// اسم العميل بعد تطبيقه — لتسمية النافذة في الشريط الجانبي للمضيف.
+  /// The customer name once applied — names the window in the host's sidebar.
+  final ValueChanged<String>? onCustomerNamed;
+
+  /// طلب قفل حفظ حصري من المضيف / request an exclusive save lock from the host.
+  final bool Function()? onSaveRequested;
+
+  /// تحرير قفل الحفظ بعد اكتمال الطلب / release the save lock when the request completes.
+  final VoidCallback? onSaveFinished;
+
+  /// هل النافذة مستضافة داخل مضيف متعدد النوافذ؟
+  /// Is this window hosted inside the multi-window host?
+  bool get isHosted => onSessionFinished != null;
+
   const CreateInvoiceScreen({
     super.key,
     this.mode = TailoringInvoiceMode.create,
     this.billKey,
     this.approvalMode = false,
     this.approvalOhid,
+    this.onSessionFinished,
+    this.onDirtyChanged,
+    this.onCustomerNamed,
+    this.onSaveRequested,
+    this.onSaveFinished,
   });
 
   @override
@@ -329,7 +358,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       // edits — suppressed so the exit prompt never fires on a freshly opened screen.
       _suppressDirty = true;
       final repo = ref.read(tailoringCreateRepositoryProvider);
-      final reference = await repo.fetchReference(cancelToken: _cancel);
+      final reference =
+          widget.isHosted
+              ? await ref.read(tailoringCreateReferenceProvider.future)
+              : await repo.fetchReference(cancelToken: _cancel);
 
       if (_isEdit) {
         final key = widget.billKey;
@@ -460,9 +492,17 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       ohidPreview: snapshot.identity.ohid,
       nextShapeSeq: _models.isEmpty ? 1 : (_models.first.serverSeqNo ?? 1),
     );
-    _dirty = false;
+    _setDirty(false);
     _suppressDirty = false;
     _syncingTotal = false;
+  }
+
+  /// ضبط علم التعديل مع رفعه للمضيف — نقطة واحدة لكل تغيّر في العلم.
+  /// Sets the dirty flag and raises it to the host — the single point for every flag change.
+  void _setDirty(bool value) {
+    if (_dirty == value) return;
+    _dirty = value;
+    widget.onDirtyChanged?.call(value);
   }
 
   void _markDirty() {
@@ -471,7 +511,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     // Both screens — create and edit: any input blocks immediate exit and raises the
     // confirmation prompt (literal request).
     if (_suppressDirty || _dirty) return;
-    _dirty = true;
+    _setDirty(true);
     if (mounted) setState(() {});
   }
 
@@ -647,6 +687,13 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
         _worker = null;
       });
 
+      // تسمية نافذة المضيف باسم العميل الجديد.
+      // Naming the host window after the new customer.
+      final newName = pick.newName;
+      if (newName != null && newName.isNotEmpty) {
+        widget.onCustomerNamed?.call(newName);
+      }
+
       // بعد إنشاء العميل الجديد وحفظه يُفتح نافذة «موديل جديد» تلقائياً
       // (طلب المستخدم الحرفي).
       // After saving a new customer, the "new model" window opens automatically
@@ -662,6 +709,13 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       _newCustomerName = null;
       _phoneCtl.clear();
     });
+
+    // تسمية نافذة المضيف باسم العميل المختار.
+    // Naming the host window after the picked customer.
+    final named = customer.custName;
+    if (named != null && named.isNotEmpty) {
+      widget.onCustomerNamed?.call(named);
+    }
 
     if (customer.stopped) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1720,6 +1774,12 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       return;
     }
 
+    var acquiredSaveLock = false;
+    if (!_isEdit && widget.onSaveRequested != null) {
+      acquiredSaveLock = widget.onSaveRequested!();
+      if (!acquiredSaveLock) return;
+    }
+
     setState(() => _saving = true);
 
     try {
@@ -1750,6 +1810,21 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
         ref.invalidate(tailoringEditBillsListProvider);
         await _showEditSuccess(snapshot);
         return;
+      }
+
+      // تحديث تقدير الأرقام لهذه النافذة قبل الحفظ للعرض فقط؛ الخادم/زناد Oracle
+      // وحدهما يحددان الرقم الفعلي، ولا تدخل هذه المعاينة في حمولة الحفظ.
+      // Refresh this window's number preview before saving for display only; the server/
+      // Oracle trigger alone determines the real number, and this preview is not payload.
+      try {
+        final latestNumbers = await repo.fetchNextNumbers(cancelToken: _cancel);
+        if (!mounted) return;
+        setState(() => _numbers = latestNumbers);
+      } on TailoringCreateException {
+        // جلب تقدير العرض اختياري ولا يمنع الحفظ / Preview fetch is optional; do not block saving.
+      } on DioException catch (e) {
+        if (CancelToken.isCancel(e)) return;
+        // تجاهل فشل تقدير العرض، مع الاستمرار بالحفظ / Ignore preview errors and continue saving.
       }
 
       final result = await repo.saveBill(_buildPayload(), cancelToken: _cancel);
@@ -1803,6 +1878,8 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
           backgroundColor: AppColors.error,
         ),
       );
+    } finally {
+      if (acquiredSaveLock) widget.onSaveFinished?.call();
     }
   }
 
@@ -2120,6 +2197,43 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
 
     final navigator = Navigator.of(context);
 
+    // المضيف المتعدد: النافذة المستضافة لا تُغلق المسار بل جلستها في المضيف؛
+    // شاشة العرض تُدفع فوق المضيف قبل إغلاق الجلسة لتبقى مرئية بعد الخروج.
+    // The multi-window host: a hosted window closes its session, not the route; the
+    // view screen is pushed above the host before the session closes so it stays visible.
+    if (widget.onSessionFinished != null) {
+      final finish = widget.onSessionFinished!;
+      if (action == _SuccessAction.bill && canView) {
+        navigator.push(
+          MaterialPageRoute(
+            builder:
+                (_) => CuttingBillViewScreen(
+                  billKey: CuttingBillKey(
+                    billNo: result.billNo,
+                    year: result.year,
+                  ),
+                ),
+          ),
+        );
+        finish();
+        return;
+      }
+      if (action == _SuccessAction.entry && canEntry && entryNo != null) {
+        navigator.push(
+          MaterialPageRoute(
+            builder:
+                (_) => EntryViewScreen(
+                  entryKey: (status: EntryStatus.posted, entryNo: entryNo),
+                ),
+          ),
+        );
+        finish();
+        return;
+      }
+      finish();
+      return;
+    }
+
     if (action == _SuccessAction.bill && canView) {
       navigator.pop();
       navigator.push(
@@ -2160,11 +2274,16 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   /// واجهة كثيفة الحقول: لا تتضخم نصوصها بنمط الخط الكبير فتنقسم إلى أسطر وتُقصّ
   /// A dense form: its texts never inflate with the large-font mode and wrap or clip.
   @override
-  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
-    minScaleFactor: 0.85,
-    maxScaleFactor: 1.0,
-    child: _buildScreen(context),
-  );
+  Widget build(BuildContext context) {
+    // يبقى المرجع المشترك حياً طوال وجود نوافذ المضيف، بينما تجلب كل نافذة أرقامها وحدها.
+    // Keep the shared reference alive while host windows exist; each window fetches its own numbers.
+    if (widget.isHosted) ref.watch(tailoringCreateReferenceProvider);
+    return MediaQuery.withClampedTextScaling(
+      minScaleFactor: 0.85,
+      maxScaleFactor: 1.0,
+      child: _buildScreen(context),
+    );
+  }
 
   Widget _buildScreen(BuildContext context) {
     if (_error != null && _reference == null) {
@@ -2205,9 +2324,13 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     }
 
     return PopScope(
-      canPop: !_dirty || _allowPop,
+      // المضيف المتعدد يملك حارس الرجوع نفسه — النافذة المستضافة لا تعترض المسار
+      // حتى لا يتداخل الحارسان على نفس المسار.
+      // The multi-window host owns the back guard — a hosted window must not fight
+      // over the same route's pop disposition.
+      canPop: widget.isHosted || !_dirty || _allowPop,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _dirty) _confirmExit();
+        if (!didPop && _dirty && !widget.isHosted) _confirmExit();
       },
       child: Scaffold(
         backgroundColor: AppColors.background,
@@ -2361,28 +2484,41 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
         if (!_isReadOnly && !widget.approvalMode)
           PopupMenuButton<int>(
             tooltip: 'فئة الفاتورة',
-            onSelected: (kind) => setState(() {
-              _billKind = kind;
-              _markDirty();
-            }),
-            itemBuilder: (context) =>
-                _billKind == 3
-                    ? [_billKindItem(3, 'ملغية')]
-                    : [
-                      _billKindItem(1, 'عادية'),
-                      _billKindItem(2, 'موقفة'),
-                      if (_isEdit) _billKindItem(3, 'ملغية'),
-                      _billKindItem(4, 'معلقة'),
-                    ],
+            onSelected:
+                (kind) => setState(() {
+                  _billKind = kind;
+                  _markDirty();
+                }),
+            itemBuilder:
+                (context) =>
+                    _billKind == 3
+                        ? [_billKindItem(3, 'ملغية')]
+                        : [
+                          _billKindItem(1, 'عادية'),
+                          _billKindItem(2, 'موقفة'),
+                          if (_isEdit) _billKindItem(3, 'ملغية'),
+                          _billKindItem(4, 'معلقة'),
+                        ],
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.category_outlined, size: 18),
+                  Icon(
+                    Icons.category_outlined,
+                    size: 22,
+                    color: AppColors.error,
+                  ),
+                  const SizedBox(width: 7),
+                  Text(
+                    _billKindLabel,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const Icon(Icons.arrow_drop_down, size: 20),
                   const SizedBox(width: 4),
-                  Text(_billKindLabel, style: const TextStyle(fontSize: 11)),
-                  const Icon(Icons.arrow_drop_down, size: 18),
                 ],
               ),
             ),
@@ -2457,8 +2593,8 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
         value: value,
         child: Row(
           children: [
-            if (_billKind == value) const Icon(Icons.check, size: 17),
-            if (_billKind == value) const SizedBox(width: 6),
+            if (_billKind == value) const Icon(Icons.check, size: 22),
+            if (_billKind == value) const SizedBox(width: 11),
             Text('$value - $label'),
           ],
         ),
@@ -2476,8 +2612,8 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _lockedChip('الفئة: $_billKindLabel'),
-          SizedBox(width: 6),
+          // _lockedChip('الفئة: $_billKindLabel'),
+          // SizedBox(width: 6),
           _lockedChip('النوع: آجل'),
         ],
       ),
@@ -4048,7 +4184,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
 
       setState(() {
         _applyEditSnapshot(snapshot);
-        _dirty = false;
+        _setDirty(false);
         _saving = false;
       });
       ref.invalidate(cuttingBillDetailProvider(key));
