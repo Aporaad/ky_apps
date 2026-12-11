@@ -66,33 +66,38 @@ class KyApp extends ConsumerWidget {
       }
     });
 
-    return MaterialApp.router(
-      title: appName,
-      debugShowCheckedModeBanner: false,
-      // السمة تُبنى من اللوحة الزمنية لتعكس الألوان/الخط الحاليين
-      // The theme is built from the runtime palette to reflect current colors/font.
-      theme: AppTheme.build(),
-      routerConfig: appRouter,
-      // التعريب ودعم اتجاه الواجهة من اليمين إلى اليسار (RTL)
-      locale: const Locale('ar', 'SA'),
-      supportedLocales: const [Locale('ar', 'SA'), Locale('en', 'US')],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      builder: (context, child) {
-        final mediaQuery = MediaQuery.of(context);
-        // ضبط سقف آمن لتكبير الخطوط لتفادي مشاكل Overflow في الشاشات الصغيرة
-        final clampedTextScaler = mediaQuery.textScaler.clamp(
-          minScaleFactor: 0.85,
-          maxScaleFactor: 1.25,
-        );
-        return MediaQuery(
-          data: mediaQuery.copyWith(textScaler: clampedTextScaler),
-          child: child ?? const SizedBox.shrink(),
-        );
-      },
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) =>
+          ref.read(authNotifierProvider.notifier).recordUserActivity(),
+      child: MaterialApp.router(
+        title: appName,
+        debugShowCheckedModeBanner: false,
+        // السمة تُبنى من اللوحة الزمنية لتعكس الألوان/الخط الحاليين
+        // The theme is built from the runtime palette to reflect current colors/font.
+        theme: AppTheme.build(),
+        routerConfig: appRouter,
+        // التعريب ودعم اتجاه الواجهة من اليمين إلى اليسار (RTL)
+        locale: const Locale('ar', 'SA'),
+        supportedLocales: const [Locale('ar', 'SA'), Locale('en', 'US')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        builder: (context, child) {
+          final mediaQuery = MediaQuery.of(context);
+          // ضبط سقف آمن لتكبير الخطوط لتفادي مشاكل Overflow في الشاشات الصغيرة
+          final clampedTextScaler = mediaQuery.textScaler.clamp(
+            minScaleFactor: 0.85,
+            maxScaleFactor: 1.25,
+          );
+          return MediaQuery(
+            data: mediaQuery.copyWith(textScaler: clampedTextScaler),
+            child: child ?? const SizedBox.shrink(),
+          );
+        },
+      ),
     );
   }
 }

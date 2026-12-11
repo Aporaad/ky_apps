@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/constants/api_constants.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/storage/secure_storage_service.dart';
 import '../../../../core/utils/biometric_service.dart';
@@ -205,8 +207,12 @@ class AuthNotifier extends Notifier<AuthState> {
   /// The idle window is measured in hours, so a 30-second tick is immediate enough to be honest
   /// while costing nothing; finer ticks would only shave seconds off a call the server still makes.
   static const Duration _watchdogInterval = Duration(seconds: 30);
+  static const Duration _activeInteractionWindow = Duration(minutes: 5);
+  static const Duration _keepaliveLeadTime = Duration(minutes: 2);
 
   Timer? _sessionWatchdog;
+  DateTime? _lastUserActivityAt;
+  bool _isRefreshingSession = false;
 
   @override
   AuthState build() {
@@ -217,9 +223,36 @@ class AuthNotifier extends Notifier<AuthState> {
     // One guard living with the provider: cancelled on dispose, so no timer outlives the scope.
     _sessionWatchdog?.cancel();
     _sessionWatchdog = Timer.periodic(_watchdogInterval, (_) => _enforceDeadline());
-    ref.onDispose(() => _sessionWatchdog?.cancel());
+    _attachFocusListener();
+    ref.onDispose(() {
+      _sessionWatchdog?.cancel();
+      _detachFocusListener();
+    });
 
     return const AuthState(isLoading: true);
+  }
+
+  void _attachFocusListener() {
+    try {
+      FocusManager.instance.addListener(_onFocusChanged);
+    } catch (_) {}
+  }
+
+  void _detachFocusListener() {
+    try {
+      FocusManager.instance.removeListener(_onFocusChanged);
+    } catch (_) {}
+  }
+
+  void _onFocusChanged() {
+    recordUserActivity();
+  }
+
+  /// تسجيل تفاعل المستخدم مع الواجهة (لمس/تركيز حقول) حتى لا يُطرد أثناء إدخال البيانات
+  /// Record UI interaction (pointer/focus) so an actively typing user is not evicted mid-form.
+  void recordUserActivity() {
+    if (!state.isAuthenticated) return;
+    _lastUserActivityAt = DateTime.now();
   }
 
   AuthRepository get _repository => ref.read(authRepositoryProvider);
@@ -264,13 +297,40 @@ class AuthNotifier extends Notifier<AuthState> {
   bool _deadlinePassed(DateTime? deadline) =>
       deadline != null && !DateTime.now().isBefore(deadline);
 
-  /// إن انتهت الجلسة فالخروج الآن، لا عند أول طلب
-  /// If the session is over, sign out now — not on the next request.
+  /// إن انتهت الجلسة فالخروج الآن، لا عند أول طلب — إلا إذا كان المستخدم نشطاً في الواجهة
+  /// If the session is over, sign out now — unless the user is actively interacting with the UI.
   void _enforceDeadline() {
     if (!state.isAuthenticated) return;
-    if (!_deadlinePassed(state.sessionExpiresAt)) return;
+    final deadline = state.sessionExpiresAt;
+    if (deadline == null) return;
+
+    final now = DateTime.now();
+    final lastActivity = _lastUserActivityAt;
+    final recentlyActive = lastActivity != null &&
+        now.difference(lastActivity) < _activeInteractionWindow;
+    final approachingDeadline =
+        !now.isBefore(deadline.subtract(_keepaliveLeadTime));
+
+    if (recentlyActive && approachingDeadline) {
+      unawaited(_keepSessionAlive());
+      return;
+    }
+
+    if (!_deadlinePassed(deadline)) return;
 
     forceLogout();
+  }
+
+  Future<void> _keepSessionAlive() async {
+    if (_isRefreshingSession || !state.isAuthenticated) return;
+    _isRefreshingSession = true;
+    try {
+      await ref.read(dioClientProvider).dio.get(ApiConstants.me);
+    } catch (_) {
+      // خطأ شبكة عابر أثناء الإدخال لا يطرد المستخدم؛ 401 الحقيقي يمر عبر ErrorInterceptor.
+    } finally {
+      _isRefreshingSession = false;
+    }
   }
 
   /// تحديث حالة ودعم البصمة
@@ -428,6 +488,7 @@ class AuthNotifier extends Notifier<AuthState> {
       // من طبع بعد هذه اللحظة يُنسب إليه — الاسم العائد من الخادم لا ما كُتب في الحقل
       // Whoever prints from now on is credited with the server's name, not the field input.
       ReportPrintIdentity.set(response.user!.displayName);
+      _lastUserActivityAt = DateTime.now();
       state = state.copyWith(
         isAuthenticated: true,
         isLoading: false,
@@ -501,6 +562,7 @@ class AuthNotifier extends Notifier<AuthState> {
       // الدخول بالبصمة يثبّت هوية الطابع كالدخول العادي تمامًا
       // Biometric sign-in fixes the printing identity exactly like a password login.
       ReportPrintIdentity.set(response.user!.displayName);
+      _lastUserActivityAt = DateTime.now();
       state = state.copyWith(
         isAuthenticated: true,
         isLoading: false,
@@ -559,6 +621,8 @@ class AuthNotifier extends Notifier<AuthState> {
   /// تسجيل الخروج
   /// Log out: the session ends, and so does every cached grant with it.
   Future<void> logout() async {
+    _lastUserActivityAt = null;
+    _isRefreshingSession = false;
     state = state.copyWith(isLoading: true);
     await _repository.logout();
     await refreshBiometricStatus();
@@ -586,6 +650,8 @@ class AuthNotifier extends Notifier<AuthState> {
   /// the biometric enrollment and the API URL, exactly as a normal logout does, so an idle timeout
   /// never costs the user their fingerprint sign-in.
   void forceLogout({String? reason, bool silent = false}) {
+    _lastUserActivityAt = null;
+    _isRefreshingSession = false;
     unawaited(_storage.clearAll());
     // نفس قاعدة الخروج العادي: لا هوية طابع بلا جلسة سارية
     // Same rule as a normal logout: no printing identity without a live session.

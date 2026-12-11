@@ -1625,7 +1625,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       'cust_known': _custKnown,
       'transfer_no': _voucherNo.text.trim(),
       'acc_no1': _creditAccount ?? 41210001,
-      'acc_no2': _paidValue > 0 ? _depositAccount : null,
+      // حساب العربون يبقى جزءاً من بيانات الفاتورة حتى عندما يكون المبلغ صفراً.
+      // Keep the selected deposit account on the bill even when the amount is zero.
+      'acc_no2': _depositAccount ?? _reference?.defaultCashAccount ?? 12110001,
     },
     'piece_prices': [
       for (final model in _models)

@@ -4297,3 +4297,10 @@ the root scope, and the portal's `IndexedStack` keeps sections mounted across ta
 
 - [x] 2026-12-11: إصلاح فقدان حالة النوافذ المتبقية عند إغلاق نافذة محفوظة باستخدام خانات ثابتة قابلة لإعادة الاستخدام في `IndexedStack`، وإضافة اختبار انحدار للحفظ/الإنهاء.
 - [ ] 2026-12-11: اختبار المضيف والتنسيق لم ينتجا مخرجات خلال 45/30 ثانية؛ محاولة إيقاف العمليات أعادت `Access denied`، لذا لم تُتحقق نتائج الاختبارات أو `flutter analyze`.
+
+- [x] 2026-12-11 02:02: إصلاح الخروج المفاجئ للجلسة أثناء إدخال البيانات (`SessionPolicy` ساعة القاعدة وسقف عتبة التجديد الانزلاقي، تجاهل `401` من `api_fallback_retry` ومسارات الدخول في `ErrorInterceptor`، وتمديد الجلسة تلقائياً عند نشاط المستخدم في الواجهة عبر `AuthNotifier` و`KyApp`).
+- [x] 2026-12-11 02:16: إزالة التحويل التلقائي الصامت في `DioClient` من الرابط المحلي (`_localUrl`) إلى رابط الإنترنت (`_internetUrl`) عند أخطاء/مهل الشبكة لمنع انتقال الطلبات فجأة إلى `http://kyapi.alkaboudy.com/api` وطرد الجلسة المحلية بـ 401.
+- [x] 2026-12-11 02:34: إصلاح تحذير Dio (`CancelToken was cancelled multiple times`) في `CuttingBillsListNotifier` (`resetTransient` و`_fetch`) بالتحقق من `!isCancelled` وتصفير `_cancelToken`.
+
+- [x] (2026-12-11 04:28) إصلاح حفظ بيانات فاتورة التفصيل (الموديلات، الأقمشة، الحقول المالية، الإجمالي) عند اختيار الفئة «موقفة» (`bill_kind = 2`) في `TailoringEditWriter.php` مع الاكتفاء بتجاوز الإلزاميات وعدم إنشاء أطراف قيد تقييد الفاتورة.
+- [x] (2026-12-11 04:55) إزالة مسح الموديلات (`$request->merge(['models' => []])`) من `TailoringCreateController::prepareWritePayload()` عند اختيار الفئة «موقفة» (`bill_kind = 2`).

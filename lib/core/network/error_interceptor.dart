@@ -28,7 +28,13 @@ class ErrorInterceptor extends Interceptor {
     }
 
     // 2. معالجة انتهاء الجلسة 401
-    if (err.response?.statusCode == 401) {
+    // نتجاهل 401 القادم من محاولة Fallback على رابط آخر أو من مسارات الدخول نفسها
+    // حتى لا نُنهي جلسة محلية صالحة بسبب اختلاف قاعدة البيانات بين الرابطين.
+    final isFallbackRetry = err.requestOptions.extra['api_fallback_retry'] == true;
+    final path = err.requestOptions.path;
+    final isAuthAttempt = path.endsWith('/auth/login') ||
+        path.endsWith('/auth/biometric/login');
+    if (err.response?.statusCode == 401 && !isFallbackRetry && !isAuthAttempt) {
       // حذف التوكن المنتهي الصلاحية وتسجيل الخروج التلقائي
       await _storage.clearAll();
       onUnauthorized?.call();

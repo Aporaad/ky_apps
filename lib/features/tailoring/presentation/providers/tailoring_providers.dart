@@ -249,7 +249,10 @@ class CuttingBillsListNotifier extends Notifier<CuttingBillsListState> {
   ///    results back for the full list.
   void resetTransient({bool reload = false}) {
     _debounceTimer?.cancel();
-    _cancelToken?.cancel('screen-exited');
+    if (_cancelToken != null && !_cancelToken!.isCancelled) {
+      _cancelToken!.cancel('screen-exited');
+    }
+    _cancelToken = null;
     state = const CuttingBillsListState(isLoading: true);
     if (reload) Future.microtask(load);
   }
@@ -400,7 +403,9 @@ class CuttingBillsListNotifier extends Notifier<CuttingBillsListState> {
   /// The actual fetch — the query version is guarded so a stale result never
   /// overwrites a newer one.
   Future<void> _fetch({required int page, bool append = false}) async {
-    _cancelToken?.cancel();
+    if (_cancelToken != null && !_cancelToken!.isCancelled) {
+      _cancelToken!.cancel();
+    }
     final token = CancelToken();
     _cancelToken = token;
 

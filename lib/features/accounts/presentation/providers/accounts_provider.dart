@@ -146,9 +146,8 @@ class AccountTreeState {
       searchQuery: searchQuery ?? this.searchQuery,
       searchResults: searchResults ?? this.searchResults,
       isSearching: isSearching ?? this.isSearching,
-      searchError: searchError == _unset
-          ? this.searchError
-          : searchError as String?,
+      searchError:
+          searchError == _unset ? this.searchError : searchError as String?,
       sort: sort ?? this.sort,
       dir: dir ?? this.dir,
       fromDate: fromDate == _unset ? this.fromDate : fromDate as String?,
@@ -222,27 +221,8 @@ class AccountTreeNotifier extends StateNotifier<AccountTreeState> {
 
       // تحميل تدريجي تلقائي عند فتح القسم: الصفحة الأولى لكل مجموعة تُجلب بالتتابع
       // (مع تأخير قصير يمنع ضغط الخادم)، والحسابات الفرعية تبقى مغلقة افتراضياً —
-      // فالتوسيع يصبح لحظياً بلا سطر «تحميل» يدوي.
-      // Progressive pre-fetch on section open: each group's first page loads one
-      // after another with a small gap; children stay collapsed by default, so
-      // expanding is instant and no manual load row is ever needed.
-      var preloaded = 0;
-      for (final root in tree) {
-        for (final main in root.children) {
-          for (final sub in main.children) {
-            for (final group in sub.children) {
-              if (preloaded >= _autoLoadCap) return;
-              if (!isFinancialHost(group)) continue;
-              if (state.childrenCache.containsKey(group.id)) continue;
-              preloaded++;
-              final host = group;
-              Future.delayed(Duration(milliseconds: 120 * preloaded), () {
-                if (!token.isCancelled) loadChildren(host);
-              });
-            }
-          }
-        }
-      }
+      // تم تعطيل الجلب المسبق التلقائي لأبناء المجموعات لتجنب إغراق الشبكة عند الإقلاع؛
+      // تُجلب الأبناء عند توسيع العقدة فعلياً في toggleExpand().
     } catch (e) {
       if (e is DioException && CancelToken.isCancel(e)) return;
       state = state.copyWith(isLoading: false, error: e.toString());
@@ -261,9 +241,7 @@ class AccountTreeNotifier extends StateNotifier<AccountTreeState> {
   Future<void> toggleExpand(AccountTreeNode node) async {
     final key = node.id;
     if (state.expanded.contains(key)) {
-      state = state.copyWith(
-        expanded: state.expanded.difference({key}),
-      );
+      state = state.copyWith(expanded: state.expanded.difference({key}));
       return;
     }
     state = state.copyWith(expanded: {...state.expanded, key});
@@ -304,9 +282,10 @@ class AccountTreeNotifier extends StateNotifier<AccountTreeState> {
       );
       if (token.isCancelled) return;
 
-      final previous = append
-          ? (state.childrenCache[key] ?? const <AccountLeafModel>[])
-          : const <AccountLeafModel>[];
+      final previous =
+          append
+              ? (state.childrenCache[key] ?? const <AccountLeafModel>[])
+              : const <AccountLeafModel>[];
 
       state = state.copyWith(
         childrenCache: Map.of(state.childrenCache)
@@ -407,11 +386,12 @@ class AccountTreeNotifier extends StateNotifier<AccountTreeState> {
 
   /// توسيع المسار الكامل لعقدة نتيجة بحث: codePath = "1 / 12 / 120 / G5".
   Future<void> revealPath(AccountTreeNode node) async {
-    final parts = node.codePath
-        .split('/')
-        .map((p) => p.trim())
-        .where((p) => p.isNotEmpty)
-        .toList();
+    final parts =
+        node.codePath
+            .split('/')
+            .map((p) => p.trim())
+            .where((p) => p.isNotEmpty)
+            .toList();
 
     final ids = {...state.expanded};
     for (final p in parts) {
@@ -428,9 +408,10 @@ class AccountTreeNotifier extends StateNotifier<AccountTreeState> {
     state = state.copyWith(expanded: ids);
 
     // العقدة المضيفة للأبناء: مجموعتها إن كانت ضمن مجموعة، وجزئيها إن كان مباشراً
-    final hostId = node.groupId != null
-        ? 'group_${node.groupId}'
-        : (node.accPart != null ? 'sub_${node.accPart}' : null);
+    final hostId =
+        node.groupId != null
+            ? 'group_${node.groupId}'
+            : (node.accPart != null ? 'sub_${node.accPart}' : null);
     final host = hostId == null ? null : findById(hostId);
     if (host != null &&
         isFinancialHost(host) &&
@@ -497,10 +478,7 @@ class AccountTreeNotifier extends StateNotifier<AccountTreeState> {
   /// refetching here is what makes the full tree replace the last filtered view.
   void resetTransient({bool reload = false}) {
     clearSearch();
-    state = state.copyWith(
-      fromDate: null,
-      toDate: null,
-    );
+    state = state.copyWith(fromDate: null, toDate: null);
     if (reload) {
       Future.microtask(() => loadTree(fromDate: null, toDate: null));
     }

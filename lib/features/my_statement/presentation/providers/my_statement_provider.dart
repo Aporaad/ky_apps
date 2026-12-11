@@ -136,8 +136,8 @@ class MyWorkReportState {
 class MyWorkReportNotifier extends Notifier<MyWorkReportState> {
   @override
   MyWorkReportState build() {
-    Future.microtask(() => load());
-    return const MyWorkReportState(isLoading: true);
+    // لا يتم التحميل تلقائياً عند الإقلاع؛ تُستدعى load() عند فتح شاشة كشف العمل.
+    return const MyWorkReportState();
   }
 
   /// تحميل كشف العمل الشخصي.

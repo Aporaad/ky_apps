@@ -8156,3 +8156,31 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
 - أضيفت خانات مكدس ثابتة في `MultiInvoiceHostScreen`؛ إغلاق النافذة يفرغ خانتها فقط، وتُعاد الاستفادة من الخانات الفارغة بدلاً من إزاحة بقية الشاشات.
 - أضيف اختبار انحدار يحفظ/ينهي النافذة الأولى ويتحقق من استمرار النص المدخل في النافذة الثانية.
 - التحقق الآلي من هذا التعديل لم يكتمل بعد؛ لا تُعد نتيجة الاختبار أو التحليل ناجحة قبل تشغيلهما والتحقق من مخرجاتهما.
+
+
+## 2026-12-11 02:02
+- **إصلاح مشكلة الخروج المفاجئ للجلسة أثناء إدخال البيانات:**
+  - `kyApp_API/app/Support/SessionPolicy.php`: استبدال `$expiresAt->isPast()` بـ `$expiresAt->lt(self::dbNow())` لتوحيد المقارنة على ساعة أوراكل، وضبط سقف عتبة التجديد الانزلاقي (`$effectiveThreshold = min($thresholdMinutes, max(1, intdiv($idleMinutes, 2)))`) حتى لا يتجاهل التجديد الانزلاقي أكثر من نصف مهلة الخمول (مثلاً 10 دقائق من أصل 15 دقيقة).
+  - `lib/core/network/error_interceptor.dart`: تجاهل استجابة `401` القادمة من إعادة المحاولة على الرابط البديل (`api_fallback_retry == true`) أو من مسارات تسجيل الدخول (`/auth/login`, `/auth/biometric/login`) لمنع إنهاء جلسة محلية صالحة.
+  - `lib/features/auth/presentation/providers/auth_notifier.dart` و`lib/main.dart`: إضافة تتبع تفاعل المستخدم (`recordUserActivity()` عبر `Listener` في `KyApp` ومستمع `FocusManager.instance`) لتجديد الجلسة صامتاً عبر `GET /auth/me` قبل/عند اقتراب الموعد بدلاً من طرد المستخدم النشط وفقدان بياناته غير المحفوظة، مع الإبقاء على الإنهاء التلقائي عند الخمول الحقيقي.
+  - `test/core/session_logout_guard_test.dart`: إضافة اختبارات وحدة لحماية `ErrorInterceptor` من `401` على `api_fallback_retry` ومسارات الدخول.
+
+## 2026-12-11 02:16
+- **إيقاف التحويل الصامت إلى `_internetUrl` في `DioClient`:**
+  - `lib/core/network/dio_client.dart`: إزالة كتلة `onError` التي كانت تعيد إرسال الطلبات إلى `_internetUrl` (`http://kyapi.alkaboudy.com/api`) عند أي `connectionError` أو `connectionTimeout` أو `receiveTimeout` أثناء تفعيل `_useLocalUrl`. هذا التحويل كان السبب المباشر في انتقال الطلبات فجأة إلى رابط الإنترنت وتلقي `401` من خادم/قاعدة مختلفة ثم طرد المستخدم.
+
+## 2026-12-11 02:34
+- **إصلاح تحذير إلغاء `CancelToken` مرتين في قائمة فواتير التفصيل:**
+  - `lib/features/tailoring/presentation/providers/tailoring_providers.dart`: في `CuttingBillsListNotifier.resetTransient()` و`_fetch()`، التحقق من `!_cancelToken!.isCancelled` قبل استدعاء `cancel()` وتصفير `_cancelToken = null` بعد الإلغاء، لمنع تحذير Dio عند استدعاء `resetTransient()` ثم `load()` متتابعين في `CuttingBillsListScreen.initState()`.
+
+## 2026-12-11 04:28 — إصلاح حفظ فاتورة التفصيل عند اختيار الفئة «موقفة» (`bill_kind = 2`)
+- **الملف المعدّل**: `kyApp_API/app/Support/Tailoring/TailoringEditWriter.php`
+- **التغييرات**:
+  - قصر الخروج المبكر عبر `changeKindWithoutPosting()` في `fullUpdate()` و `financialUpdate()` على حالة الإلغاء فقط (`bill_kind === 3`) بدلاً من `[2, 3, 4]`.
+  - السماح للفئة `2` (**موقفة**) بإكمال حفظ جميع الموديلات والأقمشة والحقول المالية والإجمالي والصافي والخصومات، مع عدم فرض `models_required` عند `bill_kind === 2` وعدم إنشاء أطراف قيد تقييد الفاتورة.
+- **الاختبارات**: `TailoringEditTest` (15 passed)؛ `TailoringCreateTest` (10 passed, 1 pre-existing fail on `bill_kinds` count, 1 skipped).
+
+## 2026-12-11 04:55 — إزالة مسح الموديلات في الإنشاء للفئة «موقفة» (`bill_kind = 2`)
+- **الملف المعدّل**: `kyApp_API/app/Http/Controllers/Tailoring/TailoringCreateController.php`
+- **السبب**: وجود `$request->merge(['models' => []]);` في `prepareWritePayload()` كان يمسح جميع الموديلات والأقمشة قبل التحقق والحفظ في الإنشاء والتعديل.
+- **الإصلاح**: إزالة هذا السطر بالكامل ليتم حفظ جميع الموديلات والأقمشة والحقول المالية والإجمالي عند اختيار الفئة `2` (**موقفة**).
