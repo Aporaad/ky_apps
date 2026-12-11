@@ -993,7 +993,10 @@ class TailoringPieceDraft {
   /// The piece after a re-quote — consumption and cost from the new quote; the price
   /// follows the new pricing unless the user had overridden it by hand (user request:
   /// editing measurements or specs recomputes the model's fabrics).
-  TailoringPieceDraft withQuote(TailoringClothQuote quote) {
+  TailoringPieceDraft withQuote(
+    TailoringClothQuote quote, {
+    bool preservePrice = false,
+  }) {
     final priceWasDefault = defaultPrice == null || price == defaultPrice;
     final newPrice = quote.defaultPrice ?? defaultPrice;
 
@@ -1015,12 +1018,16 @@ class TailoringPieceDraft {
       yards: quote.yards ?? yards,
       hinsh1: quote.hinsh1 ?? hinsh1,
       sharkh: quote.sharkh ?? sharkh,
-      price: priceWasDefault && newPrice != null ? newPrice : price,
+      price: !preservePrice && priceWasDefault && newPrice != null
+          ? newPrice
+          : price,
       fromStore: fromStore,
       sanfCost: quote.sanfCost ?? sanfCost,
       stkCost: quote.stkCost ?? stkCost,
       available: quote.available ?? available,
-      defaultPrice: quote.defaultPrice ?? defaultPrice,
+      defaultPrice: preservePrice
+          ? defaultPrice
+          : (quote.defaultPrice ?? defaultPrice),
       ohdidPreview: ohdidPreview,
     );
   }

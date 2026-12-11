@@ -8184,3 +8184,13 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
 - **الملف المعدّل**: `kyApp_API/app/Http/Controllers/Tailoring/TailoringCreateController.php`
 - **السبب**: وجود `$request->merge(['models' => []]);` في `prepareWritePayload()` كان يمسح جميع الموديلات والأقمشة قبل التحقق والحفظ في الإنشاء والتعديل.
 - **الإصلاح**: إزالة هذا السطر بالكامل ليتم حفظ جميع الموديلات والأقمشة والحقول المالية والإجمالي عند اختيار الفئة `2` (**موقفة**).
+
+## [2026-12-12 00:39] إصلاح 4 مشاكل في تعديل فاتورة التفصيل (Flutter + Laravel API)
+- **Flutter (`lib/features/tailoring/data/models/tailoring_create_models.dart`, `lib/features/tailoring/presentation/screens/create_invoice_screen.dart`):**
+  - إضافة معامل `preservePrice` إلى `TailoringPieceDraft.withQuote` لتحديث الاستهلاك فقط دون المساس بالسعر القديم في وضع التعديل.
+  - تمرير `preservePrice: _isEdit` في `_requotePieces` وعدم تحديث `_piecePriceControllers` في وضع التعديل.
+  - تمرير `preservePrice` إلى `_FabricDetailBody` عندما لا يتغير `sanfNo` في وضع التعديل.
+- **Laravel API (`kyApp_API/app/Support/Tailoring/TailoringEditWriter.php`, `kyApp_API/app/Support/Tailoring/TailoringFinancialUpdate.php`):**
+  - استدعاء `TailoringFinancialUpdate::apply(..., depositOnly: true)` عند تحويل الفاتورة من عادية/معلقة إلى موقفة لحذف أطراف تقييد الفاتورة فقط.
+  - إزالة `UPDATE ACCOUNTS.SALES_BILL SET ENTRY_NO = NULL` وحذف `ENTRY_MAIN` من `TailoringFinancialUpdate::cancelBill` لتجنب خطأ `ORA-01407` مع إبقاء رأس القيد مرتبطاً.
+  - السماح بإلغاء الفواتير من الحالات `[1, 2, 4]` (عادية/موقفة/معلقة) في `changeKindWithoutPosting`.

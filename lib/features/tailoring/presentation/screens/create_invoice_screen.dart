@@ -1142,11 +1142,13 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
 
         if (!mounted) return;
 
-        final updated = old.withQuote(quote);
+        final updated = old.withQuote(quote, preservePrice: _isEdit);
         model.pieces[i] = updated;
-        _piecePriceControllers[old.localId]?.text = tailoringNumberText(
-          updated.price,
-        );
+        if (!_isEdit) {
+          _piecePriceControllers[old.localId]?.text = tailoringNumberText(
+            updated.price,
+          );
+        }
         changed++;
       } on TailoringCreateException catch (e) {
         if (!mounted) return;
