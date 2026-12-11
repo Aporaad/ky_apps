@@ -8194,3 +8194,25 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
   - استدعاء `TailoringFinancialUpdate::apply(..., depositOnly: true)` عند تحويل الفاتورة من عادية/معلقة إلى موقفة لحذف أطراف تقييد الفاتورة فقط.
   - إزالة `UPDATE ACCOUNTS.SALES_BILL SET ENTRY_NO = NULL` وحذف `ENTRY_MAIN` من `TailoringFinancialUpdate::cancelBill` لتجنب خطأ `ORA-01407` مع إبقاء رأس القيد مرتبطاً.
   - السماح بإلغاء الفواتير من الحالات `[1, 2, 4]` (عادية/موقفة/معلقة) في `changeKindWithoutPosting`.
+
+## [2026-12-12 01:56] توحيد استعراض وتعديل فواتير التفصيل في قائمة واحدة
+- **`lib/features/tailoring/presentation/screens/tailoring_dashboard_screen.dart`**:
+  - حذف بطاقة «تعديل فاتورة» من `_buildActions`.
+  - إعادة تسمية بطاقة «استعراض فاتورة» إلى «فواتير التفصيل» وتحديث الوصف الفرعي.
+- **`lib/features/tailoring/presentation/widgets/bill_list_tile.dart`**:
+  - إضافة معامل `onEdit` الاختياري وعرض زر أيقونة تعديل صغيرة (`Icons.edit_outlined`) في نهاية البطاقة عند توفره.
+- **`lib/features/tailoring/presentation/screens/cutting_bills_list_screen.dart`**:
+  - ربط `onEdit` بشاشة `CuttingBillEditScreen` في وضع `CuttingBillsListMode.view` للمستخدمين الذين يملكون صلاحية `Perm.tailoringUpdate`، مع الإبقاء على النقر على بقية البطاقة لفتح `CuttingBillViewScreen`.
+
+## [2026-12-12 02:06] تطوير فلترة نوع الفاتورة واختصارات الشاشة الرئيسية
+- **`lib/features/home/domain/home_shortcut_catalog.dart`**:
+  - حذف اختصار `tailoring.edit` («تعديل فاتورة تفصيل») نهائيًا.
+  - تعديل اسم اختصار `tailoring.bills` من «استعراض فاتورة تفصيل» إلى «فواتير التفصيل».
+- **`lib/features/tailoring/presentation/providers/tailoring_providers.dart`**:
+  - ضبط التحديد الافتراضي لـ `billKind` في `CuttingBillsListState` ليكون `1` («عادية») وإضافة `setBillKind(int? kind)`.
+- **`lib/features/tailoring/presentation/screens/cutting_bills_list_screen.dart`**:
+  - إضافة زر قائمة منسدلة «النوع» بجانب زري «فلترة» و«ترتيب» بخيارات: عادية، موقفة، ملغية، معلقة، الكل.
+- **`lib/features/tailoring/presentation/widgets/bill_list_tile.dart`**:
+  - إظهار تصنيف الفاتورة (`cuttingBillKindName(bill.billKind)`) ضمن تفاصيل البطاقة.
+- **`lib/features/tailoring/presentation/widgets/bills_filter_sheet.dart`**:
+  - حذف حقل «نوع الفاتورة» من نافذة الفلترة والاكتفاء بالزر الجديد في الشريط العلوي.

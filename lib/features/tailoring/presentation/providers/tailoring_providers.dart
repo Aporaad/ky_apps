@@ -86,7 +86,7 @@ class CuttingBillsListState {
     this.query = '',
     this.fromDate,
     this.toDate,
-    this.billKind,
+    this.billKind = 1,
     this.delivery,
     this.stage,
     this.payment,
@@ -264,6 +264,22 @@ class CuttingBillsListNotifier extends Notifier<CuttingBillsListState> {
       from: from,
       to: to,
       billKind: state.billKind,
+      delivery: state.delivery,
+      stage: state.stage,
+      payment: state.payment,
+      urgent: state.urgent,
+      branch: state.branch,
+      year: state.year,
+    );
+  }
+
+  /// تغيير تصنيف الفاتورة من الشريط العلوي وإعادة التحميل.
+  /// Change bill kind from the top bar and reload.
+  Future<void> setBillKind(int? kind) async {
+    await applyFilters(
+      from: state.fromDate,
+      to: state.toDate,
+      billKind: kind,
       delivery: state.delivery,
       stage: state.stage,
       payment: state.payment,

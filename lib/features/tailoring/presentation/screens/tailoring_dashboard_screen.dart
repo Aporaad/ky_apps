@@ -8,7 +8,7 @@ import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../../production_line/presentation/screens/production_line_launcher_screen.dart';
 import '../../data/models/cutting_bill_summary_model.dart';
 import '../widgets/tailoring_action_card.dart';
-import 'cutting_bill_edit_screen.dart';
+
 import 'cutting_bill_progress_screen.dart';
 import 'cutting_bills_list_screen.dart';
 import 'multi_invoice_host_screen.dart';
@@ -172,24 +172,10 @@ class TailoringDashboardScreen extends ConsumerWidget {
     return [
       // خط الإنتاج: مدخل واحد لثماني محطات، وكل محطة تحمل صلاحيتها الخاصة.
       // The production line: one entry to eight stations, each with its own grant.
-      if (auth.canAny(Perm.productionViewCodes))
-        TailoringActionCard(
-          title: 'خط الإنتاج',
-          subtitle: 'ثمانية أقسام: من الاعتماد إلى التجهيز النهائي',
-          icon: Icons.alt_route_rounded,
-          badge: 'تشغيل',
-          accent: AppColors.accent,
-          onTap:
-              () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const ProductionLineLauncherScreen(),
-                ),
-              ),
-        ),
       if (auth.can(Perm.tailoringView))
         TailoringActionCard(
-          title: 'استعراض فاتورة',
-          subtitle: 'قائمة الفواتير مع البحث والفلترة والتفاصيل',
+          title: 'فواتير التفصيل',
+          subtitle: 'استعراض وتعديل فواتير التفصيل ',
           icon: Icons.receipt_long_rounded,
           badge: 'استعراض',
           accent: AppColors.primary,
@@ -203,7 +189,7 @@ class TailoringDashboardScreen extends ConsumerWidget {
       if (auth.can(Perm.tailoringCreate))
         TailoringActionCard(
           title: 'إضافة فاتورة',
-          subtitle: 'إنشاء فاتورة تفصيل كاملة: عميل، موديلات، أقمشة، مال',
+          subtitle: 'إنشاء فاتورة تفصيل جديدة',
           icon: Icons.add_circle_outline_rounded,
           badge: 'إضافة',
           accent: AppColors.success,
@@ -214,20 +200,18 @@ class TailoringDashboardScreen extends ConsumerWidget {
                 ),
               ),
         ),
-      if (auth.can(Perm.tailoringUpdate))
+      if (auth.canAny(Perm.productionViewCodes))
         TailoringActionCard(
-          title: 'تعديل فاتورة',
-          subtitle: 'تعديل كامل قبل القص، وتعديل مالي وآمن في جميع المراحل',
-          icon: Icons.edit_note_rounded,
-          badge: 'تعديل',
-          accent: AppColors.info,
+          title: 'خط الإنتاج',
+          subtitle: 'أدارة خط انتاج فواتير التفصيل',
+          icon: Icons.alt_route_rounded,
+          badge: 'تشغيل',
+          accent: AppColors.accent,
           onTap:
-              () => _pickThenOpen(
-                context,
-                const CuttingBillsListScreen(
-                  mode: CuttingBillsListMode.editPicker,
+              () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const ProductionLineLauncherScreen(),
                 ),
-                (bill) => CuttingBillEditScreen(billKey: bill.key),
               ),
         ),
       if (auth.can(Perm.tailoringProgress))
