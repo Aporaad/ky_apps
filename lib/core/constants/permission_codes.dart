@@ -195,6 +195,10 @@ class Perm {
   // تقرير عمل مجموعة القصاصين صلاحية مستقلة: رؤية أرشيف الكل لا تعني رؤية سجل فرد.
   // Group work report is its own grant: seeing the pooled archive is not seeing one worker.
   static const String cuttersGroupWorkReport = 'cutters.group_work_report';
+  static const String cuttersPricingView = 'cutters.pricing_view';
+  static const String cuttersPricingCreate = 'cutters.pricing_create';
+  static const String cuttersPricingUpdate = 'cutters.pricing_update';
+  static const String cuttersPricingDelete = 'cutters.pricing_delete';
 
   // ── الخياطين / tailors ───────────────────────────────────
   static const String tailorsWildcard = 'tailors.*';
@@ -206,6 +210,10 @@ class Perm {
   static const String tailorsStatementFinancial = 'tailors.statement_financial';
   static const String tailorsStatementWork = 'tailors.statement_work';
   static const String tailorsGroupWorkReport = 'tailors.group_work_report';
+  static const String tailorsPricingView = 'tailors.pricing_view';
+  static const String tailorsPricingCreate = 'tailors.pricing_create';
+  static const String tailorsPricingUpdate = 'tailors.pricing_update';
+  static const String tailorsPricingDelete = 'tailors.pricing_delete';
 
   // ── الحسابات / accounts ──────────────────────────────────
   static const String accountsWildcard = 'accounts.*';
@@ -559,6 +567,10 @@ const List<String> allPermissionCodes = [
   Perm.cuttersStatementFinancial,
   Perm.cuttersStatementWork,
   Perm.cuttersGroupWorkReport,
+  Perm.cuttersPricingView,
+  Perm.cuttersPricingCreate,
+  Perm.cuttersPricingUpdate,
+  Perm.cuttersPricingDelete,
   Perm.tailorsWildcard,
   Perm.tailorsView,
   Perm.tailorsCreate,
@@ -568,6 +580,10 @@ const List<String> allPermissionCodes = [
   Perm.tailorsStatementFinancial,
   Perm.tailorsStatementWork,
   Perm.tailorsGroupWorkReport,
+  Perm.tailorsPricingView,
+  Perm.tailorsPricingCreate,
+  Perm.tailorsPricingUpdate,
+  Perm.tailorsPricingDelete,
   Perm.accountsWildcard,
   Perm.accountsView,
   Perm.accountsCreate,
@@ -833,6 +849,10 @@ const Map<String, String> permActionLabels = {
   'statement_detail': 'كشف تحليلي مفصل',
   'statement_work': 'كشف عمل',
   'group_work_report': 'تقرير عمل مجموعة',
+  'pricing_view': 'عرض التسعيرات',
+  'pricing_create': 'إضافة تسعيرة',
+  'pricing_update': 'تعديل تسعيرة',
+  'pricing_delete': 'حذف تسعيرة',
   'toggle': 'تفعيل/تعطيل',
   'deliver': 'تسليم',
   'payments_view': 'عرض الدفع',

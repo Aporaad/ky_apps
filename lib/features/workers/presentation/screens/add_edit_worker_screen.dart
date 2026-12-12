@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/constants/permission_codes.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../data/models/worker_model.dart';
 import '../providers/workers_provider.dart';
+import '../providers/worker_pricing_provider.dart';
+import '../widgets/worker_pricing_tab.dart';
 
 /// شاشة إضافة أو تعديل بيانات عامل
 class AddEditWorkerScreen extends ConsumerStatefulWidget {
@@ -22,6 +26,8 @@ class AddEditWorkerScreen extends ConsumerStatefulWidget {
 class _AddEditWorkerScreenState extends ConsumerState<AddEditWorkerScreen> {
   final _formKey = GlobalKey<FormState>();
   bool _isLoading = false;
+  bool _workerSaved = false;
+  int? _savedWorkerId;
 
   late final TextEditingController _nameCtrl;
   late final TextEditingController _phone1Ctrl;
@@ -37,6 +43,9 @@ class _AddEditWorkerScreenState extends ConsumerState<AddEditWorkerScreen> {
   String _status = 'فعال';
 
   bool get _isEdit => widget.existingWorker != null;
+  bool get _supportsPricing => widget.workerType == WorkerType.cutter || widget.workerType == WorkerType.tailor;
+  String get _pricingViewCode => widget.workerType == WorkerType.cutter ? Perm.cuttersPricingView : Perm.tailorsPricingView;
+  (WorkerType, int?) get _pricingKey => (widget.workerType, widget.existingWorker?.id ?? 0);
 
   @override
   void initState() {
@@ -108,28 +117,58 @@ class _AddEditWorkerScreenState extends ConsumerState<AddEditWorkerScreen> {
     );
 
     final repo = ref.read(workerRepositoryProvider);
-    final result = _isEdit
-        ? await repo.updateWorker(workerData)
-        : await repo.createWorker(workerData);
+    final result = _workerSaved
+        ? null
+        : _isEdit
+            ? await repo.updateWorker(workerData)
+            : await repo.createWorker(workerData);
+
+    if (!mounted) return;
+    if (result != null && !result.success) {
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.message), backgroundColor: AppColors.error));
+      return;
+    }
+
+    if (!_workerSaved) {
+      _workerSaved = true;
+      _savedWorkerId = _isEdit ? widget.existingWorker!.id : int.tryParse('${result?.data ?? ''}');
+      if (_supportsPricing && _savedWorkerId != null) {
+        ref.read(workerPricingProvider(_pricingKey).notifier).bindWorker(_savedWorkerId!);
+      }
+    }
+
+    String? pricingFailure;
+    if (_supportsPricing) {
+      final pricingState = ref.read(workerPricingProvider(_pricingKey));
+      if (pricingState.pending.isNotEmpty && _savedWorkerId == null) {
+        pricingFailure = 'حُفظ العامل، لكن تعذر تحديد رقمه لحفظ التسعيرات المعلقة';
+      } else if (_savedWorkerId != null) {
+        pricingFailure = await ref.read(workerPricingProvider(_pricingKey).notifier).commitPending();
+      }
+    }
 
     if (!mounted) return;
     setState(() => _isLoading = false);
-
-    if (result.success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result.message), backgroundColor: AppColors.success),
-      );
-      Navigator.pop(context, true);
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result.message), backgroundColor: AppColors.error),
-      );
+    if (pricingFailure != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(pricingFailure),
+        backgroundColor: AppColors.error,
+        duration: const Duration(seconds: 7),
+        action: SnackBarAction(label: 'إعادة المحاولة', textColor: Colors.white, onPressed: _submit),
+      ));
+      return;
     }
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result?.message ?? 'تم حفظ العامل والتسعيرات'), backgroundColor: AppColors.success));
+    Navigator.pop(context, true);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final showPricing = _supportsPricing && ref.watch(authNotifierProvider.select((auth) => auth.can(_pricingViewCode)));
+    return DefaultTabController(
+      length: showPricing ? 2 : 1,
+      child: Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: Colors.white,
@@ -148,6 +187,7 @@ class _AddEditWorkerScreenState extends ConsumerState<AddEditWorkerScreen> {
             color: AppColors.textPrimary,
           ),
         ),
+        bottom: showPricing ? const TabBar(tabs: [Tab(text: 'بيانات العامل'), Tab(text: 'التسعيرات')]) : null,
         actions: [
           if (!_isLoading)
             TextButton.icon(
@@ -160,7 +200,17 @@ class _AddEditWorkerScreenState extends ConsumerState<AddEditWorkerScreen> {
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
+          : showPricing
+              ? TabBarView(children: [
+                  _buildWorkerForm(),
+                  WorkerPricingTab(workerType: widget.workerType, workerId: _savedWorkerId ?? widget.existingWorker?.id),
+                ])
+              : _buildWorkerForm(),
+      ),
+    );
+  }
+
+  Widget _buildWorkerForm() => SingleChildScrollView(
               padding: const EdgeInsets.all(20),
               child: Form(
                 key: _formKey,
@@ -316,9 +366,7 @@ class _AddEditWorkerScreenState extends ConsumerState<AddEditWorkerScreen> {
                   ],
                 ),
               ),
-            ),
-    );
-  }
+            );
 
   Widget _buildStatusRow() {
     return Row(
