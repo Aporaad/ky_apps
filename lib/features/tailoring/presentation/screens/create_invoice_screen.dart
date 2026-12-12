@@ -2351,10 +2351,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (_isEdit) ...[
-                          _buildCapabilityBanner(),
-                          SizedBox(height: 12),
-                        ],
+                        // if (_isEdit) ...[
+                        //   _buildCapabilityBanner(),
+                        //   SizedBox(height: 12),
+                        // ],
                         _buildHeaderCard(),
                         SizedBox(height: 12),
                         _buildCustomerCard(),
@@ -2403,76 +2403,71 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     });
   }
 
-  Widget _buildCapabilityBanner() {
-    final snapshot = _editSnapshot;
-    if (snapshot == null) return const SizedBox.shrink();
-    final full = !_serverLocksContent && !_financialOnly;
-    final color = full ? AppColors.success : AppColors.info;
-    final reason = snapshot.capability.reasons
-        .map(
-          (value) =>
-              value == 'cutting_handover_reached'
-                  ? 'وصلت الفاتورة إلى «تسليم للقص»'
-                  : value,
-        )
-        .join('، ');
+  // Widget _buildCapabilityBanner() {
+  //   final snapshot = _editSnapshot;
+  //   if (snapshot == null) return const SizedBox.shrink();
+  //   final full = !_serverLocksContent && !_financialOnly;
+  //   final color = full ? AppColors.success : AppColors.info;
+  //   final reason = snapshot.capability.reasons
+  //       .map(
+  //         (value) =>
+  //             value == 'cutting_handover_reached'
+  //                 ? 'وصلت الفاتورة إلى «تسليم للقص»'
+  //                 : value,
+  //       )
+  //       .join('، ');
 
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            full
-                ? 'تعديل كامل — قبل «تسليم للقص»'
-                : 'تعديل مالي وآمن — المحتوى مقفل',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'فاتورة ${snapshot.identity.billNo}/${snapshot.identity.year}',
-            style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
-          ),
-          if (reason.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(
-              reason,
-              style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
-            ),
-          ],
-          if (_isEdit && !_serverLocksContent) ...[
-            const SizedBox(height: 8),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: OutlinedButton.icon(
-                onPressed:
-                    () => setState(() => _financialOnly = !_financialOnly),
-                icon: Icon(
-                  _financialOnly
-                      ? Icons.lock_open_rounded
-                      : Icons.lock_outline_rounded,
-                  size: 16,
-                ),
-                label: Text(
-                  _financialOnly ? 'العودة للتعديل الكامل' : 'تعديل مالي فقط',
-                  style: const TextStyle(fontSize: 11.5),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
+  //   return Container(
+  //     padding: const EdgeInsets.all(12),
+  //     decoration: BoxDecoration(
+  //       color: color.withValues(alpha: 0.08),
+  //       borderRadius: BorderRadius.circular(10),
+  //       border: Border.all(color: color.withValues(alpha: 0.35)),
+  //     ),
+  //     child: Column(
+  //       crossAxisAlignment: CrossAxisAlignment.start,
+  //       children: [
+  //         Text(
+  //           full
+  //               ? 'تعديل كامل — قبل «تسليم للقص»'
+  //               : 'تعديل مالي وآمن — المحتوى مقفل',
+  //           style: TextStyle(
+  //             fontSize: 13,
+  //             fontWeight: FontWeight.bold,
+  //             color: color,
+  //           ),
+  //         ),
+  //         if (reason.isNotEmpty) ...[
+  //           const SizedBox(height: 4),
+  //           Text(
+  //             reason,
+  //             style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+  //           ),
+  //         ],
+  //         if (_isEdit && !_serverLocksContent) ...[
+  //           const SizedBox(height: 8),
+  //           Align(
+  //             alignment: AlignmentDirectional.centerStart,
+  //             child: OutlinedButton.icon(
+  //               onPressed:
+  //                   () => setState(() => _financialOnly = !_financialOnly),
+  //               icon: Icon(
+  //                 _financialOnly
+  //                     ? Icons.lock_open_rounded
+  //                     : Icons.lock_outline_rounded,
+  //                 size: 16,
+  //               ),
+  //               label: Text(
+  //                 _financialOnly ? 'العودة للتعديل الكامل' : 'تعديل مالي فقط',
+  //                 style: const TextStyle(fontSize: 11.5),
+  //               ),
+  //             ),
+  //           ),
+  //         ],
+  //       ],
+  //     ),
+  //   );
+  // }
 
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
@@ -2569,6 +2564,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                       _lockedChip(
                         'طلب ${_editSnapshot?.identity.ohid?.toString() ?? '—'}',
                       ),
+                      _lockedChip(
+                        '${_editSnapshot?.identity.billNo}/${_editSnapshot?.identity.year}',
+                      ),
                     ],
                   ],
                 ),
@@ -2619,23 +2617,15 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
           // _lockedChip('الفئة: $_billKindLabel'),
           // SizedBox(width: 6),
           _lockedChip('النوع: آجل'),
+          SizedBox(width: 5),
+          if (_isEdit) ...[
+            _lockedChip(_date.text.trim().isEmpty ? '—' : _date.text.trim()),
+          ],
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (_isEdit) ...[
-            // التاريخ والفئة فقط في قسم بيانات الطلب؛ الرقم اليدوي وOHID في شريط العنوان.
-            // Only date and category stay here; manual number and OHID live beside the title.
-            _editFinanceGrid([
-              _displayField(
-                'التاريخ',
-                _date.text.trim().isEmpty ? '—' : _date.text.trim(),
-              ),
-              _displayField('الفئة', _billKindLabel),
-            ]),
-            const SizedBox(height: 8),
-          ],
           // الثلاثة معاً في صف واحد: المرجع + زبون مميز + مستعجل
           // All three on one row: reference + permanent + urgent.
           Row(
