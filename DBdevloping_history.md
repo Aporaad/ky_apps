@@ -3039,3 +3039,9 @@ SUM(CASE WHEN m.P_QTY < 0 AND NVL(m.BILL_DOC_TYPE, -1) <> 2
 ---
 ### [2026-12-13 05:48] — Gemini 4 Hydrogen
 - تحديث `KY_NOTIFICATIONS.PUSH_QUEUE` و`RECOVER_STUCK` لاستخدام الحالة `'PUSHED'` (المسموحة في `CK_APP_NOTIF_Q_STATUS`) كحالة حجز أثناء الإرسال بدلاً من `'PROCESSING'`، وتحديث `NotificationIngestController` للتحقق من عدم التكرار وإرسال الإشعار لآخر جهاز مسجل فقط.
+
+
+## 2026-12-13 18:00 (+03:00) — تحديثات جداول الإشعارات والصلاحيات
+- توسيع قيد `CK_APP_NOTIF_Q_STATUS` في `APP_NOTIFICATIONS_QUEUE` ليشمل `'PAUSED'`.
+- إضافة 4 صلاحيات جديدة في `APP_PERMISSIONS` (IDs 478–481): `notifications.create`, `notifications.delete`, `notifications.toggle`, `notifications.settings_manage`.
+- توثيق السكربت في `kyApp_API/database/oracle/17_notifications_admin_updates.sql`.

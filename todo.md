@@ -4328,3 +4328,10 @@ the root scope, and the portal's `IndexedStack` keeps sections mounted across ta
 - [x] التحقق من تسجيل الدخول عند النقر على الإشعار والتوجيه لشاشة الدخول عند عدم المصادقة (`lib/main.dart`)
 - [x] تحسين تصميم قالب الإشعارات وتكبير شعار التطبيق وإظهاره بألوانه الكاملة (`lib/core/notifications/notification_bootstrap.dart`)
 - [x] حذف قسم الإشعارات من اللوحة الجانبية والاكتفاء بزر الجرس (`lib/features/employee_portal/domain/portal_sections.dart`)
+
+
+## 2026-12-13 18:00 (+03:00) — إضافة قسم إدارة الإشعارات وإعداداتها
+- [x] توسيع قيد `CK_APP_NOTIF_Q_STATUS` لقبول `'PAUSED'` وإضافة صلاحيات `notifications.create`, `notifications.delete`, `notifications.toggle`, `notifications.settings_manage` في Oracle (`17_notifications_admin_updates.sql`).
+- [x] إنشاء `NotificationAdminController` وتسجيل 15 مساراً في `kyApp_API/routes/api.php` مع تسجيل النشاط والتدقيق في `ActivityLogger`.
+- [x] إضافة نماذج ومستودع ومزود إدارة الإشعارات في `lib/features/services/`.
+- [x] إنشاء واجهات `NotificationsLogScreen` و `NotificationComposeScreen` و `NotificationConfigDialog` وربطها في `ServicesDashboardScreen`.

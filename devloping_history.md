@@ -8273,3 +8273,12 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
   - `lib/main.dart`: ربط `NotificationBootstrap.onNotificationTap` بحالة `authNotifierProvider` بحيث يتم تأجيل التنقل أثناء فحص الجلسة، والتوجيه إلى `/login` عند عدم تسجيل الدخول، وفتح `NotificationsInboxScreen` فقط عند المصادقة.
   - `lib/core/notifications/notification_bootstrap.dart`: إضافة `largeIcon` لشعار التطبيق (`@mipmap/ic_launcher`) بحجمه الكبير وألوانه الكاملة مع `hideExpandedLargeIcon: false` وتحسين تنسيق `BigTextStyleInformation` وخصائص الإشعار (`subText`, `ticker`, `category`, `visibility`).
   - `lib/features/employee_portal/domain/portal_sections.dart`: حذف قسم `notifications` من `portalSections` والاكتفاء بزر الجرس لفتح نافذة الإشعارات.
+
+
+## 2026-12-13 18:00 (+03:00) — قسم إدارة الإشعارات وإعداداتها
+- تحديث `lib/core/constants/permission_codes.dart` بإضافة `notifications.create`, `notifications.delete`, `notifications.toggle`, `notifications.settings_manage`.
+- إضافة `ServiceNotificationModel`, `NotificationConfigModel`, `NotificationAdminRepository`, `NotificationAdminNotifier`.
+- إنشاء شاشة `NotificationsLogScreen` (تبويبات: الكل/المرسلة/المنتظرة/الفاشلة، بحث، فلترة، فرز، تحديد متعدد، استعراض، إعادة إرسال، تعديل، إيقاف/استئناف، إرسال فوري، حذف، وزر إعدادات في الشريط العلوي).
+- إنشاء شاشة `NotificationComposeScreen` (إرسال مباشر / إدراج في الطابور + اختيار المستخدم المستهدف من القائمة).
+- إنشاء نافذة `NotificationConfigDialog` (إدارة `APP_NOTIF_CONFIG` + فحص الاتصال).
+- إضافة بطاقة **الإشعارات** في `ServicesDashboardScreen`.

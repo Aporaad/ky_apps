@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import 'package:ky_apps/features/tailoring/presentation/screens/multi_invoice_host_screen.dart';
 
 import '../../../core/constants/permission_codes.dart';
 import '../../../core/utils/permission_check.dart';
@@ -138,7 +139,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     title: 'إضافة فاتورة تفصيل',
     icon: Icons.add_circle_outline_rounded,
     sectionId: 'tailoring',
-    target: ScreenTarget(CuttingBillAddScreen.new),
+    target: ScreenTarget(MultiInvoiceHostScreen.new),
     codes: [Perm.tailoringCreate],
     defaultOn: true,
   ),

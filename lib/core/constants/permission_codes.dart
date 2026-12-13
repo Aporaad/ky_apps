@@ -428,7 +428,12 @@ class Perm {
   // ── الإشعارات / notifications ────────────────────────────
   static const String notificationsWildcard = 'notifications.*';
   static const String notificationsView = 'notifications.view';
+  static const String notificationsCreate = 'notifications.create';
   static const String notificationsUpdate = 'notifications.update';
+  static const String notificationsDelete = 'notifications.delete';
+  static const String notificationsToggle = 'notifications.toggle';
+  static const String notificationsSettingsManage =
+      'notifications.settings_manage';
 
   // ── الكشوفات الشخصية / my_statement ─────────────────────
   /// كشف مالي وكشف عمل خاصان بالموظف الحالي — لا يتطلبان اختيار حساب
@@ -737,7 +742,11 @@ const List<String> allPermissionCodes = [
   Perm.supportUpdate,
   Perm.notificationsWildcard,
   Perm.notificationsView,
+  Perm.notificationsCreate,
   Perm.notificationsUpdate,
+  Perm.notificationsDelete,
+  Perm.notificationsToggle,
+  Perm.notificationsSettingsManage,
   Perm.myStatementWildcard,
   Perm.myStatementView,
   Perm.myStatementFinancial,

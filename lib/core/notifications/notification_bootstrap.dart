@@ -36,16 +36,19 @@ class NotificationBootstrap {
     }
 
     const settings = InitializationSettings(
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      android: AndroidInitializationSettings('@mipmap/ic_launcher_foreground'),
       iOS: DarwinInitializationSettings(),
     );
     await local.initialize(
       settings,
-      onDidReceiveNotificationResponse: (response) =>
-          _queuePayload(response.payload),
+      onDidReceiveNotificationResponse:
+          (response) => _queuePayload(response.payload),
     );
-    final android = local.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
+    final android =
+        local
+            .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin
+            >();
     await android?.createNotificationChannel(_channel);
     final launchDetails = await local.getNotificationAppLaunchDetails();
     if (launchDetails?.didNotificationLaunchApp ?? false) {
@@ -54,10 +57,13 @@ class NotificationBootstrap {
 
     try {
       if (Firebase.apps.isEmpty) await Firebase.initializeApp();
-      FirebaseMessaging.onBackgroundMessage(firebaseNotificationBackgroundHandler);
+      FirebaseMessaging.onBackgroundMessage(
+        firebaseNotificationBackgroundHandler,
+      );
       FirebaseMessaging.onMessage.listen(_showForeground);
       FirebaseMessaging.onMessageOpenedApp.listen(_queueRemoteMessage);
-      final initialMessage = await FirebaseMessaging.instance.getInitialMessage();
+      final initialMessage =
+          await FirebaseMessaging.instance.getInitialMessage();
       if (initialMessage != null) _queueRemoteMessage(initialMessage);
       firebaseReady = true;
     } on FirebaseException catch (error) {
@@ -102,9 +108,11 @@ class NotificationBootstrap {
   }
 
   static Future<void> _showForeground(RemoteMessage message) async {
-    final title = message.notification?.title ?? message.data['title']?.toString();
+    final title =
+        message.notification?.title ?? message.data['title']?.toString();
     final body = message.notification?.body ?? message.data['body']?.toString();
-    if ((title == null || title.isEmpty) && (body == null || body.isEmpty)) return;
+    if ((title == null || title.isEmpty) && (body == null || body.isEmpty))
+      return;
 
     final displayTitle = title ?? 'إشعار جديد';
     final displayBody = body ?? '';
@@ -116,15 +124,14 @@ class NotificationBootstrap {
         importance: Importance.high,
         priority: Priority.high,
         color: const Color(0xFF7C2D12),
-        largeIcon: const DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
-        subText: 'الكبودي للخياطة الرجالية',
+        largeIcon: const DrawableResourceAndroidBitmap(
+          '@mipmap/ic_launcher_foreground',
+        ),
         ticker: displayTitle,
-        category: AndroidNotificationCategory.message,
         visibility: NotificationVisibility.public,
         styleInformation: BigTextStyleInformation(
           displayBody,
           contentTitle: displayTitle,
-          summaryText: 'الكبودي للخياطة الرجالية',
         ),
       ),
       iOS: const DarwinNotificationDetails(
@@ -134,7 +141,8 @@ class NotificationBootstrap {
       ),
     );
 
-    final id = int.tryParse(message.data['notif_id']?.toString() ?? '') ??
+    final id =
+        int.tryParse(message.data['notif_id']?.toString() ?? '') ??
         message.messageId?.hashCode ??
         DateTime.now().millisecondsSinceEpoch.remainder(0x7fffffff);
     await local.show(
