@@ -3014,3 +3014,28 @@ SUM(CASE WHEN m.P_QTY < 0 AND NVL(m.BILL_DOC_TYPE, -1) <> 2
 - إضافة قالب إشعار فاتورة التفصيل `TAILORING_BILL` إلى جدول `ACCOUNTS.W_MSG_TEMPLATE`.
 - إنشاء الإجراء المخزن `ACCOUNTS.GENERATE_TAILORING_INVOICE_PDF` لاستدعاء `C:\dev6i\bin\RWRUN60.EXE` وتوليد ملف PDF عبر `CUST_INVOICES_GROUP.rep` وحفظه في `ACCOUNTS.CORP.FILE_PATH`.
 - إنشاء التريغر `ACCOUNTS.SALES_BILL_TAILOR_WMSG_AI` (`AFTER INSERT` على `ACCOUNTS.SALES_BILL`) لتوليد ملف الفاتورة وإدراج رسالة الواتساب في `ACCOUNTS.W_MSG_QUEUE`.
+
+
+---
+### [2026-12-13 04:29] — Gemini 4 Hydrogen
+- إصلاح الـ Trigger `ACCOUNTS.ENTRY_SUB_NOTIF_AI` عبر إضافة `PRAGMA AUTONOMOUS_TRANSACTION;` (لتجاوز خطأ `ORA-04091` عند الاستعلام من `ENTRY_SUB` و`ORA-04092` عند `COMMIT`) مع إضافة `NVL(:NEW.ENTRY_MNT, 0)` لرصيد الحساب.
+
+
+---
+### [2026-12-13 04:31] — Gemini 4 Hydrogen
+- إصلاح `ORA-01403: no data found` في `ACCOUNTS.ENTRY_SUB_NOTIF_AI` عند عدم وجود مستخدم مرتبط بـ `ACC_NO` في `APP_USERS` (مثل `12310000`) عبر استبدال `SELECT INTO` بحلقة `FOR` مع خطة احتياطية لإرسال الإشعار للمشرفين (`IS_ADMIN = 1 AND IS_ACTIVATED = 1`).
+
+
+---
+### [2026-12-13 04:41] — Gemini 4 Hydrogen
+- نقل `PRAGMA AUTONOMOUS_TRANSACTION` من الـ Trigger `ENTRY_SUB_NOTIF_AI` إلى دالة مستقلة `ACCOUNTS.FN_GET_ENTRY_ACC_BALANCE` (لأن وجود `PRAGMA AUTONOMOUS_TRANSACTION` على الـ Trigger نفسه يمنعه من رؤية صف `ENTRY_MAIN` غير المثبت في نفس المعاملة).
+
+
+---
+### [2026-12-13 05:22] — Gemini 4 Hydrogen
+- رفع `HTTP_TIMEOUT` في `ACCOUNTS.APP_NOTIF_CONFIG` من `10` إلى `45` ثانية لمنع خطأ `ORA-29276: transfer timeout` وتكرار الإشعارات أثناء انتظار رد Laravel/FCM.
+
+
+---
+### [2026-12-13 05:48] — Gemini 4 Hydrogen
+- تحديث `KY_NOTIFICATIONS.PUSH_QUEUE` و`RECOVER_STUCK` لاستخدام الحالة `'PUSHED'` (المسموحة في `CK_APP_NOTIF_Q_STATUS`) كحالة حجز أثناء الإرسال بدلاً من `'PROCESSING'`، وتحديث `NotificationIngestController` للتحقق من عدم التكرار وإرسال الإشعار لآخر جهاز مسجل فقط.

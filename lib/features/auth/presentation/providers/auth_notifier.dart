@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/network/dio_client.dart';
+import '../../../../core/notifications/notification_bootstrap.dart';
 import '../../../../core/storage/secure_storage_service.dart';
 import '../../../../core/utils/biometric_service.dart';
 import '../../../../core/utils/device_id_helper.dart';
@@ -14,6 +16,7 @@ import '../../data/models/permission_snapshot_model.dart';
 import '../../data/models/user_model.dart';
 import '../../data/repositories/auth_repository.dart';
 import 'permissions_notifier.dart';
+import '../../../notifications/data/repositories/notification_repository.dart';
 
 /// مزود خدمة التخزين الآمن
 final secureStorageProvider = Provider<SecureStorageService>((ref) {
@@ -496,6 +499,7 @@ class AuthNotifier extends Notifier<AuthState> {
         errorMessage: null,
         lastUsername: () => remembered,
       ).withPermissions(_snapshotFrom(response.user!));
+      await _registerPushDevice();
       return true;
     } else {
       state = state.copyWith(
@@ -571,6 +575,7 @@ class AuthNotifier extends Notifier<AuthState> {
         errorMessage: null,
         lastUsername: () => remembered,
       ).withPermissions(_snapshotFrom(response.user!));
+      await _registerPushDevice();
       return true;
     } else {
       // قد يكون الخادم رفض التوكن لأن معرّف التثبيت تغيّر (تحديث التطبيق) أو أُلغي
@@ -586,6 +591,42 @@ class AuthNotifier extends Notifier<AuthState> {
         errorMessage: response.message,
       );
       return false;
+    }
+  }
+
+  /// يسجل توكن FCM بعد المصادقة؛ الفشل لا يمنع الدخول إلى النظام.
+  /// Register the FCM token after authentication; failures never block sign-in.
+  Future<void> _registerPushDevice() async {
+    if (!NotificationBootstrap.firebaseReady) return;
+    try {
+      final messaging = FirebaseMessaging.instance;
+      final permission = await messaging.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+      if (permission.authorizationStatus == AuthorizationStatus.denied) return;
+      final fcmToken = await messaging.getToken();
+      if (fcmToken == null || fcmToken.isEmpty) return;
+      final deviceToken = await DeviceIdHelper.getDeviceToken(storage: _storage);
+      final deviceName = await DeviceIdHelper.getDeviceName();
+      final repository = NotificationRepository(ref.read(dioClientProvider).dio);
+      await repository.registerDevice(
+        deviceToken: deviceToken,
+        fcmToken: fcmToken,
+        platform: DeviceIdHelper.getPlatform(),
+        deviceName: deviceName,
+      );
+      messaging.onTokenRefresh.listen((token) async {
+        await repository.registerDevice(
+          deviceToken: deviceToken,
+          fcmToken: token,
+          platform: DeviceIdHelper.getPlatform(),
+          deviceName: deviceName,
+        );
+      });
+    } catch (_) {
+      // Firebase أو الشبكة غير متاحين: يبقى تسجيل الدخول واستخدام التطبيق سليماً.
     }
   }
 

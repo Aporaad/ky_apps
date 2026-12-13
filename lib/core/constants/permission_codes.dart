@@ -425,6 +425,11 @@ class Perm {
   static const String supportView = 'support.view';
   static const String supportUpdate = 'support.update';
 
+  // ── الإشعارات / notifications ────────────────────────────
+  static const String notificationsWildcard = 'notifications.*';
+  static const String notificationsView = 'notifications.view';
+  static const String notificationsUpdate = 'notifications.update';
+
   // ── الكشوفات الشخصية / my_statement ─────────────────────
   /// كشف مالي وكشف عمل خاصان بالموظف الحالي — لا يتطلبان اختيار حساب
   /// Personal statements scoped to the logged-in employee — no account picker needed.
@@ -730,6 +735,9 @@ const List<String> allPermissionCodes = [
   Perm.supportWildcard,
   Perm.supportView,
   Perm.supportUpdate,
+  Perm.notificationsWildcard,
+  Perm.notificationsView,
+  Perm.notificationsUpdate,
   Perm.myStatementWildcard,
   Perm.myStatementView,
   Perm.myStatementFinancial,
@@ -778,6 +786,7 @@ const List<String> permModuleOrder = [
   'whatsapp',
   'jobs',
   'support',
+  'notifications',
   'my_statement',
   'system',
 ];
@@ -823,6 +832,7 @@ const Map<String, String> permModuleLabels = {
   'whatsapp': 'خدمة رسائل واتساب',
   'jobs': 'إدارة المهام الزمنية',
   'support': 'الدعم والاستفسارات',
+  'notifications': 'الإشعارات',
   'my_statement': 'الكشوفات الشخصية',
   'system': 'النظام',
 };

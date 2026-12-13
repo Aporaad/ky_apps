@@ -2,6 +2,7 @@
     <!-- أذن الاتصال بالشبكة — مطلوب للتواصل مع واجهة API -->
     <!-- Internet permission — required to reach the Laravel API in release builds -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- أذونات المصادقة البيومترية -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <uses-permission android:name="android.permission.USE_FINGERPRINT"/>

@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:flutter/widgets.dart';
 import '../core/widgets/app_exit_guard.dart';
 import '../features/auth/presentation/screens/splash_screen.dart';
 import '../features/auth/presentation/screens/login_screen.dart';
@@ -8,7 +9,10 @@ import '../features/settings/presentation/screens/security_settings_screen.dart'
 
 /// موجه التطبيق المركزي (GoRouter)
 /// Centralized App Router with protected navigation
+final rootNavigatorKey = GlobalKey<NavigatorState>();
+
 final appRouter = GoRouter(
+  navigatorKey: rootNavigatorKey,
   initialLocation: '/splash',
   routes: [
     GoRoute(path: '/splash', builder: (context, state) => const SplashScreen()),

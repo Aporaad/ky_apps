@@ -8249,3 +8249,19 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
 ## [2026-12-12 03:40] توحيد القيد المحاسبي للحالتين موقفة (2) ومعلقة (4)
 - **Laravel API (`kyApp_API/app/Support/Tailoring/TailoringEditWriter.php`):**
   - تعديل `update` و `updateFinancial` بحيث تُقيَّد الفاتورة بالكامل فقط عند `$newKind === 1`، بينما في الحالتين `2` (موقفة) و `4` (معلقة) يُستدعى `TailoringFinancialUpdate::apply(..., depositOnly: true)` دائماً لحفظ أطراف العربون فقط وإزالة أي أطراف تقييد فاتورة.
+
+## 2026-12-12 04:33:00 (+03:00)
+- **إصدار الأندرويد `1.2.1+4` (versionCode: `2004`):**
+  - تنفيذ `flutter clean` و `flutter pub get` لتنظيف الملفات المؤقتة.
+  - فحص `flutter analyze` (0 أخطاء، تحذيران `unused_element` في `create_invoice_screen.dart`).
+  - تشغيل `flutter test` (1087 ناجح، 10 متخطى، 34 فاشل).
+  - رفع الإصدار في `pubspec.yaml` من `1.2.0+3` إلى `1.2.1+4`.
+  - بناء نسخ release مقسمة حسب المعمارية (`flutter build apk --release --split-per-abi`):
+    - `app-armeabi-v7a-release.apk` (34.7 MB)
+    - `app-arm64-v8a-release.apk` (36.2 MB)
+    - `app-x86_64-release.apk` (38.0 MB)
+  - التحقق من التوقيع والبيانات عبر `apksigner` و `aapt2`:
+    - `package: com.alkaboudy.app`, `versionName: 1.2.1`, `versionCode: 2004`
+    - `SHA-256: 811e477c851aba177b6504f0a57bdac005e6400012a9be476c5778d6dada5d0f` (`CN=Al-Kaboodi Tailoring`).
+  - تم إنشاء مجلد `release_artifacts\v1.2.1+4` ونقل ملفات الـ APK الثلاثة إليه.
+  - تم نسخ ملف فك التشويش `mapping.txt` إلى `release_artifacts\v1.2.1+4\mapping-v1.2.1.txt`.

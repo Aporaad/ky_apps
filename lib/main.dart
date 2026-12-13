@@ -1,15 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'core/notifications/notification_bootstrap.dart';
 import 'core/state/session_view_state.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/restart_widget.dart';
 import 'features/app_config/presentation/providers/app_config_notifier.dart';
 import 'features/auth/presentation/providers/auth_notifier.dart';
+import 'features/notifications/presentation/screens/notifications_inbox_screen.dart';
 import 'routing/app_router.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  NotificationBootstrap.onNotificationTap = (_) {
+    final navigator = rootNavigatorKey.currentState;
+    if (navigator == null) return false;
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) => const NotificationsInboxScreen(),
+      ),
+    );
+    return true;
+  };
+  await NotificationBootstrap.initialize();
   // نهيّئ لوحة الألوان من الكاش قبل أول بناء للسمة حتى يظهر الشكل الصحيح من البداية
   // Seed the palette from cache before the first theme build, so the correct look shows
   // from the very first frame (before the server sync completes).
@@ -19,6 +32,9 @@ Future<void> main() async {
   // RestartWidget must wrap ProviderScope so an API switch disposes every provider and its
   // in-memory cache instead of rebuilding KyApp while stale state remains alive.
   runApp(const RestartWidget(child: ProviderScope(child: KyApp())));
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    NotificationBootstrap.dispatchPendingTap();
+  });
 }
 
 /// التطبيق الرئيسي مع دعم التعريب الكامل واتجاه RTL

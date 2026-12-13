@@ -5,6 +5,7 @@ import '../../../core/utils/permission_check.dart';
 import '../../sales/presentation/screens/sales_dashboard_screen.dart';
 import '../../purchases/presentation/screens/purchases_dashboard_screen.dart';
 import '../../finance/presentation/screens/finance_dashboard_screen.dart';
+import '../../notifications/presentation/screens/notifications_inbox_screen.dart';
 import '../presentation/screens/sections/accounts_section.dart';
 import '../presentation/screens/sections/customers_section.dart';
 import '../presentation/screens/sections/home_dashboard_section.dart';
@@ -207,6 +208,13 @@ const List<PortalSection> portalSections = [
     icon: Icons.settings_outlined,
     builder: _buildSettings,
   ),
+  PortalSection(
+    id: 'notifications',
+    title: 'الإشعارات',
+    icon: Icons.notifications_outlined,
+    builder: _buildNotifications,
+    viewCodes: [Perm.notificationsView],
+  ),
 ];
 
 /// بحث قسم بمعرّفه في السجل الكامل — لتحويل معرّف الشريط السفلي إلى موضع في القائمة المرئية
@@ -258,3 +266,4 @@ Widget _buildStores(BuildContext _) => const StoresSection();
 Widget _buildManagement(BuildContext _) => const ManagementSection();
 Widget _buildServices(BuildContext _) => const ServicesSection();
 Widget _buildSettings(BuildContext _) => const SettingsSection();
+Widget _buildNotifications(BuildContext _) => const NotificationsInboxScreen();
