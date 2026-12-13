@@ -8282,3 +8282,9 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
 - إنشاء شاشة `NotificationComposeScreen` (إرسال مباشر / إدراج في الطابور + اختيار المستخدم المستهدف من القائمة).
 - إنشاء نافذة `NotificationConfigDialog` (إدارة `APP_NOTIF_CONFIG` + فحص الاتصال).
 - إضافة بطاقة **الإشعارات** في `ServicesDashboardScreen`.
+
+
+## 2026-12-13 20:50 (+03:00) — توحيد نافذة إشعاراتي
+- حذف `lib/features/notifications/presentation/screens/notifications_inbox_screen.dart` نهائياً.
+- تعديل `lib/main.dart` لفتح `NotificationCenterDialog` عند النقر على الإشعار.
+- تحديث `lib/features/notifications/presentation/widgets/notification_bell_button.dart` لإضافة التحديد التلقائي كمقروء عند الفتح، وزر البحث، وزر التحديث.

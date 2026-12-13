@@ -7,7 +7,7 @@ import 'core/theme/app_theme.dart';
 import 'core/widgets/restart_widget.dart';
 import 'features/app_config/presentation/providers/app_config_notifier.dart';
 import 'features/auth/presentation/providers/auth_notifier.dart';
-import 'features/notifications/presentation/screens/notifications_inbox_screen.dart';
+import 'features/notifications/presentation/widgets/notification_bell_button.dart';
 import 'routing/app_router.dart';
 
 Future<void> main() async {
@@ -46,10 +46,10 @@ class KyApp extends ConsumerWidget {
       }
       final navigator = rootNavigatorKey.currentState;
       if (navigator == null) return false;
-      navigator.push(
-        MaterialPageRoute<void>(
-          builder: (_) => const NotificationsInboxScreen(),
-        ),
+      showDialog<void>(
+        context: navigator.context,
+        barrierDismissible: true,
+        builder: (_) => const NotificationCenterDialog(),
       );
       return true;
     };

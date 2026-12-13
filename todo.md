@@ -4335,3 +4335,9 @@ the root scope, and the portal's `IndexedStack` keeps sections mounted across ta
 - [x] إنشاء `NotificationAdminController` وتسجيل 15 مساراً في `kyApp_API/routes/api.php` مع تسجيل النشاط والتدقيق في `ActivityLogger`.
 - [x] إضافة نماذج ومستودع ومزود إدارة الإشعارات في `lib/features/services/`.
 - [x] إنشاء واجهات `NotificationsLogScreen` و `NotificationComposeScreen` و `NotificationConfigDialog` وربطها في `ServicesDashboardScreen`.
+
+
+## 2026-12-13 20:50 (+03:00) — توحيد نافذة إشعاراتي وإصلاح القراءة التلقائية
+- [x] حذف `notifications_inbox_screen.dart` وتوجيه النقر على الإشعار في `main.dart` لفتح `NotificationCenterDialog`.
+- [x] تحديد الإشعارات غير المقروءة كمقروءة تلقائياً عند فتح `NotificationCenterDialog`.
+- [x] إضافة زري **البحث** و**التحديث** في أعلى نافذة `NotificationCenterDialog` مع شريط بحث فوري.

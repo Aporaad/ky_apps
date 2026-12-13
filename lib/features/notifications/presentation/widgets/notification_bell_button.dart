@@ -77,6 +77,37 @@ class NotificationCenterDialog extends ConsumerStatefulWidget {
 
 class _NotificationCenterDialogState
     extends ConsumerState<NotificationCenterDialog> {
+  bool _showSearch = false;
+  String _searchQuery = '';
+  bool _markedOnOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(_markAllReadOnOpen);
+  }
+
+  Future<void> _markAllReadOnOpen() async {
+    if (_markedOnOpen) return;
+    _markedOnOpen = true;
+    final items =
+        ref.read(notificationsProvider).asData?.value ??
+        const <AppNotificationModel>[];
+    final unread = items
+        .where((item) => item.deliveredAt == null && item.archiveId > 0)
+        .toList();
+    if (unread.isEmpty) return;
+    final repo = ref.read(notificationRepositoryProvider);
+    for (final item in unread) {
+      try {
+        await repo.acknowledge(item.archiveId);
+      } catch (_) {}
+    }
+    if (mounted) {
+      ref.invalidate(notificationsProvider);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final inbox = ref.watch(notificationsProvider);
@@ -107,11 +138,40 @@ class _NotificationCenterDialogState
             children: [
               _DialogHeader(
                 unreadCount: inbox.asData?.value
-                        ?.where((item) => item.deliveredAt == null)
+                        .where((item) => item.deliveredAt == null)
                         .length ??
                     0,
+                showSearch: _showSearch,
+                onToggleSearch: () => setState(() {
+                  _showSearch = !_showSearch;
+                  if (!_showSearch) _searchQuery = '';
+                }),
+                onRefresh: () => ref.invalidate(notificationsProvider),
                 onClose: () => Navigator.of(context).pop(),
               ),
+              if (_showSearch)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
+                  child: TextField(
+                    autofocus: true,
+                    decoration: InputDecoration(
+                      hintText: 'بحث في الإشعارات...',
+                      prefixIcon: const Icon(Icons.search, size: 20),
+                      suffixIcon: _searchQuery.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear, size: 18),
+                              onPressed: () =>
+                                  setState(() => _searchQuery = ''),
+                            )
+                          : null,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      isDense: true,
+                    ),
+                    onChanged: (v) => setState(() => _searchQuery = v.trim()),
+                  ),
+                ),
               Expanded(
                 child: inbox.when(
                   loading: () => const Center(child: CircularProgressIndicator()),
@@ -133,7 +193,23 @@ class _NotificationCenterDialogState
                         message: 'ستظهر الإشعارات الجديدة هنا بعد وصولها.',
                       );
                     }
-                    final items = [...sourceItems]..sort(_compareNewestFirst);
+                    final q = _searchQuery.toLowerCase();
+                    final items = sourceItems
+                        .where(
+                          (item) =>
+                              q.isEmpty ||
+                              item.title.toLowerCase().contains(q) ||
+                              item.body.toLowerCase().contains(q),
+                        )
+                        .toList()
+                      ..sort(_compareNewestFirst);
+                    if (items.isEmpty) {
+                      return const _DialogMessage(
+                        icon: Icons.search_off_rounded,
+                        title: 'لا توجد نتائج',
+                        message: 'جرّب البحث بكلمات أخرى.',
+                      );
+                    }
                     return RefreshIndicator(
                       onRefresh: () => ref
                           .refresh(notificationsProvider.future)
@@ -171,12 +247,9 @@ class _NotificationCenterDialogState
       }
     }
 
-    if (!mounted || !navigator.mounted) return;
-    navigator.pop();
-    await Future<void>.delayed(Duration.zero);
-    if (!navigator.mounted) return;
+    if (!mounted) return;
     await showDialog<void>(
-      context: navigator.context,
+      context: context,
       barrierDismissible: true,
       builder: (_) => NotificationDetailsDialog(item: item),
     );
@@ -205,9 +278,18 @@ class _NotificationCenterDialogState
 }
 
 class _DialogHeader extends StatelessWidget {
-  const _DialogHeader({required this.unreadCount, required this.onClose});
+  const _DialogHeader({
+    required this.unreadCount,
+    required this.showSearch,
+    required this.onToggleSearch,
+    required this.onRefresh,
+    required this.onClose,
+  });
 
   final int unreadCount;
+  final bool showSearch;
+  final VoidCallback onToggleSearch;
+  final VoidCallback onRefresh;
   final VoidCallback onClose;
 
   @override
@@ -258,6 +340,19 @@ class _DialogHeader extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+          IconButton(
+            tooltip: 'بحث',
+            icon: Icon(
+              showSearch ? Icons.search_off : Icons.search,
+              color: showSearch ? AppColors.primary : AppColors.textSecondary,
+            ),
+            onPressed: onToggleSearch,
+          ),
+          IconButton(
+            tooltip: 'تحديث',
+            icon: Icon(Icons.refresh, color: AppColors.textSecondary),
+            onPressed: onRefresh,
           ),
           IconButton(
             onPressed: onClose,
