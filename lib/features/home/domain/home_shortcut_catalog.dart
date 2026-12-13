@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:ky_apps/features/tailoring/presentation/screens/multi_invoice_host_screen.dart';
 
 import '../../../core/constants/permission_codes.dart';
@@ -33,7 +33,6 @@ import '../../purchases/presentation/screens/suppliers_list_screen.dart';
 import '../../finance/presentation/screens/finance_links.dart';
 import '../../finance/data/models/finance_document_key.dart';
 import '../../finance/data/models/finance_form_models.dart';
-import '../../tailoring/presentation/screens/cutting_bill_add_screen.dart';
 import '../../workers/presentation/screens/cutters_list_screen.dart';
 import '../../workers/presentation/screens/employees_list_screen.dart';
 import '../../workers/presentation/screens/tailors_list_screen.dart';
@@ -341,6 +340,14 @@ const List<HomeShortcut> homeShortcutCatalog = [
     icon: Icons.call_made_rounded,
     sectionId: 'finance',
     target: ScreenTarget(buildPaymentsScreen),
+    codes: [Perm.paymentsView],
+  ),
+  HomeShortcut(
+    id: 'finance.worker_withdrawals',
+    title: 'مسحوبات العاملين',
+    icon: Icons.payments_rounded,
+    sectionId: 'finance',
+    target: ScreenTarget(buildWorkerWithdrawalsScreen),
     codes: [Perm.paymentsView],
   ),
   HomeShortcut(

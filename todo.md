@@ -4341,3 +4341,7 @@ the root scope, and the portal's `IndexedStack` keeps sections mounted across ta
 - [x] حذف `notifications_inbox_screen.dart` وتوجيه النقر على الإشعار في `main.dart` لفتح `NotificationCenterDialog`.
 - [x] تحديد الإشعارات غير المقروءة كمقروءة تلقائياً عند فتح `NotificationCenterDialog`.
 - [x] إضافة زري **البحث** و**التحديث** في أعلى نافذة `NotificationCenterDialog` مع شريط بحث فوري.
+
+- [x] (2026-12-14 01:22) إعادة تنسيق وضبط ملف خطة مسحوبات العاملين `docs/worker-accounts endpoint_plan.md` وتحويله من JSON إلى Markdown منظم.
+
+- [x] (2026-12-14 01:27) إعادة تنسيق وضبط ملف خطة مسحوبات العاملين `docs/worker-accounts endpoint_plan.md` بالتعديلات الجديدة (صفر تغييرات على قاعدة البيانات، إعادة استخدام `payments.*`).

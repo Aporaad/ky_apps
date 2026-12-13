@@ -6,12 +6,14 @@ class FinanceAccount {
   final int curNo;
   final String curName;
   final String? boxKind;
+  final double? balance;
   const FinanceAccount({
     required this.accNo,
     required this.accName,
     this.curNo = 1,
     this.curName = '',
     this.boxKind,
+    this.balance,
   });
 
   factory FinanceAccount.fromJson(Map<String, dynamic> json) {
@@ -24,6 +26,7 @@ class FinanceAccount {
       boxKind:
           financeText(json, 'box_kind', arabic: false) ??
           financeText(json, 'kind', arabic: false),
+      balance: financeDouble(json, 'balance'),
     );
   }
   Map<String, dynamic> toJson() => {
@@ -32,6 +35,7 @@ class FinanceAccount {
     'cur_no': curNo,
     'cur_name': curName,
     'box_kind': boxKind,
+    'balance': balance,
   };
 }
 

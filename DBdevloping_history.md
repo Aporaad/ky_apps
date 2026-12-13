@@ -3045,3 +3045,9 @@ SUM(CASE WHEN m.P_QTY < 0 AND NVL(m.BILL_DOC_TYPE, -1) <> 2
 - توسيع قيد `CK_APP_NOTIF_Q_STATUS` في `APP_NOTIFICATIONS_QUEUE` ليشمل `'PAUSED'`.
 - إضافة 4 صلاحيات جديدة في `APP_PERMISSIONS` (IDs 478–481): `notifications.create`, `notifications.delete`, `notifications.toggle`, `notifications.settings_manage`.
 - توثيق السكربت في `kyApp_API/database/oracle/17_notifications_admin_updates.sql`.
+
+### [2026-12-14 00:39] إصلاح التريجر `ACCOUNTS.ENTRY_SUB_WMSG` (Gemini 4 Hydrogen)
+- حماية استعلامات `CUR_CODE` و `ENTRY_MAIN` و `CORP` و `W_MSG_TEMPLATE` بكتل `EXCEPTION WHEN NO_DATA_FOUND` مع قيم افتراضية آمنة لمنع توقف التريجر صامتاً.
+- تصحيح حساب `v_cust_balance` بإضافة `+ NVL(:NEW.ENTRY_MNT, 0)` إلى ناتج `FN_GET_ENTRY_ACC_BALANCE` لأنها تعمل بـ `AUTONOMOUS_TRANSACTION`.
+- التحقق من `v_tel_clean IS NOT NULL` قبل `TO_NUMBER`، واستبدال `WHEN OTHERS THEN NULL;` بـ `RAISE_APPLICATION_ERROR(-20001, ...)` لكشف أي خطأ فعلي أثناء الإدراج.
+- حالة التريجر بعد التعديل: `VALID`.

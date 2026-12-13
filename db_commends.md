@@ -4489,3 +4489,10 @@ INSERT INTO APP_PERMISSIONS (PERMISSION_ID, PERMISSION_CODE, MODULE_CODE, ACTION
 INSERT INTO APP_PERMISSIONS (PERMISSION_ID, PERMISSION_CODE, MODULE_CODE, ACTION_CODE, NAME_AR, NAME_EN, IS_CORE, SORT_ORDER, IS_ACTIVE, DESCRIPTION_AR, CREATED_ON) VALUES (480, 'notifications.toggle', 'notifications', 'toggle', 'Toggle notification', 'Toggle notification', 0, 6, 1, 'Pause, resume, resend, or send-now notifications', SYSDATE);
 INSERT INTO APP_PERMISSIONS (PERMISSION_ID, PERMISSION_CODE, MODULE_CODE, ACTION_CODE, NAME_AR, NAME_EN, IS_CORE, SORT_ORDER, IS_ACTIVE, DESCRIPTION_AR, CREATED_ON) VALUES (481, 'notifications.settings_manage', 'notifications', 'settings_manage', 'Manage notification settings', 'Manage notification settings', 0, 7, 1, 'View/update APP_NOTIF_CONFIG and test connection', SYSDATE);
 ```
+
+### [2026-12-14 00:39] - Model: Gemini 4 Hydrogen
+```sql
+CREATE OR REPLACE TRIGGER ACCOUNTS.ENTRY_SUB_WMSG
+AFTER INSERT ON ACCOUNTS.ENTRY_SUB FOR EACH ROW
+-- تم تحديث التريجر لحماية استعلامات البحث من NO_DATA_FOUND وتصحيح v_cust_balance وإظهار الأخطاء عبر RAISE_APPLICATION_ERROR
+```

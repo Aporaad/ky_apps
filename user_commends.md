@@ -4559,3 +4559,14 @@ b.CUST_NO = :cust AND b.CUTTING_OR_SLAES = :k'                    .' AND s.BENEF
 - **النموذج:** Gemini 4 Hydrogen
 - **الأمر:**
   حذف واجهة مركز الإشعارات واعتماد نافذة إشعاراتي عند النقر على الإشعار، مع التحديد التلقائي كمقروء وإضافة زري التحديث والبحث.
+
+### 2026-12-14 01:22 | النموذج: Gemini 4 Hydrogen (Low)
+```
+@[c:\Users\Mujeeb\Desktop\arslan\ky_apps\docs\worker-accounts endpoint_plan.md] 
+قم بعمل اعاده تنسيق وظبط للحطه التاليه 
+```
+
+### 2026-12-14 01:27 | النموذج: Gemini 4 Hydrogen (Low)
+```
+تمام نسق الملف مره اخرى بالتعديلات الجديده @[c:\Users\Mujeeb\Desktop\arslan\ky_apps\docs\worker-accounts endpoint_plan.md] 
+```

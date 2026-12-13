@@ -9,18 +9,21 @@ import '../providers/finance_providers.dart';
 import '../widgets/finance_list_actions.dart';
 import '../widgets/finance_list_panel.dart';
 import '../widgets/voucher_card.dart';
+import 'worker_withdrawals_list_body.dart';
 
 class VouchersScreen extends ConsumerStatefulWidget {
   final VoucherDirection direction;
   final ValueChanged<VoucherKey> onOpen;
   final ValueChanged<VoucherKey> onEdit;
   final VoidCallback onCreate;
+  final bool workerOnly;
   const VouchersScreen({
     super.key,
     required this.direction,
     required this.onOpen,
     required this.onEdit,
     required this.onCreate,
+    this.workerOnly = false,
   });
 
   @override
@@ -57,13 +60,20 @@ class _VouchersScreenState extends ConsumerState<VouchersScreen>
     final listKey = (direction: widget.direction, kind: VoucherKind.values[_tabs.index]);
     final provider = vouchersProvider(listKey);
     final state = ref.watch(provider);
+    final workerState = ref.watch(workerWithdrawalsProvider);
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(widget.direction.pluralLabel),
         actions: [
-          if (allowed)
+          if (allowed && widget.workerOnly)
+            FinanceListActions(
+              state: workerState,
+              notifier: ref.read(workerWithdrawalsProvider.notifier),
+              direction: widget.direction,
+            ),
+          if (allowed && !widget.workerOnly)
             FinanceListActions(
               state: state,
               notifier: ref.read(provider.notifier),
@@ -71,7 +81,7 @@ class _VouchersScreenState extends ConsumerState<VouchersScreen>
             ),
         ],
         bottom:
-            allowed
+            allowed && !widget.workerOnly
                 ? TabBar(
                   controller: _tabs,
                   isScrollable: true,
@@ -85,6 +95,12 @@ class _VouchersScreenState extends ConsumerState<VouchersScreen>
       body:
           !allowed
               ? const Center(child: Text('لا توجد صلاحية لعرض السندات'))
+              : widget.workerOnly
+              ? WorkerWithdrawalsListBody(
+                  onOpen: widget.onOpen,
+                  onEdit: widget.onEdit,
+                  onCreate: widget.onCreate,
+                )
               : TabBarView(
                 controller: _tabs,
                 children: [

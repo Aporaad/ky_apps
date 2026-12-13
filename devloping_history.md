@@ -8288,3 +8288,9 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
 - حذف `lib/features/notifications/presentation/screens/notifications_inbox_screen.dart` نهائياً.
 - تعديل `lib/main.dart` لفتح `NotificationCenterDialog` عند النقر على الإشعار.
 - تحديث `lib/features/notifications/presentation/widgets/notification_bell_button.dart` لإضافة التحديد التلقائي كمقروء عند الفتح، وزر البحث، وزر التحديث.
+
+### 2026-12-14 01:22
+- إعادة تنسيق وضبط خطة تنفيذ قسم «مسحوبات العاملين» في `docs/worker-accounts endpoint_plan.md` إلى صيغة Markdown منسقة مع جداول وقائمة مهام وبوابات تحقق.
+
+### 2026-12-14 01:27
+- إعادة تنسيق وضبط `docs/worker-accounts endpoint_plan.md` وفق النسخة المحدّثة من الخطة (صفر تغييرات على Oracle، إعادة استخدام صلاحيات `payments.*`، وتحديث المراحل وقائمة المهام).
