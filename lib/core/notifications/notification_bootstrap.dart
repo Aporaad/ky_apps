@@ -116,13 +116,22 @@ class NotificationBootstrap {
         importance: Importance.high,
         priority: Priority.high,
         color: const Color(0xFF7C2D12),
+        largeIcon: const DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
+        subText: 'الكبودي للخياطة الرجالية',
+        ticker: displayTitle,
+        category: AndroidNotificationCategory.message,
+        visibility: NotificationVisibility.public,
         styleInformation: BigTextStyleInformation(
           displayBody,
           contentTitle: displayTitle,
           summaryText: 'الكبودي للخياطة الرجالية',
         ),
       ),
-      iOS: const DarwinNotificationDetails(),
+      iOS: const DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+      ),
     );
 
     final id = int.tryParse(message.data['notif_id']?.toString() ?? '') ??

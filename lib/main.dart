@@ -12,16 +12,6 @@ import 'routing/app_router.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  NotificationBootstrap.onNotificationTap = (_) {
-    final navigator = rootNavigatorKey.currentState;
-    if (navigator == null) return false;
-    navigator.push(
-      MaterialPageRoute<void>(
-        builder: (_) => const NotificationsInboxScreen(),
-      ),
-    );
-    return true;
-  };
   await NotificationBootstrap.initialize();
   // نهيّئ لوحة الألوان من الكاش قبل أول بناء للسمة حتى يظهر الشكل الصحيح من البداية
   // Seed the palette from cache before the first theme build, so the correct look shows
@@ -46,6 +36,35 @@ class KyApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    NotificationBootstrap.onNotificationTap = (_) {
+      final authState = ref.read(authNotifierProvider);
+      // إذا كان فحص الجلسة الأولي قيد التنفيذ، نؤجّل فتح الإشعار حتى تكتمل النتيجة
+      if (authState.isLoading) return false;
+      if (!authState.isAuthenticated) {
+        appRouter.go('/login');
+        return true;
+      }
+      final navigator = rootNavigatorKey.currentState;
+      if (navigator == null) return false;
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const NotificationsInboxScreen(),
+        ),
+      );
+      return true;
+    };
+
+    ref.listen(authNotifierProvider.select((s) => s.isLoading), (
+      previous,
+      next,
+    ) {
+      if (previous == true && !next) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          NotificationBootstrap.dispatchPendingTap();
+        });
+      }
+    });
+
     // نراقب التهيئة: أي حفظ جديد يعيد بناء ThemeData من `AppPalette` المحدَّث
     // Watch the config: any save rebuilds ThemeData from the updated AppPalette.
     final appName = ref.watch(

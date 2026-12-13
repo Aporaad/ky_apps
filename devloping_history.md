@@ -8265,3 +8265,11 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
     - `SHA-256: 811e477c851aba177b6504f0a57bdac005e6400012a9be476c5778d6dada5d0f` (`CN=Al-Kaboodi Tailoring`).
   - تم إنشاء مجلد `release_artifacts\v1.2.1+4` ونقل ملفات الـ APK الثلاثة إليه.
   - تم نسخ ملف فك التشويش `mapping.txt` إلى `release_artifacts\v1.2.1+4\mapping-v1.2.1.txt`.
+
+
+## 2026-12-13 06:16 — تحسين نظام الإشعارات المحلية وتأمينه
+- **النموذج المنفذ:** Gemini 4 Hydrogen
+- **الملفات المعدلة:**
+  - `lib/main.dart`: ربط `NotificationBootstrap.onNotificationTap` بحالة `authNotifierProvider` بحيث يتم تأجيل التنقل أثناء فحص الجلسة، والتوجيه إلى `/login` عند عدم تسجيل الدخول، وفتح `NotificationsInboxScreen` فقط عند المصادقة.
+  - `lib/core/notifications/notification_bootstrap.dart`: إضافة `largeIcon` لشعار التطبيق (`@mipmap/ic_launcher`) بحجمه الكبير وألوانه الكاملة مع `hideExpandedLargeIcon: false` وتحسين تنسيق `BigTextStyleInformation` وخصائص الإشعار (`subText`, `ticker`, `category`, `visibility`).
+  - `lib/features/employee_portal/domain/portal_sections.dart`: حذف قسم `notifications` من `portalSections` والاكتفاء بزر الجرس لفتح نافذة الإشعارات.

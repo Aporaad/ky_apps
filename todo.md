@@ -4322,3 +4322,9 @@ the root scope, and the portal's `IndexedStack` keeps sections mounted across ta
 ## 2026-12-12 04:22:30 (+03:00)
 - [ ] بناء الإصدار `1.2.1+4` من تطبيق الأندرويد (نسخ نظيفة وخفيفة `--split-per-abi`) بعد التنظيف والتحقق من التوقيع والاختبارات.
 - [x] نسخ ملف `mapping.txt` إلى `release_artifacts\v1.2.1+4\mapping-v1.2.1.txt` (2026-12-12 04:35:33 +03:00).
+
+
+## 2026-12-13 06:16 — تحسين نظام الإشعارات المحلية
+- [x] التحقق من تسجيل الدخول عند النقر على الإشعار والتوجيه لشاشة الدخول عند عدم المصادقة (`lib/main.dart`)
+- [x] تحسين تصميم قالب الإشعارات وتكبير شعار التطبيق وإظهاره بألوانه الكاملة (`lib/core/notifications/notification_bootstrap.dart`)
+- [x] حذف قسم الإشعارات من اللوحة الجانبية والاكتفاء بزر الجرس (`lib/features/employee_portal/domain/portal_sections.dart`)
