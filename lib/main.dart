@@ -7,6 +7,7 @@ import 'core/theme/app_theme.dart';
 import 'core/widgets/restart_widget.dart';
 import 'features/app_config/presentation/providers/app_config_notifier.dart';
 import 'features/auth/presentation/providers/auth_notifier.dart';
+import 'features/auth/presentation/widgets/reauth_dialog.dart';
 import 'features/notifications/presentation/widgets/notification_bell_button.dart';
 import 'routing/app_router.dart';
 
@@ -31,6 +32,8 @@ Future<void> main() async {
 /// Main Application with full Arabic localization and RTL support
 /// أصبح `ConsumerWidget` يراقب تهيئة التطبيق فيُعيد بناء السمة والعنوان فور تغيّرهما.
 /// Now a [ConsumerWidget] that watches the app config, rebuilding the theme and title live.
+bool _isReauthDialogOpen = false;
+
 class KyApp extends ConsumerWidget {
   const KyApp({super.key});
 
@@ -96,8 +99,40 @@ class KyApp extends ConsumerWidget {
         // path means none is ever missed — the same lesson as routing.
         // The helper passes `reload: false`: no section is coming back into
         // view, so refetching would only burn bandwidth.
+        if (_isReauthDialogOpen) {
+          _isReauthDialogOpen = false;
+          final nav = rootNavigatorKey.currentState;
+          if (nav != null && nav.canPop()) {
+            nav.pop();
+          }
+        }
         resetSessionViewState(ref);
         appRouter.go('/login');
+      }
+    });
+
+    ref.listen(authNotifierProvider.select((s) => s.requiresReauth), (
+      previous,
+      next,
+    ) {
+      if (previous != true && next) {
+        if (_isReauthDialogOpen) return;
+        final navigator = rootNavigatorKey.currentState;
+        if (navigator == null) return;
+        _isReauthDialogOpen = true;
+        showDialog<void>(
+          context: navigator.context,
+          barrierDismissible: false,
+          builder: (_) => const ReauthDialog(),
+        ).whenComplete(() {
+          _isReauthDialogOpen = false;
+        });
+      } else if (previous == true && !next && _isReauthDialogOpen) {
+        _isReauthDialogOpen = false;
+        final navigator = rootNavigatorKey.currentState;
+        if (navigator != null && navigator.canPop()) {
+          navigator.pop();
+        }
       }
     });
 

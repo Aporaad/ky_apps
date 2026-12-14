@@ -35,9 +35,11 @@ class ErrorInterceptor extends Interceptor {
     final isAuthAttempt = path.endsWith('/auth/login') ||
         path.endsWith('/auth/biometric/login');
     if (err.response?.statusCode == 401 && !isFallbackRetry && !isAuthAttempt) {
-      // حذف التوكن المنتهي الصلاحية وتسجيل الخروج التلقائي
-      await _storage.clearAll();
-      onUnauthorized?.call();
+      if (onUnauthorized != null) {
+        onUnauthorized!.call();
+      } else {
+        await _storage.clearAll();
+      }
     }
     return handler.next(err);
   }

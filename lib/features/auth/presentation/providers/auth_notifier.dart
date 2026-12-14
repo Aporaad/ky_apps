@@ -29,7 +29,7 @@ final dioClientProvider = Provider<DioClient>((ref) {
   return DioClient(
     storage: storage,
     onUnauthorized: () {
-      ref.read(authNotifierProvider.notifier).forceLogout();
+      ref.read(authNotifierProvider.notifier).handleUnauthorized();
     },
     // موعد الجلسة يصل من ترويسة كل رد، ويُبلَّغ للحارس المحلي في نفس اللحظة التي يجددها الخادم
     // The deadline arrives on every response and goes straight to the watchdog, in the same moment
@@ -80,6 +80,8 @@ class AuthState {
   /// آخر اسم مستخدم نجح تسجيله على هذا الجهاز — لتعبئة حقل الدخول تلقائياً عند فتح التطبيق
   /// The last successfully signed-in username on this device, used to prefill the login field.
   final String? lastUsername;
+  final bool requiresReauth;
+  final String? reauthReason;
 
   const AuthState({
     this.isAuthenticated = false,
@@ -94,6 +96,8 @@ class AuthState {
     this.isAdmin = false,
     this.sessionExpiresAt,
     this.lastUsername,
+    this.requiresReauth = false,
+    this.reauthReason,
   });
 
   /// هل يملك المستخدم هذه الصلاحية؟ — نفس قواعد `PermissionResolver::can` حرفياً
@@ -134,6 +138,8 @@ class AuthState {
     // نفس الخدعة لاسم المستخدم: زر المسح يجب أن يستطيع تصفيره صراحةً
     // The same trick for the username: the clear button must be able to null it explicitly.
     String? Function()? lastUsername,
+    bool? requiresReauth,
+    String? Function()? reauthReason,
   }) {
     return AuthState(
       isAuthenticated: isAuthenticated ?? this.isAuthenticated,
@@ -149,6 +155,8 @@ class AuthState {
       sessionExpiresAt:
           sessionExpiresAt != null ? sessionExpiresAt() : this.sessionExpiresAt,
       lastUsername: lastUsername != null ? lastUsername() : this.lastUsername,
+      requiresReauth: requiresReauth ?? this.requiresReauth,
+      reauthReason: reauthReason != null ? reauthReason() : this.reauthReason,
     );
   }
 
@@ -319,9 +327,12 @@ class AuthNotifier extends Notifier<AuthState> {
       return;
     }
 
+    if (state.requiresReauth) return;
     if (!_deadlinePassed(deadline)) return;
 
-    forceLogout();
+    requestReauth(
+      reason: 'انتهت صلاحية الجلسة، يرجى إعادة تسجيل الدخول للمتابعة دون فقدان بياناتك',
+    );
   }
 
   Future<void> _keepSessionAlive() async {
@@ -498,12 +509,14 @@ class AuthNotifier extends Notifier<AuthState> {
         user: response.user,
         errorMessage: null,
         lastUsername: () => remembered,
+        requiresReauth: false,
+        reauthReason: () => null,
       ).withPermissions(_snapshotFrom(response.user!));
       await _registerPushDevice();
       return true;
     } else {
       state = state.copyWith(
-        isAuthenticated: false,
+        isAuthenticated: state.requiresReauth ? state.isAuthenticated : false,
         isLoading: false,
         errorMessage: response.message,
       );
@@ -574,6 +587,8 @@ class AuthNotifier extends Notifier<AuthState> {
         user: response.user,
         errorMessage: null,
         lastUsername: () => remembered,
+        requiresReauth: false,
+        reauthReason: () => null,
       ).withPermissions(_snapshotFrom(response.user!));
       await _registerPushDevice();
       return true;
@@ -585,7 +600,7 @@ class AuthNotifier extends Notifier<AuthState> {
       // reread it to hide the fingerprint button instead of promising a login that cannot work.
       await refreshBiometricStatus();
       state = state.copyWith(
-        isAuthenticated: false,
+        isAuthenticated: state.requiresReauth ? state.isAuthenticated : false,
         isLoading: false,
         isBiometricLoading: false,
         errorMessage: response.message,
@@ -690,6 +705,30 @@ class AuthNotifier extends Notifier<AuthState> {
   /// token survives on the device and the next app start reads back as "signed in". clearAll keeps
   /// the biometric enrollment and the API URL, exactly as a normal logout does, so an idle timeout
   /// never costs the user their fingerprint sign-in.
+  /// معالجة 401 من الخادم: إذا كان المستخدم داخل الجلسة نطلب إعادة مصادقة منبثقة دون طرده
+  void handleUnauthorized() {
+    if (state.isAuthenticated) {
+      requestReauth(
+        reason: 'انتهت صلاحية الجلسة أو انقطع الاتصال، يرجى إعادة تسجيل الدخول للمتابعة دون فقدان بياناتك',
+      );
+      return;
+    }
+    forceLogout();
+  }
+
+  /// طلب إعادة تسجيل الدخول في نافذة منبثقة مع الحفاظ على الشاشة الحالية والمدخلات
+  void requestReauth({String? reason}) {
+    if (!state.isAuthenticated || state.requiresReauth) return;
+    _isRefreshingSession = false;
+    state = state.copyWith(
+      requiresReauth: true,
+      reauthReason: () =>
+          reason ??
+          'انتهت صلاحية الجلسة، يرجى إعادة تسجيل الدخول للمتابعة دون فقدان بياناتك',
+      errorMessage: null,
+    );
+  }
+
   void forceLogout({String? reason, bool silent = false}) {
     _lastUserActivityAt = null;
     _isRefreshingSession = false;

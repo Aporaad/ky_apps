@@ -8308,3 +8308,15 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
 - إنشاء `lib/features/finance/presentation/widgets/worker_account_picker_dialog.dart` و`cash_box_picker_dialog.dart` لاختيار الحسابات في منتصف الشاشة مع البحث.
 - إعادة هيكلة `lib/features/finance/presentation/screens/worker_withdrawal_form_screen.dart` بثلاث مناطق واضحة وتسلسل التنقل التلقائي ونموذج تأكيد الإنشاء.
 - إضافة اختصار `finance.worker_withdrawals_create` في `lib/features/home/domain/home_shortcut_catalog.dart`.
+
+## 2026-12-14 19:20 — معالجة انقطاع المصادقة/الاتصال بنافذة منبثقة دون فقدان المدخلات
+- إضافة `requiresReauth` و`reauthReason` إلى `AuthState` مع دوال `handleUnauthorized()` و`requestReauth()` في `lib/features/auth/presentation/providers/auth_notifier.dart`.
+- تحديث `ErrorInterceptor` (`lib/core/network/error_interceptor.dart`) لتمرير `401` إلى `onUnauthorized` دون مسح التخزين المحلي مسبقاً.
+- إنشاء نافذة `ReauthDialog` (`lib/features/auth/presentation/widgets/reauth_dialog.dart`) لإعادة تسجيل الدخول بكلمة المرور أو البصمة مع الحفاظ على الشاشة الخلفية.
+- ربط `ReauthDialog` مركزياً في `KyApp` (`lib/main.dart`) مع منع التكرار.
+- إضافة اختبارات الوحدة في `test/features/auth/reauth_flow_test.dart` واجتيازها.
+
+### 2026-12-14 20:10 — إصلاح بطء وتعليق الخادم في «كل المقاسات» و«كل المستفيدين»
+- **`kyApp_API/app/Http/Controllers/Tailoring/TailoringLookupController.php`**:
+  - `previousModels()`: تقييد المسح عند `scope=all` بدون بحث إلى أحدث 5000 سجل (`SEQ_NO >= MAX(SEQ_NO) - 5000`) لتفادي فرز كامل التاريخ.
+  - `beneficiaries()`: إضافة `ROWNUM <= :cap` لفرع `scope=all` ودفع فلتر البحث (`q`) إلى SQL `WHERE`.

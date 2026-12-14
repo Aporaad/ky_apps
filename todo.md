@@ -4356,3 +4356,4 @@ the root scope, and the portal's `IndexedStack` keeps sections mounted across ta
 - [x] إضافة اختصار «إنشاء مسحوبات العاملين» في الشاشة الرئيسية.
 
 - [x] **2026-12-14 19:20** — إصلاح مشكلة طرد المستخدم وفقدان المدخلات عند انقطاع الاتصال أو انتهاء الجلسة أثناء العمل عبر تحويل حالات `401` وانتهاء المهلة إلى نافذة إعادة تسجيل دخول منبثقة (`ReauthDialog`) تحافظ على الشاشة الحالية والمدخلات.
+- [x] (2026-12-14 20:10) إصلاح بطء وتعليق الخادم في `TailoringLookupController` عند طلب `previous-models?scope=all` و`beneficiaries?scope=all` بتقييد نطاق `SEQ_NO` لآخر 5000 سجل في `previousModels` وإضافة سقف `ROWNUM <= :cap` ودفع البحث إلى SQL في `beneficiaries`.

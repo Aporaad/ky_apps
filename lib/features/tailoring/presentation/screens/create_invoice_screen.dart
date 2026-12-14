@@ -6442,6 +6442,7 @@ class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
         _loading = false;
         _error = null;
       });
+      tick.value++;
     } on TailoringCreateException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -6450,9 +6451,11 @@ class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
       });
       tick.value++;
     } on DioException catch (e) {
-      if (!mounted || CancelToken.isCancel(e)) return;
+      if (!mounted) return;
       setState(() {
-        _error = 'تعذّر جلب كل المقاسات';
+        if (!CancelToken.isCancel(e)) {
+          _error = 'تعذّر جلب المقاسات';
+        }
         _loading = false;
       });
       tick.value++;
