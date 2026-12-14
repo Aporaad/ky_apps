@@ -4610,6 +4610,11 @@ class _CustomerSearchListBodyState extends State<_CustomerSearchListBody> {
           controller: _search,
           autofocus: true,
           textInputAction: TextInputAction.next,
+          onSubmitted: (_) {
+            if (_results.isNotEmpty) {
+              FocusScope.of(context).nextFocus();
+            }
+          },
           style: TextStyle(fontSize: 13),
           decoration: InputDecoration(
             hintText: 'ابحث بالاسم أو الهاتف أو الرقم',
@@ -6461,7 +6466,13 @@ class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
       children: [
         TextField(
           controller: _search,
+          autofocus: true,
           textInputAction: TextInputAction.next,
+          onSubmitted: (_) {
+            if (_filtered.isNotEmpty) {
+              FocusScope.of(context).nextFocus();
+            }
+          },
           style: TextStyle(fontSize: 13),
           decoration: InputDecoration(
             hintText:
@@ -6789,7 +6800,13 @@ class _BeneficiariesBodyState extends State<_BeneficiariesBody> {
       children: [
         TextField(
           controller: _search,
+          autofocus: true,
           textInputAction: TextInputAction.next,
+          onSubmitted: (_) {
+            if (names != null && names.isNotEmpty) {
+              FocusScope.of(context).nextFocus();
+            }
+          },
           style: TextStyle(fontSize: 13),
           decoration: InputDecoration(
             hintText: 'ابحث عن مستفيد',
@@ -7031,6 +7048,11 @@ class _FabricMainPickerBodyState extends State<_FabricMainPickerBody> {
           controller: _search,
           autofocus: true,
           textInputAction: TextInputAction.next,
+          onSubmitted: (_) {
+            if (_fabrics.isNotEmpty) {
+              FocusScope.of(context).nextFocus();
+            }
+          },
           style: TextStyle(fontSize: 13),
           decoration: InputDecoration(
             hintText: 'ابحث باسم القماش',

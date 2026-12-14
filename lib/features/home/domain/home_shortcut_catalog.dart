@@ -18,6 +18,7 @@ import '../../admin/presentation/screens/security_settings_screen.dart'
 import '../../app_config/presentation/screens/app_config_screen.dart';
 import '../../customers/presentation/screens/add_customer_screen.dart';
 import '../../customers/presentation/screens/all_customers_screen.dart';
+import '../../finance/presentation/screens/worker_withdrawal_host_screen.dart';
 import '../../sales/presentation/screens/sales_invoice_form_screen.dart';
 import '../../sales/presentation/screens/sales_invoices_list_screen.dart';
 import '../../sales/presentation/screens/sales_reports_screen.dart';
@@ -349,6 +350,14 @@ const List<HomeShortcut> homeShortcutCatalog = [
     sectionId: 'finance',
     target: ScreenTarget(buildWorkerWithdrawalsScreen),
     codes: [Perm.paymentsView],
+  ),
+  HomeShortcut(
+    id: 'finance.worker_withdrawals_create',
+    title: 'إنشاء مسحوبات العاملين',
+    icon: Icons.add_card_rounded,
+    sectionId: 'finance',
+    target: ScreenTarget(_buildWorkerWithdrawalCreateScreen),
+    codes: [Perm.paymentsCreate],
   ),
   HomeShortcut(
     id: 'finance.search',
@@ -924,3 +933,6 @@ Future<void> _openNewReceipt(BuildContext context) async {
 Future<void> _openNewPayment(BuildContext context) async {
   await openVoucherForm(context, VoucherDirection.payment);
 }
+
+
+Widget _buildWorkerWithdrawalCreateScreen() => const WorkerWithdrawalHostScreen();

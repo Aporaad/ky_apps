@@ -8294,3 +8294,17 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
 
 ### 2026-12-14 01:27
 - إعادة تنسيق وضبط `docs/worker-accounts endpoint_plan.md` وفق النسخة المحدّثة من الخطة (صفر تغييرات على Oracle، إعادة استخدام صلاحيات `payments.*`، وتحديث المراحل وقائمة المهام).
+
+### 2026-12-14 02:50 — إصلاح تقييد أطراف فاتورة التفصيل حسب العميل والمستفيدين
+- **الملفات المعدلة (`kyApp_API`):**
+  - `app/Support/Tailoring/TailoringPosting.php`: إضافة `groupBeneficiaryLines()` وتعديل `postBill()` لإدراج طرف المبيعات الدائن أولاً ثم إدراج طرف مدين منفصل لكل عميل/مستفيد بنفس `ACC_NO` و`GIVING` العميل الرئيسي.
+  - `app/Http/Controllers/Tailoring/TailoringCreateController.php`: تمرير `party_lines` المجمعة إلى `TailoringPosting::postBill()`.
+  - `app/Support/Tailoring/TailoringEditWriter.php`: تمرير `party_lines` المجمعة في `postInvoiceJournal()`.
+  - `app/Support/Tailoring/TailoringFinancialUpdate.php`: تحديث `targetLines()` لدعم أطراف المستفيدين المتعددة.
+  - `tests/Feature/TailoringCreateTest.php`: إضافة اختبار `groupBeneficiaryLines splits customer and beneficiaries with exact counts and totals`.
+
+
+## 2026-12-14 02:58
+- إنشاء `lib/features/finance/presentation/widgets/worker_account_picker_dialog.dart` و`cash_box_picker_dialog.dart` لاختيار الحسابات في منتصف الشاشة مع البحث.
+- إعادة هيكلة `lib/features/finance/presentation/screens/worker_withdrawal_form_screen.dart` بثلاث مناطق واضحة وتسلسل التنقل التلقائي ونموذج تأكيد الإنشاء.
+- إضافة اختصار `finance.worker_withdrawals_create` في `lib/features/home/domain/home_shortcut_catalog.dart`.

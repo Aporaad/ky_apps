@@ -273,7 +273,7 @@ class _MultiInvoiceHostScreenState extends State<MultiInvoiceHostScreen> {
   @override
   Widget build(BuildContext context) {
     final narrow = MediaQuery.sizeOf(context).width < 600;
-    final railWidth = _railOpen ? 200.0 : 52.0;
+    final railWidth = _railOpen ? 200.0 : (narrow ? 0.0 : 52.0);
     // على الشاشات الضيقة يُفتح الشريط فوق المحتوى بدل دفعه — لا فيضان ولا ضغط.
     // On narrow screens the open rail overlays the content instead of pushing it —
     // no overflow and no squeeze.
@@ -330,27 +330,28 @@ class _MultiInvoiceHostScreenState extends State<MultiInvoiceHostScreen> {
                 ],
               ),
             ),
-            Positioned(
-              top: 0,
-              bottom: 0,
-              right: 0,
-              width: railWidth,
-              child: MultiInvoiceRail(
-                sessions: [
-                  for (final s in _sessions)
-                    (id: s.id, label: s.label, dirty: s.dirty),
-                ],
-                activeIndex: _active,
-                open: _railOpen,
-                onSelect: (index) => setState(() => _active = index),
-                onClose: (id) => _closeSession(id, confirm: true),
-                onAdd: _addSession,
+            if (railWidth > 0)
+              Positioned(
+                top: 0,
+                bottom: 0,
+                right: 0,
+                width: railWidth,
+                child: MultiInvoiceRail(
+                  sessions: [
+                    for (final s in _sessions)
+                      (id: s.id, label: s.label, dirty: s.dirty),
+                  ],
+                  activeIndex: _active,
+                  open: _railOpen,
+                  onSelect: (index) => setState(() => _active = index),
+                  onClose: (id) => _closeSession(id, confirm: true),
+                  onAdd: _addSession,
+                ),
               ),
-            ),
             Positioned(
               top: 0,
               bottom: 0,
-              right: railWidth - 08,
+              right: railWidth > 0 ? railWidth - 8 : 4,
               child: SizedBox(
                 width: 36,
                 child: Center(
