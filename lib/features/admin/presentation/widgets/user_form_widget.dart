@@ -8,6 +8,8 @@ import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../data/models/app_user_model.dart';
 import '../../data/models/cash_box_model.dart';
 import '../providers/cash_boxes_provider.dart';
+import '../providers/custody_accounts_provider.dart';
+import 'custody_accounts_picker.dart';
 import '../providers/security_settings_provider.dart';
 import 'cash_box_picker.dart';
 import 'financial_account_picker.dart';
@@ -96,6 +98,11 @@ class _UserFormWidgetState extends ConsumerState<UserFormWidget>
   /// The grant baseline at open: without it every save rewrote grants nobody touched.
   late final Set<String> _grantBaseline;
 
+  /// عهود المستخدم من `BOX_USR` — مستقلة عن الصندوق الافتراضي والحساب المالي.
+  /// User custody accounts from `BOX_USR`, independent of the default cash and ledger accounts.
+  late Set<int> _custodyBoxNos;
+  late final Set<int> _custodyBaseline;
+
   bool _submitting = false;
 
   @override
@@ -118,6 +125,8 @@ class _UserFormWidgetState extends ConsumerState<UserFormWidget>
     _allowBankAcc = user?.allowBankAcc ?? false;
     _selected = {...?user?.grantedCodes};
     _grantBaseline = {...?user?.grantedCodes};
+    _custodyBoxNos = {...?user?.custodyBoxNos};
+    _custodyBaseline = {...?user?.custodyBoxNos};
   }
 
   @override
@@ -326,6 +335,8 @@ class _UserFormWidgetState extends ConsumerState<UserFormWidget>
                         _buildCashBoxField(),
                         const SizedBox(height: 12),
                         _buildFinancialAccountField(canPickAccount),
+                        const SizedBox(height: 12),
+                        _buildCustodyAccountsField(),
                         const SizedBox(height: 12),
                         TextFormField(
                           controller: _noteCtrl,
@@ -557,6 +568,61 @@ class _UserFormWidgetState extends ConsumerState<UserFormWidget>
     );
   }
 
+  /// حقل متعدد الاختيار يفتح نافذة وسطية ويعرض العدد والأسماء المختصرة.
+  /// Multi-select field opening a centered dialog and showing a count plus short names.
+  Widget _buildCustodyAccountsField() {
+    final accounts = ref.watch(custodyAccountsProvider).asData?.value ?? const [];
+    final names = _custodyBoxNos
+        .map((number) {
+          for (final account in accounts) {
+            if (account.boxNo == number) return account.boxName;
+          }
+
+          return 'حساب $number';
+        })
+        .where((name) => name.trim().isNotEmpty)
+        .take(3)
+        .toList(growable: false);
+    final summary = _custodyBoxNos.isEmpty
+        ? '0 حساب محدد'
+        : names.length < _custodyBoxNos.length
+        ? '${names.join('، ')} +${_custodyBoxNos.length - names.length}'
+        : names.join('، ');
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: () async {
+        final selected = await showCustodyAccountsPicker(
+          context,
+          selected: _custodyBoxNos,
+        );
+        if (selected != null && mounted) {
+          setState(() => _custodyBoxNos = selected);
+        }
+      },
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: 'حسابات العهد',
+          helperText: 'اضغط لاختيار عهد متعددة للمستخدم',
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          suffixIcon: const Icon(Icons.account_balance_wallet_outlined, size: 20),
+        ),
+        child: Text(
+          summary,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 14,
+            color: _custodyBoxNos.isEmpty
+                ? AppColors.textMuted
+                : AppColors.textPrimary,
+          ),
+        ),
+      ),
+    );
+  }
+
   /// حقلا كلمة المرور والتأكيد — لا تغيير ضمني في وضع التعديل
   /// Password and confirmation fields — never an implicit change in edit mode.
   List<Widget> _passwordFields(int minLength) {
@@ -618,6 +684,10 @@ class _UserFormWidgetState extends ConsumerState<UserFormWidget>
   bool get _sameGrants =>
       _selected.length == _grantBaseline.length &&
       _selected.every(_grantBaseline.contains);
+
+  bool get _sameCustody =>
+      _custodyBoxNos.length == _custodyBaseline.length &&
+      _custodyBoxNos.every(_custodyBaseline.contains);
 
   void _toggleCode(String code) => setState(() {
     if (_selected.contains(code)) {
@@ -687,6 +757,7 @@ class _UserFormWidgetState extends ConsumerState<UserFormWidget>
       // An admin needs no grants: the server-side bypass covers everything, and an empty grant
       // row set is the honest audit state.
       payload['permissions'] = _isAdmin ? const <String>[] : _selected.toList();
+      payload['custody_box_nos'] = _custodyBoxNos.toList();
 
       return payload;
     }
@@ -704,6 +775,10 @@ class _UserFormWidgetState extends ConsumerState<UserFormWidget>
     // The financial account goes out only when it moved; sending null unlinks it, since the
     // controller distinguishes "not sent" from "sent empty" for the ACC_NO column.
     if (finAcc != user.accNo) payload['acc_no'] = finAcc;
+
+    if (!_sameCustody) {
+      payload['custody_box_nos'] = _custodyBoxNos.toList();
+    }
 
     if (_changePassword && _passwordCtrl.text.isNotEmpty) {
       payload['user_password'] = _passwordCtrl.text;

@@ -533,47 +533,56 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   /// وزر «عميل جديد» الصغيران في الشريط العلوي.
   /// The pick-existing window — search (by phone too) plus the small worker-link
   /// checkbox and the small "new customer" button in the top bar.
-  Future<void> _openCustomerPicker() async {
-    final searchKey = GlobalKey<_CustomerSearchListBodyState>();
+  bool _customerPickerOpen = false;
 
-    await showTailoringCenteredDialog<void>(
-      context: context,
-      title: 'اختيار عميل',
-      icon: Icons.person_search_rounded,
-      titleExtra: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _workerLinkCheckbox(),
-          SizedBox(width: 6),
-          OutlinedButton.icon(
-            // زر «عميل جديد» بحجم صغير في الشريط العلوي لنافذة اختيار العميل —
-            // يفتح نموذج إنشاء عميل جديد ويحمل ما كُتب في البحث إلى اسم العميل
-            // (طلب المستخدم الحرفي).
-            // The small "new customer" button in the picker's top bar — opens the
-            // new-customer form, carrying the typed search into the name field
-            // (literal request).
-            onPressed:
-                () => _openNewCustomer(
-                  prefillName: searchKey.currentState?.currentQuery ?? '',
-                  closePicker: true,
-                ),
-            icon: Icon(Icons.person_add_alt_rounded, size: 13),
-            label: Text('عميل جديد', style: TextStyle(fontSize: 11)),
-            style: _smallTitleButtonStyle,
-          ),
-        ],
-      ),
-      builder:
-          (_) => _CustomerSearchListBody(
-            key: searchKey,
-            repo: ref.read(tailoringCreateRepositoryProvider),
-            cancelToken: _cancel,
-            onCustomerPicked: _applyCustomer,
-            onCreateRequested:
-                (name) =>
-                    _openNewCustomer(prefillName: name, closePicker: true),
-          ),
-    );
+  Future<void> _openCustomerPicker() async {
+    if (_customerPickerOpen) return;
+    _customerPickerOpen = true;
+    final searchKey = GlobalKey<_CustomerSearchListBodyState>();
+    final repo = ref.read(tailoringCreateRepositoryProvider);
+
+    try {
+      await showTailoringCenteredDialog<void>(
+        context: context,
+        title: 'اختيار عميل',
+        icon: Icons.person_search_rounded,
+        titleExtra: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _workerLinkCheckbox(),
+            SizedBox(width: 6),
+            OutlinedButton.icon(
+              // زر «عميل جديد» بحجم صغير في الشريط العلوي لنافذة اختيار العميل —
+              // يفتح نموذج إنشاء عميل جديد ويحمل ما كُتب في البحث إلى اسم العميل
+              // (طلب المستخدم الحرفي).
+              // The small "new customer" button in the picker's top bar — opens the
+              // new-customer form, carrying the typed search into the name field
+              // (literal request).
+              onPressed:
+                  () => _openNewCustomer(
+                    prefillName: searchKey.currentState?.currentQuery ?? '',
+                    closePicker: true,
+                  ),
+              icon: Icon(Icons.person_add_alt_rounded, size: 13),
+              label: Text('عميل جديد', style: TextStyle(fontSize: 11)),
+              style: _smallTitleButtonStyle,
+            ),
+          ],
+        ),
+        builder:
+            (_) => _CustomerSearchListBody(
+              key: searchKey,
+              repo: repo,
+              cancelToken: _cancel,
+              onCustomerPicked: _applyCustomer,
+              onCreateRequested:
+                  (name) =>
+                      _openNewCustomer(prefillName: name, closePicker: false),
+            ),
+      );
+    } finally {
+      _customerPickerOpen = false;
+    }
   }
 
   /// Enter/Tab/التالي بعد «اخذ المقاسات»: بلا عميل محدد تُفتح نافذة اختيار العميل،
@@ -669,6 +678,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       Navigator.of(context).pop();
     }
 
+    if (!mounted) return;
     await _applyCustomer(pick);
   }
 

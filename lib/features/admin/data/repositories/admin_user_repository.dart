@@ -3,6 +3,7 @@ import '../../../../core/network/dio_client.dart';
 import '../models/admin_result.dart';
 import '../models/app_user_model.dart';
 import '../models/cash_box_model.dart';
+import '../models/custody_account_model.dart';
 import '../models/paged_result.dart';
 import '../models/user_activity_model.dart';
 
@@ -112,6 +113,32 @@ class AdminUserRepository {
       if (CancelToken.isCancel(e)) return const [];
       // بقية الأخطاء تمر للمزوّد: المنتقي يعرض حالة خطأ مع إعادة محاولة
       // Other errors reach the provider: the picker shows a retryable error state.
+      rethrow;
+    }
+  }
+
+  /// حسابات العهد من جدول `BANK_BOX` الإرثي.
+  /// Custody accounts from the legacy `BANK_BOX` table.
+  Future<List<CustodyAccountModel>> fetchCustodyAccounts({
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final resp = await client.dio.get(
+        '/users/custody-accounts',
+        cancelToken: cancelToken,
+      );
+      final body = resp.data as Map<String, dynamic>;
+      final data = body['data'];
+      if (body['success'] == true && data is List) {
+        return data
+            .whereType<Map<String, dynamic>>()
+            .map(CustodyAccountModel.fromJson)
+            .toList(growable: false);
+      }
+
+      return const [];
+    } on DioException catch (e) {
+      if (CancelToken.isCancel(e)) return const [];
       rethrow;
     }
   }

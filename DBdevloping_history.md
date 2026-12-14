@@ -3051,3 +3051,18 @@ SUM(CASE WHEN m.P_QTY < 0 AND NVL(m.BILL_DOC_TYPE, -1) <> 2
 - تصحيح حساب `v_cust_balance` بإضافة `+ NVL(:NEW.ENTRY_MNT, 0)` إلى ناتج `FN_GET_ENTRY_ACC_BALANCE` لأنها تعمل بـ `AUTONOMOUS_TRANSACTION`.
 - التحقق من `v_tel_clean IS NOT NULL` قبل `TO_NUMBER`، واستبدال `WHEN OTHERS THEN NULL;` بـ `RAISE_APPLICATION_ERROR(-20001, ...)` لكشف أي خطأ فعلي أثناء الإدراج.
 - حالة التريجر بعد التعديل: `VALID`.
+
+
+### [2026-12-15] استكشاف جداول حسابات العهد — قراءة فقط
+- تم التحقق من المخطط الفعلي الذي زوّد به مسؤول قاعدة البيانات، ولم تُنفّذ أي أوامر DDL أو Migrations.
+- `ACCOUNTS.BANK_BOX` يحتوي الأعمدة: `B_ID NUMBER`، `B_TYPE NUMBER`، `B_NAME VARCHAR2(500 BYTE)`، `NOTES VARCHAR2(200 BYTE)`، `ACC_ID NUMBER`، `B_MAN VARCHAR2(500 CHAR)`، `COSTCN_ID NUMBER`، `CURR_ID NUMBER`.
+- `ACCOUNTS.BOX_USR` يحتوي الأعمدة: `USRID NUMBER`، `BOX_ID NUMBER`، `ACTIVE NUMBER`، `COSTCN_ID NUMBER`.
+- لذلك تستخدم واجهة API أسماء مستقرة `box_no` و`box_name` كـ aliases من `B_ID` و`B_NAME`، بينما يستخدم الخادم عند القراءة والكتابة الأعمدة الفعلية `USRID` و`BOX_ID`، ويُدرج الربط الجديد مع `ACTIVE = 1`.
+- لا يُمسّ `BANK_BOX`، ولا تُنشأ أعمدة أو فهارس، ولا يُستخدم `CASH_ACC_NO` لهذا الربط.
+- محاولة الاستكشاف الآلية من جهاز التطوير فشلت بـ `ORA-12546: TNS:permission denied`، لكن المخطط أعلاه هو المخطط الفعلي المقدم أثناء التحقق اليدوي.
+
+
+### [2026-12-15] تحديث حسابات العهد المالية وتسلسل الربط
+- أضيفت قراءة `BANK_BOX.ACC_ID` إلى مسار حسابات العهد، وتُعرض في Flutter باسم الحساب المالي داخل بطاقة الاختيار.
+- عند مزامنة `BOX_USR` تُكتب الأعمدة `USRID`, `BOX_ID`, `ACTIVE`, `COSTCN_ID`، مع `ACTIVE = 1` و`COSTCN_ID = 101 + index` حسب ترتيب العهد المختارة للمستخدم؛ أي 101 للعهدة الأولى، 102 للثانية، وهكذا.
+- التعديل يتم بالحذف وإعادة الإدراج داخل المعاملة نفسها، ولا يغيّر `BANK_BOX` ولا ينشئ أي بنية جديدة.

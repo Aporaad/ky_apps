@@ -61,6 +61,7 @@ class AppUserModel {
   final List<String> grantedCodes;
   final List<int> grantedIds;
   final DateTime? lastActivityOn;
+  final List<int> custodyBoxNos;
 
   const AppUserModel({
     required this.userId,
@@ -86,6 +87,7 @@ class AppUserModel {
     this.grantedCodes = const [],
     this.grantedIds = const [],
     this.lastActivityOn,
+    this.custodyBoxNos = const [],
   });
 
   /// الاسم المعروض: العربي أولاً ثم اللاتيني ثم رقم المستخدم — لا اسم فارغ أبداً
@@ -169,6 +171,9 @@ class AppUserModel {
       lastActivityOn: JsonValues.asDate(
         json['last_activity_on'] ?? json['LAST_ACTIVITY_ON'],
       ),
+      custodyBoxNos: JsonValues.asIntList(
+        json['custody_box_nos'] ?? json['CUSTODY_BOX_NOS'],
+      ),
     );
   }
 
@@ -193,6 +198,7 @@ class AppUserModel {
     'grants_count': grantsCount,
     'granted_codes': grantedCodes,
     'granted_ids': grantedIds,
+    'custody_box_nos': custodyBoxNos,
   };
 
   AppUserModel copyWith({
@@ -219,6 +225,7 @@ class AppUserModel {
     List<String>? grantedCodes,
     List<int>? grantedIds,
     DateTime? Function()? lastActivityOn,
+    List<int>? custodyBoxNos,
   }) {
     return AppUserModel(
       userId: userId ?? this.userId,
@@ -243,6 +250,7 @@ class AppUserModel {
       lastUpdatedBy: lastUpdatedBy ?? this.lastUpdatedBy,
       grantedCodes: grantedCodes ?? this.grantedCodes,
       grantedIds: grantedIds ?? this.grantedIds,
+      custodyBoxNos: custodyBoxNos ?? this.custodyBoxNos,
       // خدعة الإغلاق: null يجب أن «يمسح» الموعد لا أن يبقيه — موعد آخر نشاط قد ينتهي بالحذف
       // Closure trick: null must clear the deadline, not keep it — last activity can end as null.
       lastActivityOn:
