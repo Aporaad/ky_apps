@@ -4365,3 +4365,11 @@ the root scope, and the portal's `IndexedStack` keeps sections mounted across ta
 - [x] تحديث `VoucherController` للتحقق من انتساب الصندوق لعهد المستخدم في `BOX_USR` وتخفيف شرط `boxKind === 'cash'` لفرع المسحوبات.
 - [x] إنشاء `PayableDocumentWriter` والكتابة/التعديل/الحذف المتزامن في `PAYABLE_DOC` و`PAYABLED_DOC` داخل معاملة `VoucherController`.
 - [x] تحديث `FinanceReference` و`WorkerWithdrawalFormScreen` في Flutter لاستخدام `custodyBoxes` وإزالة بوابة `tailoring.cash_boxes_view`.
+
+
+### [2026-12-15 04:48] تنفيذ خطة الفصل التام بين سندات الصرف وسندات مسحوبات العاملين
+- [x] إضافة 6 صلاحيات جديدة لمسحوبات العاملين (`worker_withdrawals.*`) في `ACCOUNTS.APP_PERMISSIONS` (`482`–`487`) وفي `lib/core/constants/permission_codes.dart`.
+- [x] إنشاء متحكم مستقل `WorkerWithdrawalController.php` مبني على `PAYABLE_DOC` و`PAYABLED_DOC` فقط (قراءة وكتابة وتعديل وحذف ونشاط) مع بقاء القيد المحاسبي بنوع `3` وبادئة الترقيم المشتركة.
+- [x] استبدال مسارات `/finance/sarf-workers` في `kyApp_API/routes/api.php` بمسارات `/finance/worker-withdrawals` تحت حارس `permission:worker_withdrawals.*`.
+- [x] تحديث `FinanceTest.php` لعدد الصلاحيات المحدث (`296`) والتحقق من نجاح جميع الاختبارات (`12 passed, 217 assertions`).
+- [x] تحديث `finance_repository.dart` في Flutter لاستخدام نهايات `/finance/worker-withdrawals`.

@@ -280,6 +280,14 @@ class Perm {
   static const String paymentsPrint = 'payments.print';
   static const String paymentsExport = 'payments.export';
 
+  // مسحوبات العاملين / Worker withdrawals
+  static const String workerWithdrawalsView = 'worker_withdrawals.view';
+  static const String workerWithdrawalsCreate = 'worker_withdrawals.create';
+  static const String workerWithdrawalsUpdate = 'worker_withdrawals.update';
+  static const String workerWithdrawalsDelete = 'worker_withdrawals.delete';
+  static const String workerWithdrawalsPrint = 'worker_withdrawals.print';
+  static const String workerWithdrawalsExport = 'worker_withdrawals.export';
+
   // ── البحث عن عملية مالية / fin_search ──────────────
   static const String finSearchWildcard = 'fin_search.*';
   static const String finSearchView = 'fin_search.view';

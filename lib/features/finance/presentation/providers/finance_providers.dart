@@ -311,6 +311,14 @@ final voucherDetailProvider = FutureProvider.autoDispose
       return repository.fetchVoucher(key, cancelToken: token);
     });
 
+final workerWithdrawalDetailProvider = FutureProvider.autoDispose
+    .family<VoucherDetail, ({int no, int year})>((ref, key) {
+      final repository = ref.watch(financeRepositoryProvider);
+      final token = CancelToken();
+      ref.onDispose(token.cancel);
+      return repository.fetchWorkerWithdrawal(key.no, key.year, cancelToken: token);
+    });
+
 /// Lookup sheets supply their debounced text; closing a sheet cancels its requests.
 final financeAccountsProvider = FutureProvider.autoDispose
     .family<List<FinanceAccount>, String>((ref, query) {

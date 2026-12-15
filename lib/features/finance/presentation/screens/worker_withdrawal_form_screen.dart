@@ -9,10 +9,9 @@ import '../../data/models/finance_document_key.dart';
 import '../../data/models/finance_reference_model.dart';
 import '../../data/models/worker_account_model.dart';
 import '../providers/finance_providers.dart';
-import '../../data/repositories/finance_repository.dart';
 import '../widgets/cash_box_picker_dialog.dart';
 import '../widgets/worker_account_picker_dialog.dart';
-import 'voucher_view_screen.dart';
+import 'worker_withdrawal_view_screen.dart';
 
 class WorkerWithdrawalFormScreen extends ConsumerStatefulWidget {
   final VoucherKey? existing;
@@ -205,7 +204,11 @@ class _WorkerWithdrawalFormScreenState
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => VoucherViewScreen(voucherKey: key),
+                      builder:
+                          (_) => WorkerWithdrawalViewScreen(
+                            no: key.no,
+                            year: key.year,
+                          ),
                     ),
                   );
                 },
@@ -219,9 +222,9 @@ class _WorkerWithdrawalFormScreenState
                     context,
                     MaterialPageRoute(
                       builder:
-                          (_) => VoucherViewScreen(
-                            voucherKey: key,
-                            initialTemplate: FinanceDocumentTemplate.entry,
+                          (_) => WorkerWithdrawalViewScreen(
+                            no: key.no,
+                            year: key.year,
                           ),
                     ),
                   );

@@ -3074,3 +3074,8 @@ SUM(CASE WHEN m.P_QTY < 0 AND NVL(m.BILL_DOC_TYPE, -1) <> 2
 - **`BOX_USR`**: `USRID` (NOT NULL، يربط بـ `APP_USERS.USER_ID`), `BOX_ID` (NOT NULL، يربط بـ `BANK_BOX.B_ID`), `ACTIVE`, `COSTCN_ID`.
 - **`PAYABLE_DOC`**: رأس سند الصرف/السحبية — `PAYM_ID` (NOT NULL، يطابق `DOC_NO` ويُرقَّم `MAX+1`), `PAY_DATE`, `BOX` (اسم العهدة بـ Windows-1256), `BOX_ID` (يخزن `BANK_BOX.ACC_ID`), `TOTAL`, `TOTAL_B`, `DECLARATION`, `PAY_TYP` (`نقد`), `CURR_ID`, `CURR_PRICE`, `BCURR_ID`, `BCURR_PRICE`, `POSTED` (`0`), `YEAR`, `USR_C`, `USR_CDATE`.
 - **`PAYABLED_DOC`**: سطر السحبية — `PAYD_ID` (NOT NULL، `MAX+1`), `PAYM_ID` (يربط بالرأس), `ACC_ID` (حساب العامل), `AMOUNT`, `AMOUNTD`, `AMOUNTB`, `DISCRETION`, `PTYPE` (`نقد`), `CURRID`, `BCURRID`, `BCURRPRICE`.
+
+
+### [2026-12-15 04:45] فصل مسحوبات العاملين عن سندات الصرف — صلاحيات `worker_withdrawals.*`
+- إضافة 6 صلاحيات جديدة في `ACCOUNTS.APP_PERMISSIONS` (`PERMISSION_ID` من `482` إلى `487`): `worker_withdrawals.view`, `create`, `update`, `delete`, `print`, `export`.
+- اعتماد `PAYABLE_DOC` و`PAYABLED_DOC` كجداول رسمية وحيدة لمسحوبات العاملين، مع بقاء القيد المحاسبي (`ENTRY_MAIN`/`ENTRY_SUB`) بنوع القيد `3` وبادئة الترقيم المشتركة، ودعم المسحوبات النقدية فقط دون ترحيل البيانات القديمة من `CASH_SARF`.

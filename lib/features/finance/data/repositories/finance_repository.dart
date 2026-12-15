@@ -92,7 +92,7 @@ class FinanceRepository {
     CancelToken? cancelToken,
   }) async => FinancePage.fromJson(
     await _request(
-      '/finance/sarf-workers',
+      '/finance/worker-withdrawals',
       query: {...query.toQuery(page: page, limit: limit), 'kind': 'cash'},
       cancelToken: cancelToken,
     ),
@@ -110,6 +110,33 @@ class FinanceRepository {
     CancelToken? cancelToken,
   }) async => VoucherDetail.fromJson(
     await _data(voucherPath(key), cancelToken: cancelToken),
+  );
+
+  Future<VoucherDetail> fetchWorkerWithdrawal(
+    int no,
+    int year, {
+    CancelToken? cancelToken,
+  }) async => VoucherDetail.fromJson(
+    await _data(
+      '/finance/worker-withdrawals/$no/$year',
+      cancelToken: cancelToken,
+    ),
+  );
+
+  Future<void> deleteWorkerWithdrawal(int no, int year) async =>
+      _request(
+        '/finance/worker-withdrawals/$no/$year',
+        method: 'DELETE',
+      );
+
+  Future<void> logWorkerWithdrawalActivity(
+    int no,
+    int year,
+    FinanceActivity action,
+  ) async => _request(
+    '/finance/worker-withdrawals/$no/$year/activity',
+    method: 'POST',
+    data: {'action': action.name},
   );
   Future<FinanceReference> fetchReference({CancelToken? cancelToken}) async =>
       FinanceReference.fromJson(
@@ -261,8 +288,8 @@ class FinanceRepository {
     }
     final data = await _data(
       existing == null
-          ? '/finance/sarf-workers'
-          : '/finance/sarf-workers/cash/${existing.no}/${existing.year}',
+          ? '/finance/worker-withdrawals'
+          : '/finance/worker-withdrawals/${existing.no}/${existing.year}',
       method: existing == null ? 'POST' : 'PUT',
       data: {
         'source': 'cash',

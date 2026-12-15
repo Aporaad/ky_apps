@@ -4506,3 +4506,14 @@ SELECT * FROM ACCOUNTS.BANK_BOX WHERE ROWNUM <= 10;
 SELECT PAYM_ID, PAY_DATE, BOX, TOTAL, DECLARATION, PAY_TYP, CURR_ID, BOX_ID, POSTED, DOC_NO, YEAR, GLH_ID, USR_C, CURR_PRICE, BCURR_ID, BCURR_PRICE, TOTAL_B FROM ACCOUNTS.PAYABLE_DOC WHERE ROWNUM <= 5 ORDER BY PAYM_ID DESC;
 SELECT PAYD_ID, PAYM_ID, ACC_ID, AMOUNT, DISCRETION, AMOUNT_LOCAL, AMOUNTD, PTYPE, CURRID, CURRPRICE, BCURRID, BCURRPRICE, AMOUNTB FROM ACCOUNTS.PAYABLED_DOC WHERE ROWNUM <= 5 ORDER BY PAYD_ID DESC;
 ```
+
+
+### [2026-12-15 04:45] - Model: Gemini 4 Hydrogen
+```sql
+INSERT INTO ACCOUNTS.APP_PERMISSIONS (PERMISSION_ID, PERMISSION_CODE, MODULE_CODE, ACTION_CODE, NAME_AR, NAME_EN, IS_CORE, SORT_ORDER, IS_ACTIVE, DESCRIPTION_AR, CREATED_ON) VALUES (482, 'worker_withdrawals.view', 'worker_withdrawals', 'view', 'View worker withdrawals', 'View worker withdrawals', 0, 1, 1, 'View worker withdrawals list and details', TRUNC(SYSDATE));
+INSERT INTO ACCOUNTS.APP_PERMISSIONS (PERMISSION_ID, PERMISSION_CODE, MODULE_CODE, ACTION_CODE, NAME_AR, NAME_EN, IS_CORE, SORT_ORDER, IS_ACTIVE, DESCRIPTION_AR, CREATED_ON) VALUES (483, 'worker_withdrawals.create', 'worker_withdrawals', 'create', 'Create worker withdrawal', 'Create worker withdrawal', 0, 2, 1, 'Create new worker withdrawal', TRUNC(SYSDATE));
+INSERT INTO ACCOUNTS.APP_PERMISSIONS (PERMISSION_ID, PERMISSION_CODE, MODULE_CODE, ACTION_CODE, NAME_AR, NAME_EN, IS_CORE, SORT_ORDER, IS_ACTIVE, DESCRIPTION_AR, CREATED_ON) VALUES (484, 'worker_withdrawals.update', 'worker_withdrawals', 'update', 'Update worker withdrawal', 'Update worker withdrawal', 0, 3, 1, 'Update existing worker withdrawal', TRUNC(SYSDATE));
+INSERT INTO ACCOUNTS.APP_PERMISSIONS (PERMISSION_ID, PERMISSION_CODE, MODULE_CODE, ACTION_CODE, NAME_AR, NAME_EN, IS_CORE, SORT_ORDER, IS_ACTIVE, DESCRIPTION_AR, CREATED_ON) VALUES (485, 'worker_withdrawals.delete', 'worker_withdrawals', 'delete', 'Delete worker withdrawal', 'Delete worker withdrawal', 0, 4, 1, 'Delete worker withdrawal', TRUNC(SYSDATE));
+INSERT INTO ACCOUNTS.APP_PERMISSIONS (PERMISSION_ID, PERMISSION_CODE, MODULE_CODE, ACTION_CODE, NAME_AR, NAME_EN, IS_CORE, SORT_ORDER, IS_ACTIVE, DESCRIPTION_AR, CREATED_ON) VALUES (486, 'worker_withdrawals.print', 'worker_withdrawals', 'print', 'Print worker withdrawal', 'Print worker withdrawal', 0, 5, 1, 'Print worker withdrawal', TRUNC(SYSDATE));
+INSERT INTO ACCOUNTS.APP_PERMISSIONS (PERMISSION_ID, PERMISSION_CODE, MODULE_CODE, ACTION_CODE, NAME_AR, NAME_EN, IS_CORE, SORT_ORDER, IS_ACTIVE, DESCRIPTION_AR, CREATED_ON) VALUES (487, 'worker_withdrawals.export', 'worker_withdrawals', 'export', 'Export worker withdrawals', 'Export worker withdrawals', 0, 6, 1, 'Export worker withdrawals', TRUNC(SYSDATE));
+```

@@ -8330,3 +8330,15 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
 - **العميل (`Flutter`)**:
   - `lib/features/finance/data/models/finance_reference_model.dart`: إضافة `custodyBoxes` إلى `FinanceReference`.
   - `lib/features/finance/presentation/screens/worker_withdrawal_form_screen.dart`: استخدام `refData.custodyBoxes` في قائمة اختيار الصندوق وإزالة بوابة `tailoring.cash_boxes_view`.
+
+
+### [2026-12-15 04:48] الفصل التام بين سندات الصرف وسندات مسحوبات العاملين
+- **قاعدة البيانات (`Oracle`)**:
+  - إضافة 6 صلاحيات جديدة (`worker_withdrawals.view`, `create`, `update`, `delete`, `print`, `export`) بأرقام `482`–`487` في `ACCOUNTS.APP_PERMISSIONS`.
+- **الخادم (`kyApp_API`)**:
+  - `app/Http/Controllers/Finance/WorkerWithdrawalController.php`: متحكم مستقل يقرأ ويكتب في `ACCOUNTS.PAYABLE_DOC` و`ACCOUNTS.PAYABLED_DOC` فقط (مع القيد المحاسبي في `ENTRY_MAIN`/`ENTRY_SUB` بنوع `3`)، دون أي كتابة أو قراءة في `CASH_SARF`.
+  - `routes/api.php`: استبدال كتلة `/finance/sarf-workers` بمسارات `/finance/worker-withdrawals` محمية بصلاحيات `worker_withdrawals.*`.
+  - `tests/Feature/FinanceTest.php`: تحديث عدد الصلاحيات إلى `296`.
+- **العميل (`Flutter`)**:
+  - `lib/core/constants/permission_codes.dart`: إضافة ثوابت `Perm.workerWithdrawals*`.
+  - `lib/features/finance/data/repositories/finance_repository.dart`: توجيه `fetchWorkerWithdrawals` و`saveWorkerWithdrawal` إلى `/finance/worker-withdrawals`.
