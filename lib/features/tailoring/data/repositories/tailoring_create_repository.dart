@@ -435,9 +435,16 @@ class TailoringCreateRepository {
     }
   }
 
-  /// حفظ الفاتورة / save the bill.
+  /// مهلة حفظ الفاتورة — أطول من المهلة العامة (15 ثانية) لأن الحفظ معاملة ثقيلة عبر LAN
+  /// Dedicated bill-save timeout — longer than the 15 s default because saving is a heavy LAN transaction.
+  static const Duration saveReceiveTimeout = Duration(seconds: 60);
+  static const Duration saveSendTimeout = Duration(seconds: 30);
+
+  /// حفظ الفاتورة مع حماية التكرار (`X-Client-Request-Id`) ومهلة استقبال 60 ثانية.
+  /// Save the bill with idempotency (`X-Client-Request-Id`) and a 60 s receive timeout.
   Future<TailoringCreateResult> saveBill(
     Map<String, dynamic> payload, {
+    String? clientRequestId,
     CancelToken? cancelToken,
   }) async {
     try {
@@ -445,6 +452,14 @@ class TailoringCreateRepository {
         ApiConstants.tailoringCreateBills,
         data: payload,
         cancelToken: cancelToken,
+        options: Options(
+          receiveTimeout: saveReceiveTimeout,
+          sendTimeout: saveSendTimeout,
+          headers: {
+            if (clientRequestId != null && clientRequestId.isNotEmpty)
+              'X-Client-Request-Id': clientRequestId,
+          },
+        ),
       );
 
       final body = resp.data as Map<String, dynamic>;
@@ -452,15 +467,42 @@ class TailoringCreateRepository {
         throw TailoringCreateException(
           (body['message'] ?? 'تعذّر حفظ الفاتورة').toString(),
           errors: _errorsOf(body),
+          statusCode: resp.statusCode,
         );
       }
 
       return TailoringCreateResult.fromJson(
         Map<String, dynamic>.from(body['data'] as Map? ?? const {}),
+        duplicate: body['duplicate'] == true,
       );
     } on DioException catch (e) {
       if (CancelToken.isCancel(e)) rethrow;
-      throw _toException(e, 'تعذّر حفظ الفاتورة');
+      throw _toSaveException(e);
+    }
+  }
+
+  /// الاستعلام عن حالة حفظ الفاتورة بمعرّف الطلب — نهاية الغموض بعد انقطاع الشبكة.
+  /// Query the bill save status by client request id — resolves ambiguity after a network drop.
+  Future<TailoringBillSaveStatus> checkBillSaveStatus(
+    String clientRequestId, {
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final resp = await client.dio.get(
+        ApiConstants.tailoringCreateBillStatus(clientRequestId),
+        cancelToken: cancelToken,
+      );
+      final body = resp.data as Map<String, dynamic>;
+      if (body['success'] != true) {
+        throw TailoringCreateException(
+          (body['message'] ?? 'تعذّر التحقق من حالة الحفظ').toString(),
+          statusCode: resp.statusCode,
+        );
+      }
+      return TailoringBillSaveStatus.fromJson(body);
+    } on DioException catch (e) {
+      if (CancelToken.isCancel(e)) rethrow;
+      throw _toException(e, 'تعذّر التحقق من حالة الحفظ');
     }
   }
 
@@ -710,5 +752,55 @@ class TailoringCreateRepository {
     }
 
     return TailoringCreateException(fallback);
+  }
+
+  /// تصنيف أخطاء حفظ الفاتورة صراحةً — لا رسالة تحث على إعادة الحفظ قبل جواب نقطة الحالة.
+  /// Explicit classification of bill-save errors — never urges a resend before the status check answers.
+  static TailoringCreateException _toSaveException(DioException e) {
+    final status = e.response?.statusCode;
+    final data = e.response?.data;
+
+    if (status == 403) {
+      final serverMsg =
+          data is Map && data['message'] != null
+              ? data['message'].toString()
+              : null;
+      return TailoringCreateException(
+        serverMsg ?? 'لا تملك صلاحية إنشاء فاتورة تفصيل',
+        statusCode: 403,
+      );
+    }
+
+    if (status == 422) {
+      final map = data is Map ? Map<String, dynamic>.from(data) : const <String, dynamic>{};
+      return TailoringCreateException(
+        (map['message'] ?? 'بيانات الفاتورة غير صالحة').toString(),
+        errors: _errorsOf(map),
+        statusCode: 422,
+      );
+    }
+
+    if (status != null && status >= 500) {
+      return TailoringCreateException(
+        'خطأ في الخادم — لم يُحفظ شيء. يمكنك إعادة المحاولة بأمان.',
+        statusCode: status,
+      );
+    }
+
+    if (e.type == DioExceptionType.connectionTimeout ||
+        e.type == DioExceptionType.receiveTimeout ||
+        e.type == DioExceptionType.sendTimeout ||
+        e.type == DioExceptionType.connectionError ||
+        e.type == DioExceptionType.unknown) {
+      return const TailoringCreateException(
+        'انقطع الاتصال أثناء الحفظ — قد تكون الفاتورة محفوظة. لا تُعِد الحفظ الآن.',
+        isAmbiguousNetworkError: true,
+      );
+    }
+
+    return const TailoringCreateException(
+      'تعذّر تأكيد نتيجة الحفظ — تحقّق من حالة الفاتورة أولاً.',
+      isAmbiguousNetworkError: true,
+    );
   }
 }

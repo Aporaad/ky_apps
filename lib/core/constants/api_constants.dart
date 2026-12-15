@@ -74,6 +74,8 @@ class ApiConstants {
   static const String tailoringCreateFabrics = '/tailoring/create/fabrics';
   static const String tailoringCreateQuote = '/tailoring/create/quote';
   static const String tailoringCreateBills = '/tailoring/create/bills';
+  static String tailoringCreateBillStatus(String clientRequestId) =>
+      '$tailoringCreateBills/status/$clientRequestId';
 
   static String tailoringCreateCustomerPhones(int custNo) =>
       '$tailoringCreateCustomers/$custNo/phones';

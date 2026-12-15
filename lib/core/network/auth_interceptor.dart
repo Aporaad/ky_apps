@@ -1,10 +1,16 @@
 import 'package:dio/dio.dart';
 import '../storage/secure_storage_service.dart';
+import '../utils/device_id_helper.dart';
 
-/// معالج وسيط لحقن التوكن تلقائياً في ترويسات الطلبات، والتقاط موعد انتهاء الجلسة من الردود
-/// Interceptor that injects the Bearer token and captures the session deadline from responses.
+/// معالج وسيط لحقن التوكن ومعرّف الجهاز تلقائياً في ترويسات الطلبات، والتقاط موعد انتهاء الجلسة من الردود
+/// Interceptor that injects the Bearer token and device id into request headers and captures the session deadline.
 class AuthInterceptor extends Interceptor {
   final SecureStorageService _storage;
+  final Future<String> Function()? _deviceTokenResolver;
+
+  /// كاش معرّف الجهاز للجلسة الحالية لتفادي قراءة التخزين الآمن مع كل طلب
+  /// Session-cached device token to avoid hitting secure storage on every request.
+  String? _cachedDeviceToken;
 
   /// بلّغ بموعد انتهاء الجلسة كما أرسله الخادم في `X-Session-Expires-At`
   /// Report the deadline the server put on `X-Session-Expires-At`.
@@ -21,7 +27,11 @@ class AuthInterceptor extends Interceptor {
   /// API builds, where the clocks are assumed to agree.
   final void Function(String deadline, String? serverNow)? onSessionDeadline;
 
-  AuthInterceptor(this._storage, {this.onSessionDeadline});
+  AuthInterceptor(
+    this._storage, {
+    this.onSessionDeadline,
+    Future<String> Function()? deviceTokenResolver,
+  }) : _deviceTokenResolver = deviceTokenResolver;
 
   @override
   Future<void> onRequest(
@@ -31,9 +41,33 @@ class AuthInterceptor extends Interceptor {
     final token = await _storage.getToken();
     if (token != null && token.isNotEmpty) {
       options.headers['Authorization'] = 'Bearer $token';
+      // ترويسة معرّف الجهاز لكل الطلبات المصادقة (يربطها الخادم بـ APP_USER_DEVICES.DEVICE_ID)
+      // Device id header on every authenticated request (resolved server-side to DEVICE_ID).
+      final deviceToken = await _resolveDeviceToken();
+      if (deviceToken != null && deviceToken.isNotEmpty) {
+        options.headers['X-Device-Id'] = deviceToken;
+      }
     }
     options.headers['Accept'] = 'application/json';
     return handler.next(options);
+  }
+
+  Future<String?> _resolveDeviceToken() async {
+    if (_cachedDeviceToken != null && _cachedDeviceToken!.isNotEmpty) {
+      return _cachedDeviceToken;
+    }
+    try {
+      final resolved =
+          _deviceTokenResolver != null
+              ? await _deviceTokenResolver()
+              : await DeviceIdHelper.getDeviceToken(storage: _storage);
+      if (resolved.isNotEmpty) {
+        _cachedDeviceToken = resolved;
+      }
+      return resolved;
+    } catch (_) {
+      return null;
+    }
   }
 
   @override

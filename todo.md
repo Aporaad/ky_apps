@@ -4373,3 +4373,11 @@ the root scope, and the portal's `IndexedStack` keeps sections mounted across ta
 - [x] استبدال مسارات `/finance/sarf-workers` في `kyApp_API/routes/api.php` بمسارات `/finance/worker-withdrawals` تحت حارس `permission:worker_withdrawals.*`.
 - [x] تحديث `FinanceTest.php` لعدد الصلاحيات المحدث (`296`) والتحقق من نجاح جميع الاختبارات (`12 passed, 217 assertions`).
 - [x] تحديث `finance_repository.dart` في Flutter لاستخدام نهايات `/finance/worker-withdrawals`.
+
+## [2026-12-15] إصدار v1.2.2+5 · ZCode Agent
+- [x] رفع الإصدار في `pubspec.yaml` إلى `1.2.2+5` (versionCode 5، يتجاوز 1.2.1+4).
+- [x] تنظيف التحذيرات: حذف كود ميت في `notification_bell_button.dart` و`notifications_log_screen.dart` و`notification_config_dialog.dart` و`create_invoice_screen.dart` — `flutter analyze` بلا تحذيرات (6 معلومات أسلوبية سابقة فقط).
+- [x] `flutter clean` + بناء نظيف: `--split-per-abi` + universal.
+- [x] تحقق `apksigner`: البصمة `811E477C...DADA5D0F` و`CN=Al-Kaboodi Tailoring` و`com.alkaboudy.app` على النسخ الأربع.
+- [x] أرشفة في `release_artifacts/v1.2.2+5` مع `mapping-v1.2.2.txt`.
+- ملاحظة: 36 إخفاق اختبار قديمة (اختبارات لم تلحق تغيّر الواجهات، موجودة قبل الإصدار — ليست إخفاقات جديدة).

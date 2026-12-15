@@ -79,7 +79,7 @@ class _NotificationsLogScreenState extends ConsumerState<NotificationsLogScreen>
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(res.message ?? (res.success ? 'تم التنفيذ' : 'فشل')),
+        content: Text(res.message),
         backgroundColor: res.success ? null : Colors.red,
       ),
     );
@@ -113,7 +113,7 @@ class _NotificationsLogScreenState extends ConsumerState<NotificationsLogScreen>
         .deleteNotification(id);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(res.message ?? 'تم الحذف')),
+      SnackBar(content: Text(res.message)),
     );
     if (res.success) {
       ref.read(notificationAdminProvider.notifier).load(refresh: true);
@@ -128,7 +128,7 @@ class _NotificationsLogScreenState extends ConsumerState<NotificationsLogScreen>
         .bulkAction(actionName, ids);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(res.message ?? 'تم التنفيذ')),
+      SnackBar(content: Text(res.message)),
     );
     if (res.success) {
       ref.read(notificationAdminProvider.notifier).clearSelection();

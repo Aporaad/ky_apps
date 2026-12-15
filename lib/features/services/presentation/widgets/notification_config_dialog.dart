@@ -63,7 +63,7 @@ class _NotificationConfigDialogState
       _stuckMinutesCtrl.text = c.stuckMinutes.toString();
     } else {
       _testOk = false;
-      _testMessage = res.message ?? 'تعذر تحميل الإعدادات';
+      _testMessage = res.message;
     }
     setState(() => _loading = false);
   }
@@ -105,12 +105,12 @@ class _NotificationConfigDialogState
     if (res.success) {
       Navigator.of(context).pop(true);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(res.message ?? 'تم حفظ الإعدادات بنجاح')),
+        SnackBar(content: Text(res.message)),
       );
     } else {
       setState(() {
         _testOk = false;
-        _testMessage = res.message ?? 'فشل حفظ الإعدادات';
+        _testMessage = res.message;
       });
     }
   }

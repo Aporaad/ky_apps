@@ -93,6 +93,19 @@ class CreateInvoiceScreen extends ConsumerStatefulWidget {
 class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   final CancelToken _cancel = CancelToken();
 
+  /// معرّف طلب مستقر (UUID v4) لكل فاتورة منطقية — يبقى ثابتاً عبر كل محاولات الحفظ
+  /// ويُمنع به تكرار الفاتورة عند انقطاع الشبكة أو إعادة الإرسال.
+  /// Stable per-bill UUID v4 idempotency key — kept across all save retries so a
+  /// network drop or resend can never create a duplicate bill.
+  late final String _clientRequestId = generateTailoringClientRequestId();
+
+  /// هل تعرّضت آخر محاولة حفظ لخطأ شبكة غامض (انقطاع/مهلة)؟
+  /// عند true يتحول زر الحفظ إلى «التحقق من الحفظ» ولا يُسمح بإعادة الحفظ قبل جواب نقطة الحالة.
+  /// Whether the last save attempt hit an ambiguous network error (drop/timeout).
+  /// When true, the save button switches to "Verify save" until the status endpoint answers.
+  bool _ambiguousSave = false;
+  bool _checkingStatus = false;
+
   // ── العميل / the customer ──
   TailoringCustomerOption? _customer;
   String? _newCustomerName;
@@ -1767,7 +1780,14 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   }
 
   Future<void> _save() async {
-    if (_saving) return;
+    if (_saving || _checkingStatus) return;
+
+    // بعد خطأ شبكة غامض يمنع إعادة الحفظ حتى تعود نقطة الحالة بجواب قاطع
+    // After an ambiguous network error, resending is blocked until the status check answers.
+    if (!_isEdit && _ambiguousSave) {
+      await _verifySaveStatus();
+      return;
+    }
 
     final error = _validationError();
 
@@ -1841,12 +1861,22 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
         // تجاهل فشل تقدير العرض، مع الاستمرار بالحفظ / Ignore preview errors and continue saving.
       }
 
-      final result = await repo.saveBill(_buildPayload(), cancelToken: _cancel);
+      final result = await repo.saveBill(
+        _buildPayload(),
+        clientRequestId: _clientRequestId,
+        cancelToken: _cancel,
+      );
       if (!mounted) return;
+      setState(() => _ambiguousSave = false);
       await _showSuccess(result);
     } on TailoringCreateException catch (e) {
       if (!mounted) return;
-      setState(() => _saving = false);
+      setState(() {
+        _saving = false;
+        if (!_isEdit && e.isAmbiguousNetworkError) {
+          _ambiguousSave = true;
+        }
+      });
       if (_isEdit && e.statusCode == 409) {
         final refresh = await showDialog<bool>(
           context: context,
@@ -1876,7 +1906,15 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
         SnackBar(
           content: Text(e.displayMessage),
           backgroundColor: AppColors.error,
-          duration: const Duration(seconds: 5),
+          duration: const Duration(seconds: 6),
+          action:
+              (!_isEdit && _ambiguousSave)
+                  ? SnackBarAction(
+                    label: 'التحقق من الحفظ',
+                    textColor: Colors.white,
+                    onPressed: _verifySaveStatus,
+                  )
+                  : null,
         ),
       );
     } on DioException catch (e) {
@@ -1885,15 +1923,89 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
         setState(() => _saving = false);
         return;
       }
-      setState(() => _saving = false);
+      setState(() {
+        _saving = false;
+        if (!_isEdit) _ambiguousSave = true;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('تعذّر حفظ الفاتورة — أعد المحاولة'),
+          content: const Text(
+            'انقطع الاتصال أثناء الحفظ — قد تكون الفاتورة محفوظة. لا تُعِد الحفظ الآن.',
+          ),
           backgroundColor: AppColors.error,
+          duration: const Duration(seconds: 6),
+          action: SnackBarAction(
+            label: 'التحقق من الحفظ',
+            textColor: Colors.white,
+            onPressed: _verifySaveStatus,
+          ),
         ),
       );
     } finally {
       if (acquiredSaveLock) widget.onSaveFinished?.call();
+    }
+  }
+
+  /// التحقق القاطع من حالة الحفظ بعد انقطاع الشبكة عبر نقطة الحالة في الخادم.
+  /// Authoritative save-status check after a network drop via the server status endpoint.
+  Future<void> _verifySaveStatus() async {
+    if (_checkingStatus || _saving) return;
+    setState(() => _checkingStatus = true);
+
+    try {
+      final repo = ref.read(tailoringCreateRepositoryProvider);
+      final status = await repo.checkBillSaveStatus(
+        _clientRequestId,
+        cancelToken: _cancel,
+      );
+      if (!mounted) return;
+
+      if (status.committed && status.result != null) {
+        setState(() {
+          _checkingStatus = false;
+          _ambiguousSave = false;
+        });
+        await _showSuccess(status.result!);
+        return;
+      }
+
+      setState(() {
+        _checkingStatus = false;
+        _ambiguousSave = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'تأكّد عدم حفظ الفاتورة بعد — يمكنك الضغط على «حفظ الفاتورة» الآن بأمان.',
+          ),
+          backgroundColor: AppColors.info,
+          duration: Duration(seconds: 5),
+        ),
+      );
+    } on TailoringCreateException catch (e) {
+      if (!mounted) return;
+      setState(() => _checkingStatus = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.displayMessage),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } on DioException catch (e) {
+      if (!mounted) return;
+      if (CancelToken.isCancel(e)) {
+        setState(() => _checkingStatus = false);
+        return;
+      }
+      setState(() => _checkingStatus = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'تعذّر التحقق من حالة الحفظ حالياً — تحقّق من الاتصال ثم أعد المحاولة.',
+          ),
+          backgroundColor: AppColors.error,
+        ),
+      );
     }
   }
 
@@ -2163,7 +2275,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
 
     final action = await showTailoringCenteredDialog<_SuccessAction>(
       context: context,
-      title: 'تم إنشاء الفاتورة بنجاح',
+      title:
+          result.duplicate
+              ? 'هذه الفاتورة محفوظة مسبقاً برقم ${result.manualBillNo ?? result.billNo}'
+              : 'تم إنشاء الفاتورة بنجاح',
       icon: Icons.check_circle_rounded,
       iconColor: AppColors.success,
       // زرا «عرض القيد» و«عرض الفاتورة» جنباً إلى جنب في الشريط السفلي
@@ -3993,62 +4108,6 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     );
   }
 
-  /// شبكة حقول مالية متجاوبة بدل صفوف تضيق على الهاتف.
-  /// A responsive financial-field grid instead of rows that squeeze on phones.
-  Widget _editFinanceGrid(List<Widget> fields) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns =
-            constraints.maxWidth < 420
-                ? 1
-                : constraints.maxWidth < 720
-                ? 2
-                : 3;
-        final width =
-            columns == 1
-                ? constraints.maxWidth
-                : (constraints.maxWidth - (columns - 1) * 8) / columns;
-        return Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final field in fields) SizedBox(width: width, child: field),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _labelledField(String label, Widget child) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [_fieldLabel(label), child],
-    );
-  }
-
-  /// خانة هوية للعرض فقط — لا Controller ولا تركيز ولا إدخال.
-  /// A display-only identity cell — no controller, focus, or editing.
-  Widget _displayField(String label, String value) {
-    return _labelledField(
-      label,
-      Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 13, color: AppColors.textPrimary),
-        ),
-      ),
-    );
-  }
-
   String get _billKindLabel => switch (_billKind) {
     1 => '1-عادية',
     2 => '2-موقفة',
@@ -4280,10 +4339,15 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                 FilledButton.icon(
                   // آخر محطة في سلسلة التنقل — زر حفظ الفاتورة / the chain's last stop.
                   focusNode: _saveFocus,
-                  onPressed: _saving || _isReadOnly ? null : _save,
+                  onPressed:
+                      (_saving || _checkingStatus || _isReadOnly)
+                          ? null
+                          : (_ambiguousSave && !_isEdit)
+                          ? _verifySaveStatus
+                          : _save,
                   icon:
-                      _saving
-                          ? SizedBox(
+                      (_saving || _checkingStatus)
+                          ? const SizedBox(
                             width: 15,
                             height: 15,
                             child: CircularProgressIndicator(
@@ -4291,7 +4355,12 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                               color: Colors.white,
                             ),
                           )
-                          : Icon(Icons.save_rounded, size: 17),
+                          : Icon(
+                            (_ambiguousSave && !_isEdit)
+                                ? Icons.fact_check_rounded
+                                : Icons.save_rounded,
+                            size: 17,
+                          ),
                   label: Text(
                     _isReadOnly
                         ? 'قراءة فقط'
@@ -4299,6 +4368,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                         ? (_contentLocked
                             ? 'حفظ التعديلات المالية والآمنة'
                             : 'حفظ التعديلات')
+                        : _checkingStatus
+                        ? 'جارٍ التحقق...'
+                        : _ambiguousSave
+                        ? 'التحقق من الحفظ'
                         : 'حفظ الفاتورة',
                     style: const TextStyle(fontSize: 12.5),
                   ),
@@ -5536,16 +5609,14 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
       widget.model.family,
       widget.reference,
     );
-    _grade =
-        tailoringGrades.where((g) => g.label == familyGrade).firstOrNull ??
-        tailoringGrades.first;
-    if (widget.model.tailorGrade.isEmpty) {
-      widget.model.tailorGrade = _grade.display;
-    }
+    // _grade = '';//tailoringGrades.where((g) => g.label == familyGrade).firstOrNull;
+    // if (widget.model.tailorGrade.isEmpty) {
+    //   widget.model.tailorGrade = _grade.display;
+    // }
 
     // حرف الفئة يُرسل مع المواصفات ليُخزَّن في TIPPER_TYPE كما في النظام القديم
     // The grade letter rides with the specs into TIPPER_TYPE, as the legacy does.
-    widget.model.specs.tipperType = _grade.label;
+    // widget.model.specs.tipperType = _grade.label;
 
     // بلا تعبئة تلقائية للمواصفات — يملؤها المستخدم بنفسه (طلب المستخدم الحرفي)
     // No automatic spec fill — the user fills them himself (literal request).
@@ -5802,7 +5873,7 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                   _ordered(
                     6,
                     DropdownButtonFormField<TailoringGradeOption>(
-                      value: _grade,
+                      // value: '',
                       isExpanded: true,
                       isDense: true,
                       focusNode: _focusOf('grade'),

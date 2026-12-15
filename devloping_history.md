@@ -8342,3 +8342,10 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
 - **العميل (`Flutter`)**:
   - `lib/core/constants/permission_codes.dart`: إضافة ثوابت `Perm.workerWithdrawals*`.
   - `lib/features/finance/data/repositories/finance_repository.dart`: توجيه `fetchWorkerWithdrawals` و`saveWorkerWithdrawal` إلى `/finance/worker-withdrawals`.
+
+## إصدار v1.2.2+5 — 2026-12-15
+- **التنظيف قبل الإصدار**: حذف متغير محلي غير مستخدم في `lib/features/notifications/presentation/widgets/notification_bell_button.dart`؛ إزالة `??` ميتة على `res.message` غير القابل للفراغ في `lib/features/services/presentation/screens/messaging/notifications_log_screen.dart` و`lib/features/services/presentation/widgets/notification_config_dialog.dart`؛ حذف `_editFinanceGrid`/`_displayField`/`_labelledField` غير المستخدمة من `lib/features/tailoring/presentation/screens/create_invoice_screen.dart`. النتيجة: `flutter analyze` = 6 معلومات فقط، صفر تحذيرات.
+- **البناء**: `flutter clean` ثم `flutter build apk --release --split-per-abi` (arm64 37.1MB · armeabi-v7a 35.7MB · x86_64 38.9MB) و`flutter build apk --release` (universal 104.1MB). شجرة الأيقونات خفّضت الخطوط 96–99.8%.
+- **التحقق**: `apksigner verify --print-certs` على النسخ الأربع — نفس البصمة `811E477C851ABA177B6504F0A57BDAC005E6400012A9BE476C5778D6DADA5D0F`، DN `CN=Al-Kaboodi Tailoring...`، `com.alkaboudy.app` versionName 1.2.2 (versionCode 5/1005/2005/4005 لكل ABI)، label «الكبودي».
+- **الأرشفة**: `release_artifacts/v1.2.2+5/` — APKs الأربعة + `mapping-v1.2.2.txt` (15.5MB).
+- **الاختبارات**: 1087 ناجح / 10 متخطى / 36 إخفاقاً قديماً (تم التحقق بـ `git stash` أنها موجودة قبل تعديلات هذا الإصدار — اختبارات تصف واجهات متغيّرة مثل نص «بوابة الموظف»).

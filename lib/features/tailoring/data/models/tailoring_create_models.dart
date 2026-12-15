@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart' show TextEditingController;
 
 import 'tailoring_parse.dart';
@@ -1627,6 +1629,10 @@ class TailoringCreateResult {
   final int piecesCount;
   final bool customerCreated;
 
+  /// هل أعادها الخادم كنتيجة طلب مكرر محفوظ مسبقاً؟
+  /// Whether the server returned this as an already-committed duplicate request.
+  final bool duplicate;
+
   const TailoringCreateResult({
     required this.billNo,
     required this.year,
@@ -1638,9 +1644,13 @@ class TailoringCreateResult {
     required this.remaining,
     required this.piecesCount,
     required this.customerCreated,
+    this.duplicate = false,
   });
 
-  factory TailoringCreateResult.fromJson(Map<String, dynamic> json) {
+  factory TailoringCreateResult.fromJson(
+    Map<String, dynamic> json, {
+    bool duplicate = false,
+  }) {
     return TailoringCreateResult(
       billNo: tailoringInt(json, 'bill_no') ?? 0,
       year: tailoringInt(json, 'year') ?? 0,
@@ -1651,26 +1661,81 @@ class TailoringCreateResult {
       paid: tailoringDouble(json, 'paid') ?? 0,
       remaining: tailoringDouble(json, 'remaining') ?? 0,
       piecesCount: tailoringInt(json, 'pieces_count') ?? 0,
-      customerCreated: (tailoringInt(json, 'customer_created') ?? 0) == 1,
+      customerCreated:
+          json['customer_created'] == true ||
+          (tailoringInt(json, 'customer_created') ?? 0) == 1,
+      duplicate: duplicate || json['duplicate'] == true,
     );
   }
 }
 
-/// استثناء إنشاء التفصيل مع أخطاء الحقول وحالة HTTP.
-/// The creation exception with field errors and the HTTP status.
+/// نتيجة الاستعلام عن حالة حفظ فاتورة بمعرّف الطلب (`GET /tailoring/create/bills/status/{id}`).
+/// The save-status query result for a client request id.
+class TailoringBillSaveStatus {
+  final bool committed;
+  final TailoringCreateResult? result;
+
+  const TailoringBillSaveStatus({required this.committed, this.result});
+
+  factory TailoringBillSaveStatus.fromJson(Map<String, dynamic> json) {
+    final committed = json['committed'] == true;
+    final rawData = json['data'];
+    return TailoringBillSaveStatus(
+      committed: committed,
+      result:
+          committed && rawData is Map
+              ? TailoringCreateResult.fromJson(
+                Map<String, dynamic>.from(rawData),
+                duplicate: true,
+              )
+              : null,
+    );
+  }
+}
+
+/// استثناء إنشاء التفصيل مع أخطاء الحقول وحالة HTTP وتصنيف خطأ الشبكة الغامض.
+/// The creation exception with field errors, HTTP status, and ambiguous-network classification.
 class TailoringCreateException implements Exception {
   final String message;
   final Map<String, dynamic> errors;
   final int? statusCode;
 
+  /// خطأ شبكة غامض أثناء الحفظ (مهلة أو انقطاع): لا نعلم هل التزم الخادم أم لا —
+  /// يُمنع إعادة الحفظ حتى تعود نقطة الحالة بجواب قاطع.
+  /// Ambiguous network failure during save (timeout or drop): the server may have
+  /// committed — resending is blocked until the status endpoint answers.
+  final bool isAmbiguousNetworkError;
+
   const TailoringCreateException(
     this.message, {
     this.errors = const {},
     this.statusCode,
+    this.isAmbiguousNetworkError = false,
   });
+
+  bool get isValidationError => statusCode == 422;
+  bool get isForbidden => statusCode == 403;
+  bool get isServerError => statusCode != null && statusCode! >= 500;
 
   String get displayMessage => message;
 
   @override
   String toString() => message;
+}
+
+/// توليد معرّف طلب فريد (UUID v4) لكل فاتورة تفصيل — بدون أي حزمة خارجية.
+/// Generates a unique per-bill request id (UUID v4) without any external package.
+String generateTailoringClientRequestId() {
+  final rng = Random.secure();
+  final bytes = List<int>.generate(16, (_) => rng.nextInt(256));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40; // version 4
+  bytes[8] = (bytes[8] & 0x3f) | 0x80; // variant RFC 4122
+
+  String hex(int start, int end) =>
+      bytes
+          .sublist(start, end)
+          .map((b) => b.toRadixString(16).padLeft(2, '0'))
+          .join();
+
+  return '${hex(0, 4)}-${hex(4, 6)}-${hex(6, 8)}-${hex(8, 10)}-${hex(10, 16)}';
 }

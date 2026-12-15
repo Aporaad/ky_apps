@@ -236,8 +236,6 @@ class _NotificationCenterDialogState
   }
 
   Future<void> _openDetails(AppNotificationModel item) async {
-    final navigator = Navigator.of(context, rootNavigator: true);
-
     if (item.deliveredAt == null && item.archiveId > 0) {
       try {
         await ref.read(notificationRepositoryProvider).acknowledge(item.archiveId);
