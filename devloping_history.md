@@ -8320,3 +8320,13 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
 - **`kyApp_API/app/Http/Controllers/Tailoring/TailoringLookupController.php`**:
   - `previousModels()`: تقييد المسح عند `scope=all` بدون بحث إلى أحدث 5000 سجل (`SEQ_NO >= MAX(SEQ_NO) - 5000`) لتفادي فرز كامل التاريخ.
   - `beneficiaries()`: إضافة `ROWNUM <= :cap` لفرع `scope=all` ودفع فلتر البحث (`q`) إلى SQL `WHERE`.
+
+
+### [2026-12-15 02:32] إصلاح قسم مسحوبات العاملين — حسابات العهد (BOX_USR) وPAYABLE_DOC/PAYABLED_DOC
+- **الخادم (`kyApp_API`)**:
+  - `FinanceReferenceController@reference`: إضافة `custody_boxes` التي تجلب عهد المستخدم الحالي فقط من `ACCOUNTS.BOX_USR` (`USRID`, `NVL(ACTIVE, 1) = 1`) مربوطة بـ `ACCOUNTS.BANK_BOX` (`B_ID`, `ACC_ID`, `B_NAME`, `CURR_ID`).
+  - `PayableDocumentWriter.php`: كاتب جديد لإدراج وتحديث وحذف رأس وسطر السحبية في `ACCOUNTS.PAYABLE_DOC` و`ACCOUNTS.PAYABLED_DOC` مرتبطاً برقم القيد `GLH_ID = ENTRY_NO`.
+  - `VoucherController.php`: استبدال تحقق `CASH_ACC_NO` + `tailoring.cash_boxes_view` لفرع `worker_withdrawal` بالتحقق من انتساب `box_acc_no` لعهد المستخدم في `BOX_USR`، واستدعاء `PayableDocumentWriter` في `store()` و`update()` و`destroy()` داخل نفس المعاملة.
+- **العميل (`Flutter`)**:
+  - `lib/features/finance/data/models/finance_reference_model.dart`: إضافة `custodyBoxes` إلى `FinanceReference`.
+  - `lib/features/finance/presentation/screens/worker_withdrawal_form_screen.dart`: استخدام `refData.custodyBoxes` في قائمة اختيار الصندوق وإزالة بوابة `tailoring.cash_boxes_view`.

@@ -6,6 +6,7 @@ class FinanceAccount {
   final int curNo;
   final String curName;
   final String? boxKind;
+  final String? boxName;
   final double? balance;
   const FinanceAccount({
     required this.accNo,
@@ -13,6 +14,7 @@ class FinanceAccount {
     this.curNo = 1,
     this.curName = '',
     this.boxKind,
+    this.boxName,
     this.balance,
   });
 
@@ -26,6 +28,7 @@ class FinanceAccount {
       boxKind:
           financeText(json, 'box_kind', arabic: false) ??
           financeText(json, 'kind', arabic: false),
+      boxName: financeText(json, 'box_name'),
       balance: financeDouble(json, 'balance'),
     );
   }
@@ -35,6 +38,7 @@ class FinanceAccount {
     'cur_no': curNo,
     'cur_name': curName,
     'box_kind': boxKind,
+    'box_name': boxName,
     'balance': balance,
   };
 }
@@ -133,6 +137,7 @@ class FinanceChequeType {
 class FinanceReference {
   final List<FinanceEntryType> entryTypes;
   final List<FinanceAccount> boxes;
+  final List<FinanceAccount> custodyBoxes;
   final List<FinanceCurrency> currencies;
   final List<FinanceChequeType> chequeTypes;
   final int? defaultCash;
@@ -144,6 +149,7 @@ class FinanceReference {
   FinanceReference({
     List<FinanceEntryType> entryTypes = const [],
     List<FinanceAccount> boxes = const [],
+    List<FinanceAccount> custodyBoxes = const [],
     List<FinanceCurrency> currencies = const [],
     List<FinanceChequeType> chequeTypes = const [],
     this.defaultCash,
@@ -153,6 +159,7 @@ class FinanceReference {
     this.today,
   }) : entryTypes = List.unmodifiable(entryTypes),
        boxes = List.unmodifiable(boxes),
+       custodyBoxes = List.unmodifiable(custodyBoxes),
        currencies = List.unmodifiable(currencies),
        chequeTypes = List.unmodifiable(chequeTypes);
 
@@ -181,6 +188,10 @@ class FinanceReference {
           financeMaps(
             financeField(json, 'boxes'),
           ).map(FinanceAccount.fromJson).toList(),
+      custodyBoxes:
+          financeMaps(
+            financeField(json, 'custody_boxes'),
+          ).map(FinanceAccount.fromJson).toList(),
       currencies:
           financeMaps(
             financeField(json, 'currencies'),
@@ -199,6 +210,7 @@ class FinanceReference {
   Map<String, dynamic> toJson() => {
     'entry_types': entryTypes.map((e) => e.toJson()).toList(),
     'boxes': boxes.map((e) => e.toJson()).toList(),
+    'custody_boxes': custodyBoxes.map((e) => e.toJson()).toList(),
     'currencies': currencies.map((e) => e.toJson()).toList(),
     'cheque_types': chequeTypes.map((e) => e.toJson()).toList(),
     'default_boxes': {'cash': defaultCash, 'bank': defaultBank},

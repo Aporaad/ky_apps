@@ -4357,3 +4357,11 @@ the root scope, and the portal's `IndexedStack` keeps sections mounted across ta
 
 - [x] **2026-12-14 19:20** — إصلاح مشكلة طرد المستخدم وفقدان المدخلات عند انقطاع الاتصال أو انتهاء الجلسة أثناء العمل عبر تحويل حالات `401` وانتهاء المهلة إلى نافذة إعادة تسجيل دخول منبثقة (`ReauthDialog`) تحافظ على الشاشة الحالية والمدخلات.
 - [x] (2026-12-14 20:10) إصلاح بطء وتعليق الخادم في `TailoringLookupController` عند طلب `previous-models?scope=all` و`beneficiaries?scope=all` بتقييد نطاق `SEQ_NO` لآخر 5000 سجل في `previousModels` وإضافة سقف `ROWNUM <= :cap` ودفع البحث إلى SQL في `beneficiaries`.
+
+
+### [2026-12-15 02:32] تنفيذ خطة حسابات العهد (BOX_USR) والكتابة في PAYABLE_DOC و PAYABLED_DOC لمسحوبات العاملين
+- [x] استكشاف جداول `PAYABLE_DOC` و`PAYABLED_DOC` و`BANK_BOX` و`BOX_USR` وتوثيقها في `DBdevloping_history.md` و`db_commends.md` مع إلغاء التوجيه القديم.
+- [x] تمديد `FinanceReferenceController@reference` لإرجاع `custody_boxes` من `BOX_USR` ⋈ `BANK_BOX` للمستخدم الحالي فقط.
+- [x] تحديث `VoucherController` للتحقق من انتساب الصندوق لعهد المستخدم في `BOX_USR` وتخفيف شرط `boxKind === 'cash'` لفرع المسحوبات.
+- [x] إنشاء `PayableDocumentWriter` والكتابة/التعديل/الحذف المتزامن في `PAYABLE_DOC` و`PAYABLED_DOC` داخل معاملة `VoucherController`.
+- [x] تحديث `FinanceReference` و`WorkerWithdrawalFormScreen` في Flutter لاستخدام `custodyBoxes` وإزالة بوابة `tailoring.cash_boxes_view`.

@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/arabic_number_words.dart';
-import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../data/models/finance_document_key.dart';
 import '../../data/models/finance_reference_model.dart';
 import '../../data/models/worker_account_model.dart';
@@ -110,8 +109,9 @@ class _WorkerWithdrawalFormScreenState
       );
       return;
     }
-    if (!(_formKey.currentState?.validate() ?? false) || _boxAccNo == null)
+    if (!(_formKey.currentState?.validate() ?? false) || _boxAccNo == null) {
       return;
+    }
 
     final boxCurrency =
         (selectedBox?.curName.trim().isNotEmpty ?? false)
@@ -242,8 +242,9 @@ class _WorkerWithdrawalFormScreenState
     if (_saving || (widget.sharedSaving?.value ?? false)) return;
     if (!(_formKey.currentState?.validate() ?? false) ||
         _worker == null ||
-        _boxAccNo == null)
+        _boxAccNo == null) {
       return;
+    }
     setState(() => _saving = true);
     widget.sharedSaving?.value = true;
     final token = CancelToken();
@@ -270,10 +271,11 @@ class _WorkerWithdrawalFormScreenState
       }
       debugPrint('worker withdrawal saved: ${key.no}/${key.year}');
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(error.toString())));
+      }
     } finally {
       token.cancel();
       widget.sharedSaving?.value = false;
@@ -285,9 +287,6 @@ class _WorkerWithdrawalFormScreenState
   Widget build(BuildContext context) {
     final workers = ref.watch(financeWorkerAccountsProvider);
     final reference = ref.watch(financeReferenceProvider);
-    final canChooseBox = ref.watch(
-      authNotifierProvider.select((a) => a.can('tailoring.cash_boxes_view')),
-    );
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -316,13 +315,8 @@ class _WorkerWithdrawalFormScreenState
                         ),
                       ),
                   data: (refData) {
-                    final boxes =
-                        refData.boxes
-                            .where((b) => b.boxKind == 'cash')
-                            .toList();
-                    _boxAccNo ??=
-                        refData.defaultCash ??
-                        (boxes.isNotEmpty ? boxes.first.accNo : null);
+                    final boxes = refData.custodyBoxes;
+                    _boxAccNo ??= (boxes.isNotEmpty ? boxes.first.accNo : null);
                     final selectedBox =
                         boxes.where((b) => b.accNo == _boxAccNo).firstOrNull;
 
@@ -380,7 +374,7 @@ class _WorkerWithdrawalFormScreenState
                               final isWide = constraints.maxWidth >= 600;
                               final boxCard = _CashBoxCard(
                                 box: selectedBox,
-                                canChooseBox: canChooseBox && boxes.isNotEmpty,
+                                canChooseBox: boxes.isNotEmpty,
                                 onPick: () => _pickBox(boxes),
                               );
                               final workerCard = _WorkerAccountCard(
@@ -683,7 +677,9 @@ class _CashBoxCard extends StatelessWidget {
               label: 'حساب الصندوق',
               value:
                   box != null
-                      ? '${box!.accName} (${box!.accNo})'
+                      ? ((box!.boxName?.trim().isNotEmpty ?? false)
+                          ? '${box!.boxName} — ${box!.accName} (${box!.accNo})'
+                          : '${box!.accName} (${box!.accNo})')
                       : 'الصندوق الافتراضي',
             ),
             _DetailRow(label: 'عملة الصندوق', value: currency),

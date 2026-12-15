@@ -168,7 +168,9 @@ class _CashBoxPickerDialogState extends State<_CashBoxPickerDialog> {
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
                                           Text(
-                                            box.accName,
+                                            (box.boxName?.trim().isNotEmpty ?? false)
+                                                ? '${box.boxName} — ${box.accName}'
+                                                : box.accName,
                                             style: TextStyle(fontWeight: FontWeight.bold, fontSize: titleSize),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,

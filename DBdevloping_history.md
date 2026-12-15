@@ -3066,3 +3066,11 @@ SUM(CASE WHEN m.P_QTY < 0 AND NVL(m.BILL_DOC_TYPE, -1) <> 2
 - أضيفت قراءة `BANK_BOX.ACC_ID` إلى مسار حسابات العهد، وتُعرض في Flutter باسم الحساب المالي داخل بطاقة الاختيار.
 - عند مزامنة `BOX_USR` تُكتب الأعمدة `USRID`, `BOX_ID`, `ACTIVE`, `COSTCN_ID`، مع `ACTIVE = 1` و`COSTCN_ID = 101 + index` حسب ترتيب العهد المختارة للمستخدم؛ أي 101 للعهدة الأولى، 102 للثانية، وهكذا.
 - التعديل يتم بالحذف وإعادة الإدراج داخل المعاملة نفسها، ولا يغيّر `BANK_BOX` ولا ينشئ أي بنية جديدة.
+
+
+### [2026-12-15 02:27] استكشاف PAYABLE_DOC و PAYABLED_DOC و BANK_BOX و BOX_USR (إلغاء التوجيه القديم)
+- **إلغاء توجيه سابق:** بناءً على توجيه العميل بتاريخ 2026-12-15، يُلغى التوجيه القديم (2026-11-16) القائل بعدم استخدام `PAYABLE_DOC` و`PAYABLED_DOC`؛ أصبحت الكتابة فيهما إلزامية عند حفظ/تعديل/حذف مسحوبات العاملين.
+- **`BANK_BOX`**: `B_ID` (NOT NULL), `B_TYPE`, `B_NAME`, `NOTES`, `ACC_ID` (مثال: `12710034`, `12710026`), `B_MAN`, `COSTCN_ID`, `CURR_ID`.
+- **`BOX_USR`**: `USRID` (NOT NULL، يربط بـ `APP_USERS.USER_ID`), `BOX_ID` (NOT NULL، يربط بـ `BANK_BOX.B_ID`), `ACTIVE`, `COSTCN_ID`.
+- **`PAYABLE_DOC`**: رأس سند الصرف/السحبية — `PAYM_ID` (NOT NULL، يطابق `DOC_NO` ويُرقَّم `MAX+1`), `PAY_DATE`, `BOX` (اسم العهدة بـ Windows-1256), `BOX_ID` (يخزن `BANK_BOX.ACC_ID`), `TOTAL`, `TOTAL_B`, `DECLARATION`, `PAY_TYP` (`نقد`), `CURR_ID`, `CURR_PRICE`, `BCURR_ID`, `BCURR_PRICE`, `POSTED` (`0`), `YEAR`, `USR_C`, `USR_CDATE`.
+- **`PAYABLED_DOC`**: سطر السحبية — `PAYD_ID` (NOT NULL، `MAX+1`), `PAYM_ID` (يربط بالرأس), `ACC_ID` (حساب العامل), `AMOUNT`, `AMOUNTD`, `AMOUNTB`, `DISCRETION`, `PTYPE` (`نقد`), `CURRID`, `BCURRID`, `BCURRPRICE`.
