@@ -111,8 +111,9 @@ class NotificationBootstrap {
     final title =
         message.notification?.title ?? message.data['title']?.toString();
     final body = message.notification?.body ?? message.data['body']?.toString();
-    if ((title == null || title.isEmpty) && (body == null || body.isEmpty))
+    if ((title == null || title.isEmpty) && (body == null || body.isEmpty)) {
       return;
+    }
 
     final displayTitle = title ?? 'إشعار جديد';
     final displayBody = body ?? '';

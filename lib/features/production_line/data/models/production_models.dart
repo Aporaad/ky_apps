@@ -56,6 +56,7 @@ class ProductionInvoice {
   final int billsKinds;
   final bool isUrgent;
   final int ordsid;
+  final String? ordsName;
   final int pieces;
   final int pendingPieces;
   final int gabzorCount;
@@ -89,6 +90,7 @@ class ProductionInvoice {
     this.billsKinds = 1,
     this.isUrgent = false,
     this.ordsid = 0,
+    this.ordsName,
     this.pieces = 0,
     this.pendingPieces = 0,
     this.gabzorCount = 0,
@@ -125,6 +127,7 @@ class ProductionInvoice {
       billsKinds: _int(json['bills_kinds'] ?? json['BILLS_KINDS'], fallback: 1),
       isUrgent: _int(json['urgent'] ?? json['URGENT']) == 1,
       ordsid: _int(json['ordsid'] ?? json['ORDSID']),
+      ordsName: _textOrNull(json['ordsname'] ?? json['ORDSNAME']),
       pieces: _int(json['pieces'] ?? json['PIECES']),
       pendingPieces: _int(json['pending_pieces'] ?? json['PENDING_PIECES']),
       gabzorCount: _int(json['gabzor_count'] ?? json['GABZOR_COUNT']),
@@ -185,6 +188,14 @@ class ProductionInvoice {
     4 => 'معلقة',
     _ => 'غير محدد',
   };
+
+  /// مرحلة الفاتورة مترجمة من جدول ORDSTATE (جديد / معتمد / تسليم للقص ...)
+  /// Invoice workflow stage translated from ORDSTATE.
+  String get orderStateLabel {
+    final name = ordsName?.trim();
+    if (name != null && name.isNotEmpty) return name;
+    return ordsid == 0 ? 'جديد' : 'معتمد';
+  }
 
   /// حالة الطلب كما يطلبها فلتر الاعتماد — تجمع نوع الفاتورة وحالة الاعتماد
   /// The order state the approval filter asks for — bill kind plus approval state.

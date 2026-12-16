@@ -5,7 +5,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../domain/production_sections.dart';
 import '../widgets/section_picker_dialog.dart';
-import 'approval/approval_list_screen.dart';
+import 'approval/approval_workspace_screen.dart';
 import 'production_section_screen.dart';
 
 /// شاشة إطلاق خط الإنتاج — تفتح نافذة الاختيار فوراً ثم تحل محلها بالمحطة
@@ -41,7 +41,7 @@ class _ProductionLineLauncherScreenState
     await Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (_) => section.id == 'approval'
-            ? const ApprovalListScreen()
+            ? const ApprovalWorkspaceScreen()
             : ProductionSectionScreen(section: section),
       ),
     );

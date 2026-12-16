@@ -5455,7 +5455,7 @@ class _ModelEditorBody extends StatefulWidget {
 }
 
 class _ModelEditorBodyState extends State<_ModelEditorBody> {
-  late TailoringGradeOption _grade;
+  TailoringGradeOption? _grade;
   final Map<TailoringModelDraft, TextEditingController> _beneficiary = {};
   final Map<TailoringModelDraft, TextEditingController> _notes = {};
   final Map<TailoringModelDraft, TextEditingController> _buttonsNum = {};
@@ -5602,17 +5602,20 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
   @override
   void initState() {
     super.initState();
-    // الفئة الافتراضية: الأولى من قائمة المستخدم (1-A) أو ما يطابق عائلة الموديل
-    // The default grade: the first of the user's list (1-A), or the one matching the
-    // model family.
-    final familyGrade = tailoringFamilyGrade(
-      widget.model.family,
-      widget.reference,
-    );
-    // _grade = '';//tailoringGrades.where((g) => g.label == familyGrade).firstOrNull;
-    // if (widget.model.tailorGrade.isEmpty) {
-    //   widget.model.tailorGrade = _grade.display;
-    // }
+    // لا تُعيَّن فئة افتراضية — تبقى فارغة حتى يختارها المستخدم صراحةً.
+    // No default grade is assigned — it stays empty until explicitly chosen.
+    final existingGrade =
+        widget.model.specs.tipperType?.trim().isNotEmpty == true
+            ? widget.model.specs.tipperType!.trim()
+            : widget.model.tailorGrade.trim();
+    if (existingGrade.isNotEmpty) {
+      _grade =
+          tailoringGrades
+              .where(
+                (g) => g.label == existingGrade || g.display == existingGrade,
+              )
+              .firstOrNull;
+    }
 
     // حرف الفئة يُرسل مع المواصفات ليُخزَّن في TIPPER_TYPE كما في النظام القديم
     // The grade letter rides with the specs into TIPPER_TYPE, as the legacy does.
@@ -5759,8 +5762,8 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
     _grade =
         tailoringGrades.where((g) => g.label == gradeLetter).firstOrNull ??
         tailoringGrades.first;
-    _model.tailorGrade = _grade.display;
-    _model.specs.tipperType = _grade.label;
+    _model.tailorGrade = _grade?.display ?? '';
+    _model.specs.tipperType = _grade?.label;
 
     setState(() => _showErrors = false);
   }
@@ -5872,8 +5875,8 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                   _label('فئة الخياط'),
                   _ordered(
                     6,
-                    DropdownButtonFormField<TailoringGradeOption>(
-                      // value: '',
+                    DropdownButtonFormField<TailoringGradeOption?>(
+                      value: _grade,
                       isExpanded: true,
                       isDense: true,
                       focusNode: _focusOf('grade'),
@@ -5882,11 +5885,18 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                         color: AppColors.textPrimary,
                       ),
                       decoration: _dec(),
-                      // قائمة الفئات الصحيحة الوحيدة كما حددها المستخدم حرفياً
-                      // The only correct grade list, exactly as the user defined.
+                      // قائمة الفئات الصحيحة الوحيدة كما حددها المستخدم حرفياً + خيار «بدون»
+                      // The only correct grade list, plus "بدون" to clear selection.
                       items: [
+                        const DropdownMenuItem<TailoringGradeOption?>(
+                          value: null,
+                          child: Text(
+                            'بدون',
+                            style: TextStyle(fontSize: 12.5),
+                          ),
+                        ),
                         for (final g in tailoringGrades)
-                          DropdownMenuItem(
+                          DropdownMenuItem<TailoringGradeOption?>(
                             value: g,
                             child: Text(
                               g.display,
@@ -5896,14 +5906,9 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                       ],
                       onChanged: (v) {
                         setState(() {
-                          _grade = v!;
-                          _model.tailorGrade = _grade.display;
-                          _model.specs.tipperType = _grade.label;
-                          // _model.family = tailoringComposeFamily(
-                          //   _model.family,
-                          //   _grade,
-                          //   widget.reference,
-                          // );
+                          _grade = v;
+                          _model.tailorGrade = v?.display ?? '';
+                          _model.specs.tipperType = v?.label;
                         });
                       },
                     ),

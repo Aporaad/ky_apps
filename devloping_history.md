@@ -8349,3 +8349,13 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
 - **التحقق**: `apksigner verify --print-certs` على النسخ الأربع — نفس البصمة `811E477C851ABA177B6504F0A57BDAC005E6400012A9BE476C5778D6DADA5D0F`، DN `CN=Al-Kaboodi Tailoring...`، `com.alkaboudy.app` versionName 1.2.2 (versionCode 5/1005/2005/4005 لكل ABI)، label «الكبودي».
 - **الأرشفة**: `release_artifacts/v1.2.2+5/` — APKs الأربعة + `mapping-v1.2.2.txt` (15.5MB).
 - **الاختبارات**: 1087 ناجح / 10 متخطى / 36 إخفاقاً قديماً (تم التحقق بـ `git stash` أنها موجودة قبل تعديلات هذا الإصدار — اختبارات تصف واجهات متغيّرة مثل نص «بوابة الموظف»).
+
+
+### 2026-12-15 23:45 — استكمال تطوير وإصلاح واجهة اعتماد الفواتير (`ApprovalWorkspaceScreen`)
+- **الملفات المعدلة**:
+  - `kyApp_API/app/Support/Production/ProductionQuery.php`: ربط `ACCOUNTS.ORDSTATE` في `approvalInvoices` لإرجاع `ORDSNAME`.
+  - `lib/features/production_line/data/models/production_models.dart`: إضافة `ordsName` و`orderStateLabel` في `ProductionInvoice`.
+  - `lib/features/production_line/presentation/screens/approval/approval_workspace_screen.dart`:
+    - إضافة `_InlineModelDraft` و`_InlinePieceDraft` وإصلاح أخطاء الترجمة.
+    - عرض حالة الطلب من `ORDSTATE` وتحويل حقول `مستعجل` و`جبزور` و`خبنه` إلى مربعات تحديد (`☑`).
+    - إعادة تصميم لوحة مقاسات ومواصفات الموديل بعناوين وتباين أوضح مع دعم التعديل الداخلي (`_editMode`).

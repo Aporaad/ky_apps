@@ -10,7 +10,7 @@ import '../../domain/production_sections.dart';
 import '../providers/production_line_providers.dart';
 import '../widgets/production_widgets.dart';
 import '../widgets/section_picker_dialog.dart';
-import 'approval/approval_list_screen.dart';
+import 'approval/approval_workspace_screen.dart';
 import 'cutting_delivery_screen.dart';
 import 'cutting_receipt_screen.dart';
 import 'production_pieces_sheet.dart';
@@ -49,7 +49,7 @@ class _ProductionSectionScreenState
   Widget build(BuildContext context) {
     // الاعتماد والتسليم للقص والاستلام من القص لها شاشات مخصّصة، فلا تمر من القالب العام.
     // Approval, cutting delivery and cutting receipt have dedicated screens; this shell never renders them.
-    if (section.id == 'approval') return const ApprovalListScreen();
+    if (section.id == 'approval') return const ApprovalWorkspaceScreen();
     if (section.id == 'to_cut') return const CuttingDeliveryScreen();
     if (section.id == 'from_cut') return const CuttingReceiptScreen();
 
@@ -763,7 +763,7 @@ class _ProductionSectionScreenState
     await Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (_) => picked.id == 'approval'
-            ? const ApprovalListScreen()
+            ? const ApprovalWorkspaceScreen()
             : ProductionSectionScreen(section: picked),
       ),
     );
