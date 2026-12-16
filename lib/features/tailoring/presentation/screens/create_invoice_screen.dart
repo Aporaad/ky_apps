@@ -4882,7 +4882,7 @@ class _PhonesListBody extends StatelessWidget {
 /// والاسم المعروض يحمل معرف النوع (PRODID) بجانبه كما طلب المستخدم.
 /// A spec field with type-to-search autocomplete — typing filters the options
 /// instantly, and each option displays its PRODID beside the name (user request).
-class _SpecAutocompleteField extends StatefulWidget {
+class SpecAutocompleteField extends StatefulWidget {
   final List<TailoringSpecOption> options;
   final String? value;
   final ValueChanged<String?> onSelected;
@@ -4897,7 +4897,7 @@ class _SpecAutocompleteField extends StatefulWidget {
   /// خطأ الحقل الإلزامي (يُعرض بعد محاولة الحفظ) / the mandatory-field error.
   final String? errorText;
 
-  const _SpecAutocompleteField({
+  const SpecAutocompleteField({
     super.key,
     required this.options,
     required this.value,
@@ -4909,10 +4909,10 @@ class _SpecAutocompleteField extends StatefulWidget {
   });
 
   @override
-  State<_SpecAutocompleteField> createState() => _SpecAutocompleteFieldState();
+  State<SpecAutocompleteField> createState() => SpecAutocompleteFieldState();
 }
 
-class _SpecAutocompleteFieldState extends State<_SpecAutocompleteField> {
+class SpecAutocompleteFieldState extends State<SpecAutocompleteField> {
   late final TextEditingController _controller;
   String? _lastPushed;
 
@@ -4948,7 +4948,7 @@ class _SpecAutocompleteFieldState extends State<_SpecAutocompleteField> {
   }
 
   @override
-  void didUpdateWidget(covariant _SpecAutocompleteField oldWidget) {
+  void didUpdateWidget(covariant SpecAutocompleteField oldWidget) {
     super.didUpdateWidget(oldWidget);
 
     // مزامنة التغيير الخارجي (اقتراحات النوع أو تحميل مقاس سابق) مع النص المعروض —
@@ -6126,7 +6126,7 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
           SizedBox(height: 3),
           _ordered(
             40 + _specOrder.indexOf(key).toDouble(),
-            _SpecAutocompleteField(
+            SpecAutocompleteField(
               key: ValueKey('spec-$key'),
               options: options,
               value: getter(),

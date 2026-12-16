@@ -16,6 +16,8 @@ import 'vouchers_screen.dart';
 import 'wages_dialog.dart';
 import 'worker_withdrawal_form_screen.dart';
 import 'worker_withdrawal_host_screen.dart';
+import 'worker_withdrawal_view_screen.dart';
+import 'worker_withdrawals_list_body.dart';
 
 /// روابط قسم القيود والسندات: تنقّل واحد تستخدمه اللوحة والاختصارات وشاشات القوائم
 /// The entries & vouchers links: one navigation layer used by the dashboard, the shortcuts and
@@ -201,10 +203,15 @@ class _WorkerWithdrawalsRoute extends ConsumerWidget {
       if (saved == true) ref.invalidate(workerWithdrawalsProvider);
     }
 
-    return VouchersScreen(
-      direction: VoucherDirection.payment,
-      workerOnly: true,
-      onOpen: (key) => openVoucherView(context, key),
+    void openWithdrawal(VoucherKey key) => Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => WorkerWithdrawalViewScreen(no: key.no, year: key.year),
+      ),
+    );
+
+    return WorkerWithdrawalsScreen(
+      onOpen: openWithdrawal,
       onEdit: edit,
       onCreate: create,
     );

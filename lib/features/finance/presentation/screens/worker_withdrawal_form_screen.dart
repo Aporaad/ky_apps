@@ -10,6 +10,7 @@ import '../../data/models/finance_reference_model.dart';
 import '../../data/models/worker_account_model.dart';
 import '../providers/finance_providers.dart';
 import '../widgets/cash_box_picker_dialog.dart';
+import '../../data/repositories/finance_repository.dart';
 import '../widgets/worker_account_picker_dialog.dart';
 import 'worker_withdrawal_view_screen.dart';
 
@@ -43,6 +44,7 @@ class _WorkerWithdrawalFormScreenState
   int? _boxAccNo;
   bool _saving = false;
   bool _autoOpenedWorkerPicker = false;
+  bool _prefilled = false;
 
   @override
   void dispose() {
@@ -127,7 +129,7 @@ class _WorkerWithdrawalFormScreenState
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text(
-                    'تأكيد إنشاء المسحوبة',
+                    'تأكيد حفظ المسحوبة',
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -177,7 +179,7 @@ class _WorkerWithdrawalFormScreenState
     }
   }
 
-  Future<void> _showSuccessDialog(VoucherKey key) async {
+  Future<void> _showSuccessDialog(VoucherKey key, {bool isEdit = false}) async {
     await showDialog<void>(
       context: context,
       builder:
@@ -186,16 +188,18 @@ class _WorkerWithdrawalFormScreenState
               children: [
                 Icon(Icons.verified_rounded, color: AppColors.primary),
                 const SizedBox(width: 8),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'تم إنشاء السند بنجاح',
+                    isEdit ? 'تم تعديل السند بنجاح' : 'تم إنشاء السند بنجاح',
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],
             ),
             content: Text(
-              'تم حفظ مسحوبة العامل برقم السند: ${key.no}/${key.year}',
+              isEdit
+                  ? 'تم تحديث مسحوبة العامل برقم السند: ${key.no}/${key.year}'
+                  : 'تم حفظ مسحوبة العامل برقم السند: ${key.no}/${key.year}',
             ),
             actions: [
               OutlinedButton.icon(
@@ -225,6 +229,7 @@ class _WorkerWithdrawalFormScreenState
                           (_) => WorkerWithdrawalViewScreen(
                             no: key.no,
                             year: key.year,
+                            initialTemplate: FinanceDocumentTemplate.entry,
                           ),
                     ),
                   );
@@ -234,7 +239,7 @@ class _WorkerWithdrawalFormScreenState
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('مسحوبة جديدة'),
+                child: Text(isEdit ? 'الرجوع للتعديل' : 'مسحوبة جديدة'),
               ),
             ],
           ),
@@ -264,13 +269,24 @@ class _WorkerWithdrawalFormScreenState
           );
       if (mounted) {
         ref.invalidate(workerWithdrawalsProvider);
-        widget.onDirtyChanged?.call(false);
-        setState(() {
-          _worker = null;
-          _amount.clear();
-          _details.clear();
-        });
-        await _showSuccessDialog(key);
+        if (widget.existing != null) {
+          ref.invalidate(
+            workerWithdrawalDetailProvider((
+              no: widget.existing!.no,
+              year: widget.existing!.year,
+            )),
+          );
+          widget.onDirtyChanged?.call(false);
+          await _showSuccessDialog(key, isEdit: true);
+        } else {
+          widget.onDirtyChanged?.call(false);
+          setState(() {
+            _worker = null;
+            _amount.clear();
+            _details.clear();
+          });
+          await _showSuccessDialog(key);
+        }
       }
       debugPrint('worker withdrawal saved: ${key.no}/${key.year}');
     } catch (error) {
@@ -290,10 +306,25 @@ class _WorkerWithdrawalFormScreenState
   Widget build(BuildContext context) {
     final workers = ref.watch(financeWorkerAccountsProvider);
     final reference = ref.watch(financeReferenceProvider);
+    final existingDetail =
+        widget.existing != null
+            ? ref.watch(
+              workerWithdrawalDetailProvider((
+                no: widget.existing!.no,
+                year: widget.existing!.year,
+              )),
+            )
+            : null;
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('مسحوبة عاملية جديدة')),
+      appBar: AppBar(
+        title: Text(
+          widget.existing != null
+              ? 'تعديل مسحوبة #${widget.existing!.no}/${widget.existing!.year}'
+              : 'مسحوبة عاملية جديدة',
+        ),
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
@@ -318,6 +349,45 @@ class _WorkerWithdrawalFormScreenState
                         ),
                       ),
                   data: (refData) {
+                    if (existingDetail != null) {
+                      if (existingDetail.isLoading && !_prefilled) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      if (existingDetail.hasError && !_prefilled) {
+                        return Center(
+                          child: Text(
+                            'تعذر جلب بيانات المسحوبة\n${existingDetail.error}',
+                            textAlign: TextAlign.center,
+                          ),
+                        );
+                      }
+                      final detail = existingDetail.asData?.value;
+                      if (detail != null && !_prefilled) {
+                        _prefilled = true;
+                        final s = detail.summary;
+                        _boxAccNo = s.boxAccNo;
+                        _amount.text =
+                            s.amount == s.amount.roundToDouble()
+                                ? s.amount.toStringAsFixed(0)
+                                : s.amount.toStringAsFixed(2);
+                        _details.text = s.details;
+                        final matched =
+                            items.where((w) => w.accNo == s.accNo).firstOrNull;
+                        _worker =
+                            matched ??
+                            WorkerAccount(
+                              workerType: 'worker',
+                              workerId: s.accNo ?? 0,
+                              workerName: s.accName,
+                              accNo: s.accNo ?? 0,
+                              accName: s.accName,
+                              balance: 0,
+                              curNo: s.curNo,
+                              curName: s.curName,
+                            );
+                      }
+                    }
+
                     final boxes = refData.custodyBoxes;
                     _boxAccNo ??= (boxes.isNotEmpty ? boxes.first.accNo : null);
                     final selectedBox =

@@ -4399,3 +4399,10 @@ the root scope, and the portal's `IndexedStack` keeps sections mounted across ta
 - [x] تحويل حقول `مستعجل` و`جبزور` و`خبنه` إلى مربعات تحديد (`☑`) تفاعلية في وضع التعديل.
 - [x] تحسين تصميم وتباين حقول مقاسات ومواصفات الموديل ودعم تعديلها داخل الواجهة.
 - [x] التحقق عبر `flutter analyze` و`flutter test test/features/production_line/`.
+
+- [x] (2026-12-16 22:07) إصلاح مشكلة `Unauthenticated` عند إعادة فتح التطبيق: معالجة تأخر `rootNavigatorKey.currentState` عند بدء التشغيل في `lib/main.dart` (تأجيل فتح `ReauthDialog` لإطار لاحق أو تنفيذ `forceLogout` لمسح التوكن الميت)، وتحسين رسالة خطأ 401 في `ErrorInterceptor`.
+
+## 2026-12-16 22:15
+- [x] فصل قسم مسحوبات العاملين بالكامل عن شاشة سندات الصرف (`WorkerWithdrawalsScreen` مستقلة، إزالة `workerOnly` من `VouchersScreen`).
+- [x] إصلاح التوجيه في `finance_links.dart` لفتح `WorkerWithdrawalViewScreen` بدلًا من `openVoucherView` (حل خطأ 404).
+- [x] فصل الصلاحيات والحذف في `WorkerWithdrawalsScreen` و `VoucherCard` لاستخدام `worker_withdrawals.*` و `deleteWorkerWithdrawal`.

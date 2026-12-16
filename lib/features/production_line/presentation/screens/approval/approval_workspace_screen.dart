@@ -1,3 +1,5 @@
+// ignore_for_file: unused_element
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -573,7 +575,10 @@ class _ApprovalWorkspaceScreenState
 
       modelsJson.add({
         'seq_no': model.seqNo,
-        'shape_style_no': model.stylNo ?? 1,
+        'shape_style_no':
+            model.pieces.isNotEmpty
+                ? (model.pieces.first.shapeStyleNo ?? 1)
+                : 1,
         if ((mDraft?.beneficiary.text.trim() ?? model.beneficiary ?? '')
             .trim()
             .isNotEmpty)
@@ -589,9 +594,14 @@ class _ApprovalWorkspaceScreenState
       });
     }
 
+    final custNo = snapshot.customer?.custNo;
     return {
       'expected_revision': snapshot.revision,
-      if (phone.isNotEmpty) 'customer': {'phone': phone},
+      'customer': {
+        'mode': custNo != null ? 'existing' : 'walk_in',
+        if (custNo != null) 'cust_no': custNo,
+        if (phone.isNotEmpty) 'phone': phone,
+      },
       'header': {
         'bill_kind': snapshot.identity.billKind ?? 1,
         'manual_bill_no': snapshot.identity.manualBillNo,
@@ -1797,9 +1807,9 @@ class _ApprovalWorkspaceScreenState
       if (_specText(specs.gabzorType)) ('نوع الجبزور', specs.gabzorType!),
       if (_specText(specs.mobilePocket)) ('جيب الصدر', specs.mobilePocket!),
       if (_specText(specs.buttonType)) ('نوع الأزرار', specs.buttonType!),
-      if (_specText(specs.buttonNo)) ('رقم الأزرار', specs.buttonNo!),
-      if (_specText(specs.penPocket)) ('جيب القلم', specs.penPocket!),
-      if (_specText(specs.hegaziType)) ('نوع الحجازي', specs.hegaziType!),
+      // if (_specText(specs.buttonNo)) ('رقم الأزرار', specs.buttonNo!),
+      // if (_specText(specs.penPocket)) ('جيب القلم', specs.penPocket!),
+      // if (_specText(specs.hegaziType)) ('نوع الحجازي', specs.hegaziType!),
       if (_specText(specs.tipperType)) ('فئة الخياط', specs.tipperType!),
     ];
 
@@ -1816,51 +1826,62 @@ class _ApprovalWorkspaceScreenState
 
     // أربعة أعمدة في نفس الصف: اثنان للمقاسات واثنان للمواصفات مع تباين وعناوين واضحة
     // متجاوبة مع المساحة المتاحة بدون تمرير طولي أو عرضي
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return SizedBox(
-          width: constraints.maxWidth,
-          height: constraints.maxHeight,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.topRight,
-            child: SizedBox(
-              width: constraints.maxWidth > 0 ? constraints.maxWidth : 600,
-              child: Padding(
-                padding: const EdgeInsets.all(6),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  textDirection: TextDirection.rtl,
-                  children: [
-                    Expanded(
-                      child: _sectionGroup(
-                        title: 'المقاسات',
-                        accent: AppColors.primary,
-                        left: _half(measureEntries, 0),
-                        right: _half(measureEntries, 1),
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return SizedBox(
+            width: constraints.maxWidth,
+            height: constraints.maxHeight,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.topRight,
+              child: SizedBox(
+                width: constraints.maxWidth > 0 ? constraints.maxWidth : 600,
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    textDirection: TextDirection.rtl,
+                    children: [
+                      Expanded(
+                        child: _sectionGroup(
+                          title: 'المقاسات',
+                          accent: AppColors.primary,
+                          left: _half(measureEntries, 0),
+                          right: _half(measureEntries, 1),
+                        ),
                       ),
-                    ),
-                    Container(
-                      width: 1,
-                      height: 150,
-                      margin: const EdgeInsets.symmetric(horizontal: 6),
-                      color: AppColors.border.withValues(alpha: 0.6),
-                    ),
-                    Expanded(
-                      child: _sectionGroup(
-                        title: 'المواصفات',
-                        accent: AppColors.info,
-                        left: _half(specEntries, 0),
-                        right: _half(specEntries, 1),
+                      Container(
+                        width: 1,
+                        height: 150,
+                        margin: const EdgeInsets.symmetric(horizontal: 6),
+                        color: AppColors.border.withValues(alpha: 0.6),
                       ),
-                    ),
-                  ],
+                      Expanded(
+                        child: _sectionGroup(
+                          title: 'المواصفات',
+                          accent: AppColors.info,
+                          left: _half(specEntries, 0),
+                          right: _half(specEntries, 1),
+                          footer:
+                              _specText(model.notes)
+                                  ? _fullWidthNoteCard(
+                                    'الملاحظة',
+                                    model.notes!.trim(),
+                                    AppColors.info,
+                                  )
+                                  : null,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 
@@ -1869,6 +1890,7 @@ class _ApprovalWorkspaceScreenState
     required Color accent,
     required List<(String, String)> left,
     required List<(String, String)> right,
+    Widget? footer,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1899,7 +1921,52 @@ class _ApprovalWorkspaceScreenState
             Expanded(child: _detailColumn(right, accent)),
           ],
         ),
+        if (footer != null) ...[const SizedBox(height: 4), footer],
       ],
+    );
+  }
+
+  Widget _fullWidthNoteCard(String label, String value, Color accent) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Text(
+            label,
+            textAlign: TextAlign.start,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                value,
+                textAlign: TextAlign.start,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1915,8 +1982,8 @@ class _ApprovalWorkspaceScreenState
       ('pocket_or_without', 'الجيوب', _specOptions('pocket_or_without')),
       ('gabzor_type', 'نوع الجبزور', _specOptions('gabzor_type')),
       ('mobile_pocket', 'جيب الصدر', _specOptions('mobile_pocket')),
-      ('button_no', 'رقم الأزرار', _specOptions('button_no')),
-      ('pen_pocket', 'جيب القلم', _specOptions('pen_pocket')),
+      // ('button_no', 'رقم الأزرار', _specOptions('button_no')),
+      // ('pen_pocket', 'جيب القلم', _specOptions('pen_pocket')),
       // ('hegazi_type', 'نوع الحجازي', _specOptions('hegazi_type')),
       ('tipper_type', 'فئة الخياط', _specOptions('tipper_type')),
     ];
@@ -2031,6 +2098,32 @@ class _ApprovalWorkspaceScreenState
                       ),
                   ],
                 ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: mDraft.notes,
+                  maxLines: 1,
+                  textAlign: TextAlign.start,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'الملاحظة',
+                    labelStyle: TextStyle(
+                      fontSize: 10,
+                      color: AppColors.textSecondary,
+                    ),
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 8,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -2121,7 +2214,7 @@ class _ApprovalWorkspaceScreenState
                     ),
                     child: Text(
                       value,
-                      textAlign: TextAlign.end,
+                      textAlign: TextAlign.start,
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
@@ -2229,7 +2322,6 @@ class _ApprovalWorkspaceScreenState
         ' الموديل',
         'المستفيد',
         'فئة الخياط',
-        'ملاحظة ',
         'تعديل',
       ],
       headerOverrides: {
@@ -2252,7 +2344,7 @@ class _ApprovalWorkspaceScreenState
           },
         ),
       },
-      flexes: const [0.5, 0.6, 0.7, 1.5, 0.5, 1.7, 0.55],
+      flexes: const [0.5, 0.6, 0.9, 1.8, 0.7, 0.55],
       itemBuilder: (context, index) {
         final model = visible[index];
         final active = _selectedModelSeq == model.seqNo;
@@ -2265,7 +2357,7 @@ class _ApprovalWorkspaceScreenState
           child: Container(
             color: active ? AppColors.primary.withValues(alpha: 0.06) : null,
             child: _fitRow(
-              flexes: const [0.5, 0.6, 0.7, 1.5, 0.5, 1.7, 0.55],
+              flexes: const [0.5, 0.6, 0.9, 1.8, 0.7, 0.55],
               cells: [
                 _rowCheckbox(
                   checked: _checkedModelSeqs.contains(model.seqNo),
@@ -2280,7 +2372,6 @@ class _ApprovalWorkspaceScreenState
                 // فئة الخياط: تُعرض قيمتها إن وُجدت وتبقى فارغة إن لم توجد
                 // Tailor grade: shown when present, blank when not.
                 _cellText(model.specs.tipperType ?? ''),
-                _cellText(model.notes ?? ''),
                 _editButton(invoice, 'تعديل الموديل'),
               ],
             ),
@@ -2406,6 +2497,8 @@ class _ApprovalWorkspaceScreenState
         'السعر',
         'جبزور',
         'خبنه',
+        'رقم التطريز',
+        'رقم الزرار',
         'تعديل',
       ],
       headerOverrides: {
@@ -2434,7 +2527,20 @@ class _ApprovalWorkspaceScreenState
           },
         ),
       },
-      flexes: const [0.7, 1.05, 1.7, 0.9, 0.7, 0.7, 1.0, 0.7, 0.7, 0.55],
+      flexes: const [
+        0.65,
+        1.0,
+        1.6,
+        0.85,
+        0.65,
+        0.65,
+        0.95,
+        0.65,
+        0.65,
+        0.8,
+        0.75,
+        0.55,
+      ],
       itemBuilder: (context, index) {
         final piece = visible[index];
 
@@ -2452,15 +2558,17 @@ class _ApprovalWorkspaceScreenState
                     : null,
             child: _fitRow(
               flexes: const [
-                0.7,
-                1.05,
-                1.7,
-                0.9,
-                0.7,
-                0.7,
+                0.65,
                 1.0,
-                0.7,
-                0.7,
+                1.6,
+                0.85,
+                0.65,
+                0.65,
+                0.95,
+                0.65,
+                0.65,
+                0.8,
+                0.75,
                 0.55,
               ],
               cells: [
@@ -2511,6 +2619,10 @@ class _ApprovalWorkspaceScreenState
                     if (pDraft == null) return;
                     setState(() => pDraft.habnaDuabl = !pDraft.habnaDuabl);
                   },
+                ),
+                _cellText(piece.tatryzNo == null ? '—' : '${piece.tatryzNo}'),
+                _cellText(
+                  (piece.buttonNo ?? '').trim().isEmpty ? '—' : piece.buttonNo!,
                 ),
                 _editButton(invoice, 'تعديل القماش'),
               ],
@@ -2640,7 +2752,26 @@ class _InlineModelDraft {
 
   final TextEditingController beneficiary;
   final TextEditingController notes;
+  final FocusNode notesFocus = FocusNode();
   final Map<String, TextEditingController> measurements;
+  final Map<String, FocusNode> measureFocus = {
+    for (var i = 1; i <= 12; i++) 'L$i': FocusNode(),
+  };
+  final Map<String, FocusNode> specFocus = {
+    for (final k in const [
+      'com_cabak_type',
+      'neck_type',
+      'pocket_or_without',
+      'gabzor_type',
+      'mobile_pocket',
+      'button_type',
+      'button_no',
+      'pen_pocket',
+      'hegazi_type',
+      'tipper_type',
+    ])
+      k: FocusNode(),
+  };
   final Map<String, String?> specs;
   final Map<int, _InlinePieceDraft> pieces;
 
@@ -2697,8 +2828,15 @@ class _InlineModelDraft {
   void dispose() {
     beneficiary.dispose();
     notes.dispose();
+    notesFocus.dispose();
     for (final c in measurements.values) {
       c.dispose();
+    }
+    for (final f in measureFocus.values) {
+      f.dispose();
+    }
+    for (final f in specFocus.values) {
+      f.dispose();
     }
     for (final p in pieces.values) {
       p.dispose();
