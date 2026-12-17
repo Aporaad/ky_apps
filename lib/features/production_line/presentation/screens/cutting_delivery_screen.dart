@@ -18,6 +18,9 @@ import '../../../tailoring/presentation/utils/cutting_bill_official_receipt_pdf_
 import '../../data/models/production_models.dart';
 import '../providers/production_line_providers.dart';
 import '../utils/cutting_reports_pdf_builder.dart';
+import '../widgets/production_sections_shortcut.dart';
+import '../widgets/section_picker_dialog.dart';
+import 'production_section_screen.dart';
 
 /// شاشة «التسليم إلى القص» المخصّصة — شريط واحد للبحث والفلاتر، وأربعة جداول:
 /// القصاصون، الفواتير، أقمشة الفاتورة، والأقمشة الموزعة على القصاص، وشريط تدقيق سفلي.
@@ -36,7 +39,8 @@ class CuttingDeliveryScreen extends ConsumerStatefulWidget {
       _CuttingDeliveryScreenState();
 }
 
-class _CuttingDeliveryScreenState extends ConsumerState<CuttingDeliveryScreen> {
+class _CuttingDeliveryScreenState extends ConsumerState<CuttingDeliveryScreen>
+    with ProductionSectionExitMixin<CuttingDeliveryScreen> {
   static const _statusOptions = <String, String>{
     'all': 'الكل',
     'approved': 'معتمدة',
@@ -412,6 +416,23 @@ class _CuttingDeliveryScreenState extends ConsumerState<CuttingDeliveryScreen> {
 
   // ─────────────────────────────── الواجهة ───────────────────────────────
 
+  Future<void> _openSectionPicker() async {
+    final result = await showProductionSectionPicker(context);
+    if (!mounted || result == null) return;
+    if (result.exitToTailoring) {
+      exitProductionSection();
+      return;
+    }
+    final section = result.section!;
+    if (section.id == 'to_cut') return;
+
+    Navigator.of(context).pushReplacement<void, void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ProductionSectionScreen(section: section),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authNotifierProvider);
@@ -457,6 +478,7 @@ class _CuttingDeliveryScreenState extends ConsumerState<CuttingDeliveryScreen> {
           ],
         ),
         actions: [
+          ProductionSectionsShortcut(onPressed: _openSectionPicker),
           IconButton(
             tooltip: 'تحديث',
             onPressed: _refresh,
@@ -465,7 +487,10 @@ class _CuttingDeliveryScreenState extends ConsumerState<CuttingDeliveryScreen> {
           const SizedBox(width: 4),
         ],
       ),
-      body: LayoutBuilder(
+      body: ProductionSectionsBackGuard(
+        onBack: _openSectionPicker,
+        canPop: canExitProduction,
+        child: LayoutBuilder(
         builder: (context, constraints) {
           // شاشة قصيرة في الأصل (هاتف بالوضع الأفقي مثلاً) لا تتسع لأدنى ارتفاع
           // طبيعي للأقسام الأربعة ⇒ كل المحتوى بارتفاعات ثابتة داخل تمرير رأسي
@@ -511,6 +536,7 @@ class _CuttingDeliveryScreenState extends ConsumerState<CuttingDeliveryScreen> {
             ],
           );
         },
+        ),
       ),
     );
   }

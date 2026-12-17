@@ -7,11 +7,12 @@ import 'package:ky_apps/features/production_line/data/models/production_models.d
 import 'package:ky_apps/features/production_line/domain/production_sections.dart';
 import 'package:ky_apps/features/production_line/presentation/providers/production_line_providers.dart';
 import 'package:ky_apps/features/production_line/presentation/widgets/section_picker_dialog.dart';
+import 'package:ky_apps/features/production_line/presentation/widgets/production_sections_shortcut.dart';
 
 /// أداة اختبار النافذة: زر يفتحها ويحفظ القسم العائد
 /// The picker harness: a button that opens it and captures the returned station.
 class _Harness extends StatelessWidget {
-  final void Function(ProductionSection?)? onPicked;
+  final void Function(ProductionSectionPickerResult?)? onPicked;
 
   const _Harness({this.onPicked});
 
@@ -21,8 +22,8 @@ class _Harness extends StatelessWidget {
       body: Center(
         child: ElevatedButton(
           onPressed: () async {
-            final section = await showProductionSectionPicker(context);
-            onPicked?.call(section);
+            final result = await showProductionSectionPicker(context);
+            onPicked?.call(result);
           },
           child: const Text('فتح'),
         ),
@@ -43,7 +44,7 @@ class _FakeAuthNotifier extends AuthNotifier {
 Widget _app({
   required AuthState auth,
   ProductionSummary summary = const ProductionSummary(),
-  void Function(ProductionSection?)? onPicked,
+  void Function(ProductionSectionPickerResult?)? onPicked,
 }) {
   return ProviderScope(
     overrides: [
@@ -104,7 +105,7 @@ void main() {
   });
 
   testWidgets('tapping a station returns it to the caller', (tester) async {
-    ProductionSection? picked;
+    ProductionSectionPickerResult? picked;
 
     await tester.pumpWidget(
       _app(
@@ -121,7 +122,74 @@ void main() {
     await tester.tap(find.text('اعتماد الطلبات'));
     await tester.pumpAndSettle();
 
-    expect(picked?.id, 'approval');
+    expect(picked?.section?.id, 'approval');
+  });
+
+  testWidgets('production sections shortcut opens the picker over current screen', (
+    tester,
+  ) async {
+    ProductionSectionPickerResult? picked;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authNotifierProvider.overrideWith(
+            () => _FakeAuthNotifier(
+              const AuthState(isAuthenticated: true, isAdmin: true),
+            ),
+          ),
+          productionSummaryProvider.overrideWith(
+            (ref) async => const ProductionSummary(),
+          ),
+        ],
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              appBar: AppBar(
+                actions: [
+                  ProductionSectionsShortcut(
+                    onPressed: () async {
+                      picked = await showProductionSectionPicker(context);
+                    },
+                  ),
+                ],
+              ),
+              body: const Center(child: Text('شاشة قسم الإنتاج')),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byTooltip('أقسام خط الإنتاج'), findsOneWidget);
+    await tester.tap(find.byTooltip('أقسام خط الإنتاج'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.text('شاشة قسم الإنتاج'), findsOneWidget);
+
+    await tester.tap(find.text('اعتماد الطلبات'));
+    await tester.pumpAndSettle();
+    expect(picked?.section?.id, 'approval');
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.text('شاشة قسم الإنتاج'), findsOneWidget);
+  });
+
+  testWidgets('exit button returns an explicit request to leave production', (tester) async {
+    ProductionSectionPickerResult? picked;
+    await tester.pumpWidget(
+      _app(
+        auth: const AuthState(isAuthenticated: true, isAdmin: true),
+        onPicked: (result) => picked = result,
+      ),
+    );
+
+    await tester.tap(find.text('فتح'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('الخروج من القسم'));
+    await tester.pumpAndSettle();
+
+    expect(picked?.exitToTailoring, isTrue);
+    expect(picked?.section, isNull);
+    expect(find.byType(Dialog), findsNothing);
   });
 
   testWidgets('a user without any production grant sees the lock state', (

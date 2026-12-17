@@ -16,7 +16,10 @@ import '../../data/models/production_models.dart';
 import '../providers/production_line_providers.dart';
 import '../utils/cutting_reports_pdf_builder.dart';
 import '../widgets/cutter_picker_dialog.dart';
+import '../widgets/production_sections_shortcut.dart';
+import '../widgets/section_picker_dialog.dart';
 import '../widgets/transfer_reason_dialog.dart';
+import 'production_section_screen.dart';
 import '../../../tailoring/data/models/cutting_bill_summary_model.dart';
 import '../../../tailoring/presentation/screens/cutting_bill_view_screen.dart';
 
@@ -30,7 +33,8 @@ class CuttingTransferScreen extends ConsumerStatefulWidget {
       _CuttingTransferScreenState();
 }
 
-class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen> {
+class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen>
+    with ProductionSectionExitMixin<CuttingTransferScreen> {
   final TextEditingController _cutterSearchController = TextEditingController();
   final TextEditingController _fabricSearchController = TextEditingController();
   final TextEditingController _topSearchController = TextEditingController();
@@ -344,6 +348,23 @@ class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen> {
     });
   }
 
+  Future<void> _openSectionPicker() async {
+    final result = await showProductionSectionPicker(context);
+    if (!mounted || result == null) return;
+    if (result.exitToTailoring) {
+      exitProductionSection();
+      return;
+    }
+    final section = result.section!;
+    if (section.id == 'cut_transfer') return;
+
+    Navigator.of(context).pushReplacement<void, void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ProductionSectionScreen(section: section),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authNotifierProvider);
@@ -378,6 +399,7 @@ class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen> {
           ],
         ),
         actions: [
+          ProductionSectionsShortcut(onPressed: _openSectionPicker),
           IconButton(
             tooltip: 'تحديث',
             onPressed: _refresh,
@@ -386,7 +408,10 @@ class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen> {
           const SizedBox(width: 4),
         ],
       ),
-      body: LayoutBuilder(
+      body: ProductionSectionsBackGuard(
+        onBack: _openSectionPicker,
+        canPop: canExitProduction,
+        child: LayoutBuilder(
         builder: (context, constraints) {
           final compact = constraints.maxHeight < 340;
           if (compact) {
@@ -428,6 +453,7 @@ class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen> {
             ],
           );
         },
+        ),
       ),
     );
   }
@@ -826,15 +852,16 @@ class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen> {
   static const List<int> _fabricColumnFlex = [
     8, // رقم الفاتورة
     8, // الطلب الفرعي
-    15, // العميل
+    14, // العميل
     8, // التاريخ
-    10, // الموديل
+    7, // الموديل
+    9, // القماش
     5, // اللون
     5, // الطول
     5, // العرض
-    12, // المستفيد
-    7, // مستعجل
-    7, // الإجراء
+    11, // المستفيد
+    8, // مستعجل
+    6, // الإجراء
   ];
 
   Widget _fabricHeader({required bool isNarrow}) {
@@ -843,8 +870,9 @@ class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen> {
       'الطلب الفرعي',
       'العميل',
       'التاريخ',
-      'الموديل',
-      'اللون',
+      'موديل',
+      'القماش',
+      'لون',
       'طول',
       'عرض',
       'المستفيد',
@@ -884,6 +912,7 @@ class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen> {
       fabric.custName ?? '—',
       fabric.dateTxt ?? '—',
       fabric.styleName ?? '—',
+      fabric.clothName ?? '—',
       fabric.color ?? '—',
       _formatMeasure(fabric.l1),
       _formatMeasure(fabric.l5),
@@ -1016,42 +1045,26 @@ class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen> {
     ProductionDistributedFabric fabric, {
     required bool isNarrow,
   }) {
-    final content =
-        isNarrow
-            ? Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.swap_horiz_rounded, size: 13),
-                const Text('تحويل', style: TextStyle(fontSize: 8.5)),
-              ],
-            )
-            : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.swap_horiz_rounded, size: 11),
-                const SizedBox(width: 3),
-                const Text('تحويل', style: TextStyle(fontSize: 8)),
-              ],
-            );
     return PermissionGate(
       code: Perm.prodCutTransferTransfer,
       child: OutlinedButton(
         key: ValueKey('transfer-${fabric.ohdid}'),
         onPressed: () => _transferFabric(fabric),
+        child: Icon(
+          Icons.swap_horiz_rounded,
+          size: isNarrow ? 13 : 15,
+          semanticLabel: 'تحويل',
+        ),
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primary,
+          minimumSize: Size(0, isNarrow ? 30 : 28),
           padding: EdgeInsets.symmetric(
             horizontal: isNarrow ? 1 : 6,
             vertical: isNarrow ? 1 : 0,
           ),
-          minimumSize: Size(0, isNarrow ? 30 : 28),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           visualDensity: VisualDensity.compact,
         ),
-        child:
-            isNarrow
-                ? FittedBox(fit: BoxFit.scaleDown, child: content)
-                : content,
       ),
     );
   }

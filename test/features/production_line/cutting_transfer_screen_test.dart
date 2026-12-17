@@ -54,6 +54,7 @@ class _FakeTransferRepo extends ProductionLineRepository {
         beneficiaryName: 'المستفيد الأول',
         dateTxt: '05/06/2026',
         styleName: 'قطر',
+        clothName: 'قماش يمني',
         color: 'أبيض',
         l1: 50,
         l5: 16,
@@ -182,6 +183,7 @@ void main() {
     expect(find.text('صاحب محمد عبدالله'), findsOneWidget);
     expect(find.text('05/06/2026'), findsOneWidget);
     expect(find.text('قطر'), findsOneWidget);
+    expect(find.text('قماش يمني'), findsOneWidget);
     expect(find.text('أبيض'), findsOneWidget);
     expect(find.text('50'), findsOneWidget);
     expect(find.text('16'), findsOneWidget);
@@ -390,6 +392,7 @@ void main() {
       'العميل',
       'التاريخ',
       'الموديل',
+      'القماش',
       'اللون',
       'الطول',
       'العرض',
@@ -410,6 +413,7 @@ void main() {
       'صاحب محمد عبدالله',
       '05/06/2026',
       'قطر',
+      'قماش يمني',
       'أبيض',
       '50',
       '16',

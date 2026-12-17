@@ -6,10 +6,24 @@ import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../domain/production_sections.dart';
 import '../providers/production_line_providers.dart';
 
-/// نافذة اختيار القسم — منتصف الشاشة، ولا تعرض إلا الأقسام المصرّح بها
-/// The section picker — centered, and it only lists the stations the user may open.
-Future<ProductionSection?> showProductionSectionPicker(BuildContext context) {
-  return showDialog<ProductionSection>(
+/// نتيجة منتقي أقسام خط الإنتاج: اختيار قسم أو الخروج إلى شاشة التفصيل.
+class ProductionSectionPickerResult {
+  final ProductionSection? section;
+  final bool exitToTailoring;
+
+  const ProductionSectionPickerResult.selected(this.section)
+    : exitToTailoring = false;
+
+  const ProductionSectionPickerResult.exit()
+    : section = null,
+      exitToTailoring = true;
+}
+
+/// نافذة اختيار القسم — لا تعرض إلا الأقسام المصرّح بها.
+Future<ProductionSectionPickerResult?> showProductionSectionPicker(
+  BuildContext context,
+) {
+  return showDialog<ProductionSectionPickerResult>(
     context: context,
     barrierDismissible: true,
     builder: (_) => const _ProductionSectionPickerDialog(),
@@ -141,14 +155,24 @@ class _ProductionSectionPickerDialog extends ConsumerWidget {
                                       : '${count.pieces} قطعة · ${count.invoices} فاتورة')
                                 : '—',
                             onTap: section.available
-                                ? () => Navigator.of(context).pop(section)
+                                ? () => Navigator.of(context).pop(
+                                    ProductionSectionPickerResult.selected(section),
+                                  )
                                 : null,
                           );
                         },
                       );
                     },
                   ),
-                ),              
+                ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).pop(
+                  const ProductionSectionPickerResult.exit(),
+                ),
+                icon: const Icon(Icons.logout_rounded, size: 18),
+                label: const Text('الخروج من القسم'),
+              ),
             ],
           ),
         ),

@@ -9,6 +9,7 @@ import '../../data/models/production_models.dart';
 import '../../domain/production_sections.dart';
 import '../providers/production_line_providers.dart';
 import '../widgets/production_widgets.dart';
+import '../widgets/production_sections_shortcut.dart';
 import '../widgets/section_picker_dialog.dart';
 import 'approval/approval_workspace_screen.dart';
 import 'cutting_delivery_screen.dart';
@@ -28,8 +29,8 @@ class ProductionSectionScreen extends ConsumerStatefulWidget {
       _ProductionSectionScreenState();
 }
 
-class _ProductionSectionScreenState
-    extends ConsumerState<ProductionSectionScreen> {
+class _ProductionSectionScreenState extends ConsumerState<ProductionSectionScreen>
+    with ProductionSectionExitMixin<ProductionSectionScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
   final Set<int> _selected = {};
 
@@ -105,16 +106,15 @@ class _ProductionSectionScreenState
             onPressed: _refreshAll,
             icon: const Icon(Icons.refresh_rounded, size: 20),
           ),
-          IconButton(
-            tooltip: 'تبديل القسم',
-            onPressed: _switchSection,
-            icon: const Icon(Icons.grid_view_rounded, size: 20),
-          ),
+          ProductionSectionsShortcut(onPressed: _openSectionPicker),
           const SizedBox(width: 4),
         ],
       ),
-      body: Column(
-        children: [
+      body: ProductionSectionsBackGuard(
+        onBack: _openSectionPicker,
+        canPop: canExitProduction,
+        child: Column(
+          children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
             child: Column(
@@ -209,6 +209,7 @@ class _ProductionSectionScreenState
               ),
             ),
         ],
+        ),
       ),
     );
   }
@@ -758,12 +759,17 @@ class _ProductionSectionScreenState
     }
   }
 
-  Future<void> _switchSection() async {
-    final picked = await showProductionSectionPicker(context);
+  Future<void> _openSectionPicker() async {
+    final result = await showProductionSectionPicker(context);
+    if (!mounted || result == null) return;
+    if (result.exitToTailoring) {
+      exitProductionSection();
+      return;
+    }
+    final picked = result.section!;
+    if (picked.id == section.id) return;
 
-    if (!mounted || picked == null || picked.id == section.id) return;
-
-    await Navigator.of(context).pushReplacement(
+    Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (_) => picked.id == 'approval'
             ? const ApprovalWorkspaceScreen()
@@ -771,6 +777,7 @@ class _ProductionSectionScreenState
       ),
     );
   }
+
 }
 
 String _isoDate(DateTime date) {

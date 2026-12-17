@@ -19,6 +19,9 @@ import '../../../../tailoring/presentation/screens/create_invoice_screen.dart';
 import '../../../../tailoring/presentation/utils/cutting_bill_official_receipt_pdf_builder.dart';
 import '../../../data/models/production_models.dart';
 import '../../providers/production_line_providers.dart';
+import '../../widgets/production_sections_shortcut.dart';
+import '../../widgets/section_picker_dialog.dart';
+import '../production_section_screen.dart';
 
 /// مساحة عمل اعتماد الفواتير — كل التفاصيل والمكونات في الشاشة نفسها بلا نوافذ
 /// فرعية: جدول الفواتير، مقاسات ومواصفات الموديل المحدد في أربعة أعمدة (اثنان
@@ -49,7 +52,8 @@ class ApprovalWorkspaceScreen extends ConsumerStatefulWidget {
 }
 
 class _ApprovalWorkspaceScreenState
-    extends ConsumerState<ApprovalWorkspaceScreen> {
+    extends ConsumerState<ApprovalWorkspaceScreen>
+    with ProductionSectionExitMixin<ApprovalWorkspaceScreen> {
   static const _statusOptions = <String, String>{
     'unapproved': 'غير معتمدة',
     'approved': 'معتمدة',
@@ -776,6 +780,23 @@ class _ApprovalWorkspaceScreenState
 
   // ─────────────────────────────── الواجهة ───────────────────────────────
 
+  Future<void> _openSectionPicker() async {
+    final result = await showProductionSectionPicker(context);
+    if (!mounted || result == null) return;
+    if (result.exitToTailoring) {
+      exitProductionSection();
+      return;
+    }
+    final section = result.section!;
+    if (section.id == 'approval') return;
+
+    Navigator.of(context).pushReplacement<void, void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ProductionSectionScreen(section: section),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authNotifierProvider);
@@ -828,8 +849,12 @@ class _ApprovalWorkspaceScreenState
             ),
           ],
         ),
+        actions: [ProductionSectionsShortcut(onPressed: _openSectionPicker)],
       ),
-      body: LayoutBuilder(
+      body: ProductionSectionsBackGuard(
+        onBack: _openSectionPicker,
+        canPop: canExitProduction,
+        child: LayoutBuilder(
         builder: (context, constraints) {
           // شاشة قصيرة بطبيعتها: كل الأقسام بارتفاعات ثابتة داخل تمرير رأسي
           // بدل فيض الأعمدة. حجم الشاشة ثابت أثناء الكتابة فالبنية لا تتغير.
@@ -872,6 +897,7 @@ class _ApprovalWorkspaceScreenState
             ],
           );
         },
+        ),
       ),
     );
   }
