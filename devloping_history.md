@@ -8413,3 +8413,29 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
 - **نافذة الخطأ المنبثقة**: إنشاء `lib/core/widgets/network_error_dialog.dart` لعرض رسالة الخطأ العربية الدقيقة مع زر «إعادة المحاولة».
 - **اللمبة العلوية**: ربط اللمبة الموجودة في `employee_main_layout.dart` بحالة `permissionsNotifierProvider.select((s) => s.isStale)` لتضيء خضراء عند الاتصال وحمراء عند الانقطاع.
 - **إعادة المحاولة التلقائية**: تحديث `PermissionsNotifier.didChangeAppLifecycleState(resumed)` لتجاوز مهلة 15 ثانية عند `isStale == true` وإعادة المحاولة فوراً وتلقائياً.
+
+### 2026-12-17 23:17 — تعديل تنسيق جدول الأقمشة في شاشة التحويل بين القصاصين
+- **الملف المعدل**: `lib/features/production_line/presentation/screens/cutting_transfer_screen.dart`
+- **التفاصيل**:
+  - إزالة التمرير الأفقي الثابت (`SingleChildScrollView` مع `_fabricTableWidth` و `_fabricColumnWidths`).
+  - توزيع الأعمدة العشرة بالتساوي عبر `Expanded` بحيث تظهر جميع الأعمدة بنفس المساحة ضمن عرض الشاشة المتاح.
+  - تفعيل التفاف النص (`softWrap: true`) وإزالة `maxLines: 1` و `TextOverflow.ellipsis` واستخدام ارتفاع مرن (`minHeight`) للصفوف والرأس لضمان ظهور كامل المحتوى دون إخفاء أي حرف.
+  - ضبط أحجام الخطوط والهوامش بشكل متجاوب (`isCompact` عندما يكون العرض `< 600`) مع استخدام `FittedBox` لزر «تحويل».
+
+### 2026-12-17 23:21 — توزيع أعمدة جدول الأقمشة حسب المحتوى ومنع تكسر عناوين الرأس
+- **الملف المعدل**: `lib/features/production_line/presentation/screens/cutting_transfer_screen.dart`
+- **التفاصيل**:
+  - إضافة `_fabricColumnFlex` لتوزيع نسب عرض الأعمدة العشرة حسب طبيعة محتوى كل عمود.
+  - تفعيل `singleLine: true` في `_fabricHeader` باستخدام `maxLines: 1` و `softWrap: false` داخل `FittedBox(fit: BoxFit.scaleDown)` لمنع تكسر عناوين رأس الجدول.
+
+### 2026-12-17 23:38 — إضافة الشريط العلوي وتحديد أول قصاص تلقائياً في شاشة التحويل بين القصاصين
+- **الملف المعدل**: `lib/features/production_line/presentation/screens/cutting_transfer_screen.dart`
+- **التفاصيل**:
+  - إضافة `_topBar()` (شريط البحث العلوي `_topSearchField` + قوائم الحالة والتصنيف والترتيب `_filter`) أعلى لوحة القصاصين أسوة بواجهتي التسليم للقص والاستلام من القص، وربطه بتصفية وترتيب جدول الأقمشة.
+  - إضافة التحديد التلقائي لأول قصاص في `_loadWorkers()` عند فتح الشاشة (`_selectCutter(workers.first)`).
+
+### 2026-12-17 23:54 — تصفية وترتيب جدول الأقمشة وإضافة عمود «مستعجل»
+- **الملفات المعدلة**:
+  - `kyApp_API/app/Support/Production/ProductionQuery.php`: إضافة `sb.BILLS_KINDS`, `sb.GROUP_NO`, `NVL(sb.URGENT, 0) AS URGENT` إلى `distributedFabrics` والترتيب بالمستعجل أولاً ثم التاريخ الأقدم.
+  - `lib/features/production_line/data/models/production_models.dart`: إضافة الحقول `billsKinds`, `groupNo`, `urgent` إلى `ProductionDistributedFabric`.
+  - `lib/features/production_line/presentation/screens/cutting_transfer_screen.dart`: جعل فلتر الحالة الافتراضي `approved` (معتمدة)، وتفعيل تصفية الحالة والتصنيف، والترتيب (المستعجل أولاً ثم التاريخ الأقدم/الأحدث)، وإضافة عمود «مستعجل» إلى الجدول.

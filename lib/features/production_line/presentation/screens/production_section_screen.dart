@@ -12,6 +12,7 @@ import '../widgets/production_widgets.dart';
 import '../widgets/section_picker_dialog.dart';
 import 'approval/approval_workspace_screen.dart';
 import 'cutting_delivery_screen.dart';
+import 'cutting_transfer_screen.dart';
 import 'cutting_receipt_screen.dart';
 import 'production_pieces_sheet.dart';
 
@@ -47,11 +48,12 @@ class _ProductionSectionScreenState
 
   @override
   Widget build(BuildContext context) {
-    // الاعتماد والتسليم للقص والاستلام من القص لها شاشات مخصّصة، فلا تمر من القالب العام.
-    // Approval, cutting delivery and cutting receipt have dedicated screens; this shell never renders them.
+    // الاعتماد والتسليم والاستلام والتحويل للقص لها شاشات مخصّصة خارج القالب العام.
+    // Approval, cutting delivery/receipt and cutter transfer have dedicated screens outside this shell.
     if (section.id == 'approval') return const ApprovalWorkspaceScreen();
     if (section.id == 'to_cut') return const CuttingDeliveryScreen();
     if (section.id == 'from_cut') return const CuttingReceiptScreen();
+    if (section.id == 'cut_transfer') return const CuttingTransferScreen();
 
     final auth = ref.watch(authNotifierProvider);
 
@@ -709,6 +711,7 @@ class _ProductionSectionScreenState
           items: items,
         ),
       ),
+      ProductionSectionKind.transfer => null,
       ProductionSectionKind.planned => null,
     };
 

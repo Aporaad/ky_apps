@@ -221,11 +221,15 @@ Route::prefix('production/cut-transfer')->middleware(['auth:sanctum'])->group(fu
 
 ---
 
-## 7. قرارات مطلوبة من المستخدم قبل التنفيذ
+## 8. نتائج المرحلة 0 — حقائق مثبتة من Oracle (2026-12-17، SELECT فقط)
 
-| # | القرار | الافتراضي المقترح |
+| # | الحقيقة | الأثر على الخطة |
 |---|---|---|
-| Q1 | القراءة من نقطة `/production/cut-delivery/distributed` الموسّعة، أم نقطة مستقلة `/production/cut-transfer/distributed`؟ | إعادة الاستخدام الموسّعة (منطق واحد لا ازدواج) |
-| Q2 | هل حركة التحويل الجديدة في `CUTING_TRANSD` تُدرَج بنمط التكرار التاريخي (صفّان لكل حركة) أم صفاً واحداً؟ | **مطابقة ما تفعله كتابة `deliver()` الحالية** — وهي أصل ما يقرؤه النظام القديم |
-| Q3 | هل تُطبع شاشة القصاصين الجديدة بتقاريرها الأربعة الحالية (خلاصة/كشف/للقصاص) كما في شاشة التسليم؟ | نعم — «جدول القصاصين يبقى كما هو دون تغيير» يشمل أزراره |
-| Q4 | نمط `CUT_TRANSFER_NO`: عدّاد `MAX+1` على عموده، أم رقم متسلسل عبر نظام الترقيم القائم؟ | يُثبَّت من عيّنة البيانات في المرحلة 0 ثم يُعرض على المستخدم |
+| 8.1 | أعمدة التحويل في `MULTI_CLOTHS` مؤكدة: `CUTTER_NO_OLD NUMBER`، `RESON_CHANG VARCHAR2(100)`، `CUT_TRANSFER_NO NUMBER(10)`، `CUT_TRANSFER_DATE DATE`، `CUT_CREATED_BY VARCHAR2(50)` | الحقول موجودة ومثبتة |
+| 8.2 | **القديم يكتب الحقلين فقط:** في 1059 تحويلاً تاريخياً (`CUTTER_NO_OLD IS NOT NULL`)، الحقول `CUT_TRANSFER_NO/DATE/CREATED_BY` **فارغة في كل العينات**، و`RESON_CHANG` تخزّن سبباً عربياً بنمط CP1256 | لا نكتب `CUT_TRANSFER_NO/DATE/CREATED_BY` إطلاقاً — الكتابة: `CUTTER_NO_OLD` + `RESON_CHANG` فقط، مطابقة للقديم؛ حُذفت من نطاق هذه الواجهة |
+| 8.3 | نمط التحويل التاريخي: كل تحويل = **حركة `CUTING_TRANSD` جديدة** (TR_INV_D_ID/TR_INV_M_ID جددا، CUTTER_NO = القصاص الجديد، تفاصيل تاريخية قديمة تبقى بلا تعديل) | إدراج حركة جديدة فقط، بلا أي UPDATE على `CUTING_TRANSD` |
+| 8.4 | `CUTING_TRANSD` فيها أعمدة `CANCEL/CANCEL_DATE/CANCEL_NOTE` فعلياً — لكنها ميزة «إلغاء التسليم» القائمة (يستخدمها `undoDelivery`) | تُترك كما هي؛ لا تُستخدم في التحويل إطلاقاً (قرار المستخدم: لا إلغاء تحويل) |
+| 8.5 | نقطة `distributed` الحالية تعرض أصلاً `MANUAL_BILL_NO` (الرقم اليدوي فقط) و`CLOTHS_COLOR` (اللون كما هو) | متطلبَي المستخدم محقَّقان في الاستعلام؛ ينقص فقط `BENEFICIARY_NAME` (نمط `NVL(s.BENEFICIARYNAME, sb.BENEFICIARY_NAME)` من `pieces()`) |
+| 8.6 | `Q4` حُسم بالكود الحالي: `TR_INV_D_ID/M_ID` = `MAX+1` تحت قفل `CUTING_TRANSM` (`lockNumbering`) في `ProductionLineWriter` | التحويل يستخدم نفس الآلية حرفياً |
+
+---

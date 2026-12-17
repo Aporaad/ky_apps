@@ -11,11 +11,14 @@ void main() {
       final summary = ProductionSummary.fromJson({
         'approval': {'pieces': '6', 'invoices': '6'},
         'to_cut': {'pieces': 513, 'invoices': 95},
+        'cut_transfer': {'pieces': '120', 'invoices': '39'},
       });
 
       expect(summary.of('approval').pieces, 6);
       expect(summary.of('approval').invoices, 6);
       expect(summary.of('to_cut').pieces, 513);
+      expect(summary.of('cut_transfer').pieces, 120);
+      expect(summary.of('cut_transfer').invoices, 39);
       expect(summary.of('from_cut').pieces, 0);
     });
   });
@@ -198,6 +201,12 @@ void main() {
         'HINSH': '106',
         'YARDS': '2.94',
         'QTY': '1',
+        'MANUAL_BILL_NO': '10720',
+        'CUST_NAME': 'صاحب محمد عبدالله',
+        'BENEFICIARY_NAME': 'المستفيد الأول',
+        'CLOTHS_COLOR': 'أبيض',
+        'L1': '50',
+        'L5': '16',
         'CANCEL': '0',
         'CANCEL_NOTE': null,
       });
@@ -206,6 +215,12 @@ void main() {
       expect(active.cancelLabel, '');
       expect(active.hinsh, 106);
       expect(active.yards, 2.94);
+      expect(active.manualBillNo, 10720);
+      expect(active.custName, 'صاحب محمد عبدالله');
+      expect(active.beneficiaryName, 'المستفيد الأول');
+      expect(active.color, 'أبيض');
+      expect(active.l1, 50);
+      expect(active.l5, 16);
 
       final cancelled = ProductionDistributedFabric.fromJson({
         'OHDID': '1',
@@ -232,7 +247,7 @@ void main() {
   });
 
   group('The production section registry', () {
-    test('holds eight unique stations, three implemented', () {
+    test('holds eight unique stations, four implemented', () {
       expect(productionSections, hasLength(8));
       expect(
         productionSections.map((section) => section.id).toSet(),
@@ -240,7 +255,7 @@ void main() {
       );
       expect(
         productionSections.where((section) => section.available).length,
-        3,
+        4,
       );
     });
 
@@ -251,6 +266,15 @@ void main() {
         expect(known, contains(section.viewCode), reason: section.id);
         expect(known, contains(section.actionCode), reason: section.id);
       }
+    });
+
+    test('registers cutter transfer as an available dedicated station', () {
+      final transfer = productionSectionById('cut_transfer')!;
+
+      expect(transfer.kind, ProductionSectionKind.transfer);
+      expect(transfer.available, isTrue);
+      expect(transfer.viewCode, Perm.prodCutTransferView);
+      expect(transfer.actionCode, Perm.prodCutTransferTransfer);
     });
 
     test('the eight view codes are unique and complete', () {

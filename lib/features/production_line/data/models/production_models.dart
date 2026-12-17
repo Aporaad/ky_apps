@@ -558,6 +558,7 @@ class ProductionDistributedFabric {
   final int qty;
   final int? manualBillNo;
   final String? custName;
+  final String? beneficiaryName;
   final String? dateTxt;
   final String? dateIso;
   final String? deliveredTxt;
@@ -567,6 +568,9 @@ class ProductionDistributedFabric {
   final String? cancelDate;
   final double? l1;
   final double? l5;
+  final int? billsKinds;
+  final int? groupNo;
+  final bool urgent;
 
   const ProductionDistributedFabric({
     required this.ohdid,
@@ -583,6 +587,7 @@ class ProductionDistributedFabric {
     this.qty = 0,
     this.manualBillNo,
     this.custName,
+    this.beneficiaryName,
     this.dateTxt,
     this.dateIso,
     this.deliveredTxt,
@@ -592,6 +597,9 @@ class ProductionDistributedFabric {
     this.cancelDate,
     this.l1,
     this.l5,
+    this.billsKinds,
+    this.groupNo,
+    this.urgent = false,
   });
 
   factory ProductionDistributedFabric.fromJson(Map<String, dynamic> json) {
@@ -610,12 +618,18 @@ class ProductionDistributedFabric {
       qty: _int(json['qty'] ?? json['QTY']),
       manualBillNo: _intOrNull(json['manual_bill_no'] ?? json['MANUAL_BILL_NO']),
       custName: _textOrNull(json['cust_name'] ?? json['CUST_NAME']),
+      beneficiaryName: _textOrNull(
+        json['beneficiary_name'] ?? json['BENEFICIARY_NAME'],
+      ),
       dateTxt: _textOrNull(json['dat_txt'] ?? json['DAT_TXT']),
       dateIso: _textOrNull(json['dat_iso'] ?? json['DAT_ISO']),
       deliveredTxt: _textOrNull(json['delivered_txt'] ?? json['DELIVERED_TXT']),
       deliveredIso: _textOrNull(json['delivered_iso'] ?? json['DELIVERED_ISO']),
       l1: _double(json['l1'] ?? json['L1']),
       l5: _double(json['l5'] ?? json['L5']),
+      billsKinds: _intOrNull(json['bills_kinds'] ?? json['BILLS_KINDS']),
+      groupNo: _intOrNull(json['group_no'] ?? json['GROUP_NO']),
+      urgent: _int(json['urgent'] ?? json['URGENT']) == 1,
       cancelled: _int(json['cancel'] ?? json['CANCEL']) == 1,
       cancelNote: _textOrNull(json['cancel_note'] ?? json['CANCEL_NOTE']),
       cancelDate: _textOrNull(json['cancel_date_txt'] ?? json['CANCEL_DATE_TXT']),

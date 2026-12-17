@@ -303,6 +303,7 @@ class ProductionInvoiceCard extends StatelessWidget {
       ProductionSectionKind.approval => AppColors.info,
       ProductionSectionKind.delivery => AppColors.primary,
       ProductionSectionKind.receipt => AppColors.success,
+      ProductionSectionKind.transfer => AppColors.primary,
       ProductionSectionKind.planned => AppColors.textMuted,
     };
 
