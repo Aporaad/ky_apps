@@ -570,6 +570,9 @@ class ProductionDistributedFabric {
   final double? l5;
   final int? billsKinds;
   final int? groupNo;
+  /// مجموعة حساب العميل المالية من `CHART_ACC.GROUP_ID`، وليست `SALES_BILL.GROUP_NO`.
+  /// The customer's financial account group from `CHART_ACC.GROUP_ID`, not `SALES_BILL.GROUP_NO`.
+  final int? customerGroupId;
   final bool urgent;
 
   const ProductionDistributedFabric({
@@ -599,6 +602,7 @@ class ProductionDistributedFabric {
     this.l5,
     this.billsKinds,
     this.groupNo,
+    this.customerGroupId,
     this.urgent = false,
   });
 
@@ -629,6 +633,9 @@ class ProductionDistributedFabric {
       l5: _double(json['l5'] ?? json['L5']),
       billsKinds: _intOrNull(json['bills_kinds'] ?? json['BILLS_KINDS']),
       groupNo: _intOrNull(json['group_no'] ?? json['GROUP_NO']),
+      customerGroupId: _intOrNull(
+        json['customer_group_id'] ?? json['CUSTOMER_GROUP_ID'],
+      ),
       urgent: _int(json['urgent'] ?? json['URGENT']) == 1,
       cancelled: _int(json['cancel'] ?? json['CANCEL']) == 1,
       cancelNote: _textOrNull(json['cancel_note'] ?? json['CANCEL_NOTE']),

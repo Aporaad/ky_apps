@@ -197,6 +197,8 @@ void main() {
       final active = ProductionDistributedFabric.fromJson({
         'OHDID': '2621107201',
         'OHID': '262110720',
+        'BILL_NO': '22140',
+        'YEAR': '2026',
         'STYLE_NAME': 'قطر',
         'HINSH': '106',
         'YARDS': '2.94',
@@ -209,10 +211,16 @@ void main() {
         'L5': '16',
         'CANCEL': '0',
         'CANCEL_NOTE': null,
+        'GROUP_NO': '17',
+        'CUSTOMER_GROUP_ID': '6',
       });
 
       expect(active.cancelled, isFalse);
       expect(active.cancelLabel, '');
+      expect(active.billNo, 22140);
+      expect(active.year, 2026);
+      expect(active.groupNo, 17);
+      expect(active.customerGroupId, 6);
       expect(active.hinsh, 106);
       expect(active.yards, 2.94);
       expect(active.manualBillNo, 10720);

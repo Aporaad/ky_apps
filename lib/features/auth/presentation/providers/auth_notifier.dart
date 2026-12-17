@@ -30,7 +30,12 @@ final secureStorageProvider = Provider<SecureStorageService>((ref) {
 /// مزود عميل Dio المركزي
 final Provider<DioClient> dioClientProvider = Provider<DioClient>((ref) {
   final storage = ref.watch(secureStorageProvider);
-  return DioClient(
+  // يُلتقط العميل نفسه داخل callbacks. استخدام `ref.read(dioClientProvider)` هنا
+  // يجعل المزوّد يعتمد على نفسه عند استدعاء callback بعد إنشائه.
+  // Capture the client in callbacks. Reading `dioClientProvider` from its own callback
+  // creates a forbidden self-dependency when the callback runs later.
+  late final DioClient client;
+  client = DioClient(
     storage: storage,
     onUnauthorized: () {
       ref.read(authNotifierProvider.notifier).handleUnauthorized();
@@ -46,25 +51,31 @@ final Provider<DioClient> dioClientProvider = Provider<DioClient>((ref) {
     onNetworkError: (message, requestOptions) {
       final ctx = rootNavigatorKey.currentContext;
       if (ctx == null) return;
+      final method = requestOptions.method.toUpperCase();
+      final canRetrySafely =
+          method == 'GET' || method == 'HEAD' || method == 'OPTIONS';
       unawaited(
         NetworkErrorDialog.show(
           ctx,
-          message: message,
-          onRetry: () {
-            unawaited(
-              ref
-                  .read(dioClientProvider)
-                  .dio
-                  .fetch<dynamic>(requestOptions)
-                  .catchError(
-                    (_) => Response<dynamic>(requestOptions: requestOptions),
-                  ),
-            );
-          },
+          message:
+              canRetrySafely
+                  ? message
+                  : '$message\n\nلم يُعَد إرسال العملية تلقائياً لتجنّب تكرارها. استخدم الإجراء الظاهر في الشاشة للتحقق من النتيجة أو المتابعة.',
+          onRetry:
+              canRetrySafely
+                  ? () {
+                    unawaited(
+                      client.dio.fetch<dynamic>(requestOptions).catchError(
+                        (_) => Response<dynamic>(requestOptions: requestOptions),
+                      ),
+                    );
+                  }
+                  : null,
         ),
       );
     },
   );
+  return client;
 });
 
 /// مزود مستودع المصادقة

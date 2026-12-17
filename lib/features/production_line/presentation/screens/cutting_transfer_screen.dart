@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -16,6 +17,8 @@ import '../providers/production_line_providers.dart';
 import '../utils/cutting_reports_pdf_builder.dart';
 import '../widgets/cutter_picker_dialog.dart';
 import '../widgets/transfer_reason_dialog.dart';
+import '../../../tailoring/data/models/cutting_bill_summary_model.dart';
+import '../../../tailoring/presentation/screens/cutting_bill_view_screen.dart';
 
 /// شاشة مستقلة لتحويل القماش من قصاص إلى آخر داخل خط الإنتاج
 /// A dedicated production-line screen for transferring a fabric between cutters.
@@ -390,9 +393,18 @@ class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen> {
             return SingleChildScrollView(
               child: Column(
                 children: [
-                  SizedBox(height: 190, child: _cuttersPanel()),
+                  SizedBox(
+                    key: const ValueKey('cutters-panel'),
+                    height: _cuttersPanelHeight(constraints.maxHeight),
+                    child: _cuttersPanel(),
+                  ),
                   const SizedBox(height: 6),
                   SizedBox(height: 240, child: _fabricsPanel()),
+                  _auditDivider(),
+                  const SizedBox(
+                    key: ValueKey('fabric-audit-spacer'),
+                    height: 12,
+                  ),
                   _auditStrip(),
                 ],
               ),
@@ -403,15 +415,36 @@ class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen> {
             children: [
               _topBar(),
               const SizedBox(height: 6),
-              Expanded(flex: 4, child: _cuttersPanel()),
+              SizedBox(
+                key: const ValueKey('cutters-panel'),
+                height: _cuttersPanelHeight(constraints.maxHeight),
+                child: _cuttersPanel(),
+              ),
               const SizedBox(height: 6),
-              Expanded(flex: 6, child: _fabricsPanel()),
+              Expanded(child: _fabricsPanel()),
+              _auditDivider(),
+              const SizedBox(key: ValueKey('fabric-audit-spacer'), height: 12),
               _auditStrip(),
             ],
           );
         },
       ),
     );
+  }
+
+  double _cuttersPanelHeight(double availableHeight) {
+    final term = _cutterSearchController.text.trim();
+    final visibleRows =
+        term.isEmpty
+            ? _workers.length
+            : _workers.where((worker) => worker.name.contains(term)).length;
+    final hasRows =
+        !_workersLoading && _workersError == null && visibleRows > 0;
+    final rowsHeight = hasRows ? visibleRows * 42.0 : 60.0;
+    final searchHeight = _showCutterSearch ? 31.0 : 0.0;
+    final desiredHeight = 30.0 + searchHeight + rowsHeight;
+    final maxHeight = math.max(84.0, availableHeight * 0.42).toDouble();
+    return math.min(desiredHeight, maxHeight).toDouble();
   }
 
   Widget _topBar() {
@@ -432,6 +465,7 @@ class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen> {
           value: _classification,
           options: _classificationOptions,
           flex: 3,
+          key: const ValueKey('classification-filter'),
           onChanged: (value) => setState(() => _classification = value!),
         ),
         const SizedBox(width: 6),
@@ -490,11 +524,13 @@ class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen> {
     required String value,
     required Map<String, String> options,
     required int flex,
+    Key? key,
     required ValueChanged<String?> onChanged,
   }) {
     return Expanded(
       flex: flex,
       child: DropdownButtonFormField<String>(
+        key: key,
         value: value,
         isDense: true,
         isExpanded: true,
@@ -661,6 +697,9 @@ class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen> {
 
   Widget _fabricsPanel() {
     final cutter = _selectedCutter;
+    final canViewBills = ref.watch(
+      authNotifierProvider.select((auth) => auth.can(Perm.tailoringView)),
+    );
     final topTerm = _topSearchController.text.trim();
     final panelTerm = _fabricSearchController.text.trim();
     final filtered =
@@ -673,10 +712,11 @@ class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen> {
             if (_status == 'pending' && bk != 4) return false;
           }
           if (_classification != 'all') {
-            if (_classification == 'ready' && fabric.groupNo != 6) {
+            if (_classification == 'ready' && fabric.customerGroupId != 6) {
               return false;
             }
-            if (_classification == 'detail' && fabric.groupNo == 6) {
+            if (_classification == 'detail' &&
+                (fabric.customerGroupId ?? 5) != 5) {
               return false;
             }
             if (_classification == 'urgent' && !fabric.urgent) {
@@ -736,14 +776,17 @@ class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen> {
         Expanded(
           child: Container(
             decoration: _panelDecoration(bottom: true),
-            child: _fabricsBody(fabrics),
+            child: _fabricsBody(fabrics, canViewBills: canViewBills),
           ),
         ),
       ],
     );
   }
 
-  Widget _fabricsBody(List<ProductionDistributedFabric> fabrics) {
+  Widget _fabricsBody(
+    List<ProductionDistributedFabric> fabrics, {
+    required bool canViewBills,
+  }) {
     if (_selectedCutter == null) {
       return _panelEmpty('اختر قصاصاً لعرض أقمشته الموجودة في مرحلة القص');
     }
@@ -754,39 +797,47 @@ class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isCompact = constraints.maxWidth < 600;
-        return Column(
-          children: [
-            _fabricHeader(isCompact: isCompact),
-            Expanded(
-              child: ListView.builder(
-                itemCount: fabrics.length,
-                itemBuilder:
-                    (context, index) =>
-                        _fabricRow(fabrics[index], isCompact: isCompact),
+        final isNarrow = constraints.maxWidth < 700;
+        return SizedBox(
+          key: const ValueKey('fabric-table'),
+          width: constraints.maxWidth,
+          height: constraints.maxHeight,
+          child: Column(
+            children: [
+              _fabricHeader(isNarrow: isNarrow),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: fabrics.length,
+                  itemBuilder:
+                      (context, index) => _fabricRow(
+                        fabrics[index],
+                        isNarrow: isNarrow,
+                        canViewBill: canViewBills,
+                      ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         );
       },
     );
   }
 
   static const List<int> _fabricColumnFlex = [
-    5, // رقم الفاتورة
-    9, // الطلب الفرعي
+    8, // رقم الفاتورة
+    8, // الطلب الفرعي
     15, // العميل
-    10, // التاريخ
+    8, // التاريخ
     10, // الموديل
-    6, // اللون
+    5, // اللون
     5, // الطول
     5, // العرض
-    14, // المستفيد
+    12, // المستفيد
     7, // مستعجل
-    11, // الإجراء
+    7, // الإجراء
   ];
 
-  Widget _fabricHeader({required bool isCompact}) {
+  Widget _fabricHeader({required bool isNarrow}) {
     const labels = [
       'رقم الفاتورة',
       'الطلب الفرعي',
@@ -794,13 +845,14 @@ class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen> {
       'التاريخ',
       'الموديل',
       'اللون',
-      'الطول',
-      'العرض',
+      'طول',
+      'عرض',
       'المستفيد',
       'مستعجل',
       'الإجراء',
     ];
     return Container(
+      key: const ValueKey('fabric-table-header'),
       constraints: const BoxConstraints(minHeight: 34),
       padding: const EdgeInsets.symmetric(vertical: 4),
       color: AppColors.surfaceSubtle,
@@ -813,8 +865,8 @@ class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen> {
               child: _fabricCell(
                 labels[i],
                 bold: true,
-                isCompact: isCompact,
-                singleLine: true,
+                isNarrow: isNarrow,
+                shrinkToFit: isNarrow && !labels[i].contains(' '),
               ),
             ),
         ],
@@ -824,10 +876,10 @@ class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen> {
 
   Widget _fabricRow(
     ProductionDistributedFabric fabric, {
-    required bool isCompact,
+    required bool isNarrow,
+    required bool canViewBill,
   }) {
     final values = [
-      fabric.manualBillNo?.toString() ?? '—',
       fabric.ohdid.toString(),
       fabric.custName ?? '—',
       fabric.dateTxt ?? '—',
@@ -836,10 +888,11 @@ class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen> {
       _formatMeasure(fabric.l1),
       _formatMeasure(fabric.l5),
       fabric.beneficiaryName ?? '—',
-      fabric.urgent ? 'مستعجل' : '—',
+      fabric.urgent ? 'مستعجل' : '_',
     ];
 
     return Container(
+      key: ValueKey('fabric-row-${fabric.ohdid}'),
       constraints: const BoxConstraints(minHeight: 42),
       padding: const EdgeInsets.symmetric(vertical: 4),
       decoration: BoxDecoration(
@@ -851,42 +904,34 @@ class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen> {
       child: Row(
         textDirection: TextDirection.rtl,
         children: [
+          Expanded(
+            flex: _fabricColumnFlex[0],
+            child: _billNumberCell(
+              fabric,
+              isNarrow: isNarrow,
+              canViewBill: canViewBill,
+            ),
+          ),
           for (var i = 0; i < values.length; i++)
             Expanded(
-              flex: _fabricColumnFlex[i],
-              child: _fabricCell(values[i], isCompact: isCompact),
+              flex: _fabricColumnFlex[i + 1],
+              child: _fabricCell(
+                values[i],
+                urgent: i == values.length - 1 && fabric.urgent,
+                isNarrow: isNarrow,
+                shrinkToFit:
+                    i == 0 ||
+                    i == 2 ||
+                    i == 5 ||
+                    i == 6 ||
+                    (isNarrow && !values[i].contains(' ')),
+              ),
             ),
           Expanded(
             flex: _fabricColumnFlex.last,
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: isCompact ? 2 : 4),
-              child: PermissionGate(
-                code: Perm.prodCutTransferTransfer,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: OutlinedButton.icon(
-                    key: ValueKey('transfer-${fabric.ohdid}'),
-                    onPressed: () => _transferFabric(fabric),
-                    icon: Icon(
-                      Icons.swap_horiz_rounded,
-                      size: isCompact ? 12 : 14,
-                    ),
-                    label: Text(
-                      'تحويل',
-                      style: TextStyle(fontSize: isCompact ? 9 : 10),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.primary,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: isCompact ? 4 : 6,
-                      ),
-                      minimumSize: const Size(0, 28),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  ),
-                ),
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: _transferAction(fabric, isNarrow: isNarrow),
             ),
           ),
         ],
@@ -894,33 +939,120 @@ class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen> {
     );
   }
 
+  Widget _billNumberCell(
+    ProductionDistributedFabric fabric, {
+    required bool isNarrow,
+    required bool canViewBill,
+  }) {
+    final billNo = fabric.billNo;
+    final year = fabric.year;
+    final label = (fabric.manualBillNo ?? billNo)?.toString() ?? '—';
+    if (!canViewBill || billNo == null || year == null) {
+      return _fabricCell(label, isNarrow: isNarrow, shrinkToFit: true);
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: TextButton(
+        key: ValueKey('bill-detail-$billNo-$year'),
+        onPressed: () {
+          Navigator.of(context).push<void>(
+            MaterialPageRoute<void>(
+              builder:
+                  (_) => CuttingBillViewScreen(
+                    billKey: CuttingBillKey(billNo: billNo, year: year),
+                  ),
+            ),
+          );
+        },
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.primary,
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          minimumSize: const Size(0, 28),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.compact,
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            softWrap: false,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: isNarrow ? 9 : 11.5,
+              fontWeight: FontWeight.w600,
+              decoration: TextDecoration.underline,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _fabricCell(
     String value, {
     bool bold = false,
-    bool singleLine = false,
-    required bool isCompact,
+    bool urgent = false,
+    required bool isNarrow,
+    bool shrinkToFit = false,
   }) {
     final text = Text(
       value,
-      maxLines: singleLine ? 1 : null,
-      softWrap: !singleLine,
+      softWrap: !shrinkToFit,
       textAlign: TextAlign.center,
       style: TextStyle(
-        fontSize: bold ? (isCompact ? 9 : 10.5) : (isCompact ? 8.5 : 10),
-        fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-        color: bold ? AppColors.textPrimary : AppColors.textSecondary,
+        fontSize: bold ? (isNarrow ? 9.5 : 11) : (isNarrow ? 10 : 11.5),
+        fontWeight: bold || urgent ? FontWeight.bold : FontWeight.w500,
+        color: urgent ? AppColors.error : AppColors.textPrimary,
       ),
     );
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: isCompact ? 2 : 4),
-      child:
-          singleLine
-              ? FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.center,
-                child: text,
-              )
-              : text,
+      padding: EdgeInsets.symmetric(horizontal: isNarrow ? 1 : 4),
+      child: shrinkToFit ? FittedBox(fit: BoxFit.scaleDown, child: text) : text,
+    );
+  }
+
+  Widget _transferAction(
+    ProductionDistributedFabric fabric, {
+    required bool isNarrow,
+  }) {
+    final content =
+        isNarrow
+            ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.swap_horiz_rounded, size: 13),
+                const Text('تحويل', style: TextStyle(fontSize: 8.5)),
+              ],
+            )
+            : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.swap_horiz_rounded, size: 11),
+                const SizedBox(width: 3),
+                const Text('تحويل', style: TextStyle(fontSize: 8)),
+              ],
+            );
+    return PermissionGate(
+      code: Perm.prodCutTransferTransfer,
+      child: OutlinedButton(
+        key: ValueKey('transfer-${fabric.ohdid}'),
+        onPressed: () => _transferFabric(fabric),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.primary,
+          padding: EdgeInsets.symmetric(
+            horizontal: isNarrow ? 1 : 6,
+            vertical: isNarrow ? 1 : 0,
+          ),
+          minimumSize: Size(0, isNarrow ? 30 : 28),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.compact,
+        ),
+        child:
+            isNarrow
+                ? FittedBox(fit: BoxFit.scaleDown, child: content)
+                : content,
+      ),
     );
   }
 
@@ -1077,14 +1209,21 @@ class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen> {
     ),
   );
 
+  Widget _auditDivider() => Container(
+    key: const ValueKey('fabric-audit-divider'),
+    height: 2,
+    margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+    decoration: BoxDecoration(
+      color: AppColors.primary.withValues(alpha: 0.45),
+      borderRadius: BorderRadius.circular(2),
+    ),
+  );
+
   Widget _auditStrip() => Container(
     height: 34,
     width: double.infinity,
     padding: const EdgeInsets.symmetric(horizontal: 12),
-    decoration: BoxDecoration(
-      color: AppColors.surface,
-      border: Border(top: BorderSide(color: AppColors.border)),
-    ),
+    decoration: BoxDecoration(color: AppColors.surface),
     child: Align(
       alignment: Alignment.centerRight,
       child: Text(
