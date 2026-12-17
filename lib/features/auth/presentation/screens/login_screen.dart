@@ -91,15 +91,64 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     await ref.read(authNotifierProvider.notifier).forgetLastUsername();
   }
 
+  /// نافذة تحميل حاجبة تظهر طوال عملية تسجيل الدخول
+  /// A blocking loading dialog shown for the whole duration of the login request.
+  void _showLoginLoadingDialog() {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder:
+          (_) => const PopScope(
+            canPop: false,
+            child: Center(
+              child: Card(
+                elevation: 8,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(14)),
+                ),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 28, vertical: 22),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircularProgressIndicator(),
+                      SizedBox(height: 16),
+                      Text(
+                        'جارٍ تسجيل الدخول…',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+    );
+  }
+
   Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final success = await ref
-        .read(authNotifierProvider.notifier)
-        .login(
-          username: _usernameController.text.trim(),
-          password: _passwordController.text,
-        );
+    _showLoginLoadingDialog();
+
+    bool success = false;
+    try {
+      success = await ref
+          .read(authNotifierProvider.notifier)
+          .login(
+            username: _usernameController.text.trim(),
+            password: _passwordController.text,
+          );
+    } finally {
+      // إغلاق نافذة التحميل مهما كانت النتيجة — نجاحاً أو فشلاً أو استثناءً
+      // Close the loading dialog whatever the outcome — success, failure or exception.
+      if (mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
+    }
 
     if (success && mounted) {
       final userType = ref.read(authNotifierProvider).selectedUserType;

@@ -15,6 +15,7 @@ class DioClient {
   late final WriteRetryQueue writeRetryQueue;
   final SecureStorageService storage;
   final void Function()? onUnauthorized;
+  final void Function(String message, RequestOptions requestOptions)? onNetworkError;
 
   /// بلّغ بموعد انتهاء الجلسة القادم في ترويسة `X-Session-Expires-At`
   /// Reports the deadline carried by the server's `X-Session-Expires-At` header.
@@ -32,6 +33,7 @@ class DioClient {
     required this.storage,
     this.onUnauthorized,
     this.onSessionDeadline,
+    this.onNetworkError,
     String? baseUrl,
   }) {
     final initialUrl = (baseUrl != null && baseUrl.isNotEmpty)
@@ -86,7 +88,11 @@ class DioClient {
 
     dio.interceptors.addAll([
       AuthInterceptor(storage, onSessionDeadline: onSessionDeadline),
-      ErrorInterceptor(storage, onUnauthorized: onUnauthorized),
+      ErrorInterceptor(
+        storage,
+        onUnauthorized: onUnauthorized,
+        onNetworkError: onNetworkError,
+      ),
       LogInterceptor(
         requestBody: true,
         responseBody: true,

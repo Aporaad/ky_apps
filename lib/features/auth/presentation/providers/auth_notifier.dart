@@ -4,11 +4,13 @@ import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:ky_apps/core/storage/secure_storage_service.dart';
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/notifications/notification_bootstrap.dart';
-import '../../../../core/storage/secure_storage_service.dart';
+import '../../../../core/widgets/network_error_dialog.dart';
+import '../../../../routing/app_router.dart';
 import '../../../../core/utils/biometric_service.dart';
 import '../../../../core/utils/device_id_helper.dart';
 import '../../../../core/utils/permission_check.dart';
@@ -26,7 +28,7 @@ final secureStorageProvider = Provider<SecureStorageService>((ref) {
 });
 
 /// مزود عميل Dio المركزي
-final dioClientProvider = Provider<DioClient>((ref) {
+final Provider<DioClient> dioClientProvider = Provider<DioClient>((ref) {
   final storage = ref.watch(secureStorageProvider);
   return DioClient(
     storage: storage,
@@ -40,6 +42,27 @@ final dioClientProvider = Provider<DioClient>((ref) {
       ref
           .read(authNotifierProvider.notifier)
           .updateSessionDeadline(deadline, serverNow: serverNow);
+    },
+    onNetworkError: (message, requestOptions) {
+      final ctx = rootNavigatorKey.currentContext;
+      if (ctx == null) return;
+      unawaited(
+        NetworkErrorDialog.show(
+          ctx,
+          message: message,
+          onRetry: () {
+            unawaited(
+              ref
+                  .read(dioClientProvider)
+                  .dio
+                  .fetch<dynamic>(requestOptions)
+                  .catchError(
+                    (_) => Response<dynamic>(requestOptions: requestOptions),
+                  ),
+            );
+          },
+        ),
+      );
     },
   );
 });
@@ -176,9 +199,10 @@ class AuthState {
     return copyWith(
       permissions: snapshot.permissions.toSet(),
       isAdmin: snapshot.isAdmin,
-      sessionExpiresAt: () =>
-          deadlineOverride ??
-          SessionClock.resolve(deadlineText: snapshot.sessionExpiresAt),
+      sessionExpiresAt:
+          () =>
+              deadlineOverride ??
+              SessionClock.resolve(deadlineText: snapshot.sessionExpiresAt),
     );
   }
 }
@@ -202,7 +226,10 @@ DateTime? _resolveDeadline(String? raw, [String? serverNow]) =>
 /// The canonical name from the server wins because that is what the login query matches first
 /// (`USER_NAME_EN`), while what the user typed may be the Arabic name or a numeric id. When the
 /// canonical value is empty the typed input is kept, and whitespace alone means nothing to save.
-String? usernameToRemember({required String? canonical, required String typed}) {
+String? usernameToRemember({
+  required String? canonical,
+  required String typed,
+}) {
   final official = canonical?.trim() ?? '';
   if (official.isNotEmpty) return official;
 
@@ -235,7 +262,10 @@ class AuthNotifier extends Notifier<AuthState> {
     // حارس واحد living مع المزوّد: يُلغى عند انتهائه فلا يبقى مؤقّت بعد `ProviderScope` مغلق
     // One guard living with the provider: cancelled on dispose, so no timer outlives the scope.
     _sessionWatchdog?.cancel();
-    _sessionWatchdog = Timer.periodic(_watchdogInterval, (_) => _enforceDeadline());
+    _sessionWatchdog = Timer.periodic(
+      _watchdogInterval,
+      (_) => _enforceDeadline(),
+    );
     _attachFocusListener();
     ref.onDispose(() {
       _sessionWatchdog?.cancel();
@@ -319,7 +349,8 @@ class AuthNotifier extends Notifier<AuthState> {
 
     final now = DateTime.now();
     final lastActivity = _lastUserActivityAt;
-    final recentlyActive = lastActivity != null &&
+    final recentlyActive =
+        lastActivity != null &&
         now.difference(lastActivity) < _activeInteractionWindow;
     final approachingDeadline =
         !now.isBefore(deadline.subtract(_keepaliveLeadTime));
@@ -333,7 +364,8 @@ class AuthNotifier extends Notifier<AuthState> {
     if (!_deadlinePassed(deadline)) return;
 
     requestReauth(
-      reason: 'انتهت صلاحية الجلسة، يرجى إعادة تسجيل الدخول للمتابعة دون فقدان بياناتك',
+      reason:
+          'انتهت صلاحية الجلسة، يرجى إعادة تسجيل الدخول للمتابعة دون فقدان بياناتك',
     );
   }
 
@@ -436,9 +468,7 @@ class AuthNotifier extends Notifier<AuthState> {
         } on DioException catch (e) {
           final appErr = AppException.from(e);
           if (appErr.requiresReauthentication) {
-            forceLogout(
-              reason: AppException.sessionExpiredMessage,
-            );
+            forceLogout(reason: AppException.sessionExpiredMessage);
             return;
           }
           // فشل شبكة مؤقت: نُبقي الجلسة المحلية ونرسم البوابة من الكاش
@@ -451,7 +481,9 @@ class AuthNotifier extends Notifier<AuthState> {
       // A live session with no grants on disk syncs at once instead of painting a hollow portal.
       // Only older builds can land here (they never persisted grants); the accepted policy sends a
       // failed verification to the login screen rather than leaving a silent settings-only UI.
-      if (state.isAuthenticated && !state.isAdmin && state.permissions.isEmpty) {
+      if (state.isAuthenticated &&
+          !state.isAdmin &&
+          state.permissions.isEmpty) {
         unawaited(ref.read(permissionsNotifierProvider.notifier).refresh());
       }
     } else {
@@ -528,15 +560,17 @@ class AuthNotifier extends Notifier<AuthState> {
       // Whoever prints from now on is credited with the server's name, not the field input.
       ReportPrintIdentity.set(response.user!.displayName);
       _lastUserActivityAt = DateTime.now();
-      state = state.copyWith(
-        isAuthenticated: true,
-        isLoading: false,
-        user: response.user,
-        errorMessage: null,
-        lastUsername: () => remembered,
-        requiresReauth: false,
-        reauthReason: () => null,
-      ).withPermissions(_snapshotFrom(response.user!));
+      state = state
+          .copyWith(
+            isAuthenticated: true,
+            isLoading: false,
+            user: response.user,
+            errorMessage: null,
+            lastUsername: () => remembered,
+            requiresReauth: false,
+            reauthReason: () => null,
+          )
+          .withPermissions(_snapshotFrom(response.user!));
       await _registerPushDevice();
       return true;
     } else {
@@ -566,8 +600,7 @@ class AuthNotifier extends Notifier<AuthState> {
     if (userId == null) {
       state = state.copyWith(
         isBiometricLoading: false,
-        errorMessage:
-            'يرجى تسجيل الدخول أولاً وتفعيل البصمة من شاشة الإعدادات',
+        errorMessage: 'يرجى تسجيل الدخول أولاً وتفعيل البصمة من شاشة الإعدادات',
       );
       return false;
     }
@@ -577,9 +610,7 @@ class AuthNotifier extends Notifier<AuthState> {
       reason: 'يرجى تأكيد بصمتك لتسجيل الدخول إلى النظام',
     );
     if (!authenticated) {
-      state = state.copyWith(
-        isBiometricLoading: false,
-      );
+      state = state.copyWith(isBiometricLoading: false);
       return false;
     }
 
@@ -605,16 +636,18 @@ class AuthNotifier extends Notifier<AuthState> {
       // Biometric sign-in fixes the printing identity exactly like a password login.
       ReportPrintIdentity.set(response.user!.displayName);
       _lastUserActivityAt = DateTime.now();
-      state = state.copyWith(
-        isAuthenticated: true,
-        isLoading: false,
-        isBiometricLoading: false,
-        user: response.user,
-        errorMessage: null,
-        lastUsername: () => remembered,
-        requiresReauth: false,
-        reauthReason: () => null,
-      ).withPermissions(_snapshotFrom(response.user!));
+      state = state
+          .copyWith(
+            isAuthenticated: true,
+            isLoading: false,
+            isBiometricLoading: false,
+            user: response.user,
+            errorMessage: null,
+            lastUsername: () => remembered,
+            requiresReauth: false,
+            reauthReason: () => null,
+          )
+          .withPermissions(_snapshotFrom(response.user!));
       await _registerPushDevice();
       return true;
     } else {
@@ -648,9 +681,13 @@ class AuthNotifier extends Notifier<AuthState> {
       if (permission.authorizationStatus == AuthorizationStatus.denied) return;
       final fcmToken = await messaging.getToken();
       if (fcmToken == null || fcmToken.isEmpty) return;
-      final deviceToken = await DeviceIdHelper.getDeviceToken(storage: _storage);
+      final deviceToken = await DeviceIdHelper.getDeviceToken(
+        storage: _storage,
+      );
       final deviceName = await DeviceIdHelper.getDeviceName();
-      final repository = NotificationRepository(ref.read(dioClientProvider).dio);
+      final repository = NotificationRepository(
+        ref.read(dioClientProvider).dio,
+      );
       await repository.registerDevice(
         deviceToken: deviceToken,
         fcmToken: fcmToken,
@@ -743,7 +780,8 @@ class AuthNotifier extends Notifier<AuthState> {
         return;
       }
       requestReauth(
-        reason: 'انتهت صلاحية الجلسة أو انقطع الاتصال، يرجى إعادة تسجيل الدخول للمتابعة دون فقدان بياناتك',
+        reason:
+            'انتهت صلاحية الجلسة أو انقطع الاتصال، يرجى إعادة تسجيل الدخول للمتابعة دون فقدان بياناتك',
       );
       return;
     }
@@ -760,11 +798,14 @@ class AuthNotifier extends Notifier<AuthState> {
       );
       if (!authenticated) {
         requestReauth(
-          reason: 'انتهت صلاحية الجلسة، يرجى إعادة تسجيل الدخول للمتابعة دون فقدان بياناتك',
+          reason:
+              'انتهت صلاحية الجلسة، يرجى إعادة تسجيل الدخول للمتابعة دون فقدان بياناتك',
         );
         return;
       }
-      final deviceToken = await DeviceIdHelper.getDeviceToken(storage: _storage);
+      final deviceToken = await DeviceIdHelper.getDeviceToken(
+        storage: _storage,
+      );
       final result = await _repository.biometricLogin(
         userId: user.id,
         deviceToken: deviceToken,
@@ -773,21 +814,25 @@ class AuthNotifier extends Notifier<AuthState> {
       if (result.success && result.user != null) {
         final snapshot = await _repository.restorePermissions();
         ReportPrintIdentity.set(result.user!.displayName);
-        state = state.copyWith(
-          isAuthenticated: true,
-          user: result.user,
-          requiresReauth: false,
-          reauthReason: () => null,
-          errorMessage: null,
-        ).withPermissions(snapshot);
+        state = state
+            .copyWith(
+              isAuthenticated: true,
+              user: result.user,
+              requiresReauth: false,
+              reauthReason: () => null,
+              errorMessage: null,
+            )
+            .withPermissions(snapshot);
         return;
       }
       requestReauth(
-        reason: 'انتهت صلاحية الجلسة، يرجى إعادة تسجيل الدخول للمتابعة دون فقدان بياناتك',
+        reason:
+            'انتهت صلاحية الجلسة، يرجى إعادة تسجيل الدخول للمتابعة دون فقدان بياناتك',
       );
     } catch (_) {
       requestReauth(
-        reason: 'انتهت صلاحية الجلسة، يرجى إعادة تسجيل الدخول للمتابعة دون فقدان بياناتك',
+        reason:
+            'انتهت صلاحية الجلسة، يرجى إعادة تسجيل الدخول للمتابعة دون فقدان بياناتك',
       );
     } finally {
       _isSilentBiometricInProgress = false;
@@ -800,14 +845,19 @@ class AuthNotifier extends Notifier<AuthState> {
     _isRefreshingSession = false;
     state = state.copyWith(
       requiresReauth: true,
-      reauthReason: () =>
-          reason ??
-          'انتهت صلاحية الجلسة، يرجى إعادة تسجيل الدخول للمتابعة دون فقدان بياناتك',
+      reauthReason:
+          () =>
+              reason ??
+              'انتهت صلاحية الجلسة، يرجى إعادة تسجيل الدخول للمتابعة دون فقدان بياناتك',
       errorMessage: null,
     );
   }
 
-  void forceLogout({String? reason, bool silent = false, bool explicit = false}) {
+  void forceLogout({
+    String? reason,
+    bool silent = false,
+    bool explicit = false,
+  }) {
     // حماية نافذة إعادة المصادقة من السباق: أثناء عرض النافذة لا يُسمح بأي طرد تلقائي
     // Protect the re-auth dialog from races: while it is active, automatic forceLogout is ignored.
     if (state.requiresReauth && !explicit) return;
@@ -832,9 +882,10 @@ class AuthNotifier extends Notifier<AuthState> {
       // المستخدم إلى الدخول بهدوء بدل إظهار رسالة تحذير.
       // `silent` leaves the login screen with no message at all — used when a session simply holds
       // no grants, so the user is returned to sign-in quietly instead of being shown a warning.
-      errorMessage: silent
-          ? null
-          : (reason ?? 'انتهت صلاحية الجلسة، يرجى تسجيل الدخول مجدداً'),
+      errorMessage:
+          silent
+              ? null
+              : (reason ?? 'انتهت صلاحية الجلسة، يرجى تسجيل الدخول مجدداً'),
     );
   }
 
@@ -857,5 +908,6 @@ class AuthNotifier extends Notifier<AuthState> {
 }
 
 /// مزود حالة المصادقة الرئيسي
-final authNotifierProvider =
-    NotifierProvider<AuthNotifier, AuthState>(AuthNotifier.new);
+final authNotifierProvider = NotifierProvider<AuthNotifier, AuthState>(
+  AuthNotifier.new,
+);

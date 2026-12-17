@@ -8,8 +8,13 @@ import 'app_exception.dart';
 class ErrorInterceptor extends Interceptor {
   final SecureStorageService _storage;
   final void Function()? onUnauthorized;
+  final void Function(String message, RequestOptions requestOptions)? onNetworkError;
 
-  ErrorInterceptor(this._storage, {this.onUnauthorized});
+  ErrorInterceptor(
+    this._storage, {
+    this.onUnauthorized,
+    this.onNetworkError,
+  });
 
   @override
   Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
@@ -54,7 +59,18 @@ class ErrorInterceptor extends Interceptor {
       //    (the golden rule).
       case AppFailureCategory.transientNetwork:
       case AppFailureCategory.serverRejection:
+        if (onNetworkError != null &&
+            !_isSilentBackgroundPath(err.requestOptions.path)) {
+          onNetworkError!.call(failure.message, err.requestOptions);
+        }
         return handler.next(err.copyWith(message: failure.message));
     }
+  }
+
+  static bool _isSilentBackgroundPath(String path) {
+    final lower = path.toLowerCase();
+    return lower.contains('/auth/me') ||
+        lower.contains('/auth/permissions') ||
+        lower.contains('/app-config');
   }
 }
