@@ -15,12 +15,12 @@ import '../models/app_config_model.dart';
 /// App-config repository — network + secure cache + local logo file.
 class AppConfigRepository {
   AppConfigRepository({
-    required DioClient client,
+    DioClient? client,
     required SecureStorageService storage,
   }) : _client = client,
        _storage = storage;
 
-  final DioClient _client;
+  final DioClient? _client;
   final SecureStorageService _storage;
 
   static String _normalizeSourceUrl(String url) {
@@ -41,7 +41,7 @@ class AppConfigRepository {
   /// Fixed logo filename inside the app-documents directory.
   static const String _logoFileName = 'ky_app_logo.img';
 
-  Dio get _dio => _client.dio;
+  Dio get _dio => _client!.dio;
 
   // ── الشبكة / network ─────────────────────────────────────
 

@@ -8359,3 +8359,57 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
     - إضافة `_InlineModelDraft` و`_InlinePieceDraft` وإصلاح أخطاء الترجمة.
     - عرض حالة الطلب من `ORDSTATE` وتحويل حقول `مستعجل` و`جبزور` و`خبنه` إلى مربعات تحديد (`☑`).
     - إعادة تصميم لوحة مقاسات ومواصفات الموديل بعناوين وتباين أوضح مع دعم التعديل الداخلي (`_editMode`).
+
+## 2026-12-16 22:07
+- **إصلاح مشكلة `Unauthenticated` عند إعادة فتح التطبيق**:
+  - في `lib/main.dart`: إضافة `_openReauthDialogIfPossible` و `_showReauthDialog` لتأجيل فتح `ReauthDialog` عبر `addPostFrameCallback` إذا لم يكن `rootNavigatorKey.currentState` جاهزاً بعد، وفي حال تعذر فتحه يتم استدعاء `forceLogout()` لمسح التوكن الميت وإعادة المستخدم لشاشة الدخول، مع الحفاظ على ظهور `ReauthDialog` أثناء العمل داخل الشاشات دون فقدان البيانات.
+  - في `lib/core/network/error_interceptor.dart`: تحديث رسالة خطأ `401` إلى رسالة عربية واضحة (`انتهت صلاحية الجلسة، يرجى إعادة تسجيل الدخول`) بدلاً من `Unauthenticated.` الخام.
+
+## 2026-12-16 22:15 — فصل قسم مسحوبات العاملين عن سندات الصرف
+- **`lib/features/finance/presentation/screens/worker_withdrawals_list_body.dart`**: تحويله إلى شاشة مستقلة `WorkerWithdrawalsScreen` بصلاحية `Perm.workerWithdrawalsView` وزر إنشاء بـ `Perm.workerWithdrawalsCreate` وحذف عبر `deleteWorkerWithdrawal(voucher.key.no, voucher.key.year)`.
+- **`lib/features/finance/presentation/screens/vouchers_screen.dart`**: إزالة `workerOnly` و `workerWithdrawalsProvider` لمنع إطلاق طلبات خلفية لـ `/api/finance/payments`.
+- **`lib/features/finance/presentation/screens/finance_links.dart`**: ربط `_WorkerWithdrawalsRoute` بـ `WorkerWithdrawalsScreen` وفتح `WorkerWithdrawalViewScreen` عند النقر.
+- **`lib/features/finance/presentation/widgets/voucher_card.dart`**: إضافة `updateCode` و `deleteCode` اختياريين لدعم `worker_withdrawals.update/delete`، وعرض `entryNo > 0`.
+- **`lib/features/finance/presentation/screens/worker_withdrawal_view_screen.dart`**: عرض `—` عند غياب رقم القيد (`entryNo <= 0`).
+
+## 2026-12-16 22:24 — إصلاح استيراد ArabicTafkeet في WorkerWithdrawalController
+- **`kyApp_API/app/Http/Controllers/Finance/WorkerWithdrawalController.php`**: تصحيح `use App\Support\ArabicTafkeet;` إلى `use App\Support\Finance\ArabicTafkeet;` لحل خطأ `500 Class not found` عند عرض تفاصيل المسحوبة.
+
+## 2026-12-16 22:32 — إصلاح استدعاء ArabicTafkeet::forCurrency في WorkerWithdrawalController
+- **`kyApp_API/app/Http/Controllers/Finance/WorkerWithdrawalController.php`**: استبدال `ArabicTafkeet::spell($amount, $curNo)` بـ `ArabicTafkeet::forCurrency((float) $amount, $curNo)` لحل خطأ `500 Call to undefined method`.
+
+## 2026-12-16 22:41 — إعادة تصميم WorkerWithdrawalViewScreen مطابقة لـ VoucherViewScreen
+- **`lib/features/finance/presentation/screens/worker_withdrawal_view_screen.dart`**: إعادة بناء الشاشة بالكامل لتكون نسخة مطابقة لتصميم `VoucherViewScreen` (ورقة A4 مع الترويسة والتوقيعات، وتبويبي `قالب السند` و`قالب القيد`، والتعديل والطباعة وتصدير PDF/Excel وتخصيص المستند) مع استقلال كامل بصلاحيات ومسارات `worker_withdrawals.*`.
+
+## 2026-12-16 23:55 — إرجاع voucher_lines و entry.lines و box في WorkerWithdrawalController::show
+- **`kyApp_API/app/Http/Controllers/Finance/WorkerWithdrawalController.php`**: تحديث `show()` ليرجع `voucher_lines` و`box` و`entry.lines` بالبنية التي يقرأها `VoucherDetail.fromJson` حتى يظهر جدول أطراف السند وجدول أطراف القيد في واجهة الاستعراض.
+
+## 2026-12-17 00:12 — إصلاح حفظ PAYABLE_DOC و ENTRY_SUB لمسحوبات العاملين
+- **`kyApp_API/app/Support/Finance/PayableDocumentWriter.php`**:
+  - جلب اسم صندوق العهدة الفعلي (`B_NAME`) من جدول `ACCOUNTS.BANK_BOX` وحفظه في `PAYABLE_DOC.BOX` في `insert` و `updateByEntry`.
+  - إضافة عمودي `NOTES` (افتراضيًا `سلف العاملين`) و`BPLUS` (`سحبيات`) في `insert` و `updateByEntry`.
+- **`kyApp_API/app/Http/Controllers/Finance/WorkerWithdrawalController.php`**:
+  - إرسال `amount` موجبًا لطرف العامل (مدين) و**سالبًا (`-$amount`) لطرف الصندوق (دائن)** في `ENTRY_SUB.ENTRY_MNT` ليُخصم من رصيد الصندوق.
+  - تصحيح مفتاح البيان من `details` إلى `sub_details` ليُحفظ في `ENTRY_SUB.SUB_DETAILS`، وتمرير `seq_price`.
+
+## 2026-12-17 00:40 — إصلاح تعبئة الحقول عند تعديل مسحوبة العاملين
+- **`lib/features/finance/presentation/screens/worker_withdrawal_form_screen.dart`**:
+  - ربط الشاشة بـ `workerWithdrawalDetailProvider` عند تمرير `existing` لجلب بيانات المسحوبة وتعبئة الصندوق والموظف والمبلغ والبيان تلقائيًا.
+  - تحديث عنوان `AppBar` إلى «تعديل مسحوبة #no/year»، وإغلاق الشاشة مع تحديث المزوّدات بعد نجاح التعديل.
+
+## 2026-12-17 00:50 — عرض نافذة نجاح التعديل في WorkerWithdrawalFormScreen
+- **`lib/features/finance/presentation/screens/worker_withdrawal_form_screen.dart`**: عرض نافذة «تم تعديل السند بنجاح» بعد التعديل مع أزرار «عرض السند» و«عرض القيد» (`FinanceDocumentTemplate.entry`) و«الرجوع للتعديل».
+
+### 2026-12-17T16:55:00+03:00 — إكمال خطة إصلاح إدارة الجلسات والمصادقة (Gemini 4 Hydrogen (Low))
+- **المحور 1**: التحقق من اكتمال `lib/core/network/app_exception.dart` ونجاح اختبارات `test/app_exception_test.dart`.
+- **المحور 2.1**: تحديث `AuthRepository.fetchPermissions` و`PermissionsNotifier.refresh()` للتمييز بين فشل الشبكة المؤقت (`AppException.isRetryable`) ورفض الخادم، مع الاحتفاظ بالمنح المحلية وجدولة إعادة المحاولة بدل `forceLogout`.
+- **المحور 2.2**: إزالة `DioClient` الثاني من `bootstrapAppConfig()` في `app_config_notifier.dart` وجعل `client` اختيارياً في `AppConfigRepository`.
+- **المحور 2.3**: حماية `ReauthDialog` من السباق عبر منع `forceLogout` التلقائي أثناء `requiresReauth == true` في `AuthNotifier`، وإزالة `pop()` المكرر من مستمع `isAuthenticated` في `main.dart`.
+- **المحور 3**: إضافة فحص `/auth/me` الخفيف (7s) في `checkAuthStatus()` وإعادة المصادقة الصامتة بالبصمة (`_trySilentBiometricReauth`) في `AuthNotifier.handleUnauthorized()`.
+- **المحور 4**: إضافة `lib/core/network/write_retry_queue.dart` وربطه بـ `DioClient` لاستئناف طلبات الكتابة (`POST`/`PUT`) الفاشلة بالشبكة عند عودة الاتصال، وإضافة `test/session_auth_fix_test.dart`.
+
+### 2026-12-17T17:48:00+03:00 — تحديث رسائل الشبكة واللمبة العلوية وإعادة المحاولة التلقائية (Gemini 4 Hydrogen (Low))
+- **رسائل الأخطاء**: تخصيص `AppException.networkMessage` و`AppException.timeoutMessage` في `app_exception.dart`، وتمرير `failure.message` في `ErrorInterceptor` لحالتي `transientNetwork` و`serverRejection`.
+- **نافذة الخطأ المنبثقة**: إنشاء `lib/core/widgets/network_error_dialog.dart` لعرض رسالة الخطأ العربية الدقيقة مع زر «إعادة المحاولة».
+- **اللمبة العلوية**: ربط اللمبة الموجودة في `employee_main_layout.dart` بحالة `permissionsNotifierProvider.select((s) => s.isStale)` لتضيء خضراء عند الاتصال وحمراء عند الانقطاع.
+- **إعادة المحاولة التلقائية**: تحديث `PermissionsNotifier.didChangeAppLifecycleState(resumed)` لتجاوز مهلة 15 ثانية عند `isStale == true` وإعادة المحاولة فوراً وتلقائياً.

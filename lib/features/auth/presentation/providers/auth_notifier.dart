@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import '../../../../core/constants/api_constants.dart';
+import '../../../../core/network/app_exception.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/notifications/notification_bootstrap.dart';
 import '../../../../core/storage/secure_storage_service.dart';
@@ -420,6 +422,29 @@ class AuthNotifier extends Notifier<AuthState> {
       // came back from secure storage, and waiting for a 401 would draw the whole portal first.
       _enforceDeadline();
 
+      // فحص شبكي خفيف (/auth/me بمهلة 7 ثوانٍ) لاكتشاف التوكن المُلغى خادميًا قبل رسم البوابة
+      // Light /auth/me probe (7s timeout) to catch server-revoked tokens before drawing the portal.
+      if (state.isAuthenticated) {
+        try {
+          await client.dio.get(
+            ApiConstants.me,
+            options: Options(
+              sendTimeout: const Duration(seconds: 7),
+              receiveTimeout: const Duration(seconds: 7),
+            ),
+          );
+        } on DioException catch (e) {
+          final appErr = AppException.from(e);
+          if (appErr.requiresReauthentication) {
+            forceLogout(
+              reason: AppException.sessionExpiredMessage,
+            );
+            return;
+          }
+          // فشل شبكة مؤقت: نُبقي الجلسة المحلية ونرسم البوابة من الكاش
+        } catch (_) {}
+      }
+
       // جلسة حيّة بلا أي منح على القرص؟ تُطلَب مزامنة فوراً بدل رسم بوابة نصف فارغة.
       // الحالة متوقعة فقط على تنصيبات قديمة لم تكتب المنح إطلاقاً؛ والتوصيف المعتمَد: فشل
       // التحقق يُنهي الجلسة إلى شاشة الدخول، لا يترك واجهة صامتة على «الإعدادات».
@@ -705,15 +730,68 @@ class AuthNotifier extends Notifier<AuthState> {
   /// token survives on the device and the next app start reads back as "signed in". clearAll keeps
   /// the biometric enrollment and the API URL, exactly as a normal logout does, so an idle timeout
   /// never costs the user their fingerprint sign-in.
-  /// معالجة 401 من الخادم: إذا كان المستخدم داخل الجلسة نطلب إعادة مصادقة منبثقة دون طرده
+  bool _isSilentBiometricInProgress = false;
+
+  /// معالجة 401 من الخادم: محاولة إعادة مصادقة صامتة بالبصمة أولاً إن كانت مفعلة، وإلا نافذة إعادة الدخول
   void handleUnauthorized() {
     if (state.isAuthenticated) {
+      if (state.isBiometricEnabled &&
+          state.user != null &&
+          !state.requiresReauth &&
+          !_isSilentBiometricInProgress) {
+        unawaited(_trySilentBiometricReauth());
+        return;
+      }
       requestReauth(
         reason: 'انتهت صلاحية الجلسة أو انقطع الاتصال، يرجى إعادة تسجيل الدخول للمتابعة دون فقدان بياناتك',
       );
       return;
     }
     forceLogout();
+  }
+
+  Future<void> _trySilentBiometricReauth() async {
+    final user = state.user;
+    if (user == null || _isSilentBiometricInProgress) return;
+    _isSilentBiometricInProgress = true;
+    try {
+      final authenticated = await _biometricService.authenticate(
+        reason: 'تأكيد الهوية بالبصمة لاستئناف الجلسة',
+      );
+      if (!authenticated) {
+        requestReauth(
+          reason: 'انتهت صلاحية الجلسة، يرجى إعادة تسجيل الدخول للمتابعة دون فقدان بياناتك',
+        );
+        return;
+      }
+      final deviceToken = await DeviceIdHelper.getDeviceToken(storage: _storage);
+      final result = await _repository.biometricLogin(
+        userId: user.id,
+        deviceToken: deviceToken,
+        userType: state.selectedUserType,
+      );
+      if (result.success && result.user != null) {
+        final snapshot = await _repository.restorePermissions();
+        ReportPrintIdentity.set(result.user!.displayName);
+        state = state.copyWith(
+          isAuthenticated: true,
+          user: result.user,
+          requiresReauth: false,
+          reauthReason: () => null,
+          errorMessage: null,
+        ).withPermissions(snapshot);
+        return;
+      }
+      requestReauth(
+        reason: 'انتهت صلاحية الجلسة، يرجى إعادة تسجيل الدخول للمتابعة دون فقدان بياناتك',
+      );
+    } catch (_) {
+      requestReauth(
+        reason: 'انتهت صلاحية الجلسة، يرجى إعادة تسجيل الدخول للمتابعة دون فقدان بياناتك',
+      );
+    } finally {
+      _isSilentBiometricInProgress = false;
+    }
   }
 
   /// طلب إعادة تسجيل الدخول في نافذة منبثقة مع الحفاظ على الشاشة الحالية والمدخلات
@@ -729,7 +807,10 @@ class AuthNotifier extends Notifier<AuthState> {
     );
   }
 
-  void forceLogout({String? reason, bool silent = false}) {
+  void forceLogout({String? reason, bool silent = false, bool explicit = false}) {
+    // حماية نافذة إعادة المصادقة من السباق: أثناء عرض النافذة لا يُسمح بأي طرد تلقائي
+    // Protect the re-auth dialog from races: while it is active, automatic forceLogout is ignored.
+    if (state.requiresReauth && !explicit) return;
     _lastUserActivityAt = null;
     _isRefreshingSession = false;
     unawaited(_storage.clearAll());

@@ -4406,3 +4406,6 @@ the root scope, and the portal's `IndexedStack` keeps sections mounted across ta
 - [x] فصل قسم مسحوبات العاملين بالكامل عن شاشة سندات الصرف (`WorkerWithdrawalsScreen` مستقلة، إزالة `workerOnly` من `VouchersScreen`).
 - [x] إصلاح التوجيه في `finance_links.dart` لفتح `WorkerWithdrawalViewScreen` بدلًا من `openVoucherView` (حل خطأ 404).
 - [x] فصل الصلاحيات والحذف في `WorkerWithdrawalsScreen` و `VoucherCard` لاستخدام `worker_withdrawals.*` و `deleteWorkerWithdrawal`.
+
+- [x] **2026-12-17T16:55:00+03:00**: إكمال تنفيذ خطة إصلاح مشاكل إدارة الجلسات والمصادقة (المحاور 1–4) — `session_auth_fix_plan.md`.
+- [x] **2026-12-17T17:48:00+03:00**: تنفيذ خطة إصلاح رسائل الشبكة واللمبة العلوية وإعادة المحاولة التلقائية عند العودة.

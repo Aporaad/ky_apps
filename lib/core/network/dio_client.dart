@@ -1,13 +1,18 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import '../constants/api_constants.dart';
 import '../storage/secure_storage_service.dart';
+import 'app_exception.dart';
 import 'auth_interceptor.dart';
 import 'error_interceptor.dart';
+import 'write_retry_queue.dart';
 
 /// عميل Dio المركزي الموحد لإدارة جميع طلبات الشبكة
 /// Centralized Dio client for managing network requests
 class DioClient {
   late final Dio dio;
+  late final WriteRetryQueue writeRetryQueue;
   final SecureStorageService storage;
   final void Function()? onUnauthorized;
 
@@ -40,6 +45,21 @@ class DioClient {
         receiveTimeout: ApiConstants.receiveTimeout,
         headers: {
           'Accept': 'application/json',
+        },
+      ),
+    );
+    writeRetryQueue = WriteRetryQueue(dioProvider: () => dio);
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onResponse: (response, handler) {
+          unawaited(writeRetryQueue.flush());
+          handler.next(response);
+        },
+        onError: (err, handler) {
+          if (AppException.from(err).isRetryable) {
+            writeRetryQueue.enqueueIfEligible(err.requestOptions);
+          }
+          handler.next(err);
         },
       ),
     );

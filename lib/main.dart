@@ -99,13 +99,6 @@ class KyApp extends ConsumerWidget {
         // path means none is ever missed — the same lesson as routing.
         // The helper passes `reload: false`: no section is coming back into
         // view, so refetching would only burn bandwidth.
-        if (_isReauthDialogOpen) {
-          _isReauthDialogOpen = false;
-          final nav = rootNavigatorKey.currentState;
-          if (nav != null && nav.canPop()) {
-            nav.pop();
-          }
-        }
         resetSessionViewState(ref);
         appRouter.go('/login');
       }
@@ -116,17 +109,7 @@ class KyApp extends ConsumerWidget {
       next,
     ) {
       if (previous != true && next) {
-        if (_isReauthDialogOpen) return;
-        final navigator = rootNavigatorKey.currentState;
-        if (navigator == null) return;
-        _isReauthDialogOpen = true;
-        showDialog<void>(
-          context: navigator.context,
-          barrierDismissible: false,
-          builder: (_) => const ReauthDialog(),
-        ).whenComplete(() {
-          _isReauthDialogOpen = false;
-        });
+        _openReauthDialogIfPossible(ref);
       } else if (previous == true && !next && _isReauthDialogOpen) {
         _isReauthDialogOpen = false;
         final navigator = rootNavigatorKey.currentState;
@@ -138,8 +121,8 @@ class KyApp extends ConsumerWidget {
 
     return Listener(
       behavior: HitTestBehavior.translucent,
-      onPointerDown: (_) =>
-          ref.read(authNotifierProvider.notifier).recordUserActivity(),
+      onPointerDown:
+          (_) => ref.read(authNotifierProvider.notifier).recordUserActivity(),
       child: MaterialApp.router(
         title: appName,
         debugShowCheckedModeBanner: false,
@@ -170,4 +153,37 @@ class KyApp extends ConsumerWidget {
       ),
     );
   }
+}
+
+void _openReauthDialogIfPossible(WidgetRef ref) {
+  if (_isReauthDialogOpen) return;
+  final navigator = rootNavigatorKey.currentState;
+  if (navigator != null) {
+    _showReauthDialog(navigator);
+    return;
+  }
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (_isReauthDialogOpen) return;
+    final authState = ref.read(authNotifierProvider);
+    if (!authState.isAuthenticated || !authState.requiresReauth) return;
+    final deferredNavigator = rootNavigatorKey.currentState;
+    if (deferredNavigator != null) {
+      _showReauthDialog(deferredNavigator);
+    } else {
+      ref
+          .read(authNotifierProvider.notifier)
+          .forceLogout(reason: 'انتهت صلاحية الجلسة، يرجى تسجيل الدخول مجدداً');
+    }
+  });
+}
+
+void _showReauthDialog(NavigatorState navigator) {
+  _isReauthDialogOpen = true;
+  showDialog<void>(
+    context: navigator.context,
+    barrierDismissible: false,
+    builder: (_) => const ReauthDialog(),
+  ).whenComplete(() {
+    _isReauthDialogOpen = false;
+  });
 }

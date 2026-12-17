@@ -922,12 +922,8 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   }
 
   void _toast(String message, {bool error = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: error ? AppColors.error : null,
-      ),
-    );
+    if (!mounted) return;
+    showTailoringDialogMessage(context, message);
   }
 
   /// لا موديل بلا عميل — تحقق قبل فتح نافذة الموديل (طلب المستخدم الحرفي).
@@ -1902,21 +1898,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
         }
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.displayMessage),
-          backgroundColor: AppColors.error,
-          duration: const Duration(seconds: 6),
-          action:
-              (!_isEdit && _ambiguousSave)
-                  ? SnackBarAction(
-                    label: 'التحقق من الحفظ',
-                    textColor: Colors.white,
-                    onPressed: _verifySaveStatus,
-                  )
-                  : null,
-        ),
-      );
+      _toast(e.displayMessage, error: true);
     } on DioException catch (e) {
       if (!mounted) return;
       if (CancelToken.isCancel(e)) {
@@ -1927,19 +1909,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
         _saving = false;
         if (!_isEdit) _ambiguousSave = true;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text(
-            'انقطع الاتصال أثناء الحفظ — قد تكون الفاتورة محفوظة. لا تُعِد الحفظ الآن.',
-          ),
-          backgroundColor: AppColors.error,
-          duration: const Duration(seconds: 6),
-          action: SnackBarAction(
-            label: 'التحقق من الحفظ',
-            textColor: Colors.white,
-            onPressed: _verifySaveStatus,
-          ),
-        ),
+      _toast(
+        'انقطع الاتصال أثناء الحفظ — قد تكون الفاتورة محفوظة. اضغط على «حفظ الفاتورة» للتحقق والمتابعة.',
+        error: true,
       );
     } finally {
       if (acquiredSaveLock) widget.onSaveFinished?.call();
@@ -1948,7 +1920,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
 
   /// التحقق القاطع من حالة الحفظ بعد انقطاع الشبكة عبر نقطة الحالة في الخادم.
   /// Authoritative save-status check after a network drop via the server status endpoint.
-  Future<void> _verifySaveStatus() async {
+  Future<void> _verifySaveStatus({bool proceedIfNotSaved = false}) async {
     if (_checkingStatus || _saving) return;
     setState(() => _checkingStatus = true);
 
@@ -1973,24 +1945,17 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
         _checkingStatus = false;
         _ambiguousSave = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'تأكّد عدم حفظ الفاتورة بعد — يمكنك الضغط على «حفظ الفاتورة» الآن بأمان.',
-          ),
-          backgroundColor: AppColors.info,
-          duration: Duration(seconds: 5),
-        ),
+      if (proceedIfNotSaved) {
+        await _save();
+        return;
+      }
+      _toast(
+        'تأكّد عدم حفظ الفاتورة بعد — يمكنك الضغط على «حفظ الفاتورة» الآن بأمان.',
       );
     } on TailoringCreateException catch (e) {
       if (!mounted) return;
       setState(() => _checkingStatus = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.displayMessage),
-          backgroundColor: AppColors.error,
-        ),
-      );
+      _toast(e.displayMessage, error: true);
     } on DioException catch (e) {
       if (!mounted) return;
       if (CancelToken.isCancel(e)) {
@@ -1998,13 +1963,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
         return;
       }
       setState(() => _checkingStatus = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'تعذّر التحقق من حالة الحفظ حالياً — تحقّق من الاتصال ثم أعد المحاولة.',
-          ),
-          backgroundColor: AppColors.error,
-        ),
+      _toast(
+        'تعذّر التحقق من حالة الحفظ حالياً — تحقّق من الاتصال ثم أعد المحاولة.',
+        error: true,
       );
     }
   }
@@ -4343,7 +4304,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                       (_saving || _checkingStatus || _isReadOnly)
                           ? null
                           : (_ambiguousSave && !_isEdit)
-                          ? _verifySaveStatus
+                          ? () => _verifySaveStatus(proceedIfNotSaved: true)
                           : _save,
                   icon:
                       (_saving || _checkingStatus)
@@ -4355,12 +4316,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                               color: Colors.white,
                             ),
                           )
-                          : Icon(
-                            (_ambiguousSave && !_isEdit)
-                                ? Icons.fact_check_rounded
-                                : Icons.save_rounded,
-                            size: 17,
-                          ),
+                          : const Icon(Icons.save_rounded, size: 17),
                   label: Text(
                     _isReadOnly
                         ? 'قراءة فقط'
@@ -4370,8 +4326,6 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                             : 'حفظ التعديلات')
                         : _checkingStatus
                         ? 'جارٍ التحقق...'
-                        : _ambiguousSave
-                        ? 'التحقق من الحفظ'
                         : 'حفظ الفاتورة',
                     style: const TextStyle(fontSize: 12.5),
                   ),

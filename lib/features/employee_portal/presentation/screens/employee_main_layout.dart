@@ -436,8 +436,12 @@ class _EmployeeMainLayoutState extends ConsumerState<EmployeeMainLayout> {
                 Container(
                   width: 8,
                   height: 8,
-                  decoration: const BoxDecoration(
-                    color: AppColors.success,
+                  decoration: BoxDecoration(
+                    color: ref.watch(
+                      permissionsNotifierProvider.select((s) => s.isStale),
+                    )
+                        ? AppColors.error
+                        : AppColors.success,
                     shape: BoxShape.circle,
                   ),
                 ),

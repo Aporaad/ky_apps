@@ -1,7 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/network/dio_client.dart';
 import '../../../../core/storage/secure_storage_service.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
@@ -251,10 +250,11 @@ final appConfigNotifierProvider =
 /// Seed [AppPalette] early from cache before the first theme build (called in `main()`).
 Future<AppConfigModel> bootstrapAppConfig() async {
   final storage = SecureStorageService();
-  final client = DioClient(storage: storage);
-  await client.initializeBaseUrl();
-  final repository = AppConfigRepository(client: client, storage: storage);
-  final cached = await repository.loadFromCache(sourceUrl: client.baseUrl);
+  final baseUrl = await storage.getApiBaseUrl();
+  final repository = AppConfigRepository(storage: storage);
+  final cached = await repository.loadFromCache(
+    sourceUrl: baseUrl ?? '',
+  );
   final config = cached ?? AppConfigModel.defaults();
   config.applyToPalette();
   return config;
