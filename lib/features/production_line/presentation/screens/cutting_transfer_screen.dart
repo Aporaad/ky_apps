@@ -1050,11 +1050,6 @@ class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen>
       child: OutlinedButton(
         key: ValueKey('transfer-${fabric.ohdid}'),
         onPressed: () => _transferFabric(fabric),
-        child: Icon(
-          Icons.swap_horiz_rounded,
-          size: isNarrow ? 13 : 15,
-          semanticLabel: 'تحويل',
-        ),
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primary,
           minimumSize: Size(0, isNarrow ? 30 : 28),
@@ -1064,6 +1059,11 @@ class _CuttingTransferScreenState extends ConsumerState<CuttingTransferScreen>
           ),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           visualDensity: VisualDensity.compact,
+        ),
+        child: Icon(
+          Icons.swap_horiz_rounded,
+          size: isNarrow ? 13 : 15,
+          semanticLabel: 'تحويل',
         ),
       ),
     );

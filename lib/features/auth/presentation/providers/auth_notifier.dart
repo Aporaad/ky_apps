@@ -49,6 +49,13 @@ final Provider<DioClient> dioClientProvider = Provider<DioClient>((ref) {
           .updateSessionDeadline(deadline, serverNow: serverNow);
     },
     onNetworkError: (message, requestOptions) {
+      // مسارات الدخول تعرض خطأها داخل الشاشة نفسها، فلا نافذة منبثقة فوق نافذة التحميل
+      // Sign-in paths show their error inline, so no popup sits over the loading dialog.
+      final lowerPath = requestOptions.path.toLowerCase();
+      if (lowerPath.contains('/auth/login') ||
+          lowerPath.contains('/auth/biometric/login')) {
+        return;
+      }
       final ctx = rootNavigatorKey.currentContext;
       if (ctx == null) return;
       final method = requestOptions.method.toUpperCase();
@@ -553,13 +560,14 @@ class AuthNotifier extends Notifier<AuthState> {
   }) async {
     state = state.copyWith(isLoading: true, errorMessage: null);
 
-    final response = await _repository.login(
-      username: username,
-      password: password,
-      userType: state.selectedUserType,
-    );
+    try {
+      final response = await _repository.login(
+        username: username,
+        password: password,
+        userType: state.selectedUserType,
+      );
 
-    if (response.success && response.user != null) {
+      if (response.success && response.user != null) {
       await refreshBiometricStatus();
       // الاسم يُحفظ بعد النجاح فقط: محاولة فاشلة لا تُبدّل ما هو محفوظ على الجهاز
       // The name is remembered only after success: a failed attempt never overwrites the stored one.
@@ -584,11 +592,20 @@ class AuthNotifier extends Notifier<AuthState> {
           .withPermissions(_snapshotFrom(response.user!));
       await _registerPushDevice();
       return true;
-    } else {
+      } else {
+        state = state.copyWith(
+          isAuthenticated: state.requiresReauth ? state.isAuthenticated : false,
+          isLoading: false,
+          errorMessage: response.message,
+        );
+        return false;
+      }
+    } catch (_) {
+      // استثناء غير متوقع لا يترك الحالة عالقة في «جارٍ التحميل»
+      // An unexpected exception never leaves the state stuck in loading.
       state = state.copyWith(
-        isAuthenticated: state.requiresReauth ? state.isAuthenticated : false,
         isLoading: false,
-        errorMessage: response.message,
+        errorMessage: 'تعذر الاتصال بالسيرفر، يرجى المحاولة لاحقاً',
       );
       return false;
     }

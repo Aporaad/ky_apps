@@ -91,10 +91,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     await ref.read(authNotifierProvider.notifier).forgetLastUsername();
   }
 
+  /// مسار نافذة التحميل نفسها — يُغلق المسار المحدد لا أعلى النافذة
+  /// The loading dialog's own route — close this exact route, not whatever is on top.
+  Route<void>? _loadingRoute;
+
   /// نافذة تحميل حاجبة تظهر طوال عملية تسجيل الدخول
   /// A blocking loading dialog shown for the whole duration of the login request.
   void _showLoginLoadingDialog() {
-    showDialog<void>(
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final route = DialogRoute<void>(
       context: context,
       barrierDismissible: false,
       builder:
@@ -127,6 +132,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           ),
     );
+    _loadingRoute = route;
+    navigator.push(route);
+  }
+
+  /// إغلاق نافذة التحميل وحدها مهما ظهر فوقها من نوافذ
+  /// Close only the loading dialog, whatever dialog appeared above it.
+  void _hideLoginLoadingDialog() {
+    final route = _loadingRoute;
+    _loadingRoute = null;
+    if (route == null) return;
+    if (route.isActive) {
+      route.navigator?.removeRoute(route);
+    }
   }
 
   Future<void> _handleLogin() async {
@@ -142,12 +160,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             username: _usernameController.text.trim(),
             password: _passwordController.text,
           );
+    } catch (_) {
+      success = false;
     } finally {
       // إغلاق نافذة التحميل مهما كانت النتيجة — نجاحاً أو فشلاً أو استثناءً
       // Close the loading dialog whatever the outcome — success, failure or exception.
-      if (mounted) {
-        Navigator.of(context, rootNavigator: true).pop();
-      }
+      _hideLoginLoadingDialog();
     }
 
     if (success && mounted) {

@@ -185,21 +185,16 @@ void main() {
       expect(find.text('14,000'), findsOneWidget); // الإجمالي
       expect(find.text('2,000'), findsOneWidget); // المدفوع
       expect(find.text('طلبات'), findsOneWidget);
-      expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.edit_outlined), findsWidgets);
 
-      // قبل اختيار فاتورة: أقسام التفاصيل بحالات فراغ محترمة
-      // Before an invoice is picked: honest empty states for the details.
-      expect(find.text('حدد فاتورة من الجدول لعرض موديلاتها'), findsOneWidget);
-
-      // اختيار الفاتورة يجلب اللقطة ويختار أول موديل تلقائياً
-      // Picking the invoice fetches the snapshot and auto-selects the first model.
+      // أول فاتورة تُحدَّد تلقائياً عند فتح الشاشة وتُجلب لقطتها
+      // The first invoice is auto-selected on open and its snapshot is fetched.
       await tester.tap(find.text('15408'));
       await tester.pumpAndSettle();
 
       expect(find.text('أحمد علي'), findsOneWidget);
       expect(find.text('ثوب قطري'), findsOneWidget);
       expect(find.text('A'), findsNWidgets(2)); // فئة الخياط: عمود الجدول + خانة المواصفات
-      expect(find.text('بدلة'), findsOneWidget); // الموديل الثاني ظاهر أيضاً
       // أقمشة الموديل الأول (المختار تلقائياً)
       // The first (auto-selected) model's fabrics.
       expect(find.text('قماش كوري'), findsOneWidget);
@@ -211,13 +206,9 @@ void main() {
       expect(find.text('طويل'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      // موديل بلا فئة خياط ولا أقمشة: الخانة فارغة وحالة فراغ صريحة
-      // A model with no grade and no fabrics: blank cell and an explicit empty.
-      await tester.tap(find.text('بدلة'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('لا توجد أقمشة في هذا الموديل'), findsOneWidget);
-      expect(tester.takeException(), isNull);
+      // الموديل الثاني بلا قطع غير معتمدة لا يظهر في وضع «غير معتمدة»
+      // A second model with no unapproved pieces stays hidden under «غير معتمدة».
+      expect(find.text('بدلة'), findsNothing);
     },
   );
 

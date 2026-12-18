@@ -122,7 +122,7 @@ class _WorkerWithdrawalHostScreenState extends State<WorkerWithdrawalHostScreen>
             ],
           ),
         );
-        if (leave == true && mounted) Navigator.pop(context);
+        if (leave == true && context.mounted) Navigator.pop(context);
       },
       child: Scaffold(
         backgroundColor: AppColors.background,

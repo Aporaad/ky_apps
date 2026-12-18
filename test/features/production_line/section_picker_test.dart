@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ky_apps/core/constants/permission_codes.dart';
 import 'package:ky_apps/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:ky_apps/features/production_line/data/models/production_models.dart';
-import 'package:ky_apps/features/production_line/domain/production_sections.dart';
 import 'package:ky_apps/features/production_line/presentation/providers/production_line_providers.dart';
 import 'package:ky_apps/features/production_line/presentation/widgets/section_picker_dialog.dart';
 import 'package:ky_apps/features/production_line/presentation/widgets/production_sections_shortcut.dart';
@@ -89,7 +88,7 @@ void main() {
     expect((dialog.center.dx - 640).abs(), lessThan(2));
   });
 
-  testWidgets('an admin sees eight stations, five of them soon', (tester) async {
+  testWidgets('an admin sees eight stations, four of them soon', (tester) async {
     await tester.pumpWidget(
       _app(
         auth: const AuthState(isAuthenticated: true, isAdmin: true),
@@ -101,7 +100,7 @@ void main() {
 
     expect(find.text('اعتماد الطلبات'), findsOneWidget);
     expect(find.text('التجهيز النهائي'), findsOneWidget);
-    expect(find.byType(ProductionSoonChip), findsNWidgets(5));
+    expect(find.byType(ProductionSoonChip), findsNWidgets(4));
   });
 
   testWidgets('tapping a station returns it to the caller', (tester) async {

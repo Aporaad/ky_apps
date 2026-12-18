@@ -943,7 +943,10 @@ class _ApprovalWorkspaceScreenState
         IconButton(
           tooltip: 'تحديث',
           onPressed: _editMode ? null : _refresh,
-          icon: const Icon(Icons.refresh_rounded, size: 20),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.refresh_rounded, size: 18),
         ),
         _editModeControls(canInlineEdit),
       ],
@@ -1077,6 +1080,7 @@ class _ApprovalWorkspaceScreenState
         value: value,
         isDense: true,
         isExpanded: true,
+        icon: const Icon(Icons.arrow_drop_down, size: 18),
         style: TextStyle(fontSize: 11.5, color: AppColors.textPrimary),
         decoration: InputDecoration(
           isDense: true,
@@ -1085,7 +1089,7 @@ class _ApprovalWorkspaceScreenState
           filled: true,
           fillColor: AppColors.surface,
           contentPadding: const EdgeInsets.symmetric(
-            horizontal: 8,
+            horizontal: 4,
             vertical: 9,
           ),
           border: OutlineInputBorder(

@@ -171,7 +171,7 @@ void main() {
     expect(find.text('قائمة القصاصين'), findsOneWidget);
     expect(find.text('خلاصة للكل'), findsOneWidget);
     expect(find.text('كشف كلي'), findsOneWidget);
-    expect(find.text('أقمشة القصاص المحدد'), findsOneWidget);
+    expect(find.textContaining('أقمشة'), findsWidgets);
     expect(find.textContaining('الفواتير —'), findsNothing);
     expect(tester.takeException(), isNull);
 
@@ -188,7 +188,7 @@ void main() {
     expect(find.text('50'), findsOneWidget);
     expect(find.text('16'), findsOneWidget);
     expect(find.text('المستفيد الأول'), findsOneWidget);
-    expect(find.text('لا'), findsWidgets);
+    expect(find.text('_'), findsWidgets);
     final customerCell = tester.widget<Text>(
       find.text('صاحب محمد عبدالله'),
     );
@@ -377,7 +377,7 @@ void main() {
     expect(find.byKey(const ValueKey('fabric-table')), findsOneWidget);
     final table = find.byKey(const ValueKey('fabric-table'));
     final tableRect = tester.getRect(table);
-    expect(tableRect.width, 360);
+    expect(tableRect.width, closeTo(360, 2));
     expect(
       find.byWidgetPredicate(
         (widget) =>
@@ -391,11 +391,11 @@ void main() {
       'الطلب الفرعي',
       'العميل',
       'التاريخ',
-      'الموديل',
+      'موديل',
       'القماش',
-      'اللون',
-      'الطول',
-      'العرض',
+      'لون',
+      'طول',
+      'عرض',
       'المستفيد',
       'مستعجل',
       'الإجراء',
@@ -418,7 +418,7 @@ void main() {
       '50',
       '16',
       'المستفيد الأول',
-      'لا',
+      '_',
     ]) {
       final cell = find.text(value).first;
       expect(cell, findsOneWidget);

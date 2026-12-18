@@ -8439,3 +8439,25 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
   - `kyApp_API/app/Support/Production/ProductionQuery.php`: إضافة `sb.BILLS_KINDS`, `sb.GROUP_NO`, `NVL(sb.URGENT, 0) AS URGENT` إلى `distributedFabrics` والترتيب بالمستعجل أولاً ثم التاريخ الأقدم.
   - `lib/features/production_line/data/models/production_models.dart`: إضافة الحقول `billsKinds`, `groupNo`, `urgent` إلى `ProductionDistributedFabric`.
   - `lib/features/production_line/presentation/screens/cutting_transfer_screen.dart`: جعل فلتر الحالة الافتراضي `approved` (معتمدة)، وتفعيل تصفية الحالة والتصنيف، والترتيب (المستعجل أولاً ثم التاريخ الأقدم/الأحدث)، وإضافة عمود «مستعجل» إلى الجدول.
+
+### 2026-12-18 03:01 — إصدار v1.2.3+6 من تطبيق الأندرويد (Codebuff Agent)
+- **الإصدار**: `pubspec.yaml` ← `version: 1.2.3+6` (versionName 1.2.3، versionCode 6/1006/2006/4006 لكل ABI/universal).
+- **التنظيف**: حذف `0.30.0` وملفات `.manus-352ae54a0e0ee2c019dd5d98b658fb0d.tmp` و`.manus-130e27c1a18246698ae049f508eb7616.tmp` وكل `android/replay_pid*.log` و`android/hs_err_pid*.log`.
+- **إصلاحات الكود**:
+  - `lib/features/finance/presentation/screens/worker_withdrawal_host_screen.dart`: استخدام `context.mounted` بعد `await` لإزالة تحذير use_build_context_synchronously.
+  - `lib/features/production_line/presentation/screens/cutting_transfer_screen.dart`: نقل `child:` بعد `style:` في زر التحويل لإزالة ملاحظة sort_child_properties_last.
+  - `lib/features/production_line/presentation/screens/approval/approval_workspace_screen.dart`: تصغير زر التحديث وأيقونة/هوامش قوائم الفلاتر لمنع تجاوز RenderFlex بمقدار 9.9px على عرض 360px.
+- **الاختبارات**: تحديث `test/features/production_line/` (تسميات أعمدة جدول الأقمشة، عرض الجدول 358px داخل الإطار، التحديد التلقائي للقصاص وأول فاتورة، عدد الأقسام «قريباً» أصبح 4، عمود المستعجل) — 35 اختبار production_line ناجح، و`flutter analyze`: No issues found.
+- **البناء**: `flutter build apk --release --split-per-abi` ثم `flutter build apk --release`.
+  - الأحجام: arm64-v8a 37.3MB · armeabi-v7a 35.8MB · x86_64 39.1MB · universal 104.7MB.
+  - التحقق (apksigner + aapt2) لكل النسخ: DN `CN=Al-Kaboodi Tailoring, OU=KY Apps, O=Al-Kaboodi, L=Sanaa, ST=Sanaa, C=YE` · SHA-256 `811e477c851aba177b6504f0a57bdac005e6400012a9be476c5778d6dada5d0f` · package `com.alkaboudy.app` · versionName `1.2.3` · minSdk 23 · label «الكبودي».
+- **الأرشفة**: `release_artifacts/v1.2.3+6/` — النسخ الأربعة + `mapping-v1.2.3.txt`.
+
+### 2026-12-18 03:40 — إعادة بناء v1.2.3+6 بعد إصلاح نافذة التحميل (Codebuff Agent)
+- **إصلاح نافذة التحميل في شاشة الدخول**:
+  - `lib/features/auth/presentation/screens/login_screen.dart`: إدارة نافذة التحميل عبر `Route<void>? _loadingRoute` (`DialogRoute`) وإغلاقها بـ `navigator?.removeRoute(route)` في `finally` بدل `pop()` الأعمى الذي كان يغلق نافذة الخطأ العلوية ويترك التحميل عالقاً.
+  - `lib/features/auth/presentation/providers/auth_notifier.dart`: استثناء مساري `/auth/login` و`/auth/biometric/login` من `onNetworkError`، وتغليف `login()` بـ `try/catch` يعيد `isLoading: false` مع رسالة تعذر الاتصال.
+- **البناء**: `flutter build apk --release --split-per-abi` ثم `flutter build apk --release`.
+  - الأحجام: arm64-v8a 37.3MB · armeabi-v7a 35.8MB · x86_64 39.1MB · universal 104.7MB.
+- **التحقق (apksigner + aapt2) لكل النسخ الأربع**: DN `CN=Al-Kaboodi Tailoring, OU=KY Apps, O=Al-Kaboodi, L=Sanaa, ST=Sanaa, C=YE` · SHA-256 `811e477c851aba177b6504f0a57bdac005e6400012a9be476c5778d6dada5d0f` · package `com.alkaboudy.app` · versionName `1.2.3` · versionCode 6 / 1006 / 2006 / 4006 · minSdk 23.
+- **الأرشفة**: تحديث `release_artifacts/v1.2.3+6/` — النسخ الأربع + `mapping-v1.2.3.txt`.

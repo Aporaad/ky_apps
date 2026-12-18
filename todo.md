@@ -4417,3 +4417,16 @@ the root scope, and the portal's `IndexedStack` keeps sections mounted across ta
 - [x] **2026-12-17 23:38**: إضافة الشريط العلوي (شريط البحث + خيارات الحالة والتصنيف والترتيب) وتفعيل التحديد التلقائي لأول قصاص عند فتح شاشة التحويل بين القصاصين (`cutting_transfer_screen.dart`).
 
 - [x] **2026-12-17 23:54**: تنفيذ خطة إصلاح وتطوير شاشة التحويل بين القصاصين (`cutting_transfer_screen.dart`, `production_models.dart`, `ProductionQuery.php`): جعل الحالة الافتراضية «معتمدة»، تصفية حسب الحالة والتصنيف والمرحلة 2، ترتيب المستعجل أولاً ثم الأقدم، وإضافة عمود «مستعجل».
+
+## [2026-12-18 03:01] إصدار v1.2.3+6 · Codebuff Agent
+- [x] رفع الإصدار في `pubspec.yaml` من `1.2.2+5` إلى `1.2.3+6` (versionCode 6، يتجاوز 1.2.2).
+- [x] حذف الملفات المؤقتة: `0.30.0` وملفات `.manus-*.tmp` وسجلات JVM (`replay_pid*.log` و`hs_err_pid*.log`) من `android/`.
+- [x] إصلاح ملاحظات `flutter analyze` الثلاث (BuildContext بعد await، ترتيب `child`، استيراد غير مستخدم) حتى أصبحت النتيجة `No issues found!`.
+- [x] إصلاح تجاوز RenderFlex في شريط فلاتر شاشة اعتماد الفواتير على الهواتف الضيقة، وتحديث اختبارات production_line القديمة لتطابق السلوك الحالي (35 اختبار ناجح).
+- [x] بناء 4 نسخ release موقّعة (arm64-v8a · armeabi-v7a · x86_64 · universal) والتحقق من التوقيع والبيانات.
+- [x] أرشفة في `release_artifacts/v1.2.3+6` مع `mapping-v1.2.3.txt`.
+
+## [2026-12-18 03:40] إعادة بناء v1.2.3+6 بعد إصلاح نافذة التحميل · Codebuff Agent
+- [x] إصلاح نافذة التحميل في شاشة الدخول: إدارتها كمسار `DialogRoute` وإغلاقه بـ `removeRoute` بدل `pop()`، واستثناء مسارات `/auth/login` و`/auth/biometric/login` من نافذة خطأ الشبكة، وضمان تصفير `isLoading` عند أي استثناء.
+- [x] إعادة بناء 4 نسخ release موقّعة (arm64-v8a · armeabi-v7a · x86_64 · universal) والتحقق من التوقيع والبيانات.
+- [x] تحديث الأرشيف في `release_artifacts/v1.2.3+6` مع `mapping-v1.2.3.txt`.
