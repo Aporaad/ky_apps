@@ -32,6 +32,10 @@ class MultiInvoiceRail extends StatelessWidget {
   final void Function(String id) onClose;
   final VoidCallback onAdd;
 
+  /// فتح قائمة المسودات المحفوظة — يُخفى الزر إن لم يُمرَّر.
+  /// Open the saved-drafts list — the button is hidden when null.
+  final VoidCallback? onDrafts;
+
   const MultiInvoiceRail({
     super.key,
     required this.sessions,
@@ -40,6 +44,7 @@ class MultiInvoiceRail extends StatelessWidget {
     required this.onSelect,
     required this.onClose,
     required this.onAdd,
+    this.onDrafts,
   });
 
   @override
@@ -61,7 +66,42 @@ class MultiInvoiceRail extends StatelessWidget {
           itemCount: sessions.length + 1,
           itemBuilder: (context, index) {
             if (index == sessions.length) {
-              return Padding(
+              final draftsButton =
+                  onDrafts == null
+                      ? null
+                      : Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 3,
+                        ),
+                        child:
+                            open
+                                ? SizedBox(
+                                  height: 36,
+                                  child: OutlinedButton.icon(
+                                    key: const Key('rail-drafts'),
+                                    onPressed: onDrafts,
+                                    icon: const Icon(
+                                      Icons.drafts_outlined,
+                                      size: 16,
+                                    ),
+                                    label: const Text(
+                                      'المسودات',
+                                      style: TextStyle(fontSize: 12),
+                                    ),
+                                  ),
+                                )
+                                : IconButton(
+                                  key: const Key('rail-drafts'),
+                                  onPressed: onDrafts,
+                                  tooltip: 'المسودات المحفوظة',
+                                  icon: const Icon(
+                                    Icons.drafts_outlined,
+                                    size: 20,
+                                  ),
+                                ),
+                      );
+              final addButton = Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 6,
                   vertical: 3,
@@ -86,6 +126,11 @@ class MultiInvoiceRail extends StatelessWidget {
                           tooltip: 'نافذة إنشاء جديدة',
                           icon: const Icon(Icons.add_rounded, size: 20),
                         ),
+              );
+
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [if (draftsButton != null) draftsButton, addButton],
               );
             }
 

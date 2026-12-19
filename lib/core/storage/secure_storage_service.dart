@@ -467,6 +467,48 @@ class SecureStorageService {
     await _storage.delete(key: _thermalPrintersKey);
   }
 
+  // ── مسودات إنشاء فواتير التفصيل ───────────────────────────
+  // Cutting-bill creation drafts.
+  //
+  // مفاتيح جهازية لا حالة جلسة: مسودة فاتورة غير مكتملة تنجو من تسجيل الخروج
+  // وانتهاء الخمول والطرد بـ 401، ويمسحها الحفظ النهائي الناجح أو حذف المستخدم
+  // الصريح أو `purgeEverything` وحده. لا تُضاف إلى `clearAll()` أبداً.
+  // Device-level, not session state: an unfinished bill survives logout, idle
+  // expiry and a 401 eviction; only a successful final save, an explicit delete
+  // or `purgeEverything` removes it. Never part of `clearAll()`.
+  static const String _tailoringDraftPrefix = 'ky_tailoring_draft_';
+  static const String _tailoringDraftIndexKey = 'ky_tailoring_draft_index';
+
+  /// حفظ JSON مسودة واحدة بمفتاح معرّفها / store one draft's JSON by its id.
+  Future<void> saveTailoringDraft(String draftId, String json) async {
+    await _storage.write(key: '$_tailoringDraftPrefix$draftId', value: json);
+  }
+
+  /// قراءة JSON مسودة (null = لا توجد) / read a draft's JSON (null means none).
+  Future<String?> getTailoringDraft(String draftId) async {
+    return _storage.read(key: '$_tailoringDraftPrefix$draftId');
+  }
+
+  /// حذف مسودة واحدة / delete one draft.
+  Future<void> deleteTailoringDraft(String draftId) async {
+    await _storage.delete(key: '$_tailoringDraftPrefix$draftId');
+  }
+
+  /// حفظ فهرس المسودات / store the drafts index.
+  Future<void> saveTailoringDraftIndex(String json) async {
+    await _storage.write(key: _tailoringDraftIndexKey, value: json);
+  }
+
+  /// قراءة فهرس المسودات / read the drafts index.
+  Future<String?> getTailoringDraftIndex() async {
+    return _storage.read(key: _tailoringDraftIndexKey);
+  }
+
+  /// حذف فهرس المسودات / delete the drafts index.
+  Future<void> deleteTailoringDraftIndex() async {
+    await _storage.delete(key: _tailoringDraftIndexKey);
+  }
+
   // ── تخطيط الواجهة الرئيسية (الاختصارات) ──────────────────
   // Home layout (shortcuts).
 

@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../../../../core/storage/tailoring_draft_store.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../data/models/tailoring_create_models.dart';
+import '../../data/models/tailoring_local_draft.dart';
 import '../widgets/create/multi_invoice_rail.dart';
 import 'create_invoice_screen.dart';
 
@@ -39,9 +44,22 @@ class InvoiceSession {
   /// وقت فتح الجلسة / when the session was opened.
   final DateTime openedAt;
 
-  InvoiceSession({required this.id, required this.label})
-    : dirty = false,
-      openedAt = DateTime.now();
+  /// معرّف مسودة هذه النافذة المحلية — ثابت عمر النافذة كلها، لا يتبع `w$_counter`.
+  /// This window's local draft id — fixed for the window's life, never `w$_counter`.
+  final String draftId;
+
+  /// هل تسترجع هذه النافذة أجدد مسودة محفوظة عند البناء؟ (النافذة الأولى وحدها)
+  /// Does this window restore the newest stored draft when built? (first window only)
+  final bool restoreLatestDraft;
+
+  InvoiceSession({
+    required this.id,
+    required this.label,
+    String? draftId,
+    this.restoreLatestDraft = false,
+  }) : dirty = false,
+       draftId = draftId ?? generateTailoringClientRequestId(),
+       openedAt = DateTime.now();
 }
 
 /// مضيف الإنشاء المتعدد — يحتفظ بعدة نوافذ إنشاء فاتورة تفصيل حيّة في نفس الوقت،
@@ -70,6 +88,10 @@ class MultiInvoiceHostScreen extends StatefulWidget {
 class _MultiInvoiceHostScreenState extends State<MultiInvoiceHostScreen> {
   final List<InvoiceSession> _sessions = [];
 
+  /// مخزن المسودات — يُستخدم لحذف مسودة نافذة عند إغلاقها دون حفظ، ولقائمة المسودات.
+  /// The draft store — deletes a window's draft on a discard-close, and backs the list.
+  final TailoringDraftStore _draftStore = TailoringDraftStore();
+
   /// خانات ثابتة للمكدس؛ لا نحذف خانة وسطية حتى لا تنزاح الشاشات تحت أغلفة
   /// IndexedStack الداخلية وتُهدم حالتها. الخانات الفارغة يعاد استخدامها.
   /// Stable stack slots: never remove a middle slot, preventing children from
@@ -92,10 +114,49 @@ class _MultiInvoiceHostScreenState extends State<MultiInvoiceHostScreen> {
   @override
   void initState() {
     super.initState();
+    // كل المسودات المحفوظة تُفتح كنوافذ مباشرة عند فتح الواجهة — بلا زر مسودات.
+    // Every saved draft opens as a window on entry — no drafts button.
     _addSession();
+    unawaited(_openSavedDrafts());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _hostRoute = ModalRoute.of(context);
     });
+  }
+
+  /// فتح نافذة لكل مسودة محفوظة (الأجدد أولاً) عند فتح الواجهة.
+  /// Open one window per saved draft (newest first) when the UI opens.
+  Future<void> _openSavedDrafts() async {
+    List<TailoringDraftIndexEntry> entries;
+    try {
+      entries = await _draftStore.listIndex();
+    } catch (_) {
+      entries = const [];
+    }
+    if (!mounted || entries.isEmpty) return;
+
+    entries.sort((a, b) => b.savedAt.compareTo(a.savedAt));
+
+    // إن لم يكفِ المتسع لكل المسودات تُزال نافذة البداية الفارغة (بلا بيانات).
+    // When there is no room for every draft, the empty opening window is dropped.
+    final drop = _sessions.length - (kMaxInvoiceWindows - entries.length);
+    if (drop > 0) {
+      setState(() {
+        for (var i = 0; i < drop && _sessions.isNotEmpty; i++) {
+          final session = _sessions.removeLast();
+          final slot = _windowSlots.indexWhere((s) => s?.id == session.id);
+          if (slot >= 0) _windowSlots[slot] = null;
+        }
+        if (_sessions.isEmpty) _active = 0;
+      });
+    }
+
+    for (final entry in entries) {
+      if (_sessions.length >= kMaxInvoiceWindows) break;
+      _addSession(draftId: entry.draftId, label: entry.customerLabel);
+    }
+    // تبدأ الواجهة على أحدث مسودة — لا على النافذة الفارغة.
+    // The UI starts on the newest draft — not on the empty window.
+    if (mounted) setState(() => _active = 0);
   }
 
   bool get _anyDirty => _sessions.any((s) => s.dirty);
@@ -111,7 +172,11 @@ class _MultiInvoiceHostScreenState extends State<MultiInvoiceHostScreen> {
 
   /// فتح نافذة إنشاء جديدة — مع سقف يمنع استهلاك الذاكرة بلا حد.
   /// Open a new creation window — with a cap that prevents unbounded memory use.
-  void _addSession() {
+  void _addSession({
+    String? draftId,
+    bool restoreLatest = false,
+    String? label,
+  }) {
     if (_sessions.length >= kMaxInvoiceWindows) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -124,7 +189,13 @@ class _MultiInvoiceHostScreenState extends State<MultiInvoiceHostScreen> {
       return;
     }
     _counter++;
-    final session = InvoiceSession(id: 'w$_counter', label: 'فاتورة $_counter');
+    final picked = label?.trim() ?? '';
+    final session = InvoiceSession(
+      id: 'w$_counter',
+      label: picked.isEmpty ? 'فاتورة $_counter' : picked,
+      draftId: draftId,
+      restoreLatestDraft: restoreLatest,
+    );
     final freeSlot = _windowSlots.indexWhere((slot) => slot == null);
     setState(() {
       if (freeSlot < 0) {
@@ -137,6 +208,37 @@ class _MultiInvoiceHostScreenState extends State<MultiInvoiceHostScreen> {
     });
   }
 
+  /// اختيار المستخدم عند إغلاق نافذة فيها تعديلات: 0 إلغاء، 1 إغلاق والمسودة محفوظة،
+  /// 2 إغلاق وحذف المسودة.
+  /// The choice when closing a dirty window: 0 cancel, 1 close keeping the draft,
+  /// 2 close and delete the draft.
+  Future<int?> _askCloseWindow(String label) {
+    return showDialog<int>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            title: const Text('إغلاق النافذة؟'),
+            content: Text(
+              '«$label» فيها تعديلات غير محفوظة — تبقى محفوظة كمسودة عند الإغلاق.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(0),
+                child: const Text('إلغاء'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(2),
+                child: const Text('إغلاق دون حفظ'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(1),
+                child: const Text('إغلاق'),
+              ),
+            ],
+          ),
+    );
+  }
+
   /// إغلاق نافذة — مع تأكيد إن كانت تحمل تعديلات غير محفوظة.
   /// Close one window — with a confirmation when it holds unsaved changes.
   Future<void> _closeSession(String id, {required bool confirm}) async {
@@ -144,30 +246,9 @@ class _MultiInvoiceHostScreenState extends State<MultiInvoiceHostScreen> {
     if (index < 0) return;
 
     if (confirm && _sessions[index].dirty) {
-      final leave = await showDialog<bool>(
-        context: context,
-        builder:
-            (dialogContext) => AlertDialog(
-              title: const Text('إغلاق النافذة؟'),
-              content: Text(
-                '«${_sessions[index].label}» فيها تعديلات غير محفوظة — سيتم فقدها عند الإغلاق.',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(false),
-                  child: const Text('إلغاء'),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(true),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.error,
-                  ),
-                  child: const Text('إغلاق'),
-                ),
-              ],
-            ),
-      );
-      if (leave != true || !mounted) return;
+      final choice = await _askCloseWindow(_sessions[index].label);
+      if (choice == null || choice == 0 || !mounted) return;
+      if (choice == 2) await _draftStore.delete(_sessions[index].draftId);
     }
 
     final wasLast = _sessions.length == 1;
@@ -247,6 +328,8 @@ class _MultiInvoiceHostScreenState extends State<MultiInvoiceHostScreen> {
   ) {
     return CreateInvoiceScreen(
       key: ValueKey<String>(session.id),
+      draftId: session.draftId,
+      restoreLatestDraft: session.restoreLatestDraft,
       onSessionFinished: onFinished,
       onDirtyChanged: onDirty,
       onCustomerNamed: onCustomerNamed,
@@ -283,30 +366,37 @@ class _MultiInvoiceHostScreenState extends State<MultiInvoiceHostScreen> {
       canPop: !_anyDirty,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop || !_anyDirty) return;
-        final leave = await showDialog<bool>(
+        final choice = await showDialog<int>(
           context: context,
           builder:
               (dialogContext) => AlertDialog(
                 title: const Text('إغلاق جميع النوافذ؟'),
                 content: const Text(
-                  'بعض النوافذ فيها تعديلات غير محفوظة — ستُفقد عند الخروج.',
+                  'بعض النوافذ فيها تعديلات غير محفوظة — تبقى محفوظة كمسودات عند الخروج.',
                 ),
                 actions: [
                   TextButton(
-                    onPressed: () => Navigator.of(dialogContext).pop(false),
+                    onPressed: () => Navigator.of(dialogContext).pop(0),
                     child: const Text('إلغاء'),
                   ),
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(2),
+                    child: const Text('خروج دون حفظ'),
+                  ),
                   FilledButton(
-                    onPressed: () => Navigator.of(dialogContext).pop(true),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.error,
-                    ),
-                    child: const Text('خروج'),
+                    onPressed: () => Navigator.of(dialogContext).pop(1),
+                    child: const Text('حفظ كمسودات وخروج'),
                   ),
                 ],
               ),
         );
-        if (leave == true && context.mounted) Navigator.of(context).pop();
+        if (choice == null || choice == 0 || !context.mounted) return;
+        if (choice == 2) {
+          for (final session in _sessions) {
+            await _draftStore.delete(session.draftId);
+          }
+        }
+        if (context.mounted) Navigator.of(context).pop();
       },
       child: Scaffold(
         backgroundColor: AppColors.background,

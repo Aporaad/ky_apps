@@ -1,6 +1,10 @@
 // ignore_for_file: unnecessary_null_comparison
 part of 'create_invoice_screen.dart';
 
+/// اختيار المستخدم عند مغادرة واجهة الإنشاء وفيها تعديلات غير محفوظة.
+/// The user's choice when leaving the creation screen with unsaved changes.
+enum _ExitChoice { cancel, saveDraft, discard }
+
 /// شاشة إنشاء فاتورة تفصيل — بيانات الطلب أولاً ثم العميل ثم الموديلات ثم المال،
 /// وكل نوافذ الاختيار في منتصف الشاشة بمسافة فارغة أعلى وأسفل، وكل النصوص تظهر
 /// كاملة بلا إخفاء مهما كان حجم الشاشة (متطلبات المستخدم الحرفية 2026-11-22).
@@ -54,6 +58,14 @@ class CreateInvoiceScreen extends ConsumerStatefulWidget {
   /// تحرير قفل الحفظ بعد اكتمال الطلب / release the save lock when the request completes.
   final VoidCallback? onSaveFinished;
 
+  /// معرّف مسودة هذا النموذج — ثابت عبر الشاشة والاسترجاع، ويُولَّد إن غاب.
+  /// This form's draft id — stable across the screen and the restore; generated if absent.
+  final String? draftId;
+
+  /// هل تسترجع هذه النافذة أجدد مسودة محفوظة عند الفتح؟ (النافذة الأولى في المضيف)
+  /// Does this window restore the newest stored draft on open? (the host's first window)
+  final bool restoreLatestDraft;
+
   /// هل النافذة مستضافة داخل مضيف متعدد النوافذ؟
   /// Is this window hosted inside the multi-window host?
   bool get isHosted => onSessionFinished != null;
@@ -71,6 +83,8 @@ class CreateInvoiceScreen extends ConsumerStatefulWidget {
     this.onCustomerNamed,
     this.onSaveRequested,
     this.onSaveFinished,
+    this.draftId,
+    this.restoreLatestDraft = false,
   });
 
   @override
@@ -78,7 +92,8 @@ class CreateInvoiceScreen extends ConsumerStatefulWidget {
       _CreateInvoiceScreenState();
 }
 
-class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
+class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen>
+    with WidgetsBindingObserver {
   final CancelToken _cancel = CancelToken();
   bool _approvalItemEditorStarted = false;
   bool _approvalItemSaveCompleted = false;
@@ -180,6 +195,24 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   /// The deposit account — from the user's cash box or the main one in the reference.
   int? _depositAccount;
 
+  // ── المسودة المحلية / the local draft ──
+  /// معرّف المسودة — يُثبَّت من المضيف أو يُولَّد مرة واحدة لهذه الشاشة.
+  /// The draft id — fixed by the host or generated once for this screen.
+  late final String _draftId =
+      widget.draftId ?? generateTailoringClientRequestId();
+  final TailoringDraftStore _draftStore = TailoringDraftStore();
+
+  /// مؤقّت الكتابة الهادئة — 1500ms بعد آخر إدخال (لا 300ms الخاصة بالبحث).
+  /// The quiet write timer — 1500ms after the last input (not the 300ms search delay).
+  Timer? _draftTimer;
+  String? _draftSavedLabel;
+  bool _draftRestored = false;
+
+  /// الحفظ التلقائي للإنشاء وحده — واجهة التعديل والاعتماد خارج النطاق.
+  /// Autosave for creation only — the edit and approval UIs are out of scope.
+  bool get _draftEnabled =>
+      !_isEdit && !widget.approvalMode && !widget.isApprovalItemEdit;
+
   bool _saving = false;
   bool _dirty = false;
   bool _allowPop = false;
@@ -268,11 +301,28 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     for (final controller in [_lineDiscount, _discount, _discountRate]) {
       controller.addListener(_syncTotalDisplay);
     }
+    WidgetsBinding.instance.addObserver(this);
     Future.microtask(_bootstrap);
+  }
+
+  /// انطفاء الشاشة أو انقطاع التركيز أو قتل العملية ⇒ كتابة المسودة فوراً.
+  /// Screen-off, focus loss or process kill ⇒ write the draft immediately.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.detached) {
+      unawaited(_flushDraft());
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _draftTimer?.cancel();
+    // التقاط المسودة قبل إفراغ المتحكمات — الكتابة تُكمل بعد الإفراغ.
+    // Capture the draft before the controllers are disposed — the write finishes after.
+    if (_draftEnabled && _dirty) unawaited(_writeDraft());
     _cancel.cancel();
     _refNo.dispose();
     _details.dispose();
@@ -401,6 +451,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                 ? ''
                 : 'عليكم فاتورة تفصيل آجلة رقم ${numbers.manualBillNo}';
       });
+      // استرجاع المسودة بعد جلب المرجع — خارج علم التعديل فلا يظهر تنبيه الخروج.
+      // Restore the draft after the reference lands — outside the dirty flag so the
+      // exit prompt never fires on a restored window.
+      await _restoreDraftIfAny();
       _suppressDirty = false;
 
       // عند فتح واجهة الإنشاء يوضع المؤشر تلقائياً في حقل «رقم المرجع»
@@ -574,9 +628,249 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     // التأكيد (طلب المستخدم الحرفي).
     // Both screens — create and edit: any input blocks immediate exit and raises the
     // confirmation prompt (literal request).
-    if (_suppressDirty || _dirty) return;
+    if (_suppressDirty) return;
+    // كل إدخال — حتى بعد أول تعديل — يعيد تشغيل مؤقّت المسودة.
+    // Every input — even after the first edit — restarts the draft timer.
+    _scheduleDraftWrite();
+    if (_dirty) return;
     _setDirty(true);
     if (mounted) setState(() {});
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // المسودة المحلية: الالتقاط والكتابة والاسترجاع والحذف
+  // The local draft: capture, write, restore and delete.
+  // ─────────────────────────────────────────────────────────────────────────
+
+  /// إعادة ضبط مؤقّت الكتابة الهادئة / restart the quiet write timer.
+  void _scheduleDraftWrite() {
+    if (!_draftEnabled) return;
+    _draftTimer?.cancel();
+    _draftTimer = Timer(
+      const Duration(milliseconds: 1500),
+      () => unawaited(_writeDraft()),
+    );
+  }
+
+  /// كتابة المسودة إن كان للنموذج ما يستحق الحفظ.
+  /// Write the draft when the form holds anything worth keeping.
+  Future<void> _writeDraft() async {
+    if (!_draftEnabled) return;
+    final draft = _captureDraft();
+    if (draft == null) return;
+
+    final stored = await _draftStore.save(draft);
+    if (!stored || !mounted) return;
+    final at = draft.savedAt;
+    setState(() {
+      _draftSavedLabel =
+          '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+    });
+  }
+
+  /// كتابة فورية تتجاوز المؤقّت — عند تبديل النافذة أو الخروج أو انطفاء الشاشة.
+  /// An immediate write that bypasses the timer — on window switch, exit or screen-off.
+  Future<void> _flushDraft() async {
+    if (!_draftEnabled) return;
+    _draftTimer?.cancel();
+    await _writeDraft();
+  }
+
+  /// حذف مسودة هذه النافذة وحدها / delete only this window's draft.
+  Future<void> _discardDraft() async {
+    _draftTimer?.cancel();
+    await _draftStore.delete(_draftId);
+    if (!mounted) return;
+    setState(() {
+      _draftSavedLabel = null;
+      _draftRestored = false;
+    });
+  }
+
+  /// التقاط المسودة من الحقول الحالية — نفس حقول الحمولة بلا أي تحقق اكتمال.
+  /// Capture the draft from the current fields — the payload's fields, no completeness check.
+  TailoringLocalDraft? _captureDraft() {
+    final hasContent =
+        _customer != null ||
+        (_newCustomerName?.trim().isNotEmpty ?? false) ||
+        _models.isNotEmpty ||
+        _refNo.text.trim().isNotEmpty ||
+        _phoneCtl.text.trim().isNotEmpty ||
+        _details.text.trim().isNotEmpty ||
+        _givingNote.text.trim().isNotEmpty ||
+        _addressCtl.text.trim().isNotEmpty;
+    if (!hasContent) return null;
+
+    return TailoringLocalDraft(
+      draftId: _draftId,
+      savedAt: DateTime.now(),
+      customerLabel:
+          _customer?.custName ??
+          ((_newCustomerName?.trim().isNotEmpty ?? false)
+              ? _newCustomerName!.trim()
+              : null),
+      billKind: _billKind,
+      selectedModel: _selectedModel,
+      header: {
+        'ref_no': _refNo.text,
+        'details': _details.text,
+        'giving_note': _givingNote.text,
+        'giving_at': _givingAt?.toIso8601String(),
+        'measurements_by': _measurementsBy.text,
+        'permanent': _permanent,
+        'urgent': _urgent,
+      },
+      customer: {
+        'mode': _customer == null ? 'new' : 'existing',
+        'option': _customer?.toJson(),
+        'new_name': _newCustomerName,
+        'phone': _phoneCtl.text,
+        'address': _addressCtl.text,
+        'worker_type': _workerType,
+        'worker': _worker?.toJson(),
+      },
+      models: [for (final model in _models) tailoringModelDraftToJson(model)],
+      finance: {
+        'paid': _paid.text,
+        'cust_known': _custKnown,
+        'credit_account': _creditAccount,
+        'deposit_account': _depositAccount,
+        'voucher_no': _voucherNo.text,
+        'transfer_through': _transferThrough.text,
+        'line_discount': _lineDiscount.text,
+        'discount': _discount.text,
+        'discount_rate': _discountRate.text,
+        'cur_price': _curPrice.text,
+        'cur_price1': _curPrice1.text,
+      },
+      piecePrices: {
+        for (final model in _models)
+          for (final piece in model.pieces)
+            piece.localId: piece.price,
+      },
+    );
+  }
+
+  /// استرجاع أجدد مسودة عند الفتح أو مسودة هذه النافذة، ثم تثبيت الملكية عليها.
+  /// Restore the newest draft on open or this window's draft, then take ownership.
+  Future<void> _restoreDraftIfAny() async {
+    if (!_draftEnabled) return;
+
+    TailoringLocalDraft? draft;
+    try {
+      if (widget.restoreLatestDraft) {
+        draft = await _draftStore.readLatest();
+        // المسودة المسترجعة تُنقل إلى مفتاح هذه النافذة كي يعرف المضيف مفتاحها.
+        // The restored draft moves to this window's key so the host knows its key.
+        if (draft != null && draft.draftId != _draftId) {
+          await _draftStore.delete(draft.draftId);
+        }
+      } else if (widget.draftId != null) {
+        draft = await _draftStore.read(_draftId);
+      }
+    } catch (_) {
+      draft = null;
+    }
+
+    if (draft == null || !mounted) return;
+    _applyDraft(draft);
+    if (widget.restoreLatestDraft) unawaited(_writeDraft());
+  }
+
+  /// ملء الحقول من المسودة بلا إشعال علم التعديل (الاسترجاع ليس تعديلاً جديداً).
+  /// Fill the fields from the draft without raising the dirty flag (restore is not a new edit).
+  void _applyDraft(TailoringLocalDraft draft) {
+    _suppressDirty = true;
+
+    final header = draft.header;
+    final customer = draft.customer;
+    final finance = draft.finance;
+
+    String textOf(Map<String, dynamic> json, String key) =>
+        json[key]?.toString() ?? '';
+
+    _billKind = draft.billKind;
+    _refNo.text = textOf(header, 'ref_no');
+    _details.text = textOf(header, 'details');
+    _givingNote.text = textOf(header, 'giving_note');
+    _givingAt = DateTime.tryParse(textOf(header, 'giving_at'));
+    if (header['measurements_by'] != null) {
+      _measurementsBy.text = textOf(header, 'measurements_by');
+    }
+    _permanent = header['permanent'] == true;
+    _urgent = header['urgent'] == true;
+
+    final option = customer['option'];
+    _customer =
+        option is Map
+            ? TailoringCustomerOption.fromJson(
+              Map<String, dynamic>.from(option),
+            )
+            : null;
+    final newName = customer['new_name']?.toString();
+    _newCustomerName = (_customer == null && (newName ?? '').isNotEmpty)
+        ? newName
+        : null;
+    _phoneCtl.text = textOf(customer, 'phone');
+    _addressCtl.text = textOf(customer, 'address');
+
+    final worker = customer['worker'];
+    _worker =
+        worker is Map
+            ? TailoringWorkerOption.fromDraftJson(
+              Map<String, dynamic>.from(worker),
+            )
+            : null;
+    _workerType = customer['worker_type']?.toString();
+
+    for (final model in _models) {
+      model.dispose();
+    }
+    for (final controller in _piecePriceControllers.values) {
+      controller.dispose();
+    }
+    for (final node in _piecePriceFocus.values) {
+      node.dispose();
+    }
+    _piecePriceControllers.clear();
+    _piecePriceFocus.clear();
+    _models
+      ..clear()
+      ..addAll(draft.models.map(tailoringModelDraftFromJson));
+    _selectedModel =
+        _models.isEmpty
+            ? 0
+            : draft.selectedModel.clamp(0, _models.length - 1).toInt();
+
+    _paid.text = textOf(finance, 'paid');
+    _custKnown = finance['cust_known'] == true;
+    _creditAccount =
+        finance['credit_account'] is num
+            ? (finance['credit_account'] as num).toInt()
+            : int.tryParse('${finance['credit_account'] ?? ''}') ??
+                _creditAccount;
+    _depositAccount =
+        finance['deposit_account'] is num
+            ? (finance['deposit_account'] as num).toInt()
+            : int.tryParse('${finance['deposit_account'] ?? ''}') ??
+                _depositAccount;
+    _voucherNo.text = textOf(finance, 'voucher_no');
+    _transferThrough.text = textOf(finance, 'transfer_through');
+    _lineDiscount.text = textOf(finance, 'line_discount');
+    _discount.text = textOf(finance, 'discount');
+    _discountRate.text = textOf(finance, 'discount_rate');
+    _curPrice.text = textOf(finance, 'cur_price');
+    _curPrice1.text = textOf(finance, 'cur_price1');
+
+    _draftRestored = true;
+    _setDirty(false);
+    _suppressDirty = false;
+    if (mounted) setState(() {});
+
+    final named = _customer?.custName ?? _newCustomerName;
+    if (named != null && named.isNotEmpty) {
+      widget.onCustomerNamed?.call(named);
+    }
   }
 
   /// مزامنة حقل الإجمالي مع الأسعار والخصومات المحسوبة.
@@ -1920,6 +2214,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       );
       if (!mounted) return;
       setState(() => _ambiguousSave = false);
+      // الحفظ النهائي الناجح وحده يُنهي المسودة.
+      // Only a successful final save ends the draft.
+      await _discardDraft();
       await _showSuccess(result);
     } on TailoringCreateException catch (e) {
       if (!mounted) return;
@@ -1993,6 +2290,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
           _checkingStatus = false;
           _ambiguousSave = false;
         });
+        await _discardDraft();
         await _showSuccess(status.result!);
         return;
       }
@@ -2754,6 +3052,54 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       Navigator.of(context).pop();
       return;
     }
+    // واجهة الإنشاء تعرض ثلاثة خيارات: متابعة، حفظ كمسودة والخروج، خروج دون حفظ.
+    // واجهة التعديل تُبقي الحوار الثنائي كما هو (المسودة خارج نطاق التعديل).
+    // Creation shows three choices: continue, save as draft and exit, exit without
+    // saving. Edit keeps the two-button dialog (drafts are creation-only).
+    if (_draftEnabled) {
+      final choice = await showDialog<_ExitChoice>(
+        context: context,
+        builder:
+            (dialogContext) => AlertDialog(
+              title: const Text('تغييرات غير محفوظة'),
+              content: const Text('هل تريد الخروج دون حفظ التعديلات؟'),
+              actions: [
+                TextButton(
+                  onPressed:
+                      () => Navigator.of(dialogContext).pop(_ExitChoice.cancel),
+                  child: const Text('متابعة التعديل'),
+                ),
+                TextButton(
+                  onPressed:
+                      () => Navigator.of(
+                        dialogContext,
+                      ).pop(_ExitChoice.discard),
+                  child: const Text('خروج دون حفظ'),
+                ),
+                FilledButton(
+                  onPressed:
+                      () => Navigator.of(
+                        dialogContext,
+                      ).pop(_ExitChoice.saveDraft),
+                  child: const Text('حفظ كمسودة والخروج'),
+                ),
+              ],
+            ),
+      );
+      if (choice == null || choice == _ExitChoice.cancel || !mounted) return;
+      if (choice == _ExitChoice.saveDraft) {
+        await _flushDraft();
+      } else {
+        await _discardDraft();
+      }
+      if (!mounted) return;
+      setState(() => _allowPop = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.of(context).pop();
+      });
+      return;
+    }
+
     final leave = await showDialog<bool>(
       context: context,
       builder:
@@ -4562,6 +4908,19 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                     Text(
                       'الفاتورة $_billKindLabel — غير قابلة للاعتماد',
                       style: TextStyle(fontSize: 10, color: AppColors.error),
+                    ),
+                  if (_draftEnabled && _draftSavedLabel != null)
+                    Text(
+                      'مسودة محفوظة $_draftSavedLabel',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: AppColors.success,
+                      ),
+                    ),
+                  if (_draftEnabled && _draftRestored)
+                    Text(
+                      'استُعيدت مسودة — تحقق من الأرقام',
+                      style: TextStyle(fontSize: 10, color: AppColors.info),
                     ),
                 ],
               ),

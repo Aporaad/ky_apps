@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ky_apps/features/app_config/presentation/providers/app_config_notifier.dart';
 import 'package:ky_apps/features/app_config/presentation/screens/app_config_screen.dart';
 import 'package:ky_apps/features/app_info/presentation/screens/app_info_screen.dart';
-import '../../../../core/constants/permission_codes.dart';
 import '../../../../core/notifications/notification_bootstrap.dart';
 import '../../../../core/state/session_view_state.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -450,8 +449,10 @@ class _EmployeeMainLayoutState extends ConsumerState<EmployeeMainLayout> {
           ),
           centerTitle: false,
           actions: [
-            if (authState.can(Perm.notificationsView))
-              const NotificationBellButton(),
+            // جرس الإشعارات متاح لكل مستخدم مسجَّل — الصندوق بياناته الخاصة وليس صلاحية إدارة الإشعارات
+            // The bell is available to every signed-in user — the inbox is their own data,
+            // not the notifications-administration grant.
+            const NotificationBellButton(),
             if (user?.branchNo != null)
               // Padding(
               //   padding: const EdgeInsets.symmetric(vertical: 12),
@@ -611,8 +612,8 @@ class _EmployeeMainLayoutState extends ConsumerState<EmployeeMainLayout> {
                           ),
                         ),
                         const Spacer(),
-                        if (authState.can(Perm.notificationsView))
-                          const NotificationBellButton(),
+                        // متاح لكل مستخدم مسجَّل — الصندوق بياناته الخاصة (انظر الملاحظة أعلاه)
+                        const NotificationBellButton(),
 
                         // if (user?.branchNo != null) ...[
                         //   Chip(

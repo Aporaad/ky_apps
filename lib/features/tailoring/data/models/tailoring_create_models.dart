@@ -545,6 +545,20 @@ class TailoringCustomerOption {
 
   String get label => custName ?? 'عميل $custNo';
 
+  /// تمثيل كامل لاسترجاع مسودة محلية — بلا إصلاح ترميز (المسودة UTF-8 محلية).
+  /// A complete representation for local draft restore — no encoding repair (the
+  /// draft is local UTF-8).
+  Map<String, dynamic> toJson() => {
+    'cust_no': custNo,
+    'cust_name': custName,
+    'tel1': tel1,
+    'tel2': tel2,
+    'addr': address,
+    'acc_no': accNo,
+    'stopping_cust': stopped ? 1 : 0,
+    'acc_balance': accBalance,
+  };
+
   /// الرصيد المنسق للعرض / the formatted balance.
   String get balanceLabel => tailoringNumber(accBalance, decimals: 2);
 }
@@ -593,6 +607,24 @@ class TailoringWorkerOption {
   }
 
   String get label => name ?? 'عامل $no';
+
+  /// تمثيل كامل لاسترجاع مسودة محلية / a complete representation for local draft restore.
+  Map<String, dynamic> toJson() => {
+    'worker_type': type,
+    'worker_no': no,
+    'worker_name': name,
+    'acc_no': accNo,
+  };
+
+  /// قراءة عامل من مسودة محلية / read a worker from a local draft.
+  factory TailoringWorkerOption.fromDraftJson(Map<String, dynamic> json) {
+    return TailoringWorkerOption(
+      type: json['worker_type']?.toString() ?? '',
+      no: tailoringInt(json, 'worker_no'),
+      name: json['worker_name']?.toString(),
+      accNo: tailoringInt(json, 'acc_no'),
+    );
+  }
 }
 
 /// موديل سابق للعميل — مرجع الاختيار في «مقاسات سابقة».
