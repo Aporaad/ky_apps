@@ -8461,3 +8461,16 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
   - الأحجام: arm64-v8a 37.3MB · armeabi-v7a 35.8MB · x86_64 39.1MB · universal 104.7MB.
 - **التحقق (apksigner + aapt2) لكل النسخ الأربع**: DN `CN=Al-Kaboodi Tailoring, OU=KY Apps, O=Al-Kaboodi, L=Sanaa, ST=Sanaa, C=YE` · SHA-256 `811e477c851aba177b6504f0a57bdac005e6400012a9be476c5778d6dada5d0f` · package `com.alkaboudy.app` · versionName `1.2.3` · versionCode 6 / 1006 / 2006 / 4006 · minSdk 23.
 - **الأرشفة**: تحديث `release_artifacts/v1.2.3+6/` — النسخ الأربع + `mapping-v1.2.3.txt`.
+
+### 2026-12-19 01:37 — قالب طباعة كاشير (80مم / 58مم) لفاتورة التفصيل (Buffy — Freebuff)
+- **ملف جديد** `lib/features/tailoring/presentation/utils/cutting_bill_thermal_receipt_pdf_builder.dart`:
+  - `enum ThermalPaperSize { mm80, mm58 }` (العرض، الهامش، أحجام الخطوط) والثابت `kThermalReceiptDefaultSize = ThermalPaperSize.mm80` (الإعداد الافتراضي 80مم مع خيار 58مم).
+  - `ThermalReceiptLine` و`ThermalReceiptData` بمصنّعين: `fromDetail` (شاشة الاستعراض والاعتماد؛ الإجمالي النهائي = `payment.total` ثم `payment.net` ثم مجموع الموديلات عند حجب الدفع) و`fromDraft` (نافذتا النجاح؛ إجمالي الموديل = مجموع أسعار القطع).
+  - `buildCuttingBillThermalReceiptPdf` يرسم القالب على صفحة واحدة بارتفاع محسوب من الأسطر (قصّ الورقة عند آخر سطر) بمقاس 80مم أو 58مم: الترويسة (اسم الشركة، العنوان، هاتف)، فاصل `====`، رقم الفاتورة/نوعها/التاريخ والوقت/العميل، جدول `الموديل | المستفيد | العدد | الإجمالي`، `الإجمالي النهائي`، `شكرًا لزيارتكم`، سطرا الإخلاء، والتذييل (الموظف وتاريخ الطباعة). يستخدم `ReportPdfFonts.theme()` و`pdfArabic` و`kPdfShapedTextDirection`. و`printCuttingBillThermalReceipt` يطبع عبر `Printing.layoutPdf`.
+- **`cutting_bill_official_receipt_pdf_builder.dart`**: إضافة قيمتين للتعداد `CuttingBillPdfTemplate`: `thermal80` و`thermal58`.
+- **`cutting_bill_view_screen.dart`**: إضافة قيمتي الكاشير إلى قائمة الطباعة وحدها (`templatesFor(print: true)`) واستثناؤهما من التصدير، مع حالة في `_buildPdf` تستدعي `ThermalReceiptData.fromDetail` وتسجيل `print` كما القوالب الحالية.
+- **`create_invoice_screen.dart`**: في نافذتي النجاح `_showSuccess` و`_showEditSuccess` أضيف `_SuccessThermalPrintBar` (زر «طباعة الكاشير» بمقاس 80مم افتراضياً + قائمة لاختيار 58مم) تحت `Perm.tailoringPrint`؛ لا تُغلق النافذة عند الطباعة والبيانات من حالة النموذج + أرقام الفاتورة المحفوظة/اللقطة.
+- **`approval_workspace_screen.dart`**: إضافة `PopupMenuButton<ThermalPaperSize>` «طباعة الكاشير» بجوار زر «طباعة المحدد» تحت `Perm.prodApprovalPrint`، مع `_printSelectedThermal` (يستخدم `ReportLetterheadInfo.fromConfig` و`fetchBill` و`recordPrinted`).
+- **الاختبارات**: ملف جديد `test/features/tailoring/cutting_bill_thermal_receipt_pdf_builder_test.dart` (المصنّعات، غياب الدفع، إنتاج PDF للمقاسين)، وتحديث `cutting_bill_view_screen_test.dart` (خيارا الكاشير في قائمة الطباعة وعدم ظهورهما في التصدير). `flutter analyze`: No issues found، والاختبارات الموجّهة (المولّد + شاشة الاستعراض + الاعتماد): 38 ناجحة.
+- **لا تغيير في قاعدة البيانات أو الخادم**.
+- **2026-12-19 02:01 — إزالة كلمة «ثوب» من اسم الموديل في سند الكاشير (Buffy — Freebuff):** أُضيفت `_stripThobWord` في `cutting_bill_thermal_receipt_pdf_builder.dart` وتُطبَّق على اسم الموديل في `ThermalReceiptData.fromDetail` (حيث كان يأتي من دمج `type_name` مع `shape_name` = «ثوب») و`fromDraft`. المصدر كان اسم الشكل في القاموس القديم وليس نصاً ثابتاً في الواجهة. حُدِّث اختبار المولّد.

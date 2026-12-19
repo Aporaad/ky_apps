@@ -23,6 +23,7 @@ import '../../data/models/cutting_bill_summary_model.dart';
 import '../../data/repositories/tailoring_repository.dart';
 import '../providers/tailoring_providers.dart';
 import '../utils/cutting_bill_official_receipt_pdf_builder.dart';
+import '../utils/cutting_bill_thermal_receipt_pdf_builder.dart';
 import '../utils/cutting_bill_pdf_builder.dart';
 import '../widgets/bill_customer_card.dart';
 import '../widgets/bill_header_card.dart';
@@ -146,6 +147,12 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
 
     List<CuttingBillPdfTemplate> templatesFor({required bool print}) {
       return CuttingBillPdfTemplate.values.where((template) {
+        // قالبا الكاشير للطباعة وحدها — لا تصدير لهما
+        // Both cashier templates are print-only — never exported.
+        if (template == CuttingBillPdfTemplate.thermal80 ||
+            template == CuttingBillPdfTemplate.thermal58) {
+          return print;
+        }
         return template != CuttingBillPdfTemplate.invoiceEntry ||
             (hasEntry && (print ? canPrintEntry : canExportEntry));
       }).toList();
@@ -549,6 +556,24 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
           detail: detail,
           printedBy: _printedBy(),
         );
+      case CuttingBillPdfTemplate.thermal80:
+        return buildCuttingBillThermalReceiptPdf(
+          data: ThermalReceiptData.fromDetail(
+            detail: detail,
+            letterhead: _letterhead(),
+            employeeName: _printedBy(),
+          ),
+          size: ThermalPaperSize.mm80,
+        );
+      case CuttingBillPdfTemplate.thermal58:
+        return buildCuttingBillThermalReceiptPdf(
+          data: ThermalReceiptData.fromDetail(
+            detail: detail,
+            letterhead: _letterhead(),
+            employeeName: _printedBy(),
+          ),
+          size: ThermalPaperSize.mm58,
+        );
       case CuttingBillPdfTemplate.invoiceEntry:
         final entryNo = detail.payment?.entryNo;
         if (entryNo == null || entryNo <= 0) {
@@ -648,6 +673,8 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
     CuttingBillPdfTemplate.detailed => '',
     CuttingBillPdfTemplate.officialReceipt => '-official',
     CuttingBillPdfTemplate.invoiceEntry => '-entry',
+    CuttingBillPdfTemplate.thermal80 => '-thermal-80',
+    CuttingBillPdfTemplate.thermal58 => '-thermal-58',
   };
 
   /// تسجيل حدث الطباعة/التصدير — بلا انتظار ولا يُفشل الإجراء

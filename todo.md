@@ -4430,3 +4430,14 @@ the root scope, and the portal's `IndexedStack` keeps sections mounted across ta
 - [x] إصلاح نافذة التحميل في شاشة الدخول: إدارتها كمسار `DialogRoute` وإغلاقه بـ `removeRoute` بدل `pop()`، واستثناء مسارات `/auth/login` و`/auth/biometric/login` من نافذة خطأ الشبكة، وضمان تصفير `isLoading` عند أي استثناء.
 - [x] إعادة بناء 4 نسخ release موقّعة (arm64-v8a · armeabi-v7a · x86_64 · universal) والتحقق من التوقيع والبيانات.
 - [x] تحديث الأرشيف في `release_artifacts/v1.2.3+6` مع `mapping-v1.2.3.txt`.
+
+## [2026-12-19 01:37] قالب طباعة كاشير (80مم / 58مم) لفاتورة التفصيل · Buffy (Freebuff)
+- [x] إضافة `lib/features/tailoring/presentation/utils/cutting_bill_thermal_receipt_pdf_builder.dart`: `ThermalPaperSize` (80 مم / 58 مم)، الثابت الافتراضي `kThermalReceiptDefaultSize = mm80`، `ThermalReceiptData` بمصنّعين `fromDetail` و`fromDraft`، ومولّد `buildCuttingBillThermalReceiptPdf` + `printCuttingBillThermalReceipt` بنص القالب المطلوب حرفياً (الترويسة، البيانات، جدول الموديل/المستفيد/العدد/الإجمالي، الإجمالي النهائي، الشكر، سطرا الإخلاء، التذييل).
+- [x] شاشة الاستعراض: خيارا «طباعة الكاشير — 80 مم» و«58 مم» داخل قائمة الطباعة الحالية فقط، دون قائمة التصدير، مع تسجيل نشاط `print`.
+- [x] نافذتا نجاح الإنشاء والتعديل: زر «طباعة الكاشير» بالمقاس الافتراضي 80مم وقائمة صغيرة لاختيار 58مم، تحت صلاحية `tailoring.print`، ولا تُغلق النافذة عند الطباعة.
+- [x] مساحة عمل الاعتماد: قائمة «طباعة الكاشير» (80/58 مم) للفواتير المحددة تحت صلاحية `prodApprovalPrint` مع تسجيل الطباعة عبر `recordPrinted`.
+- [x] اختبارات جديدة لمولّد الكاشير وبياناته، وتحديث اختبار قائمة الطباعة/التصدير في شاشة الاستعراض — `flutter analyze`: No issues found، والاختبارات الموجّهة: 38 ناجحاً.
+
+## [2026-12-19 02:01] إزالة كلمة «ثوب» من اسم الموديل في سند الكاشير · Buffy (Freebuff)
+- [x] `cutting_bill_thermal_receipt_pdf_builder.dart`: إضافة `_stripThobWord` لإزالة كلمة «ثوب» المنفردة من اسم الموديل في `ThermalReceiptData.fromDetail` و`fromDraft`.
+- [x] تحديث اختبارات مولّد سند الكاشير للتحقق من إزالة «ثوب» ومن سلامة الاسم بعد الإزالة.

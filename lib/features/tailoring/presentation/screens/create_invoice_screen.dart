@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/permission_codes.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/report_letterhead_info.dart';
 import '../../../../core/widgets/permission_gate.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../data/models/cutting_bill_summary_model.dart';
@@ -18,8 +19,10 @@ import '../../data/models/tailoring_parse.dart';
 import '../../data/repositories/tailoring_create_repository.dart';
 import '../providers/tailoring_create_providers.dart';
 import '../providers/tailoring_providers.dart';
+import '../utils/cutting_bill_thermal_receipt_pdf_builder.dart';
 import '../widgets/create/tailoring_centered_dialog.dart';
 import '../widgets/tailoring_section_card.dart';
+import '../../../app_config/presentation/providers/app_config_notifier.dart';
 import '../../../customers/presentation/screens/customer_statement_screen.dart';
 import '../../../finance/data/models/finance_document_key.dart';
 import '../../../finance/presentation/screens/entry_view_screen.dart';
@@ -2126,10 +2129,70 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
         false;
   }
 
+  /// هل يملك المستخدم صلاحية طباعة سندات التفصيل؟
+  /// May the user print tailoring bills?
+  bool _canThermalPrint() {
+    final auth = ref.read(authNotifierProvider);
+    return auth.can(Perm.tailoringPrint) || auth.isAdmin;
+  }
+
+  /// بيانات سند الكاشير من حالة النموذج الحالية + أرقام الفاتورة المحفوظة.
+  /// The cashier receipt data from the current form state + the saved bill numbers.
+  ThermalReceiptData _thermalReceiptData({
+    required int billNo,
+    required int year,
+    int? manualBillNo,
+    required double total,
+  }) {
+    final letterhead = ReportLetterheadInfo.fromConfig(
+      ref.read(appConfigNotifierProvider).config,
+    );
+    final typedManual = int.tryParse(_manualNo.text.trim());
+    return ThermalReceiptData.fromDraft(
+      letterhead: letterhead,
+      billNo: billNo,
+      year: year,
+      manualBillNo: manualBillNo ?? typedManual,
+      billKind: _billKind,
+      customerName: (_customer?.custName ?? _newCustomerName ?? '').trim(),
+      models: _models,
+      modelLabel: (model) => _familyLabel(model.family),
+      total: total,
+      employeeName: ref.read(authNotifierProvider).user?.displayName,
+    );
+  }
+
+  /// طباعة سند الكاشير من نافذة النجاح — لا تغلق النافذة، والفشل يظهر برسالة فقط.
+  /// Print the cashier receipt from the success window — never closes the window;
+  /// failure only shows a message.
+  Future<void> _printSuccessThermal(
+    ThermalPaperSize size, {
+    required int billNo,
+    required int year,
+    int? manualBillNo,
+    required double total,
+  }) async {
+    try {
+      final data = _thermalReceiptData(
+        billNo: billNo,
+        year: year,
+        manualBillNo: manualBillNo,
+        total: total,
+      );
+      await printCuttingBillThermalReceipt(data: data, size: size);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذّرت الطباعة — تحقّق من إعدادات الطابعة')),
+      );
+    }
+  }
+
   Future<void> _showEditSuccess(TailoringEditSnapshot snapshot) async {
     final auth = ref.read(authNotifierProvider);
     final canView = auth.can(Perm.tailoringView) || auth.isAdmin;
     final canEntry = auth.can(Perm.journalView) || auth.isAdmin;
+    final canPrint = _canThermalPrint();
     final action = await showTailoringCenteredDialog<_SuccessAction>(
       context: context,
       title: 'تم حفظ التعديلات بنجاح',
@@ -2137,7 +2200,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       iconColor: AppColors.success,
       bottomBar: Builder(
         builder:
-            (dialogContext) => Row(
+            (dialogContext) => Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
@@ -2171,6 +2237,21 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                     ),
                   ),
                 ),
+              ],
+                ),
+                if (canPrint) ...[
+                  const SizedBox(height: 8),
+                  _SuccessThermalPrintBar(
+                    onPrint:
+                        (size) => _printSuccessThermal(
+                          size,
+                          billNo: snapshot.identity.billNo,
+                          year: snapshot.identity.year,
+                          manualBillNo: snapshot.identity.manualBillNo,
+                          total: snapshot.finance.total,
+                        ),
+                  ),
+                ],
               ],
             ),
       ),
@@ -2232,6 +2313,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     final auth = ref.read(authNotifierProvider);
     final canView = auth.can(Perm.tailoringView) || auth.isAdmin;
     final canEntry = auth.can(Perm.journalView) || auth.isAdmin;
+    final canPrint = _canThermalPrint();
     final entryNo = result.entryNo;
 
     final action = await showTailoringCenteredDialog<_SuccessAction>(
@@ -2246,7 +2328,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       // The "view entry" and "view bill" buttons side by side in the bottom bar.
       bottomBar: Builder(
         builder:
-            (dialogContext) => Row(
+            (dialogContext) => Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
@@ -2277,6 +2362,21 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                     ),
                   ),
                 ),
+              ],
+                ),
+                if (canPrint) ...[
+                  const SizedBox(height: 8),
+                  _SuccessThermalPrintBar(
+                    onPrint:
+                        (size) => _printSuccessThermal(
+                          size,
+                          billNo: result.billNo,
+                          year: result.year,
+                          manualBillNo: result.manualBillNo,
+                          total: result.total,
+                        ),
+                  ),
+                ],
               ],
             ),
       ),
@@ -7021,6 +7121,82 @@ class _SuccessBody extends StatelessWidget {
 
 /// إجراء نافذة النجاح / the success-window action.
 enum _SuccessAction { bill, entry, done }
+
+/// زر طباعة الكاشير داخل نافذة النجاح: زر رئيسي بمقاس 80مم الافتراضي وسهم لاختيار 58مم.
+/// The cashier print control inside the success window: a primary button at the default
+/// 80mm size and a small menu for the 58mm option.
+class _SuccessThermalPrintBar extends StatefulWidget {
+  final Future<void> Function(ThermalPaperSize size) onPrint;
+
+  const _SuccessThermalPrintBar({required this.onPrint});
+
+  @override
+  State<_SuccessThermalPrintBar> createState() =>
+      _SuccessThermalPrintBarState();
+}
+
+class _SuccessThermalPrintBarState extends State<_SuccessThermalPrintBar> {
+  bool _printing = false;
+
+  Future<void> _run(ThermalPaperSize size) async {
+    if (_printing) return;
+    setState(() => _printing = true);
+    try {
+      await widget.onPrint(size);
+    } finally {
+      if (mounted) setState(() => _printing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed:
+                _printing ? null : () => _run(kThermalReceiptDefaultSize),
+            icon:
+                _printing
+                    ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                    : const Icon(Icons.print_rounded, size: 17),
+            label: const Text(
+              'طباعة الكاشير',
+              style: TextStyle(fontSize: 12.5),
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        PopupMenuButton<ThermalPaperSize>(
+          enabled: !_printing,
+          tooltip: 'مقاس ورق الكاشير',
+          onSelected: _run,
+          itemBuilder:
+              (context) => [
+                for (final size in ThermalPaperSize.values)
+                  PopupMenuItem(
+                    value: size,
+                    child: Text('طباعة الكاشير — ${size.label}'),
+                  ),
+              ],
+          child: Container(
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(
+              border: Border.all(color: AppColors.border),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Icon(Icons.expand_more_rounded, size: 20),
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 /// الخطوة 1: قائمة الأقمشة الرئيسية (المجموعة 101) — بحث واختيار بالتفاصيل الكاملة.
 /// Step 1: the main fabrics list (type 101) — search and pick with full details.

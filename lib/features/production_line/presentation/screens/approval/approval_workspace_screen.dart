@@ -7,7 +7,9 @@ import 'package:printing/printing.dart';
 
 import '../../../../../core/constants/permission_codes.dart';
 import '../../../../../core/theme/app_colors.dart';
+import '../../../../../core/utils/report_letterhead_info.dart';
 import '../../../../../core/widgets/permission_gate.dart';
+import '../../../../app_config/presentation/providers/app_config_notifier.dart';
 import '../../../../auth/presentation/providers/auth_notifier.dart';
 import '../../../../tailoring/data/models/cutting_bill_summary_model.dart';
 import '../../../../tailoring/data/models/tailoring_create_models.dart';
@@ -17,6 +19,7 @@ import '../../../../tailoring/presentation/providers/tailoring_create_providers.
 import '../../../../tailoring/presentation/providers/tailoring_providers.dart';
 import '../../../../tailoring/presentation/screens/create_invoice_screen.dart';
 import '../../../../tailoring/presentation/utils/cutting_bill_official_receipt_pdf_builder.dart';
+import '../../../../tailoring/presentation/utils/cutting_bill_thermal_receipt_pdf_builder.dart';
 import '../../../data/models/production_models.dart';
 import '../../providers/production_line_providers.dart';
 import '../../widgets/production_sections_shortcut.dart';
@@ -778,6 +781,90 @@ class _ApprovalWorkspaceScreenState
     }
   }
 
+  /// طباعة الفواتير المحددة بسند الكاشير الحراري (80مم افتراضاً أو 58مم)
+  /// وتسجيل كل طباعة في حقول الطباعة.
+  /// Print the checked invoices as thermal cashier receipts (80mm default or
+  /// 58mm) and record each print into the print fields.
+  Future<void> _printSelectedThermal(ThermalPaperSize size) async {
+    if (_printing) return;
+
+    final selected =
+        ref
+            .read(productionListProvider(_args))
+            .items
+            .where((invoice) => _selectedInvoiceOhids.contains(invoice.ohid))
+            .toList();
+
+    if (selected.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('حدد فاتورة واحدة على الأقل غير مطبوعة'),
+          backgroundColor: AppColors.warning,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _printing = true);
+
+    try {
+      final printedBy = ref.read(authNotifierProvider).user?.displayName;
+      final letterhead = ReportLetterheadInfo.fromConfig(
+        ref.read(appConfigNotifierProvider).config,
+      );
+      final repository = ref.read(productionLineRepositoryProvider);
+      final tailoring = ref.read(tailoringRepositoryProvider);
+
+      for (final invoice in selected) {
+        final detail = await tailoring.fetchBill(
+          invoice.billNo,
+          invoice.year,
+          cancelToken: _token,
+        );
+        final data = ThermalReceiptData.fromDetail(
+          detail: detail,
+          letterhead: letterhead,
+          employeeName: printedBy,
+        );
+        final bytes = await buildCuttingBillThermalReceiptPdf(
+          data: data,
+          size: size,
+        );
+        await Printing.layoutPdf(onLayout: (_) async => bytes);
+
+        // تسجيل الطباعة — لا يُعطل العملية إن فشل
+        // Record the print — never fails the action itself.
+        try {
+          await repository.recordPrinted(
+            invoice.billNo,
+            invoice.year,
+            cancelToken: _token,
+          );
+        } catch (_) {}
+      }
+
+      if (!mounted) return;
+      _selectedInvoiceOhids.clear();
+      await ref.read(productionListProvider(_args).notifier).refresh();
+      final invoice = _selectedInvoice;
+      if (invoice != null) {
+        await _loadSnapshot(invoice.billNo, invoice.year);
+      }
+    } catch (error) {
+      if (!mounted || (error is DioException && CancelToken.isCancel(error))) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('تعذر طباعة الفواتير: $error'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _printing = false);
+    }
+  }
+
   // ─────────────────────────────── الواجهة ───────────────────────────────
 
   Future<void> _openSectionPicker() async {
@@ -855,48 +942,50 @@ class _ApprovalWorkspaceScreenState
         onBack: _openSectionPicker,
         canPop: canExitProduction,
         child: LayoutBuilder(
-        builder: (context, constraints) {
-          // شاشة قصيرة بطبيعتها: كل الأقسام بارتفاعات ثابتة داخل تمرير رأسي
-          // بدل فيض الأعمدة. حجم الشاشة ثابت أثناء الكتابة فالبنية لا تتغير.
-          // A naturally short screen: fixed panel heights inside one vertical
-          // scroll instead of overflow. Screen size never changes while typing.
-          final tight =
-              MediaQuery.sizeOf(context).height < 5 * 96 + 4 * 6 + 100;
+          builder: (context, constraints) {
+            // شاشة قصيرة بطبيعتها: كل الأقسام بارتفاعات ثابتة داخل تمرير رأسي
+            // بدل فيض الأعمدة. حجم الشاشة ثابت أثناء الكتابة فالبنية لا تتغير.
+            // A naturally short screen: fixed panel heights inside one vertical
+            // scroll instead of overflow. Screen size never changes while typing.
+            final tight =
+                MediaQuery.sizeOf(context).height < 5 * 96 + 4 * 6 + 100;
 
-          if (tight) {
-            return SingleChildScrollView(
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-                    child: _topBar(state),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
-                    child: Column(children: _panels(state, fixedHeight: true)),
-                  ),
-                  _auditStrip(),
-                ],
-              ),
-            );
-          }
-
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-                child: _topBar(state),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
-                  child: Column(children: _panels(state, fixedHeight: false)),
+            if (tight) {
+              return SingleChildScrollView(
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+                      child: _topBar(state),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
+                      child: Column(
+                        children: _panels(state, fixedHeight: true),
+                      ),
+                    ),
+                    _auditStrip(),
+                  ],
                 ),
-              ),
-              _auditStrip(),
-            ],
-          );
-        },
+              );
+            }
+
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+                  child: _topBar(state),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
+                    child: Column(children: _panels(state, fixedHeight: false)),
+                  ),
+                ),
+                _auditStrip(),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -1571,6 +1660,47 @@ class _ApprovalWorkspaceScreenState
                 Icons.print_outlined,
                 _printing ? null : _printSelectedInvoices,
                 busy: _printing,
+              ),
+            ),
+            const SizedBox(width: 6),
+            PermissionGate(
+              code: Perm.prodApprovalPrint,
+              child: PopupMenuButton<ThermalPaperSize>(
+                enabled: !_printing,
+                tooltip: 'طباعة الكاشير',
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                onSelected: _printSelectedThermal,
+                itemBuilder:
+                    (context) => [
+                      for (final size in ThermalPaperSize.values)
+                        PopupMenuItem(
+                          value: size,
+                          child: Text('الكاشير — ${size.label}'),
+                        ),
+                    ],
+                child: Container(
+                  height: 24,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.receipt_long_outlined,
+                        size: 12,
+                        color: Colors.white,
+                      ),
+                      SizedBox(width: 4),
+                      Text(
+                        'الكاشير',
+                        style: TextStyle(fontSize: 9.5, color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ],
