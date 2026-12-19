@@ -17,7 +17,7 @@ import '../../../../tailoring/data/models/tailoring_edit_models.dart';
 import '../../../../tailoring/data/models/tailoring_parse.dart';
 import '../../../../tailoring/presentation/providers/tailoring_create_providers.dart';
 import '../../../../tailoring/presentation/providers/tailoring_providers.dart';
-import '../../../../tailoring/presentation/screens/create_invoice_screen.dart';
+import '../../../../tailoring/presentation/screens/edit_invoice_screen.dart';
 import '../../../../tailoring/presentation/utils/cutting_bill_official_receipt_pdf_builder.dart';
 import '../../../../tailoring/presentation/utils/cutting_bill_thermal_receipt_pdf_builder.dart';
 import '../../../data/models/production_models.dart';
@@ -364,18 +364,23 @@ class _ApprovalWorkspaceScreenState
   /// فتبقى أنواع البيانات والخيارات والقوائم مطابقة لواجهة التعديل حرفياً.
   /// Full editing — invoice, model and fabric all go through the very edit form,
   /// so data types, options and lists stay literally identical to the edit UI.
-  Future<void> _openInvoiceEditor(ProductionInvoice invoice) async {
+  Future<void> _openInvoiceEditor(
+    ProductionInvoice invoice, {
+    int? modelSeq,
+    int? pieceSeq1,
+  }) async {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder:
-            (_) => CreateInvoiceScreen(
-              mode: TailoringInvoiceMode.edit,
+            (_) => EditInvoiceScreen(
               billKey: CuttingBillKey(
                 billNo: invoice.billNo,
                 year: invoice.year,
               ),
               approvalMode: true,
               approvalOhid: invoice.ohid,
+              approvalModelSeq: modelSeq,
+              approvalPieceSeq1: pieceSeq1,
             ),
       ),
     );
@@ -1001,44 +1006,83 @@ class _ApprovalWorkspaceScreenState
         _snapshot != null &&
         !(_snapshot?.capability.isReadOnly ?? false);
 
-    return Row(
-      children: [
-        Expanded(flex: 5, child: _searchField()),
-        const SizedBox(width: 6),
-        _filter(
-          label: 'الحالة',
-          value: _status,
-          options: _statusOptions,
-          flex: 2,
-          onChanged: (value) => _setFilter(() => _status = value!),
-        ),
-        const SizedBox(width: 6),
-        _filter(
-          label: 'التصنيف',
-          value: _classification,
-          options: _classificationOptions,
-          flex: 2,
-          onChanged: (value) => _setFilter(() => _classification = value!),
-        ),
-        const SizedBox(width: 6),
-        _filter(
-          label: 'فرز حسب #',
-          value: _sort,
-          options: _sortOptions,
-          flex: 2,
-          onChanged: (value) => _setFilter(() => _sort = value!),
-        ),
-        const SizedBox(width: 4),
-        IconButton(
-          tooltip: 'تحديث',
-          onPressed: _editMode ? null : _refresh,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
-          visualDensity: VisualDensity.compact,
-          icon: const Icon(Icons.refresh_rounded, size: 18),
-        ),
-        _editModeControls(canInlineEdit),
-      ],
+    final refreshButton = IconButton(
+      tooltip: 'تحديث',
+      onPressed: _editMode ? null : _refresh,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+      visualDensity: VisualDensity.compact,
+      icon: const Icon(Icons.refresh_rounded, size: 18),
+    );
+    final editControls = _editModeControls(canInlineEdit);
+
+    Widget statusFilter(int flex) => _filter(
+      label: 'الحالة',
+      value: _status,
+      options: _statusOptions,
+      flex: flex,
+      onChanged: (value) => _setFilter(() => _status = value!),
+    );
+    Widget classificationFilter(int flex) => _filter(
+      label: 'التصنيف',
+      value: _classification,
+      options: _classificationOptions,
+      flex: flex,
+      onChanged: (value) => _setFilter(() => _classification = value!),
+    );
+    Widget sortFilter(int flex) => _filter(
+      label: 'فرز حسب #',
+      value: _sort,
+      options: _sortOptions,
+      flex: flex,
+      onChanged: (value) => _setFilter(() => _sort = value!),
+    );
+
+    // على الشاشات الضيقة تنقسم القوائم إلى صفين حتى لا تنحشر وتفيض
+    // On narrow screens the filters move to a second row so they never cramp.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 900) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: _searchField()),
+                  const SizedBox(width: 4),
+                  refreshButton,
+                  editControls,
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  statusFilter(1),
+                  const SizedBox(width: 6),
+                  classificationFilter(1),
+                  const SizedBox(width: 6),
+                  sortFilter(1),
+                ],
+              ),
+            ],
+          );
+        }
+
+        return Row(
+          children: [
+            Expanded(flex: 5, child: _searchField()),
+            const SizedBox(width: 6),
+            statusFilter(2),
+            const SizedBox(width: 6),
+            classificationFilter(2),
+            const SizedBox(width: 6),
+            sortFilter(2),
+            const SizedBox(width: 4),
+            refreshButton,
+            editControls,
+          ],
+        );
+      },
     );
   }
 
@@ -1224,15 +1268,15 @@ class _ApprovalWorkspaceScreenState
             : allModels.length;
     final modelFlex = (modelCount + 1).clamp(2, 6);
 
-    Widget wrap(Widget panel, {int flex = 1}) =>
+    Widget wrap(Widget panel, {int flex = 1, double? fixed}) =>
         fixedHeight
-            ? SizedBox(height: 96, child: panel)
+            ? SizedBox(height: fixed ?? 96, child: panel)
             : Expanded(flex: flex, child: panel);
 
     return [
       wrap(_invoicesPanel(state), flex: 5),
       const SizedBox(height: 6),
-      wrap(_measurementsPanel(), flex: 4),
+      wrap(_measurementsPanel(), flex: 5, fixed: 150),
       const SizedBox(height: 6),
       wrap(_modelsPanel(), flex: modelFlex),
       const SizedBox(height: 6),
@@ -1618,11 +1662,13 @@ class _ApprovalWorkspaceScreenState
     return rounded == value ? rounded.toInt().toString() : value.toString();
   }
 
-  /// زر تعديل ✎ داخل الصف — يفتح نافذة التعديل الكاملة للفاتورة، محمي بصلاحية
-  /// تعديل التفصيل نفسها التي تتحقق بها نافذة التعديل.
-  /// The row's ✎ edit button — opens the invoice's full edit window, gated by
-  /// the same tailoring-update grant the edit window checks.
-  Widget _editButton(ProductionInvoice invoice, String tooltip) {
+  /// زر تعديل الصف محمي بصلاحية تحديث التفصيل.
+  /// The row edit button is gated by the tailoring-update permission.
+  Widget _editButton(
+    ProductionInvoice invoice,
+    String tooltip, {
+    VoidCallback? onPressed,
+  }) {
     return PermissionGate(
       code: Perm.tailoringUpdate,
       child: SizedBox(
@@ -1632,7 +1678,7 @@ class _ApprovalWorkspaceScreenState
           tooltip: tooltip,
           padding: EdgeInsets.zero,
           iconSize: 14,
-          onPressed: () => _openInvoiceEditor(invoice),
+          onPressed: onPressed ?? () => _openInvoiceEditor(invoice),
           icon: Icon(Icons.edit_outlined, color: AppColors.primary),
         ),
       ),
@@ -1970,7 +2016,7 @@ class _ApprovalWorkspaceScreenState
       // if (_specText(specs.buttonNo)) ('رقم الأزرار', specs.buttonNo!),
       // if (_specText(specs.penPocket)) ('جيب القلم', specs.penPocket!),
       // if (_specText(specs.hegaziType)) ('نوع الحجازي', specs.hegaziType!),
-      if (_specText(specs.tipperType)) ('فئة الخياط', specs.tipperType!),
+      //if (_specText(specs.tipperType)) ('فئة الخياط', specs.tipperType!),
     ];
 
     if (!_editMode && measureEntries.isEmpty && specEntries.isEmpty) {
@@ -1984,126 +2030,163 @@ class _ApprovalWorkspaceScreenState
       }
     }
 
-    // أربعة أعمدة في نفس الصف: اثنان للمقاسات واثنان للمواصفات مع تباين وعناوين واضحة
-    // متجاوبة مع المساحة المتاحة بدون تمرير طولي أو عرضي
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          return SizedBox(
-            width: constraints.maxWidth,
-            height: constraints.maxHeight,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.topRight,
-              child: SizedBox(
-                width: constraints.maxWidth > 0 ? constraints.maxWidth : 600,
-                child: Padding(
-                  padding: const EdgeInsets.all(6),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    textDirection: TextDirection.rtl,
-                    children: [
-                      Expanded(
-                        child: _sectionGroup(
-                          title: 'المقاسات',
-                          accent: AppColors.primary,
-                          left: _half(measureEntries, 0),
-                          right: _half(measureEntries, 1),
-                        ),
-                      ),
-                      Container(
-                        width: 1,
-                        height: 150,
-                        margin: const EdgeInsets.symmetric(horizontal: 6),
-                        color: AppColors.border.withValues(alpha: 0.6),
-                      ),
-                      Expanded(
-                        child: _sectionGroup(
-                          title: 'المواصفات',
-                          accent: AppColors.info,
-                          left: _half(specEntries, 0),
-                          right: _half(specEntries, 1),
-                          footer:
-                              _specText(model.notes)
-                                  ? _fullWidthNoteCard(
-                                    'الملاحظة',
-                                    model.notes!.trim(),
-                                    AppColors.info,
-                                  )
-                                  : null,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+    // أربعة أعمدة متساوية تملأ القسم كاملاً: عمودان للمقاسات وعمودان للمواصفات،
+    // والملاحظة آخر حقل تمتد على عرض عمودي المواصفات — بلا تمرير ولا فيض.
+    // Four equal columns filling the whole section: two for measurements and
+    // two for specs, with the note last spanning the full specs width.
+    return Padding(
+      padding: const EdgeInsets.all(5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        textDirection: TextDirection.rtl,
+        children: [
+          Expanded(
+            child: _sectionGroup(
+              items: measureEntries,
+              accent: AppColors.primary,
             ),
-          );
-        },
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: _sectionGroup(
+              items: specEntries,
+              accent: AppColors.info,
+              note:
+                  _specText(model.notes)
+                      ? ('الملاحظة', model.notes!.trim())
+                      : null,
+            ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _sectionGroup({
-    required String title,
+    required List<(String, String)> items,
     required Color accent,
-    required List<(String, String)> left,
-    required List<(String, String)> right,
-    Widget? footer,
+    (String, String)? note,
   }) {
+    const columns = 2;
+    final rows = (items.length + columns - 1) ~/ columns;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Container(
-        //   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        //   margin: const EdgeInsets.only(bottom: 6),
-        //   decoration: BoxDecoration(
-        //     color: accent.withValues(alpha: 0.1),
-        //     borderRadius: BorderRadius.circular(6),
-        //     border: Border.all(color: accent.withValues(alpha: 0.25)),
-        //   ),
-        //   child: Text(
-        //     title,
-        //     style: TextStyle(
-        //       fontSize: 11,
-        //       fontWeight: FontWeight.bold,
-        //       color: accent,
-        //     ),
-        //   ),
-        // ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          textDirection: TextDirection.rtl,
-          children: [
-            Expanded(child: _detailColumn(left, accent)),
-            const SizedBox(width: 6),
-            Expanded(child: _detailColumn(right, accent)),
-          ],
-        ),
-        if (footer != null) ...[const SizedBox(height: 4), footer],
+        if (rows > 0)
+          Expanded(
+            flex: rows,
+            child: Column(
+              children: [
+                for (var r = 0; r < rows; r++) ...[
+                  if (r > 0) const SizedBox(height: 3),
+                  Expanded(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      textDirection: TextDirection.rtl,
+                      children: [
+                        for (var c = 0; c < columns; c++) ...[
+                          if (c > 0) const SizedBox(width: 5),
+                          Expanded(
+                            child: (r * columns + c) < items.length
+                                ? _detailFieldCard(
+                                  items[r * columns + c].$1,
+                                  items[r * columns + c].$2,
+                                  accent,
+                                )
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        if (note != null) ...[
+          if (rows > 0) const SizedBox(height: 3),
+          Expanded(child: _fullWidthNoteCard(note.$1, note.$2, accent)),
+        ],
       ],
+    );
+  }
+
+  Widget _detailFieldCard(String label, String value, Color accent) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
+      ),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            textDirection: TextDirection.rtl,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 140),
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.start,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
   Widget _fullWidthNoteCard(String label, String value, Color accent) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: AppColors.background,
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        textDirection: TextDirection.rtl,
         children: [
-          Text(
-            label,
-            textAlign: TextAlign.start,
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
+          Center(
+            child: Text(
+              label,
+              textAlign: TextAlign.start,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -2114,13 +2197,21 @@ class _ApprovalWorkspaceScreenState
                 color: accent.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(4),
               ),
-              child: Text(
-                value,
-                textAlign: TextAlign.start,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    textAlign: TextAlign.start,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -2145,110 +2236,77 @@ class _ApprovalWorkspaceScreenState
       // ('button_no', 'رقم الأزرار', _specOptions('button_no')),
       // ('pen_pocket', 'جيب القلم', _specOptions('pen_pocket')),
       // ('hegazi_type', 'نوع الحجازي', _specOptions('hegazi_type')),
-      ('tipper_type', 'فئة الخياط', _specOptions('tipper_type')),
+      // ('tipper_type', 'فئة الخياط', _specOptions('tipper_type')),
     ];
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(8),
+    // نفس تخطيط العرض: عمودان للمقاسات وعمودان للمواصفات تمتد على كامل
+    // القسم، والملاحظة آخر حقل بعرض عمودي المواصفات — بلا تمرير.
+    // Same layout as view: two measurement columns and two spec columns fill
+    // the whole section, with the note last across the full specs width.
+    return Padding(
+      padding: const EdgeInsets.all(5),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         textDirection: TextDirection.rtl,
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // _editSectionHeader('المقاسات', AppColors.primary),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final key in measureKeys)
-                      SizedBox(
-                        width: 110,
-                        child: TextField(
-                          controller: mDraft.measureCtrl(key),
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
-                          ),
-                          decoration: InputDecoration(
-                            labelText: _measureLabel(key),
-                            labelStyle: TextStyle(
-                              fontSize: 10,
-                              color: AppColors.textSecondary,
-                            ),
-                            isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 8,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
+            child: _editGrid(measureKeys.length, (index) {
+              final key = measureKeys[index];
+              return _editFieldRow(
+                label: _measureLabel(key),
+                child: TextField(
+                  controller: mDraft.measureCtrl(key),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  textAlign: TextAlign.start,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textPrimary,
+                  ),
+                  decoration: _inlineInputDecoration(),
                 ),
-              ],
-            ),
+              );
+            }),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 6),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // _editSectionHeader('المواصفات', AppColors.info),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final (key, label, options) in specFields)
-                      SizedBox(
-                        width: 150,
-                        child: DropdownButtonFormField<String>(
+                Expanded(
+                  flex: (specFields.length + 1) ~/ 2,
+                  child: _editGrid(specFields.length, (index) {
+                    final (key, label, options) = specFields[index];
+                    final current = mDraft.specValue(key);
+                    return _editFieldRow(
+                      label: label,
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
                           value:
-                              options.contains(mDraft.specValue(key))
-                                  ? mDraft.specValue(key)
-                                  : null,
+                              options.contains(current) ? current : null,
+                          isDense: true,
                           isExpanded: true,
+                          iconSize: 15,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 10.5,
                             fontWeight: FontWeight.w600,
                             color: AppColors.textPrimary,
-                          ),
-                          decoration: InputDecoration(
-                            labelText: label,
-                            labelStyle: TextStyle(
-                              fontSize: 10,
-                              color: AppColors.textSecondary,
-                            ),
-                            isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 6,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
                           ),
                           items: [
                             const DropdownMenuItem<String>(
                               value: null,
-                              child: Text('—', style: TextStyle(fontSize: 11)),
+                              child: Text('—', style: TextStyle(fontSize: 10)),
                             ),
                             for (final opt in options)
                               DropdownMenuItem<String>(
                                 value: opt,
                                 child: Text(
                                   opt,
+                                  maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 11),
+                                  style: const TextStyle(fontSize: 10),
                                 ),
                               ),
                           ],
@@ -2256,31 +2314,23 @@ class _ApprovalWorkspaceScreenState
                               (val) => setState(() => mDraft.setSpec(key, val)),
                         ),
                       ),
-                  ],
+                    );
+                  }),
                 ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: mDraft.notes,
-                  maxLines: 1,
-                  textAlign: TextAlign.start,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: 'الملاحظة',
-                    labelStyle: TextStyle(
-                      fontSize: 10,
-                      color: AppColors.textSecondary,
-                    ),
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 8,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(6),
+                const SizedBox(height: 3),
+                Expanded(
+                  child: _editFieldRow(
+                    label: 'الملاحظة',
+                    child: TextField(
+                      controller: mDraft.notes,
+                      maxLines: 1,
+                      textAlign: TextAlign.start,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                      decoration: _inlineInputDecoration(),
                     ),
                   ),
                 ),
@@ -2289,6 +2339,80 @@ class _ApprovalWorkspaceScreenState
           ),
         ],
       ),
+    );
+  }
+
+  Widget _editGrid(int count, Widget Function(int index) builder) {
+    const columns = 2;
+    final rows = (count + columns - 1) ~/ columns;
+    return Column(
+      children: [
+        for (var r = 0; r < rows; r++) ...[
+          if (r > 0) const SizedBox(height: 3),
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              textDirection: TextDirection.rtl,
+              children: [
+                for (var c = 0; c < columns; c++) ...[
+                  if (c > 0) const SizedBox(width: 5),
+                  Expanded(
+                    child:
+                        (r * columns + c) < count
+                            ? builder(r * columns + c)
+                            : const SizedBox.shrink(),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _editFieldRow({required String label, required Widget child}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
+      ),
+      child: ClipRect(
+        child: Row(
+          textDirection: TextDirection.rtl,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Flexible(
+              flex: 4,
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            Expanded(flex: 5, child: child),
+          ],
+        ),
+      ),
+    );
+  }
+
+  InputDecoration _inlineInputDecoration() {
+    return InputDecoration(
+      isDense: true,
+      isCollapsed: true,
+      border: InputBorder.none,
+      contentPadding: const EdgeInsets.symmetric(vertical: 2),
+      hintText: '—',
+      hintStyle: TextStyle(fontSize: 10, color: AppColors.textMuted),
     );
   }
 
@@ -2532,7 +2656,12 @@ class _ApprovalWorkspaceScreenState
                 // فئة الخياط: تُعرض قيمتها إن وُجدت وتبقى فارغة إن لم توجد
                 // Tailor grade: shown when present, blank when not.
                 _cellText(model.specs.tipperType ?? ''),
-                _editButton(invoice, 'تعديل الموديل'),
+                _editButton(
+                  invoice,
+                  'تعديل الموديل',
+                  onPressed:
+                      () => _openInvoiceEditor(invoice, modelSeq: model.seqNo),
+                ),
               ],
             ),
           ),
@@ -2784,7 +2913,13 @@ class _ApprovalWorkspaceScreenState
                 _cellText(
                   (piece.buttonNo ?? '').trim().isEmpty ? '—' : piece.buttonNo!,
                 ),
-                _editButton(invoice, 'تعديل القماش'),
+                _editButton(
+                  invoice,
+                  'تعديل القماش',
+                  onPressed:
+                      () =>
+                          _openInvoiceEditor(invoice, pieceSeq1: piece.seqNo1),
+                ),
               ],
             ),
           ),

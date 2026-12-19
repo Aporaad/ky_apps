@@ -4517,3 +4517,62 @@ INSERT INTO ACCOUNTS.APP_PERMISSIONS (PERMISSION_ID, PERMISSION_CODE, MODULE_COD
 INSERT INTO ACCOUNTS.APP_PERMISSIONS (PERMISSION_ID, PERMISSION_CODE, MODULE_CODE, ACTION_CODE, NAME_AR, NAME_EN, IS_CORE, SORT_ORDER, IS_ACTIVE, DESCRIPTION_AR, CREATED_ON) VALUES (486, 'worker_withdrawals.print', 'worker_withdrawals', 'print', 'Print worker withdrawal', 'Print worker withdrawal', 0, 5, 1, 'Print worker withdrawal', TRUNC(SYSDATE));
 INSERT INTO ACCOUNTS.APP_PERMISSIONS (PERMISSION_ID, PERMISSION_CODE, MODULE_CODE, ACTION_CODE, NAME_AR, NAME_EN, IS_CORE, SORT_ORDER, IS_ACTIVE, DESCRIPTION_AR, CREATED_ON) VALUES (487, 'worker_withdrawals.export', 'worker_withdrawals', 'export', 'Export worker withdrawals', 'Export worker withdrawals', 0, 6, 1, 'Export worker withdrawals', TRUNC(SYSDATE));
 ```
+
+---
+
+### [2026-12-19 04:39] الطباعة التلقائية لفاتورة الكاشير — تشغيل البذر وتصحيح التسلسل (Buffy / Freebuff)
+
+**أمر البذر:**
+```bash
+cd kyApp_API
+php artisan tinker --execute="require base_path('database/oracle/02_ibac_seed.php');"
+```
+**الناتج الحيّ بعد تصحيح التسلسل:**
+```
+PERMISSIONS  catalog=298 inserted=10 updated=288 total=308
+SETTINGS     seeded=25 inserted=0 updated=25 total=27
+```
+
+**تصحيح تسلسل `SEQ_APP_PERMISSIONS` (كان LAST_NUMBER=483 وأعلى PERMISSION_ID=487 ⇒ ORA-00001 عند الإدراج):**
+```sql
+SELECT MAX(PERMISSION_ID) FROM ACCOUNTS.APP_PERMISSIONS;                    -- 487
+SELECT LAST_NUMBER FROM USER_SEQUENCES WHERE SEQUENCE_NAME='SEQ_APP_PERMISSIONS'; -- 483
+ALTER SEQUENCE SEQ_APP_PERMISSIONS INCREMENT BY 5;
+SELECT SEQ_APP_PERMISSIONS.NEXTVAL FROM DUAL;                               -- 488
+ALTER SEQUENCE SEQ_APP_PERMISSIONS INCREMENT BY 1;
+```
+
+**الصفّان المُدرجان في `APP_SETTINGS` (عبر البذر بـ toOracleSearchChars):**
+```sql
+INSERT INTO ACCOUNTS.APP_SETTINGS
+ (SETTING_KEY, SETTING_VALUE, VALUE_TYPE, NAME_AR, DESCRIPTION_AR, MIN_VALUE, MAX_VALUE, IS_LOCKABLE, SORT_ORDER, UPDATED_ON)
+VALUES ('thermal_auto_print','0','bool','ØÈÇÚÉ ÇáßÇÔíÑ ÊáÞÇÆíÇð ÈÚÏ ÇáÍÝÙ','ÊÝÚíá ØÈÇÚÉ ÓäÏ ÇáßÇÔíÑ ãÈÇÔÑÉ ÚäÏ ÍÝÙ ÝÇÊæÑÉ ÇáÊÝÕíá',NULL,NULL,0,150,SYSDATE);
+INSERT INTO ACCOUNTS.APP_SETTINGS
+ (SETTING_KEY, SETTING_VALUE, VALUE_TYPE, NAME_AR, DESCRIPTION_AR, MIN_VALUE, MAX_VALUE, IS_LOCKABLE, SORT_ORDER, UPDATED_ON)
+VALUES ('thermal_paper_size','80','string','ãÞÇÓ ÝÇÊæÑÉ ÇáßÇÔíÑ ÇáÇÝÊÑÇÖíÉ','ãÞÇÓ æÑÞ ØÇÈÚÉ ÇáßÇÔíÑ: 80 ãã Ãæ 58 ãã',NULL,NULL,0,155,SYSDATE);
+COMMIT;
+-- الملف المكافئ: kyApp_API/database/oracle/19_thermal_auto_print.sql
+```
+
+**استعلامات التحقق (نُفّذت فعلياً):**
+```sql
+SELECT PERMISSION_CODE FROM ACCOUNTS.APP_PERMISSIONS
+ WHERE PERMISSION_CODE LIKE 'app_config.print%' ORDER BY PERMISSION_CODE;
+-- app_config.print_settings_update
+-- app_config.print_settings_view
+
+SELECT SETTING_KEY, SETTING_VALUE, VALUE_TYPE, SORT_ORDER FROM ACCOUNTS.APP_SETTINGS
+ WHERE SETTING_KEY IN ('thermal_auto_print','thermal_paper_size') ORDER BY SORT_ORDER;
+-- thermal_auto_print|0|bool|150
+-- thermal_paper_size|80|string|155
+```
+لم تُجر أي كتابة على جداول الأعمال؛ التغييرات محصورة في `APP_SETTINGS` و`APP_PERMISSIONS` عبر البذر المعتمد.
+
+## 2026-12-19 05:23 — Buffy (Freebuff)
+لم يُنفَّذ أي SQL في إصلاح فشل بناء Kotlin (`MainActivity.kt`).
+
+## 2026-12-19 05:56 — Buffy (Freebuff)
+لم يُنفَّذ أي SQL في تحسين نافذة اختيار الطابعة.
+
+## 2026-12-19 06:03 — Buffy (Freebuff)
+لم يُنفَّذ أي SQL في تحويل حقل مقاس الورق إلى قائمة منسدلة.

@@ -3079,3 +3079,32 @@ SUM(CASE WHEN m.P_QTY < 0 AND NVL(m.BILL_DOC_TYPE, -1) <> 2
 ### [2026-12-15 04:45] فصل مسحوبات العاملين عن سندات الصرف — صلاحيات `worker_withdrawals.*`
 - إضافة 6 صلاحيات جديدة في `ACCOUNTS.APP_PERMISSIONS` (`PERMISSION_ID` من `482` إلى `487`): `worker_withdrawals.view`, `create`, `update`, `delete`, `print`, `export`.
 - اعتماد `PAYABLE_DOC` و`PAYABLED_DOC` كجداول رسمية وحيدة لمسحوبات العاملين، مع بقاء القيد المحاسبي (`ENTRY_MAIN`/`ENTRY_SUB`) بنوع القيد `3` وبادئة الترقيم المشتركة، ودعم المسحوبات النقدية فقط دون ترحيل البيانات القديمة من `CASH_SARF`.
+
+---
+
+## [2026-12-19 04:39] صفّا `APP_SETTINGS` وصلاحيتا الطباعة — الطباعة التلقائية لفاتورة الكاشير (Buffy / Freebuff)
+
+**بلا DDL جديد:** صفّان في `ACCOUNTS.APP_SETTINGS` وصلاحيتان في `ACCOUNTS.APP_PERMISSIONS` فقط.
+
+- **صفّا الإعدادات (`APP_SETTINGS`):**
+  | SETTING_KEY | VALUE_TYPE | SETTING_VALUE | SORT_ORDER |
+  |---|---|---|---|
+  | `thermal_auto_print` | `bool` | `'0'` | 150 |
+  | `thermal_paper_size` | `string` | `'80'` | 155 |
+  - `NAME_AR`/`DESCRIPTION_AR`: «طباعة الكاشير تلقائياً بعد الحفظ» / «تفعيل طباعة سند الكاشير مباشرة عند حفظ فاتورة التفصيل» و«مقاس فاتورة الكاشير الافتراضية» / «مقاس ورق طابعة الكاشير: 80 مم أو 58 مم»، مخزّنة ببايتات Windows-1256 بنمط الصفوف السابقة، والملف المكافئ `database/oracle/19_thermal_auto_print.sql`.
+  - `SETTING_ID` من `TRG_APP_SETTINGS`/`SEQ_APP_SETTINGS`. إجمالي الإعدادات الحيّ صار **27**.
+- **صلاحيتان جديدتان (`APP_PERMISSIONS`) تحت `app_config`:**
+  - `app_config.print_settings_view` — «عرض إعدادات الفواتير والطباعة».
+  - `app_config.print_settings_update` — «تعديل إعدادات الفواتير والطباعة».
+  - الكتالوج المرجعي 296 ⇒ **298**؛ إجمالي صفوف `APP_PERMISSIONS` الحيّ 308 (يشمل صفوفاً تاريخية خارج الكتالوج).
+- **إصلاح تسلسل قبل البذر:** `SEQ_APP_PERMISSIONS.LAST_NUMBER` كانت 483 وأعلى `PERMISSION_ID` 487 فأدّت إعادة البذر إلى `ORA-00001`؛ تم تقديم التسلسل بزيادة مؤقتة 5 ثم إرجاعها إلى 1، ثم نجح البذر: `inserted=10 updated=288 total=308` و`SETTINGS updated=25 total=27`.
+- **تحقق حيّ:** وجود الصلاحيتين، والصفّين بالقيم `0/bool/150` و`80/string/155`. كل SQL موثّق في `db_commends.md`. لم تُمسّ جداول الأعمال ولا أي صف قائم بالتعديل/الحذف.
+
+## 2026-12-19 05:23 — Buffy (Freebuff)
+- لا تغيير على قاعدة البيانات في إصلاح فشل بناء Kotlin (`MainActivity.kt`).
+
+## 2026-12-19 05:56 — Buffy (Freebuff)
+- لا تغيير على قاعدة البيانات في تحسين نافذة اختيار الطابعة.
+
+## 2026-12-19 06:03 — Buffy (Freebuff)
+- لا تغيير على قاعدة البيانات في تحويل حقل مقاس الورق إلى قائمة منسدلة.

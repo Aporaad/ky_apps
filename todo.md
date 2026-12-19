@@ -4441,3 +4441,42 @@ the root scope, and the portal's `IndexedStack` keeps sections mounted across ta
 ## [2026-12-19 02:01] إزالة كلمة «ثوب» من اسم الموديل في سند الكاشير · Buffy (Freebuff)
 - [x] `cutting_bill_thermal_receipt_pdf_builder.dart`: إضافة `_stripThobWord` لإزالة كلمة «ثوب» المنفردة من اسم الموديل في `ThermalReceiptData.fromDetail` و`fromDraft`.
 - [x] تحديث اختبارات مولّد سند الكاشير للتحقق من إزالة «ثوب» ومن سلامة الاسم بعد الإزالة.
+
+## [2026-12-19 04:39] تنفيذ خطة الطباعة التلقائية لفاتورة الكاشير (المراحل 1–7) · Buffy (Freebuff)
+- [x] **المرحلة 1 — الخادم والصلاحيات:** `app_config.print_settings_view` و`app_config.print_settings_update` في `PermissionCatalog.php` (الكتالوج 296 ⇒ 298)، وثوابت/قيم/مفاتيح الطباعة في `AppConfig.php` (`thermal_auto_print`, `thermal_paper_size`, `PRINT_KEYS`, `ALLOWED_PAPER_SIZES`)، ومساري `GET/PUT /app-config/print-settings` في `AppConfigController.php` + `routes/api.php`، ورفض المفتاحين في `PUT /app-config`. اختبارات جديدة في `AppConfigTest.php` وتصحيح عدّادات الكتالوج.
+- [x] **المرحلة 2 — قاعدة البيانات:** ملف `kyApp_API/database/oracle/19_thermal_auto_print.sql` (نمط CP-1256)، وإضافة الصفّين إلى `$settings` في `02_ibac_seed.php`. تشغيل البذر: `PERMISSIONS catalog=298 total=308` · `SETTINGS total=27` بعد تقديم تسلسل `SEQ_APP_PERMISSIONS` من 483 إلى 488.
+- [x] **المرحلة 3 — مرآة العميل والإعدادات:** أكواد الصلاحيتين في `permission_codes.dart` (+ التسميات)، حقلا `thermalAutoPrint`/`thermalPaperSize` في `AppConfigModel` (قراءة/كتابة/نسخ)، و`ApiConstants.appConfigPrintSettings`، و`updatePrintSettings` في المستودع و`savePrintSettings` في المزوّد، واختبارات النموذج و`ibac_test`.
+- [x] **المرحلة 4 — طبقة النقل والطباعة:** `ThermalPrinter` + `ThermalTransport` (بلوتوث/شبكة/Wi-Fi Direct)، `ThermalPrinterStore` (تخزين محلي في `SecureStorageService`: `ky_default_thermal_printer` و`ky_thermal_printers` تبقى بعد الخروج)، `esc_pos_raster_builder.dart` (تحويل RGBA إلى نقطية + أمر `GS v 0` + تقسيم الشرائح)، وسطاء TCP/بلوتوث/Wi-Fi Direct، `ThermalPrintService` (قائمة انتظار + `Printing.raster(dpi: 203)` + صفحة اختبار)، أذونات `AndroidManifest.xml`، وقناة `ky_apps/thermal_printer` في `MainActivity.kt` (SPP + WifiP2pManager).
+- [x] **المرحلة 5 — واجهة الإعدادات:** شاشة `invoice_print_settings_screen.dart` (اختيار الطابعة من المقترنة/الشبكة/الواي فاي دايركت + إدخال IP يدوي + اختبار الطباعة + قراءة/تعديل المقاس والمفتاح حسب `print_settings_update`)، وبطاقة «إعدادات الفواتير والطباعة» في `settings_section.dart` خلف `Perm.appConfigPrintSettingsView`.
+- [x] **المرحلة 6 — الربط عند الحفظ:** `create_invoice_screen.dart`: `_maybeAutoPrintThermal` بعد نجاح الحفظ/التعديل بلا فحص صلاحية + حارس `_lastAutoPrintedBillKey` + بديل `Printing.layoutPdf` عند غياب الطابعة أو فشل الاتصال + تلميح واضح، وزر نجاح الطباعة يستخدم المقاس المحفوظ من الإعدادات.
+- [x] **المرحلة 7 — التحقق والتوثيق:** `flutter analyze`: No issues found! · اختبارات Flutter الموجّهة: 50 ناجحة · اختبارات Laravel (`AppConfigTest|IbacCoreTest|TailoringTest`): 49 ناجحة (610 تأكيدات) · Pint نظيف · توثيق السجلات.
+
+## تعطّل بناء Kotlin (2026-12-19 05:23) — Buffy (Freebuff)
+- [x] سبب فشل `compileDebugKotlin`: `isWifiEnabled` و`groupCapability` واجهتان مخفيتان في Android SDK 36 ولا تظهران في مكتبات الترجمة.
+- [x] الإصلاح في `MainActivity.kt`: فحص تفعيل Wi-Fi عبر `WifiManager.isWifiEnabled` بدل `WifiP2pManager.isWifiEnabled`، واستبدال شرط `groupCapability` بحالة `WifiP2pDevice.CONNECTED`، وحذف الدالة المساعدة `groupCapabilityAsInt`.
+- [x] التحقق: `./gradlew :app:compileDebugKotlin` = BUILD SUCCESSFUL (مع تحذير deprecation فقط لـ `BluetoothAdapter.getDefaultAdapter`).
+
+## [2026-12-19 05:33] تحسين تصميم قسم إعدادات التطبيق كبطاقات · Buffy (Freebuff)
+- [x] إعادة تصميم `lib/features/employee_portal/presentation/screens/sections/settings_section.dart`: شبكة بطاقات عرضية متجاوبة (3 أعمدة / عمودان / عمود واحد) لكل قسم.
+- [x] كل بطاقة تعرض الأيقونة والعنوان ووصفاً مختصراً فقط دون خصائص المحتوى الداخلي: الاتصال بالخادم، تهيئة التطبيق، الفواتير والطباعة، الأمان والمصادقة، معلومات التطبيق.
+- [x] الحفاظ على بوابات الصلاحيات لكل بطاقة وعلى مسارات الانتقال الحالية، وحذف مكونات المجموعات القديمة غير المستخدمة.
+
+## [2026-12-19 05:37] تحسين تخطيط بطاقات الإعدادات · Buffy (Freebuff)
+- [x] `settings_section.dart`: السطر الأول يعرض أيقونة القسم ثم العنوان بجانبها ثم أيقونة الدخول (سهم)، والسطر الثاني يعرض الوصف المختصر.
+
+## تحسين نافذة اختيار الطابعة (2026-12-19 05:56) — Buffy (Freebuff)
+- [x] تحويل نافذة اختيار الطابعة من Bottom Sheet إلى نافذة منبثقة بالمنتصف (Dialog) بحد أقصى 560px عرضاً و82% من ارتفاع الشاشة.
+- [x] تقسيم النافذة إلى ثلاثة تبويبات: «بلوتوث» — «شبكة Wi-Fi/LAN» — «Wi-Fi Direct».
+- [x] تبويب البلوتوث يعرض أجهزة فئة الطباعة/التصوير فقط (BluetoothClass IMAGING)؛ وإن لم توجد يعرض جميع الأجهزة المقترنة مع تنبيه.
+- [x] التحقق: `flutter analyze` لا أخطاء في الملفات المعدلة (تحذير unused_import قديم في `cutting_bill_edit_screen.dart`)، و`:app:compileDebugKotlin` = BUILD SUCCESSFUL.
+
+## تحويل مقاس فاتورة الكاشير إلى قائمة منسدلة (2026-12-19 06:03) — Buffy (Freebuff)
+- [x] تغيير حقل «مقاس فاتورة الكاشير الافتراضية» من أزرار اختيار إلى قائمة منسدلة (Dropdown) في صف واحد: التسمية يميناً والقائمة يساراً.
+- [x] التحقق: `flutter analyze` بلا أخطاء في الملفات المعدلة (بقي تحذير `unused_import` غير المتعلق في `cutting_bill_edit_screen.dart`).
+
+## إصلاح تخطيط قسم مقاسات ومواصفات الموديل في اعتماد طلبات التفصيل (2026-12-19 07:19) — Buffy (Freebuff)
+- [x] إعادة بناء تخطيط قسم «مقاسات ومواصفات الموديل» في `approval_workspace_screen.dart`: عمودان متساويان للمقاسات وعمودان للمواصفات توزّعان بالتساوي على كامل مساحة القسم بدل `FittedBox` الذي كان يصغّر الشبكة ويحشرها في البداية.
+- [x] حقل «الملاحظة» أصبح آخر حقل في مجموعة المواصفات ويمتد على عرض عمودي المواصفات كاملاً، وبقية الحقول تتوزع على ارتفاع القسم بلا تمرير طولي أو جانبي.
+- [x] تطبيق نفس التخطيط في وضع التعديل عبر حقول مضغوطة (TextField/DropdownButton) داخل شبكة صفوف مرنة.
+- [x] جعل الشريط العلوي متجاوباً: نقل القوائم الثلاث إلى صف ثانٍ عند العرض < 900px لإصلاح فيض `DropdownButtonFormField` (17px).
+- [x] التحقق: `flutter analyze` على الملف = No issues found.

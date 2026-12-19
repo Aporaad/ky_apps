@@ -126,7 +126,11 @@ class _FakeTailoringCreateRepo extends TailoringCreateRepository {
             ),
           ],
         ),
-        TailoringEditModel(seqNo: 2, styleName: 'بدلة', beneficiary: 'سالم ناصر'),
+        TailoringEditModel(
+          seqNo: 2,
+          styleName: 'بدلة',
+          beneficiary: 'سالم ناصر',
+        ),
       ],
       capability: TailoringEditCapability(
         mode: TailoringEditMode.full,
@@ -194,7 +198,10 @@ void main() {
 
       expect(find.text('أحمد علي'), findsOneWidget);
       expect(find.text('ثوب قطري'), findsOneWidget);
-      expect(find.text('A'), findsNWidgets(2)); // فئة الخياط: عمود الجدول + خانة المواصفات
+      expect(
+        find.text('A'),
+        findsNWidgets(2),
+      ); // فئة الخياط: عمود الجدول + خانة المواصفات
       // أقمشة الموديل الأول (المختار تلقائياً)
       // The first (auto-selected) model's fabrics.
       expect(find.text('قماش كوري'), findsOneWidget);
@@ -211,6 +218,44 @@ void main() {
       expect(find.text('بدلة'), findsNothing);
     },
   );
+
+  testWidgets('model and fabric edit buttons open their own dialogs', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('15408'));
+    await tester.pumpAndSettle();
+
+    final modelEdit = find.byTooltip('تعديل الموديل');
+    await tester.ensureVisible(modelEdit);
+    await tester.tap(modelEdit);
+    await tester.pumpAndSettle();
+    expect(find.text('تعديل الموديل رقم 1'), findsOneWidget);
+    expect(find.text('مقاسات سابقة'), findsOneWidget);
+    expect(find.text('حفظ الفاتورة'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    final fabricEdit = find.byTooltip('تعديل القماش');
+    await tester.ensureVisible(fabricEdit);
+    await tester.tap(fabricEdit);
+    await tester.pumpAndSettle();
+    expect(find.text('تعديل القماش — قماش كوري'), findsOneWidget);
+    expect(find.text('حفظ التعديل'), findsOneWidget);
+    expect(find.text('حذف القماش'), findsOneWidget);
+    expect(find.text('تغيير القماش الرئيسي'), findsOneWidget);
+    expect(find.text('حفظ الفاتورة'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('approval workspace survives a narrow phone without overflow', (
     tester,
@@ -231,6 +276,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('قماش كوري'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    final editChip = find.widgetWithText(FilterChip, 'تعديل');
+    await tester.ensureVisible(editChip);
+    await tester.tap(editChip);
+    await tester.pumpAndSettle();
+
+    expect(find.text('قيد التعديل'), findsOneWidget);
+    expect(find.text('الملاحظة'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

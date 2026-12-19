@@ -8474,3 +8474,75 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
 - **الاختبارات**: ملف جديد `test/features/tailoring/cutting_bill_thermal_receipt_pdf_builder_test.dart` (المصنّعات، غياب الدفع، إنتاج PDF للمقاسين)، وتحديث `cutting_bill_view_screen_test.dart` (خيارا الكاشير في قائمة الطباعة وعدم ظهورهما في التصدير). `flutter analyze`: No issues found، والاختبارات الموجّهة (المولّد + شاشة الاستعراض + الاعتماد): 38 ناجحة.
 - **لا تغيير في قاعدة البيانات أو الخادم**.
 - **2026-12-19 02:01 — إزالة كلمة «ثوب» من اسم الموديل في سند الكاشير (Buffy — Freebuff):** أُضيفت `_stripThobWord` في `cutting_bill_thermal_receipt_pdf_builder.dart` وتُطبَّق على اسم الموديل في `ThermalReceiptData.fromDetail` (حيث كان يأتي من دمج `type_name` مع `shape_name` = «ثوب») و`fromDraft`. المصدر كان اسم الشكل في القاموس القديم وليس نصاً ثابتاً في الواجهة. حُدِّث اختبار المولّد.
+
+---
+
+## [2026-12-19 04:39] تنفيذ خطة «الطباعة التلقائية لفاتورة الكاشير» — المراحل 1–7 (Buffy / Freebuff)
+
+**الخادم (Laravel):**
+- `app/Support/PermissionCatalog.php`: إضافة `print_settings_view` («عرض إعدادات الفواتير والطباعة») و`print_settings_update` («تعديل إعدادات الفواتير والطباعة») تحت `app_config.extra` + تسميتاهما في `humanize()`. الكتالوج 296 ⇒ **298**.
+- `app/Support/AppConfig.php`: ثابتا `THERMAL_AUTO_PRINT='thermal_auto_print'` و`THERMAL_PAPER_SIZE='thermal_paper_size'`، قيمتاهما في `DEFAULTS` (`'0'`/`'80'`)، `PRINT_KEYS` (غير مدرجين في `WRITABLE_KEYS`)، `ALLOWED_PAPER_SIZES=['80','58']`، دخولهما في `publicPayload()` و`keys()`.
+- `app/Http/Controllers/AppConfigController.php`: `update()` يرفض أي مفتاح من `PRINT_KEYS` بـ 403؛ `printSettings()` ← `GET /app-config/print-settings`؛ `updatePrintSettings()` ← `PUT /app-config/print-settings` (تحقق من bool/'0'/'1' ومن '80'/'58'، جسم فارغ 422، معاملة واحدة + `flush` + سجل نشاط `app_config.print_settings_update`)، وتسميات احتياطية في `labels()`.
+- `routes/api.php`: المساران داخل `auth:sanctum` خلف `permission:app_config.print_settings_view` و`permission:app_config.print_settings_update`.
+- اختبارات: `tests/Feature/AppConfigTest.php` (+5 اختبارات: حماية المسارين، القراءة والحمولة العامة، رفض القيم الخاطئة/الجسم الفارغ، رفض المفتاحين في `PUT /app-config`، حفظ ذهاب-إياب بلا تغيير)، وتحديث عدّادات الكتالوج في `IbacCoreTest`/`TailoringTest`/`FinanceTest`/`SalesTest` إلى 298، وعدد تعريفات الإعدادات في `IbacCoreTest` 25 ⇒ 27.
+
+**قاعدة البيانات (Oracle):**
+- `database/oracle/19_thermal_auto_print.sql` (جديد، نمط CP-1256 لـ`NAME_AR`/`DESCRIPTION_AR` مع قسمي تحقّق وتراجع).
+- `database/oracle/02_ibac_seed.php`: صفّا `thermal_auto_print` (`bool`, `'0'`, SORT 150) و`thermal_paper_size` (`string`, `'80'`, SORT 155).
+- التشغيل الحي: إعادة البذر أدرجت 10 صفوف صلاحية وحدّثت 288 (`total=308`)؛ تم تقديم `SEQ_APP_PERMISSIONS` (كانت 483 وأعلى معرّف 487) قبل البذر؛ `APP_SETTINGS total=27`. تحقّق: الصلاحيتان موجودتان والصفّان بالقيم `0/bool/150` و`80/string/155`. كل SQL موثّق في `db_commends.md`.
+
+**عميل Flutter (`lib/`):**
+- `core/constants/permission_codes.dart`: `appConfigPrintSettingsView`/`appConfigPrintSettingsUpdate` + إضافتهما إلى `allPermissionCodes` وتسميتَي `permActionLabels`.
+- `core/constants/api_constants.dart`: `appConfigPrintSettings = '/app-config/print-settings'`.
+- `features/app_config/data/models/app_config_model.dart`: حقلا `thermalAutoPrint` (bool، افتراضي false) و`thermalPaperSize` (`'80'`/`'58'`، افتراضي `'80'`) مع قراءة دفاعية بمفتاحين، `copyWith`، وعدم إرسالهما في `toJsonForUpdate()`.
+- `app_config_repository.dart`: `updatePrintSettings({autoPrint, paperSize})` عبر `PUT /app-config/print-settings`.
+- `app_config_notifier.dart`: `savePrintSettings(...)` يحدّث الحالة والكاش فقط عند نجاح الخادم، ورسائل خطأ عربية لـ 403/422/انقطاع.
+- `core/storage/secure_storage_service.dart`: مفاتيح `ky_default_thermal_printer` و`ky_thermal_printers` ودوالها — لا تُمسح في `clearAll()`/`clearApiScopedData()`، يُمسح الكل في `purgeEverything()`.
+- `core/printing/` (جديد): `models/thermal_printer.dart`، `services/thermal_printer_store.dart`، `services/esc_pos_raster_builder.dart` (تحويل RGBA/رمادي إلى نقطية أحادية بت + أمر `ESC @`/`GS v 0`/`ESC d`/`GS V 66 0` + تقسيم الشرائح)، `services/thermal_print_service.dart` (قائمة انتظار تسلسلية، `Printing.raster(dpi: 203)`، طباعة سند/صفحة اختبار، `thermalPaperSizeFromValue`)، `transports/tcp_printer_transport.dart` (Socket:9100 للشبكة وWi-Fi Direct)، `transports/bluetooth_printer_transport.dart` و`transports/wifi_direct_printer_transport.dart` فوق `MethodChannel('ky_apps/thermal_printer')`.
+- `features/app_config/presentation/screens/invoice_print_settings_screen.dart` (جديد): الطابعة الافتراضية (مقترنة بلوتوث/شبكة بإدخال IP/واي فاي دايركت مع بحث وإدخال IP) + اختبار الطباعة + مقاس 80/58 + مفتاح الطباعة التلقائية + حفظ للخادم؛ للقراءة فقط عند غياب `print_settings_update`.
+- `settings_section.dart`: بطاقة «إعدادات الفواتير والطباعة» خلف `PermissionGate(Perm.appConfigPrintSettingsView)` في التخطيطين الواسع والضيق.
+- `create_invoice_screen.dart`: `_maybeAutoPrintThermal` بعد نجاح الحفظ/التعديل بلا فحص صلاحية: مفتاح مفعّل + طابعة ⇒ طباعة مباشرة؛ مفتاح مفعّل بلا طابعة ⇒ تلميح + نافذة الطباعة؛ فشل مباشر ⇒ رسالة سبب + بديل `Printing.layoutPdf`؛ حارس `_lastAutoPrintedBillKey`؛ زر الطباعة الافتراضي يستخدم المقاس المحفوظ.
+- `android/app/src/main/AndroidManifest.xml`: أذونات `BLUETOOTH_CONNECT`/`BLUETOOTH_SCAN`/`NEARBY_WIFI_DEVICES`/`ACCESS_WIFI_STATE`/`CHANGE_WIFI_STATE` مع `maxSdkVersion` للأذونات القديمة.
+- `android/app/src/main/kotlin/com/alkaboudy/app/MainActivity.kt`: قناة `ky_apps/thermal_printer` — طلب الأذونات، قائمة البلوتوث المقترنة، طباعة SPP (UUID 00001101-0000-1000-8000-00805F9B34FB)، اكتشاف Wi-Fi Direct عبر `WifiP2pManager`.
+- اختبارات: `test/app_config_model_test.dart` (+3)، `test/ibac_test.dart` (+1)، `test/core/printing/esc_pos_raster_builder_test.dart` (جديد).
+
+**التحقق:** `flutter analyze` = No issues found! · `flutter test` الموجّه (النموذج + ibac + ESC/POS + مولّد السند): **50 ناجحة** · `php artisan test --filter='AppConfigTest|IbacCoreTest|TailoringTest'`: **49 ناجحة (610 تأكيدات)** · `php -l` و`vendor/bin/pint --dirty` نظيفان.
+
+**ملاحظات:** لم تُختبر الطباعة الفعلية على أجهزة طابعات (بلوتوث/شبكة/Wi-Fi Direct) هنا ولا بناء APK/Kotlin. القرار: قوائم 80/58 الصريحة في شاشة الاستعراض ومساحة الاعتماد بقيت كتجاوز يدوي، والافتراضي في الطباعة التلقائية وزر نافذة النجاح يتبع `thermal_paper_size`.
+
+## 2026-12-19 05:23 — Buffy (Freebuff)
+- **المشكلة:** فشل `:app:compileDebugKotlin` بسبب `Unresolved reference 'isWifiEnabled'` (سطر 177) و`Unresolved reference 'groupCapability'` (سطر 211) في `MainActivity.kt`. السبب أن العضوين مخفيان (hidden API) في Android SDK 36.
+- **التعديل:** `android/app/src/main/kotlin/com/alkaboudy/app/MainActivity.kt`:
+  - استيراد `android.net.wifi.WifiManager` واستخدام `wifiManager.isWifiEnabled` لفحص تفعيل Wi-Fi.
+  - اعتبار الجهاز المتصل (`WifiP2pDevice.CONNECTED`) مالك مجموعة بعنوان `192.168.49.1` بدل فحص `groupCapability`.
+  - حذف الدالة `groupCapabilityAsInt`.
+- **التحقق:** `./gradlew :app:compileDebugKotlin` = BUILD SUCCESSFUL (تحذيران deprecation فقط في `BluetoothAdapter.getDefaultAdapter`).
+- لم يُختبر التطبيق على الجهاز بعد هذا الإصلاح.
+
+## 2026-12-19 05:33 — Buffy (Freebuff)
+- **التغيير:** `lib/features/employee_portal/presentation/screens/sections/settings_section.dart` أعيد تصميمه ليعرض الأقسام كبطاقات عرضية في شبكة متجاوبة (3 أعمدة عند ≥880px، عمودان عند ≥560px، عمود واحد على الهاتف)، وكل بطاقة تحتوي الأيقونة والعنوان ووصفاً مختصراً فقط.
+- **البطاقات:** إعدادات الاتصال بالخادم (`Perm.appConfigApiManage` → `/api-settings`)، تهيئة التطبيق (`Perm.appConfigUpdate` → `AppConfigScreen`)، إعدادات الفواتير والطباعة (`Perm.appConfigPrintSettingsView` → `InvoicePrintSettingsScreen`)، الأمان والمصادقة (`/security-settings`)، ومعلومات التطبيق (`AppInfoScreen`).
+- **حذف:** المكونات القديمة `_SettingsGroup` و`_SettingsTile` و`_SettingsDivider` و`_FontSizeTile` بعد إزالة عناصرها الداخلية.
+- **التحقق:** `flutter analyze` نظيف؛ لم تُجرَ معاينة بصرية للواجهة.
+
+## 2026-12-19 05:37 — Buffy (Freebuff)
+- **التغيير:** `settings_section.dart` — بطاقة `_SettingsCard` أصبح تخطيطها: السطر الأول (أيقونة القسم + العنوان بجانبها + سهم الدخول)، والسطر الثاني وصف مختصر.
+- **التحقق:** `flutter analyze` على الملف نظيف؛ لم تُجرَ معاينة بصرية.
+
+## 2026-12-19 05:56 — Buffy (Freebuff)
+- `lib/features/app_config/presentation/screens/invoice_print_settings_screen.dart`: نافذة `_PrinterPickerDialog` منبثقة بالمنتصف بـ `DefaultTabController` وثلاثة تبويبات (بلوتوث / شبكة Wi-Fi/LAN / Wi-Fi Direct)، مع بطاقات أجهزة، وزر إضافة يدوي في كل تبويب، وعرض الطابعات المحفوظة، وتصفية البلوتوث لفئة الطباعة فقط مع بديل يعرض كل المقترن عند عدم وجود تطابق.
+- `lib/core/printing/transports/bluetooth_printer_transport.dart`: `pairedDevices()` يعيد الآن `isPrinter` لكل جهاز.
+- `android/app/src/main/kotlin/com/alkaboudy/app/MainActivity.kt`: `bluetoothPairedDevices` يرسل `isPrinter` اعتماداً على `BluetoothClass.Device.Major.IMAGING`.
+- **التحقق:** `:app:compileDebugKotlin` = BUILD SUCCESSFUL؛ `flutter analyze` بلا أخطاء في الملفات المعدلة (تحذير `unused_import` في `cutting_bill_edit_screen.dart` غير متعلق). لم أعاين الواجهة بصرياً.
+
+## 2026-12-19 06:03 — Buffy (Freebuff)
+- `lib/features/app_config/presentation/screens/invoice_print_settings_screen.dart`: استبدال `RadioListTile` لمقاس الورق بـ `DropdownButtonFormField<String>` داخل `Row` واحدة (التسمية + القائمة)، بخيارين 80 مم و58 مم، ويبقى معطلاً بلا صلاحية تعديل.
+- **التحقق:** `flutter analyze` نظيف للملفات المعدلة. لم أعاين الواجهة بصرياً.
+
+## 2026-12-19 07:19 — Buffy (Freebuff)
+- `lib/features/production_line/presentation/screens/approval/approval_workspace_screen.dart`:
+  - إزالة `FittedBox.scaleDown` من عرض مقاسات ومواصفات الموديل واستبداله بشبكة أعمدة بعرض وارتفاع القسم: `_sectionGroup` + `_detailFieldCard` + `_fullWidthNoteCard` (الملاحظة آخر حقل بعرض عمودي المواصفات).
+  - إعادة بناء `_measurementsEditBody` بنفس تخطيط العرض مع `_editGrid` و`_editFieldRow` و`_inlineInputDecoration` (حقول مضغوطة بلا تمرير).
+  - زيادة مرونة قسم المقاسات (`flex: 5` وارتفاع ثابت 150 في الوضع المضغوط).
+  - `_topBar`: `LayoutBuilder` ينقل القوائم إلى صف ثانٍ عند العرض < 900px لإصلاح فيض `DropdownButtonFormField`.
+- **التحقق:** `flutter analyze lib/features/production_line/presentation/screens/approval/approval_workspace_screen.dart` = No issues found. لم أعاين الواجهة بصرياً.
