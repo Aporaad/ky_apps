@@ -60,6 +60,13 @@ class SecureStorageService {
   // prefill it. Only `purgeEverything` or the field's clear button removes it; never clearAll().
   static const String _lastUsernameKey = 'ky_last_username';
 
+  // الطابعة الافتراضية للفواتير وقائمة الطابعات المعروفة — إعداد جهاز لا حالة جلسة:
+  // تبقى بعد تسجيل الخروج وتبديل الفرع، ويمسحها `purgeEverything` وحده.
+  // Default invoice printer and known printers list — device-level, not session state:
+  // survive logout and branch switching; only `purgeEverything` removes them.
+  static const String _defaultThermalPrinterKey = 'ky_default_thermal_printer';
+  static const String _thermalPrintersKey = 'ky_thermal_printers';
+
   /// حفظ رمز الوصول (Token)
   Future<void> saveToken(String token) async {
     await _storage.write(key: _tokenKey, value: token);
@@ -419,6 +426,45 @@ class SecureStorageService {
   /// Delete the local API-settings password hash.
   Future<void> deleteApiPasswordHash() async {
     await _storage.delete(key: _apiPasswordHashKey);
+  }
+
+  // ── الطابعة الحرارية الافتراضية (محلية على الجهاز) ───────
+  // Default thermal printer (device-local).
+
+  /// حفظ سجل الطابعة الافتراضية كـ JSON
+  /// Persist the default printer record as JSON.
+  Future<void> saveDefaultThermalPrinter(String json) async {
+    await _storage.write(key: _defaultThermalPrinterKey, value: json);
+  }
+
+  /// قراءة سجل الطابعة الافتراضية (null = لا طابعة محددة)
+  /// Read the default printer record (null means none selected).
+  Future<String?> getDefaultThermalPrinter() async {
+    return _storage.read(key: _defaultThermalPrinterKey);
+  }
+
+  /// حذف الطابعة الافتراضية
+  /// Delete the default printer.
+  Future<void> deleteDefaultThermalPrinter() async {
+    await _storage.delete(key: _defaultThermalPrinterKey);
+  }
+
+  /// حفظ قائمة الطابعات المعروفة كـ JSON
+  /// Persist the known printers list as JSON.
+  Future<void> saveThermalPrinters(String json) async {
+    await _storage.write(key: _thermalPrintersKey, value: json);
+  }
+
+  /// قراءة قائمة الطابعات المعروفة (null = لم يُحفظ شيء بعد)
+  /// Read the known printers list (null means nothing saved yet).
+  Future<String?> getThermalPrinters() async {
+    return _storage.read(key: _thermalPrintersKey);
+  }
+
+  /// حذف قائمة الطابعات المعروفة
+  /// Delete the known printers list.
+  Future<void> deleteThermalPrinters() async {
+    await _storage.delete(key: _thermalPrintersKey);
   }
 
   // ── تخطيط الواجهة الرئيسية (الاختصارات) ──────────────────

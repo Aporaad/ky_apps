@@ -384,6 +384,12 @@ class Perm {
   static const String appConfigView = 'app_config.view';
   static const String appConfigUpdate = 'app_config.update';
   static const String appConfigApiManage = 'app_config.api_manage';
+  // إعدادات الفواتير والطباعة (الطابعة الافتراضية محلية على الجهاز)
+  // Invoice & print settings (the default printer is device-local).
+  static const String appConfigPrintSettingsView =
+      'app_config.print_settings_view';
+  static const String appConfigPrintSettingsUpdate =
+      'app_config.print_settings_update';
 
   // ── الخدمات والمزودون / services ─────────────────────────
   static const String servicesWildcard = 'services.*';
@@ -715,6 +721,8 @@ const List<String> allPermissionCodes = [
   Perm.appConfigView,
   Perm.appConfigUpdate,
   Perm.appConfigApiManage,
+  Perm.appConfigPrintSettingsView,
+  Perm.appConfigPrintSettingsUpdate,
   Perm.servicesWildcard,
   Perm.servicesView,
   Perm.servicesUpdate,
@@ -897,6 +905,8 @@ const Map<String, String> permActionLabels = {
   'terminate': 'إنهاء الجلسة',
   'security_manage': 'إدارة حساسة',
   'api_manage': 'إدارة اتصال API',
+  'print_settings_view': 'عرض إعدادات الطباعة',
+  'print_settings_update': 'تعديل إعدادات الطباعة',
   'settings_manage': 'إدارة إعدادات الخدمات',
   'subscriptions_manage': 'إدارة الاشتراكات',
   'reveal_credentials': 'إظهار بيانات الدخول',

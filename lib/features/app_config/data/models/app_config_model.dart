@@ -26,6 +26,8 @@ class AppConfigModel {
     this.companyNameEn = '',
     this.companyAddressEn = '',
     this.companyServices = '',
+    this.thermalAutoPrint = false,
+    this.thermalPaperSize = '80',
   });
 
   // ── معلومات الشركة / company info ────────────────────────
@@ -51,6 +53,14 @@ class AppConfigModel {
   /// default, and the screen omits the paragraph rather than showing a blank line. Capped at
   /// 400 chars on both client and server (the `SETTING_VALUE` column is tighter than that).
   final String companyServices;
+
+  /// مفتاح «طباعة الكاشير تلقائياً بعد الحفظ» — من `APP_SETTINGS.thermal_auto_print`
+  /// The cashier auto-print switch after saving — from `APP_SETTINGS.thermal_auto_print`.
+  final bool thermalAutoPrint;
+
+  /// مقاس فاتورة الكاشير الافتراضية: `'80'` أو `'58'` — من `APP_SETTINGS.thermal_paper_size`
+  /// The default cashier receipt paper size ('80' or '58') — from `APP_SETTINGS.thermal_paper_size`.
+  final String thermalPaperSize;
 
   /// رقم الشركة الافتراضي — يُستعمل حين تصل القيمة فارغة (كاش قديم أو صف غير مضبوط)
   /// The default company number — used when the stored value arrives blank (a stale cache or an
@@ -106,6 +116,8 @@ class AppConfigModel {
       companyNameEn: "ALKABODI FOR MEN's TAILORING",
       companyAddressEn: '',
       companyServices: '',
+      thermalAutoPrint: false,
+      thermalPaperSize: '80',
       primaryColor: AppPalette.primary,
       secondaryColor: AppPalette.accent,
       backgroundColor: AppPalette.background,
@@ -146,6 +158,12 @@ class AppConfigModel {
       companyServices: _readString(
         src['company_services'] ?? src['COMPANY_SERVICES'],
         '',
+      ),
+      thermalAutoPrint: _readBool(
+        src['thermal_auto_print'] ?? src['THERMAL_AUTO_PRINT'],
+      ),
+      thermalPaperSize: _readPaperSize(
+        src['thermal_paper_size'] ?? src['THERMAL_PAPER_SIZE'],
       ),
       primaryColor: _parseHexColor(
         src['theme_primary_color'],
@@ -209,6 +227,8 @@ class AppConfigModel {
     Color? textPrimaryColor,
     Color? textSecondaryColor,
     String? fontFamily,
+    bool? thermalAutoPrint,
+    String? thermalPaperSize,
   }) {
     return AppConfigModel(
       companyName: companyName ?? this.companyName,
@@ -225,6 +245,8 @@ class AppConfigModel {
       textPrimaryColor: textPrimaryColor ?? this.textPrimaryColor,
       textSecondaryColor: textSecondaryColor ?? this.textSecondaryColor,
       fontFamily: fontFamily ?? this.fontFamily,
+      thermalAutoPrint: thermalAutoPrint ?? this.thermalAutoPrint,
+      thermalPaperSize: thermalPaperSize ?? this.thermalPaperSize,
     );
   }
 
@@ -249,6 +271,22 @@ class AppConfigModel {
     if (value == null) return fallback;
     final text = value.toString().trim();
     return text.isEmpty ? fallback : text;
+  }
+
+  /// قراءة قيمة منطقية دفاعية: تقبل `true/false` و`1/0` و`'1'/'0'`
+  /// Defensive boolean read: accepts true/false, 1/0 and '1'/'0'.
+  static bool _readBool(Object? value) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    final text = value?.toString().trim().toLowerCase();
+    return text == '1' || text == 'true' || text == 'yes' || text == 'on';
+  }
+
+  /// قراءة مقاس الورق: `'58'` أو `'80'`؛ أي قيمة أخرى تعود إلى `'80'`
+  /// Defensive paper-size read: '58' or '80'; anything else falls back to '80'.
+  static String _readPaperSize(Object? value) {
+    final text = value?.toString().trim();
+    return text == '58' ? '58' : '80';
   }
 
   /// تحليل لون سداسي `#RRGGBB` مع الرجوع إلى [fallback] عند أي صيغة غير صالحة

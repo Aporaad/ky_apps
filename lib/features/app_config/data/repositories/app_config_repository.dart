@@ -84,6 +84,40 @@ class AppConfigRepository {
     return config;
   }
 
+  /// حفظ إعدادات الفواتير والطباعة عبر `PUT /app-config/print-settings`
+  /// Save invoice & print settings via `PUT /app-config/print-settings`.
+  ///
+  /// يعيد `(autoPrint, paperSize)` كما أعادها الخادم. يرمي DioException عند فشل
+  /// الشبكة/الصلاحية/التحقق ليعرضه المزوّد برسالة واضحة (لا حفظ متفائل).
+  /// Returns the server's (autoPrint, paperSize). Throws DioException on
+  /// network/permission/validation failure so the notifier can show a clear message.
+  Future<({bool autoPrint, String paperSize})> updatePrintSettings({
+    bool? autoPrint,
+    String? paperSize,
+  }) async {
+    final body = <String, dynamic>{};
+    if (autoPrint != null) body['thermal_auto_print'] = autoPrint ? '1' : '0';
+    if (paperSize != null) body['thermal_paper_size'] = paperSize;
+
+    final response = await _dio.put<dynamic>(
+      ApiConstants.appConfigPrintSettings,
+      data: body,
+    );
+    final data = response.data;
+    if (data is Map<String, dynamic> && data['success'] == true) {
+      final payload = data['data'];
+      if (payload is Map<String, dynamic>) {
+        final auto = payload['thermal_auto_print']?.toString();
+        final size = payload['thermal_paper_size']?.toString();
+        return (
+          autoPrint: auto == '1' || auto == 'true',
+          paperSize: size == '58' ? '58' : '80',
+        );
+      }
+    }
+    throw Exception('تعذّر حفظ إعدادات الطباعة على الخادم');
+  }
+
   // ── الكاش الآمن / secure cache ───────────────────────────
 
   /// قراءة التهيئة من الكاش (null = لا كاش بعد) — لا يفشل أبداً على بيانات تالفة

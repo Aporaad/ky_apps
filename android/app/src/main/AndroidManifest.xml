@@ -6,6 +6,25 @@
     <!-- أذونات المصادقة البيومترية -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <uses-permission android:name="android.permission.USE_FINGERPRINT"/>
+    <!-- أذونات طباعة البلوتوث (SPP) — Android 12+ تحتاج CONNECT/SCAN، والأقدم منها
+         تستخدم BLUETOOTH/BLUETOOTH_ADMIN وموقعاً لاكتشاف الأجهزة.
+         Bluetooth SPP printing — Android 12+ needs CONNECT/SCAN; older versions use
+         BLUETOOTH/BLUETOOTH_ADMIN plus location for discovery. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"/>
+    <uses-permission android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN"
+        android:maxSdkVersion="30"/>
+    <!-- أذونات Wi-Fi Direct (طباعة الشبكة المحلية بدون راوتر) -->
+    <!-- Wi-Fi Direct permissions (local-network printing without a router). -->
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES"
+        android:usesPermissionFlags="neverForLocation"/>
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"
+        android:maxSdkVersion="32"/>
     <application
         android:label="الكبودي"
         android:name="${applicationName}"

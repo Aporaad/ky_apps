@@ -177,6 +177,39 @@ class AppConfigNotifier extends Notifier<AppConfigState> {
     }
   }
 
+  /// حفظ إعدادات الفواتير والطباعة (المفتاح والمقاس) على الخادم ثم تحديث الحالة والكاش
+  /// Save the invoice & print settings (switch and paper size) to the server, then update
+  /// state and cache. Returns false and keeps the cache untouched on failure.
+  Future<bool> savePrintSettings({bool? autoPrint, String? paperSize}) async {
+    state = state.copyWith(saving: true, errorMessage: () => null);
+    try {
+      final saved = await _repository.updatePrintSettings(
+        autoPrint: autoPrint,
+        paperSize: paperSize,
+      );
+      final updated = state.config.copyWith(
+        thermalAutoPrint: saved.autoPrint,
+        thermalPaperSize: saved.paperSize,
+      );
+      await _repository.saveToCache(
+        updated,
+        sourceUrl: ref.read(dioClientProvider).baseUrl,
+      );
+      state = state.copyWith(
+        config: updated,
+        saving: false,
+        syncedWithServer: true,
+      );
+      return true;
+    } on Exception catch (e) {
+      state = state.copyWith(
+        saving: false,
+        errorMessage: () => _describePrintError(e),
+      );
+      return false;
+    }
+  }
+
   /// اختيار شعار وحفظه محلياً وتحديث الحالة (ينعكس فوراً بلا إعادة تشغيل)
   /// Pick + save a logo locally and update state (applies immediately, no restart).
   Future<bool> pickAndSaveLogo() async {
@@ -219,6 +252,30 @@ class AppConfigNotifier extends Notifier<AppConfigState> {
   /// تهيئة اللوحة من الحالة الحالية (تُستدعى داخل `main()` قبل runApp)
   /// Seed the palette from current state (called in `main()` before runApp).
   static void applyPalette(AppConfigModel config) => config.applyToPalette();
+
+  /// ترجمة خطأ حفظ إعدادات الطباعة إلى رسالة عربية واضحة
+  /// Translate a print-settings save error into a clear Arabic message.
+  String _describePrintError(Object error) {
+    if (error is DioException) {
+      if (CancelToken.isCancel(error)) return 'تم إلغاء العملية';
+      if (error.response?.statusCode == 403) {
+        return 'لا تملك صلاحية تعديل إعدادات الفواتير والطباعة';
+      }
+      if (error.response?.statusCode == 422) {
+        final body = error.response?.data;
+        if (body is Map && body['message'] != null) {
+          return body['message'].toString();
+        }
+        return 'إعدادات الطباعة غير صالحة';
+      }
+      if (error.type == DioExceptionType.connectionTimeout ||
+          error.type == DioExceptionType.receiveTimeout ||
+          error.type == DioExceptionType.connectionError) {
+        return 'تعذّر الاتصال بالخادم';
+      }
+    }
+    return error.toString().replaceFirst('Exception: ', '');
+  }
 
   /// ترجمة استثنائية Dio إلى رسالة عربية مختصرة
   /// Translate a Dio exception into a short Arabic message.

@@ -27,6 +27,10 @@ class ApiConstants {
   // because the API-settings screen must open even when the server URL is wrong or offline.
   static const String appConfig = '/app-config';
 
+  // إعدادات الفواتير والطباعة — قراءة وتعديل خلف صلاحيتَي app_config.print_settings_*
+  // Invoice & print settings — read and update behind the app_config.print_settings_* grants.
+  static const String appConfigPrintSettings = '/app-config/print-settings';
+
   // مسارات المقاييس الحيوية
   static const String biometricLogin = '/auth/biometric/login';
   static const String biometricRegister = '/auth/biometric/register';
