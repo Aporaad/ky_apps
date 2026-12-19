@@ -2209,7 +2209,6 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       billKind: _billKind,
       customerName: (_customer?.custName ?? _newCustomerName ?? '').trim(),
       models: _models,
-      modelLabel: (model) => _familyLabel(model.family),
       total: total,
       employeeName: ref.read(authNotifierProvider).user?.displayName,
     );

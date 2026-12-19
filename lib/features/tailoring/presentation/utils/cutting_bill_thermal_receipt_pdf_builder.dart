@@ -54,20 +54,53 @@ enum ThermalPaperSize {
 /// The fixed default thermal paper size — 80mm, with 58mm as an explicit option.
 const ThermalPaperSize kThermalReceiptDefaultSize = ThermalPaperSize.mm80;
 
-/// سطر واحد في جدول سند الكاشير: موديل ومستفيد وعدد وإجمالي.
-/// One line in the cashier receipt table: model, beneficiary, count and total.
+/// سطر واحد في جدول سند الكاشير: مستفيد وعدد وإجمالي.
+/// One line in the cashier receipt table: beneficiary, count and total.
 class ThermalReceiptLine {
-  final String modelName;
   final String beneficiary;
   final int qty;
   final double total;
 
   const ThermalReceiptLine({
-    required this.modelName,
     required this.beneficiary,
     required this.qty,
     required this.total,
   });
+}
+
+/// اسم المستفيد المعروض: اسمه إن وُجد، وإلا اسم العميل (طلب المستخدم).
+/// The beneficiary label: their name when present, else the customer name.
+String _beneficiaryLabel(String? value, String customerFallback) {
+  final name = (value ?? '').trim();
+  if (name.isNotEmpty) return name;
+  final fallback = customerFallback.trim();
+  return fallback.isEmpty ? '—' : fallback;
+}
+
+/// تجميع الأسطر في سطر واحد لكل مستفيد، مع جمع العدد والإجمالي (طلب المستخدم).
+/// Group the rows into one line per beneficiary, summing the count and total.
+List<ThermalReceiptLine> _groupLinesByBeneficiary(
+  Iterable<({String beneficiary, int qty, double total})> rows, {
+  required String customerFallback,
+}) {
+  final grouped = <String, ThermalReceiptLine>{};
+  for (final row in rows) {
+    final name = _beneficiaryLabel(row.beneficiary, customerFallback);
+    final existing = grouped[name];
+    grouped[name] =
+        existing == null
+            ? ThermalReceiptLine(
+              beneficiary: name,
+              qty: row.qty,
+              total: row.total,
+            )
+            : ThermalReceiptLine(
+              beneficiary: name,
+              qty: existing.qty + row.qty,
+              total: existing.total + row.total,
+            );
+  }
+  return grouped.values.toList();
 }
 
 /// بيانات سند الكاشير — مستقلة عن مصدرها، تُبنى من تفصيل محفوظ أو من مسودة النموذج.
@@ -118,18 +151,18 @@ class ThermalReceiptData {
     DateTime? printedAt,
   }) {
     final header = detail.header;
-    final lines = <ThermalReceiptLine>[
+    final customerName = header.custName.trim();
+    final lines = _groupLinesByBeneficiary([
       for (final model in detail.models)
-        ThermalReceiptLine(
-          modelName: _stripThobWord(model.displayName),
-          beneficiary: model.beneficiary?.trim() ?? header.custName,
+        (
+          beneficiary: model.beneficiary ?? '',
           qty: model.piecesCount > 0 ? model.piecesCount : model.qty,
           total: model.pieces.fold<double>(
             0,
             (sum, piece) => sum + (piece.price ?? 0),
           ),
         ),
-    ];
+    ], customerFallback: customerName);
     final sumModels = lines.fold<double>(0, (sum, line) => sum + line.total);
     final payment = detail.payment;
     final finalTotal = payment?.total ?? payment?.net ?? sumModels;
@@ -146,8 +179,7 @@ class ThermalReceiptData {
           header.rawDate ??
           _parseBillDate(header.date) ??
           (printedAt ?? DateTime.now()),
-      customerName:
-          header.custName.trim().isEmpty ? '—' : header.custName.trim(),
+      customerName: customerName.isEmpty ? '—' : customerName,
       lines: lines,
       finalTotal: finalTotal,
       employeeName: _cleanName(employeeName),
@@ -166,11 +198,11 @@ class ThermalReceiptData {
     required String customerName,
     required List<TailoringModelDraft> models,
     required double total,
-    String Function(TailoringModelDraft model)? modelLabel,
     String? employeeName,
     DateTime? printedAt,
     DateTime? billTime,
   }) {
+    final name = customerName.trim();
     return ThermalReceiptData(
       companyName: letterhead.nameAr,
       companyAddress: letterhead.addressAr,
@@ -180,16 +212,15 @@ class ThermalReceiptData {
       manualBillNo: manualBillNo,
       billKindName: cuttingBillKindName(billKind) ?? '—',
       billTime: billTime ?? DateTime.now(),
-      customerName: customerName.trim().isEmpty ? '—' : customerName.trim(),
-      lines: <ThermalReceiptLine>[
+      customerName: name.isEmpty ? '—' : name,
+      lines: _groupLinesByBeneficiary([
         for (final model in models)
-          ThermalReceiptLine(
-            modelName: _stripThobWord(modelLabel?.call(model) ?? 'موديل'),
-            beneficiary: model.beneficiary.trim(),
+          (
+            beneficiary: model.beneficiary,
             qty: model.pieces.length,
             total: model.total,
           ),
-      ],
+      ], customerFallback: name),
       finalTotal: total,
       employeeName: _cleanName(employeeName),
       printedAt: printedAt ?? DateTime.now(),
@@ -202,26 +233,14 @@ String _cleanName(String? name) {
   return text.isEmpty ? '—' : text;
 }
 
-/// إزالة كلمة «ثوب» المنفردة من اسم الموديل (طلب المستخدم).
-/// Remove the standalone word «ثوب» from the model name (user request).
-String _stripThobWord(String? name) {
-  final text = (name ?? '').trim();
-  if (text.isEmpty) return text;
-  final cleaned =
-      text
-          .replaceAll(RegExp(r'(^|\s)ثوب(?=\s|$)'), ' ')
-          .replaceAll(RegExp(r'\s+'), ' ')
-          .replaceAll(RegExp(r'^[\s·\-—,]+|[\s·\-—,]+$'), '')
-          .trim();
-  return cleaned.isEmpty ? text : cleaned;
-}
-
-/// تنسيق التاريخ والوقت بالصيغة المطلوبة: YYYY-MM-DD HH:MM.
-/// Format date and time in the required shape: YYYY-MM-DD HH:MM.
+/// تنسيق التاريخ والوقت بصيغة 12 ساعة مع ص/م: YYYY-MM-DD HH:MM ص/م.
+/// Format date and time in 12-hour shape with ص/م: YYYY-MM-DD HH:MM ص/م.
 String formatThermalDateTime(DateTime value) {
   String two(int n) => n.toString().padLeft(2, '0');
+  final hour12 = value.hour % 12 == 0 ? 12 : value.hour % 12;
+  final period = value.hour < 12 ? 'ص' : 'م';
   return '${value.year}-${two(value.month)}-${two(value.day)} '
-      '${two(value.hour)}:${two(value.minute)}';
+      '${two(hour12)}:${two(value.minute)} $period';
 }
 
 /// قراءة تاريخ نصي قد يصل بصيغة العرض DD/MM/YYYY أو ISO.
@@ -325,15 +344,22 @@ Future<Uint8List> buildCuttingBillThermalReceiptPdf({
   final width = size.widthMm * PdfPageFormat.mm;
   final margin = size.marginMm * PdfPageFormat.mm;
   final contentWidth = width - margin * 2;
+  // عرض التفاف النص أقل قليلاً من عرض الصندوق، فلا يتجاوز أي سطر حدّه الأيمن
+  // ويُقصّ طرفه. / Wrap slightly narrower than the box so no line overflows.
+  final textWidth = contentWidth - 1.5;
 
-  final blocks = <pw.Widget>[];
+  // كل سطر يُثبَّت على ارتفاع محسوب صريحاً داخل Stack، فلا يمكن أن يتزحزح سطر أو
+  // يظهر في غير موضعه مهما اختلف حساب المحرك.
+  // Every line is pinned at an explicit offset inside a Stack, so no line can shift
+  // or land in the wrong place whatever the engine computes.
+  final blocks = <(double, pw.Widget)>[];
   var contentHeight = 0.0;
 
   final gap = pw.SizedBox(height: size.bodySize * 0.6);
   final gapHeight = size.bodySize * 0.6;
 
   void addGap() {
-    blocks.add(gap);
+    blocks.add((contentHeight, gap));
     contentHeight += gapHeight;
   }
 
@@ -346,9 +372,10 @@ Future<Uint8List> buildCuttingBillThermalReceiptPdf({
   }) {
     final fs = fontSize ?? size.bodySize;
     final lineHeight = fs * 1.8;
-    final wrapped = _wrapText(text, contentWidth, fs, bold: bold);
+    final wrapped = _wrapText(text, textWidth, fs, bold: bold);
     for (final line in wrapped) {
-      blocks.add(
+      blocks.add((
+        contentHeight,
         pw.SizedBox(
           height: lineHeight,
           child: pw.Text(
@@ -360,7 +387,7 @@ Future<Uint8List> buildCuttingBillThermalReceiptPdf({
             softWrap: false,
           ),
         ),
-      );
+      ));
       contentHeight += lineHeight;
     }
     if (gapAfter) {
@@ -393,14 +420,14 @@ Future<Uint8List> buildCuttingBillThermalReceiptPdf({
   //   'فاتورة: ${data.billKindName} ,رقم : ${data.invoiceLabel}',
   //   align: pw.TextAlign.center,
   // );
-  addLine('التاريخ: ${formatThermalDateTime(data.billTime)}');
+  addLine('تاريخ الفاتورة: ${formatThermalDateTime(data.billTime)}');
   addLine('العميل: ${data.customerName}');
   addGap();
 
-  // ── جدول الموديلات / the models table ──
-  const headers = ['الموديل', 'المستفيد', 'العدد', 'الإجمالي'];
-  const weights = [0.8, 2.1, 0.5, 0.95];
-  const totalWeight = 4.35;
+  // ── جدول المستفيدين / the beneficiaries table ──
+  const headers = ['المستفيد', 'العدد', 'الإجمالي'];
+  const weights = [2.6, 0.6, 1.1];
+  const totalWeight = 4.3;
   final widths = [for (final w in weights) (w / totalWeight) * contentWidth];
   final padH = size == ThermalPaperSize.mm80 ? 2.0 : 1.2;
   final padV = size == ThermalPaperSize.mm80 ? 2.2 : 1.5;
@@ -410,10 +437,7 @@ Future<Uint8List> buildCuttingBillThermalReceiptPdf({
   final rows = <(List<String>, bool)>[
     (headers, true),
     for (final line in data.lines)
-      (
-        [line.modelName, line.beneficiary, '${line.qty}', _money(line.total)],
-        false,
-      ),
+      ([line.beneficiary, '${line.qty}', _money(line.total)], false),
   ];
 
   pw.TableRow buildRow(List<String> cells, bool bold) {
@@ -456,16 +480,21 @@ Future<Uint8List> buildCuttingBillThermalReceiptPdf({
   }
 
   final reversedWidths = widths.reversed.toList();
-  blocks.add(
+  final tableTop = contentHeight;
+  final tableRows = <pw.TableRow>[
+    for (final row in rows) buildRow(row.$1, row.$2),
+  ];
+  blocks.add((
+    tableTop,
     pw.Table(
       border: pw.TableBorder.all(color: PdfColors.black, width: 0.4),
       columnWidths: {
         for (var i = 0; i < reversedWidths.length; i++)
           i: pw.FixedColumnWidth(reversedWidths[i]),
       },
-      children: [for (final row in rows) buildRow(row.$1, row.$2)],
+      children: tableRows,
     ),
-  );
+  ));
   addGap();
 
   // ── الإجمالي والختام / the total and the closing lines ──
@@ -488,23 +517,33 @@ Future<Uint8List> buildCuttingBillThermalReceiptPdf({
     align: pw.TextAlign.center,
   );
   addLine(separator, align: pw.TextAlign.center);
+  // سطرا الختام يبقى كل منهما في آخر الورقة، والوقت بصيغة 12 ساعة (طلب المستخدم).
+  // The two closing lines stay at the end of the paper, the time in 12-hour shape.
   addLine(
-    'الموظف: ${data.employeeName} -تم الطباعة بتاريخ '
-    '${formatThermalDateTime(data.printedAt)}',
+    'الموظف: ${data.employeeName} , تاريخ الطباعة: ${formatThermalDateTime(data.printedAt)}',
     fontSize: size.smallSize,
     align: pw.TextAlign.center,
   );
+  addLine(' ', fontSize: size.smallSize, align: pw.TextAlign.center);
+  addLine('- ', fontSize: size.smallSize, align: pw.TextAlign.center);
 
-  final pageHeight = contentHeight + margin * 2 + 2;
+  final pageHeight = contentHeight + margin * 2 + 4;
   final doc = pw.Document(theme: theme);
   doc.addPage(
     pw.Page(
       pageFormat: PdfPageFormat(width, pageHeight),
       margin: pw.EdgeInsets.all(margin),
       build:
-          (context) => pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-            children: blocks,
+          (context) => pw.Stack(
+            children: [
+              for (final block in blocks)
+                pw.Positioned(
+                  top: block.$1,
+                  left: 0,
+                  right: 0,
+                  child: block.$2,
+                ),
+            ],
           ),
     ),
   );

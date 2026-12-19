@@ -3108,3 +3108,45 @@ SUM(CASE WHEN m.P_QTY < 0 AND NVL(m.BILL_DOC_TYPE, -1) <> 2
 
 ## 2026-12-19 06:03 — Buffy (Freebuff)
 - لا تغيير على قاعدة البيانات في تحويل حقل مقاس الورق إلى قائمة منسدلة.
+
+## 2026-12-19 19:07 — Buffy (Freebuff)
+- لا تغيير على قاعدة البيانات في تعديل قالب سند الكاشير للفاتورة التفصيلية.
+
+## [2026-12-19 19:44] نسخ احتياطي تلقائي لمخطط ACCOUNTS كل 30 دقيقة (Buffy / Freebuff)
+
+**بلا أي تغيير على جداول الأعمال.** أُنشئت الكائنات التالية في مخطط `ACCOUNTS`:
+
+- **جدول `APP_BACKUP_HISTORY`:** أعمدة `BACKUP_ID` (PK)، `DUMPFILE`، `LOGFILE`، `STARTED_ON`، `FINISHED_ON`، `STATUS` (`RUNNING`/`SUCCESS`/`FAILED`)، `ERROR_MSG`، `FILE_BYTES`. مع التسلسل `SEQ_APP_BACKUP_HISTORY`.
+- **الإجراء `APP_ACCOUNTS_BACKUP(p_keep DEFAULT 8)`:** معاملة مستقلة (`PRAGMA AUTONOMOUS_TRANSACTION`)، يفتح مهمة `DBMS_DATAPUMP.OPEN('EXPORT','SCHEMA',...)` ويضيف الملفين إلى `PUBLIC_FILE` (`C:\ultramsg-bridge\public`)، ثم `METADATA_FILTER SCHEMA_EXPR IN ('ACCOUNTS')` و`START_JOB` و`WAIT_FOR_JOB(v_handle, v_state)` (في 11gR2 الوسيط الثاني هو `job_state OUT VARCHAR2`، وليس timeout — استخدام رقم هنا يعطي `ORA-06502`). بعد النجاح يسجل `SUCCESS` وحجم الملف عبر `UTL_FILE.FGETATTR`، وفي حال الفشل يسجل `ERROR_MSG` مع backtrace. أخيراً يحذف أقدم النسخ الناجحة الزائدة عن `p_keep` (الملف DMP والسجل LOG) عبر `UTL_FILE.FREMOVE`.
+- **المهمة `APP_ACCOUNTS_BACKUP_JOB`:** `DBMS_SCHEDULER`، النوع `STORED_PROCEDURE`، التكرار `FREQ=MINUTELY; INTERVAL=30`، مفعّلة.
+- **أسماء الملفات:** `FULLEXPDP11_YYYYMMDD_HH24MI.DMP` و`EXP_DATA11_YYYYMMDD_HH24MI.LOG` — اسم فريد لكل تشغيل لأن Data Pump يرفض الكتابة فوق ملف موجود.
+- **سياسة الاحتفاظ:** آخر 8 نسخ ناجحة (تغطي 4 ساعات) لأن قرص C: فيه ~16GB حر فقط وكل نسخة ~291MB (48 نسخة يومياً = ~13.8GB).
+- **التحقق الحي:** تصدير فعلي نجح في ~25–45 ثانية بحجم 291,446,784 بايت؛ `DBMS_SCHEDULER.RUN_JOB` أعاد `SUCCEEDED`؛ اختبار الاحتفاظ على آخر نسختين حذف الملفات الأقدم وبقيت نسختان؛ `NEXT_RUN_DATE = 2026-12-19 20:03:59`.
+- الملف المكافئ: `kyApp_API/database/oracle/20_auto_backup_accounts.sql`. كل SQL موثّق في `db_commends.md`.
+
+## 2026-12-19 20:17 — Buffy (Freebuff)
+- لا تغيير في قاعدة البيانات. التعديل كله في مولّد PDF لسند الكاشير واختباره.
+
+## 2026-12-19 20:32 — Buffy (Freebuff)
+**بلا أي تغيير على جداول الأعمال.** أُنشئت الكائنات التالية في مخطط `ACCOUNTS` إلى جانب كائنات نسخ الـ 30 دقيقة:
+
+- **جدول `APP_BACKUP_HISTORY_5M`:** نفس أعمدة `APP_BACKUP_HISTORY` (`BACKUP_ID` PK، `DUMPFILE`، `LOGFILE`، `STARTED_ON`، `FINISHED_ON`، `STATUS`، `ERROR_MSG`، `FILE_BYTES`) مع التسلسل `SEQ_APP_BACKUP_HISTORY_5M`.
+- **الإجراء `APP_ACCOUNTS_BACKUP_5M(p_keep DEFAULT 10)`:** معاملة مستقلة، تصدير Data Pump لمخطط `ACCOUNTS` إلى `PUBLIC_FILE`، ملف `FULLEXPDP11_5M_YYYYMMDD_HH24MI.DMP` وسجل `EXP_DATA11_5M_YYYYMMDD_HH24MI.LOG`، يحذف أقدم النسخ الزائدة عن 10 (DMP وLOG وسجل).
+- **المهمة `APP_ACCOUNTS_BACKUP_5M_JOB`:** `STORED_PROCEDURE`، التكرار `FREQ=MINUTELY; INTERVAL=5`، مفعّلة.
+- **لماذا كائنات مستقلة:** إجراء الـ 30 دقيقة يحتفظ بآخر 8 نسخ من جدوله ويحذف الباقي؛ الفصل يمنع حذف نسخ الـ 5 دقائق.
+- **التحقق الحي:** أول تشغيل مجدول تلقائي 20:30:45 → `SUCCEEDED`، الحجم 291,471,360 بايت، المدة ~21 ثانية، السجل `BACKUP_ID=1 STATUS=SUCCESS`؛ `RUN_COUNT=1 FAILURE_COUNT=0`؛ `NEXT_RUN_DATE=2026-12-19 20:35:44`. مهمة الـ 30 دقيقة باقية كما هي.
+- **مساحة القرص (C:):** متبقٍ ~15GB. نسخ الـ 5 دقائق (10 × 278MB ≈ 2.8GB) + نسخ الـ 30 دقيقة (8 × 278MB ≈ 2.2GB) ≈ 5GB إجمالاً.
+- الملف المكافئ: `kyApp_API/database/oracle/21_auto_backup_accounts_5min.sql`. كل SQL موثّق في `db_commends.md`.
+## 2026-12-19 20:52 — Buffy (Freebuff)
+- لا تغيير في قاعدة البيانات. هذه الجولة تعديل عميل فقط (أوامر ESC/POS وتنسيق PDF)، ولا SQL ولا هجرات.
+
+
+## 2026-12-19 21:03 — Buffy (Freebuff)
+**بلا أي تغيير على جداول الأعمال.** تعديل هيكل تسجيل النسخ الاحتياطي في مخطط `ACCOUNTS`:
+
+- **`APP_BACKUP_HISTORY` (الجدول الوحيد للسجل):** أُضيف عمود `BACKUP_TYPE VARCHAR2(10) DEFAULT '30MIN'` لتمييز نوع الجدولة (`'30MIN'` أو `'5MIN'`). الصفوف السابقة أخذت القيمة الافتراضية `'30MIN'`.
+- **حذف الكائنات المكررة:** نُقلت صفوف `APP_BACKUP_HISTORY_5M` (5 صفوف) إلى `APP_BACKUP_HISTORY` بنوع `'5MIN'`، ثم `DROP TABLE APP_BACKUP_HISTORY_5M` و`DROP SEQUENCE SEQ_APP_BACKUP_HISTORY_5M`. التسلسل الوحيد المستخدم هو `SEQ_APP_BACKUP_HISTORY`.
+- **`APP_ACCOUNTS_BACKUP(p_keep DEFAULT 8)`:** يسجل `BACKUP_TYPE='30MIN'`، والتنظيف يقتصر على `WHERE STATUS='SUCCESS' AND BACKUP_TYPE='30MIN'` (لا يمس صفوف `5MIN`).
+- **`APP_ACCOUNTS_BACKUP_5M(p_keep DEFAULT 10)`:** يسجل في نفس الجدول بنوع `'5MIN'`، والتنظيف يقتصر على `BACKUP_TYPE='5MIN'` (لا يمس صفوف `30MIN`).
+- **التحقق الحي:** تشغيل مجدول 5 دقائق 21:00:44 نجح (`BACKUP_ID=15`, `SUCCESS`) في الجدول المشترك بعد حذف الجدول القديم؛ اختبار `APP_ACCOUNTS_BACKUP_5M(3)` أنتج `BACKUP_ID=16` وأبقى آخر 3 صفوف `5MIN` (14,15,16) وحذف الصفوف 9–13 وملفاتها من `C:\ultramsg-bridge\public`، وبقيت صفوف `30MIN` (5,6,7,8) دون تغيير؛ الإجراءان `VALID` والجدول والتسلسل `VALID`؛ الجدولان `APP_BACKUP_HISTORY_5M` و`SEQ_APP_BACKUP_HISTORY_5M` غير موجودين.
+- الملفان: `kyApp_API/database/oracle/20_auto_backup_accounts.sql` و`21_auto_backup_accounts_5min.sql`. كل SQL موثّق في `db_commends.md`.

@@ -69,6 +69,46 @@ Uint8List bitmapFromPixels({
   return out;
 }
 
+/// تصغير عرض الصورة النقطية إلى [targetWidth] نقطة بأخذ أقرب بكسل.
+/// Shrink the bitmap width to [targetWidth] dots by nearest-neighbour sampling.
+///
+/// يُستخدم لملاءمة عرض الصفحة لعرض رأس الطباعة، إذ تتجاهل الطابعة ما يتجاوز
+/// عرض الرأس فيظهر السند مقصوصاً أو مشوّهاً.
+/// Used to fit the page width to the print head: a wider image is clipped by the
+/// printer and the receipt comes out cut or distorted.
+Uint8List scalePixelsWidth({
+  required int width,
+  required int height,
+  required Uint8List pixels,
+  required int targetWidth,
+}) {
+  if (width <= 0 || height <= 0 || targetWidth <= 0 || targetWidth >= width) {
+    return pixels;
+  }
+  final pixelCount = width * height;
+  final int channels;
+  if (pixels.length >= pixelCount * 4) {
+    channels = 4;
+  } else if (pixels.length >= pixelCount * 3) {
+    channels = 3;
+  } else {
+    channels = 1;
+  }
+  final out = Uint8List(targetWidth * height * channels);
+  for (var y = 0; y < height; y++) {
+    final srcRow = y * width * channels;
+    final dstRow = y * targetWidth * channels;
+    for (var x = 0; x < targetWidth; x++) {
+      final srcIndex = srcRow + ((x * width) ~/ targetWidth) * channels;
+      final dstIndex = dstRow + x * channels;
+      for (var c = 0; c < channels; c++) {
+        out[dstIndex + c] = pixels[srcIndex + c];
+      }
+    }
+  }
+  return out;
+}
+
 /// بناء أمر طباعة الصورة النقطية الكامل لـ ESC/POS
 /// Build the full ESC/POS raster-print command.
 ///
@@ -85,7 +125,8 @@ Uint8List buildRasterCommand({
     return Uint8List(0);
   }
 
-  final headerLength = 2 + 8; // ESC @ + GS v 0 header (8 bytes includes the command bytes)
+  // ESC @ (2) + ESC a 0 (3) + GS L 0 0 (4) + GS v 0 header (8)
+  final headerLength = 2 + 3 + 4 + 8;
   final feedLength = 3; // ESC d n
   final cutLength = cutPaper ? 4 : 0;
   final total = headerLength + bitmap.length + feedLength + cutLength;
@@ -94,6 +135,13 @@ Uint8List buildRasterCommand({
   // ESC @ — تهيئة الطابعة
   // ESC @ — initialise the printer.
   out.add(const [0x1B, 0x40]);
+
+  // ESC a 0 — محاذاة لليسار، و GS L 0 0 — إلغاء الهامش الأيسر. بعض الطابعات
+  // تحتفظ بمحاذاة أو هامش من مهمة سابقة فينزاح السند يميناً ويُقصّ أوله.
+  // ESC a 0 — align left, and GS L 0 0 — clear the left margin. Some printers keep
+  // an alignment or margin from an earlier job, shifting the receipt to the right.
+  out.add(const [0x1B, 0x61, 0x00]);
+  out.add(const [0x1D, 0x4C, 0x00, 0x00]);
 
   // GS v 0 m xL xH yL yH  (m = 0 عادي)
   // GS v 0 m xL xH yL yH  (m = 0 normal).

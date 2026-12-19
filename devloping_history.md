@@ -8546,3 +8546,50 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
   - زيادة مرونة قسم المقاسات (`flex: 5` وارتفاع ثابت 150 في الوضع المضغوط).
   - `_topBar`: `LayoutBuilder` ينقل القوائم إلى صف ثانٍ عند العرض < 900px لإصلاح فيض `DropdownButtonFormField`.
 - **التحقق:** `flutter analyze lib/features/production_line/presentation/screens/approval/approval_workspace_screen.dart` = No issues found. لم أعاين الواجهة بصرياً.
+
+## 2026-12-19 19:07 — Buffy (Freebuff)
+- `lib/features/tailoring/presentation/utils/cutting_bill_thermal_receipt_pdf_builder.dart`: `ThermalReceiptLine` صار بلا `modelName`؛ أُضيفت `_groupLinesByBeneficiary` و`_beneficiaryLabel`؛ `fromDetail` و`fromDraft` تُجمّعان الأسطر لكل مستفيد وتجمعان العدد والإجمالي، والمستفيد الفارغ يعرض اسم العميل. جدول السند صار `المستفيد | العدد | الإجمالي` (أوزان 2.6/0.6/1.1) وحُذف عمود الموديل و`_stripThobWord` ومعامل `modelLabel`.
+- `lib/features/tailoring/presentation/screens/create_invoice_form.dart`: حُذف تمرير `modelLabel` إلى `ThermalReceiptData.fromDraft`.
+- `lib/core/printing/services/esc_pos_raster_builder.dart`: دالة جديدة `scalePixelsWidth` (تصغير أفقي بأقرب بكسل مع كشف القنوات).
+- `lib/core/printing/services/thermal_print_service.dart`: قبل بناء أمر `GS v 0` تُصغَّر الصورة إلى عرض رأس الطابعة (576 لـ80مم، 384 لـ58مم) — كان عرض صفحة 80مم يُرستَر إلى ~639 نقطة فيُقصّ على الطابعة فيظهر السند مشوّهاً. وسبب غياب اسم المستفيد كان عدم وجود رجوع إلى اسم العميل في `fromDraft` عند مستفيد فارغ.
+- الاختبارات: تحديث `test/features/tailoring/cutting_bill_thermal_receipt_pdf_builder_test.dart` (تجميع مستفيد، رجوع لاسم العميل) وإضافة اختبارين في `test/core/printing/esc_pos_raster_builder_test.dart`. `flutter test` الموجّه: 15 ناجحة. لم تُختبر الطباعة على طابعة حقيقية.
+
+## 2026-12-19 19:44 — Buffy (Freebuff)
+- **نسخ احتياطي تلقائي لقاعدة البيانات:** أُنشئت كائنات قاعدة البيانات `APP_BACKUP_HISTORY` و`SEQ_APP_BACKUP_HISTORY` والإجراء `APP_ACCOUNTS_BACKUP` والمهمة المجدولة `APP_ACCOUNTS_BACKUP_JOB` (DBMS_SCHEDULER، `STORED_PROCEDURE`، كل 30 دقيقة). الإجراء يستخدم `DBMS_DATAPUMP` لتصدير مخطط `ACCOUNTS` إلى `PUBLIC_FILE` (مكافئ `expdp schemas=accounts directory=PUBLIC_FILE`)، ويحتفظ بآخر 8 نسخ ناجحة. الملف: `kyApp_API/database/oracle/20_auto_backup_accounts.sql`.
+- **التحقق:** تصدير فعلي ناجح (291,446,784 بايت لكل نسخة)؛ تشغيل المهمة عبر `RUN_JOB` = SUCCEEDED؛ اختبار الاحتفاظ بآخر نسختين حذف الملفات والسجلات الأقدم؛ التشغيل التالي 20:03:59. لم يُغيَّر أي كود في التطبيق.
+
+## 2026-12-19 20:17 — Buffy (Freebuff)
+- `lib/features/tailoring/presentation/utils/cutting_bill_thermal_receipt_pdf_builder.dart`:
+  - `blocks` صارت `List<(double, pw.Widget)>` وكل سطر يُثبَّت في `pw.Stack` + `pw.Positioned(top: y, left: 0, right: 0)` بدل `pw.Column`، فارتفاع كل سطر محسوب صريحاً ولا يمكن أن يتزحزح سطر أو يظهر في غير موضعه.
+  - الجدول يُضاف في موضعه (`tableTop`) بعد بناء صفوفه، وارتفاع الصفحة `contentHeight + margin * 2 + 4`.
+  - `formatThermalDateTime` صارت 12 ساعة مع لاحقة `ص`/`م` (12:00 ص للزوال، 12:00 م للظهر).
+  - سطر الختام انقسم إلى سطرين: `الموظف: X` و`وقت الطباعة: YYYY-MM-DD HH:MM ص/م` في آخر الورقة.
+  - `التاريخ:` أصبح `تاريخ الفاتورة:` تمييزاً له عن وقت الطباعة.
+- `test/features/tailoring/cutting_bill_thermal_receipt_pdf_builder_test.dart`: تحديث توقعات الصيغة إلى `ص`، واختبارات 12 ساعة (ظهر/زوال/مساء)، واختبار «ارتفاع الصفحة يكبر مع الأسطر» عبر قراءة `/MediaBox`، مع `_manyLinesData` و`_pageHeight`.
+- `flutter test` الموجّه (مولّد السند + تشكيل العربية + ESC/POS): 25 ناجحة، ثم ملف السند وحده 11 ناجحة. `flutter analyze` على الملفات المعدلة: No issues found.
+- لا تغيير في الخادم أو قاعدة البيانات. الطباعة على طابعة حقيقية لم تُختبر.
+
+## 2026-12-19 20:32 — Buffy (Freebuff)
+- إضافة جدولة نسخ احتياطي ثانية كل 5 دقائق إلى جانب نسخ الـ 30 دقيقة، بملفات وكائنات مستقلة:
+  - جدول `APP_BACKUP_HISTORY_5M` + تسلسل `SEQ_APP_BACKUP_HISTORY_5M`.
+  - إجراء `APP_ACCOUNTS_BACKUP_5M(p_keep DEFAULT 10)` بنفس منطق `APP_ACCOUNTS_BACKUP` (Data Pump + معاملة مستقلة + الاحتفاظ بآخر 10 نسخ) مع بادئة ملفات `FULLEXPDP11_5M_` و`EXP_DATA11_5M_`.
+  - مهمة `APP_ACCOUNTS_BACKUP_5M_JOB` بتكرار `FREQ=MINUTELY; INTERVAL=5`.
+  - سبب الفصل: إجراء الـ 30 دقيقة يحذف كل ما يزيد عن 8 نسخ من جدوله، فلو شاركا الجدول والملفات لحذف نسخ الـ 5 دقائق.
+- التحقق: أول تشغيل مجدول تلقائي في 20:30:45 انتهى `SUCCEEDED` (291,471,360 بايت، ~21 ثانية) والملفان موجودان في `C:\ultramsg-bridge\public`؛ `RUN_COUNT=1, FAILURE_COUNT=0`؛ `NEXT_RUN_DATE=2026-12-19 20:35:44`؛ مهمة الـ 30 دقيقة لم تتأثر (`NEXT_RUN_DATE=20:33:59`).
+- الملف المكافئ: `kyApp_API/database/oracle/21_auto_backup_accounts_5min.sql`. لم تُمسّ جداول الأعمال.
+## 2026-12-19 20:52 — Buffy (Freebuff)
+- `lib/core/printing/services/esc_pos_raster_builder.dart`: أُضيف قبل أمر الصورة `ESC a 0` (`1B 61 00`) و`GS L 0 0` (`1D 4C 00 00`) بعد `ESC @`؛ `headerLength` صار 2+3+4+8. سبب الإزاحة يميناً وقص بداية الأسطر: الطابعة قد تحتفظ بمحاذاة/هامش من مهمة سابقة.
+- `lib/core/printing/services/thermal_print_service.dart`: `_sendPdf` صار يستقبل `ThermalPaperSize size`؛ عرض الرأس = 576 لـ80مم و384 لـ58مم، والصورة تُصغَّر فقط إن كانت أعرض (`width = raster.width > headWidth ? headWidth : raster.width`) — كان المنطق القديم يختار 384 لأي عرض بين 385 و576.
+- `lib/features/tailoring/presentation/utils/cutting_bill_thermal_receipt_pdf_builder.dart`: `textWidth = contentWidth - 1.5` للتفاف الأسطر، و`pw.Positioned(left: 0, right: 0)` بدل `2/2` حتى يطابق عرض الصندوق عرض التفاف النص والجدول.
+- `test/core/printing/esc_pos_raster_builder_test.dart`: تحديث اختبار الأمر ليتحقق من `ESC a 0` و`GS L 0 0` والإزاحات الجديدة للترويسة.
+- **التحقق:** `flutter analyze` على `lib/core/printing` والمولّد واختباراته = No issues found · `flutter test` (ESC/POS + مولّد السند + pdfArabic) = **26 ناجحة**. الطباعة الفعلية على طابعة حرارية لم تُختبر (تلزم طابعة).
+
+
+## 2026-12-19 21:03 — Buffy (Freebuff)
+- توحيد سجل النسخ الاحتياطي في جدول واحد `APP_BACKUP_HISTORY` بدل جدولين:
+  - `ALTER TABLE APP_BACKUP_HISTORY ADD (BACKUP_TYPE VARCHAR2(10) DEFAULT '30MIN')`.
+  - نقل صفوف `APP_BACKUP_HISTORY_5M` (5 صفوف) إلى `APP_BACKUP_HISTORY` بنوع `'5MIN'` بأرقام جديدة من `SEQ_APP_BACKUP_HISTORY`، ثم `DROP TABLE APP_BACKUP_HISTORY_5M` و`DROP SEQUENCE SEQ_APP_BACKUP_HISTORY_5M`.
+  - `APP_ACCOUNTS_BACKUP` (30 دقيقة): يسجل `BACKUP_TYPE='30MIN'` وينظف فقط صفوف `30MIN` الزائدة عن 8.
+  - `APP_ACCOUNTS_BACKUP_5M` (5 دقائق): يسجل `BACKUP_TYPE='5MIN'` ويستخدم نفس الجدول والتسلسل، وينظف فقط صفوف `5MIN` الزائدة عن 10.
+- تحديث `kyApp_API/database/oracle/20_auto_backup_accounts.sql` و`kyApp_API/database/oracle/21_auto_backup_accounts_5min.sql`.
+- التحقق: تشغيل 5 دقائق المجدول 21:00:44 → `SUCCESS` في الجدول المشترك؛ `APP_ACCOUNTS_BACKUP_5M(3)` أبقى آخر 3 نسخ 5 دقائق (`BACKUP_ID` 14,15,16) وحذف 9–13 وملفاتها، وصفوف `30MIN` الأربعة بقيت كما هي؛ المهمتان مفعّلتان دون أخطاء.

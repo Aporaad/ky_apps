@@ -63,7 +63,12 @@ class ThermalPrintService {
         data: data,
         size: size,
       );
-      await _sendPdf(pdfBytes: pdfBytes, printer: printer, dpi: dpi);
+      await _sendPdf(
+        pdfBytes: pdfBytes,
+        printer: printer,
+        dpi: dpi,
+        size: size,
+      );
     });
   }
 
@@ -104,7 +109,12 @@ class ThermalPrintService {
         ),
       );
       final pdfBytes = await doc.save();
-      await _sendPdf(pdfBytes: pdfBytes, printer: printer, dpi: dpi);
+      await _sendPdf(
+        pdfBytes: pdfBytes,
+        printer: printer,
+        dpi: dpi,
+        size: size,
+      );
     });
   }
 
@@ -114,15 +124,29 @@ class ThermalPrintService {
     required Uint8List pdfBytes,
     required ThermalPrinter printer,
     required double dpi,
+    required ThermalPaperSize size,
   }) async {
     final raster = await Printing.raster(pdfBytes, pages: [0], dpi: dpi).first;
-    final width = raster.width;
+    // عرض رأس الطباعة: 576 نقطة لورق 80مم و384 نقطة لورق 58مم. الصفحة الأعرض
+    // تُقصّ على الطابعة فيتشوّه السند، فتُصغَّر هنا قبل الإرسال. لا تُكبَّر صورة
+    // أصغر من عرض الرأس، فتبقى على اليسار بلا إزاحة.
+    // Print head width: 576 dots for 80mm paper and 384 for 58mm. A wider page
+    // is clipped by the printer and the receipt is distorted, so shrink it here.
+    // A narrower image is never stretched, so it stays at the left margin.
+    final headWidth = size.widthMm >= 80 ? 576 : 384;
+    final width = raster.width > headWidth ? headWidth : raster.width;
     final height = raster.height;
+    final pixels = scalePixelsWidth(
+      width: raster.width,
+      height: raster.height,
+      pixels: raster.pixels,
+      targetWidth: width,
+    );
     final widthBytes = (width + 7) ~/ 8;
     final bitmap = bitmapFromPixels(
       width: width,
       height: height,
-      pixels: raster.pixels,
+      pixels: pixels,
     );
     final command = buildRasterCommand(
       bitmap: bitmap,

@@ -37,7 +37,7 @@ void main() {
   });
 
   group('buildRasterCommand', () {
-    test('starts with ESC @ and carries the GS v 0 header', () {
+    test('resets alignment and left margin, then carries the GS v 0 header', () {
       final bitmap = Uint8List.fromList([0x80, 0x40]);
       final command = buildRasterCommand(
         bitmap: bitmap,
@@ -47,16 +47,20 @@ void main() {
 
       expect(command[0], 0x1B);
       expect(command[1], 0x40);
-      expect(command[2], 0x1D);
-      expect(command[3], 0x76);
-      expect(command[4], 0x30);
-      expect(command[5], 0x00);
-      expect(command[6], 2); // xL
-      expect(command[7], 0); // xH
-      expect(command[8], 1); // yL
-      expect(command[9], 0); // yH
-      expect(command[10], 0x80);
-      expect(command[11], 0x40);
+      // ESC a 0 — محاذاة لليسار / align left
+      expect(command.sublist(2, 5), [0x1B, 0x61, 0x00]);
+      // GS L 0 0 — إلغاء الهامش الأيسر / clear the left margin
+      expect(command.sublist(5, 9), [0x1D, 0x4C, 0x00, 0x00]);
+      expect(command[9], 0x1D);
+      expect(command[10], 0x76);
+      expect(command[11], 0x30);
+      expect(command[12], 0x00);
+      expect(command[13], 2); // xL
+      expect(command[14], 0); // xH
+      expect(command[15], 1); // yL
+      expect(command[16], 0); // yH
+      expect(command[17], 0x80);
+      expect(command[18], 0x40);
       // feed + cut at the end
       expect(command.sublist(command.length - 4), [0x1D, 0x56, 0x42, 0x00]);
     });
@@ -65,6 +69,32 @@ void main() {
       expect(
         buildRasterCommand(bitmap: Uint8List(0), widthBytes: 0, height: 0),
         isEmpty,
+      );
+    });
+  });
+
+  group('scalePixelsWidth', () {
+    test('shrinks the row width and keeps the leftmost pixels', () {
+      final pixels = Uint8List.fromList([
+        10, 20, 30, 255, 40, 50, 60, 255, // row 1
+        70, 80, 90, 255, 100, 110, 120, 255, // row 2
+      ]);
+      final scaled = scalePixelsWidth(
+        width: 2,
+        height: 2,
+        pixels: pixels,
+        targetWidth: 1,
+      );
+      expect(scaled.length, 1 * 2 * 4);
+      expect(scaled.sublist(0, 4), [10, 20, 30, 255]);
+      expect(scaled.sublist(4, 8), [70, 80, 90, 255]);
+    });
+
+    test('returns the pixels unchanged when no shrink is needed', () {
+      final pixels = Uint8List.fromList([1, 2, 3, 255]);
+      expect(
+        scalePixelsWidth(width: 1, height: 1, pixels: pixels, targetWidth: 1),
+        pixels,
       );
     });
   });

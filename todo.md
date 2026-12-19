@@ -4480,3 +4480,42 @@ the root scope, and the portal's `IndexedStack` keeps sections mounted across ta
 - [x] تطبيق نفس التخطيط في وضع التعديل عبر حقول مضغوطة (TextField/DropdownButton) داخل شبكة صفوف مرنة.
 - [x] جعل الشريط العلوي متجاوباً: نقل القوائم الثلاث إلى صف ثانٍ عند العرض < 900px لإصلاح فيض `DropdownButtonFormField` (17px).
 - [x] التحقق: `flutter analyze` على الملف = No issues found.
+
+## تعديل قالب سند الكاشير للفاتورة التفصيلية (2026-12-19 19:07) — Buffy (Freebuff)
+- [x] تجميع الأسطر بحسب المستفيد: سطر واحد لكل مستفيد مع جمع العدد والإجمالي، وإزالة عمود الموديل. الأعمدة الآن: المستفيد | العدد | الإجمالي.
+- [x] المستفيد الفارغ يعرض اسم العميل (في `fromDetail` و`fromDraft`).
+- [x] إصلاح الطباعة التلقائية: تصغير عرض الصورة النقطية إلى عرض رأس الطابعة (576 نقطة لورق 80مم و384 لـ58مم) لمنع القص والتشوه، وإصلاح غياب اسم المستفيد بالرجوع إلى اسم العميل.
+- [x] التحقق: `flutter test` للمولد ومسار ESC/POS = 15 ناجحة؛ `flutter analyze` بقي تحذير `unused_import` القديم فقط في `cutting_bill_edit_screen.dart`.
+
+## جدولة النسخ الاحتياطي التلقائي لقاعدة البيانات (2026-12-19 19:44) — Buffy (Freebuff)
+- [x] إنشاء جدول `APP_BACKUP_HISTORY` وتسلسل `SEQ_APP_BACKUP_HISTORY` لتسجيل كل عملية نسخ احتياطي ونتيجتها وحجم الملف.
+- [x] إنشاء الإجراء `APP_ACCOUNTS_BACKUP` الذي ينفذ تصدير Data Pump لمخطط `ACCOUNTS` إلى مجلد `PUBLIC_FILE` باسم `FULLEXPDP11_YYYYMMDD_HH24MI.DMP` وسجل `EXP_DATA11_YYYYMMDD_HH24MI.LOG` (مكافئ أمر `expdp system/axa@orcl schemas=accounts directory=PUBLIC_FILE ...`)، ويحتفظ بآخر 8 نسخ ناجحة ويحذف الأقدم تلقائياً.
+- [x] إنشاء المهمة المجدولة `APP_ACCOUNTS_BACKUP_JOB` عبر `DBMS_SCHEDULER` بتكرار `FREQ=MINUTELY; INTERVAL=30`.
+- [x] التحقق: تصدير فعلي ناجح (~291MB)؛ تشغيل المهمة عبر `DBMS_SCHEDULER.RUN_JOB` أعطى SUCCEEDED؛ اختبار التنظيف بآخر نسختين حذف الملفات الأقدم؛ التشغيل التالي 20:03:59. الملف المكافئ: `kyApp_API/database/oracle/20_auto_backup_accounts.sql`.
+
+## 2026-12-19 20:17 — Buffy (Freebuff)
+- [x] سند الكاشير: تثبيت كل سطر على ارتفاعه داخل `Stack` بدل `Column` حتى يبقى سطر الموظف وآخر الورقة وليس رأسها.
+- [x] سند الكاشير: فصل «الموظف» و«وقت الطباعة» في سطرين مستقلين في نهاية السند.
+- [x] سند الكاشير: إظهار الوقت بصيغة 12 ساعة مع ص/م في `formatThermalDateTime`.
+- [x] إعادة تسمية سطر تاريخ الفاتورة إلى «تاريخ الفاتورة».
+- [x] اختبارات: صيغة 12 ساعة (ص/م) وارتفاع الصفحة حسب عدد الأسطر — 11 ناجحة.
+- [ ] غير مختبَر: الطباعة على طابعة حرارية حقيقية.
+
+## 2026-12-19 20:32 — Buffy (Freebuff)
+- [x] إنشاء جدول `APP_BACKUP_HISTORY_5M` وتسلسل `SEQ_APP_BACKUP_HISTORY_5M` خاصين بنسخ الـ 5 دقائق (مستقلان عن نسخ الـ 30 دقيقة).
+- [x] إنشاء الإجراء `APP_ACCOUNTS_BACKUP_5M(p_keep DEFAULT 10)` الذي يصدّر مخطط `ACCOUNTS` إلى `PUBLIC_FILE` باسم `FULLEXPDP11_5M_YYYYMMDD_HH24MI.DMP` وسجل `EXP_DATA11_5M_YYYYMMDD_HH24MI.LOG`، ويحتفظ بآخر 10 نسخ ناجحة ويحذف الأقدم.
+- [x] إنشاء المهمة المجدولة `APP_ACCOUNTS_BACKUP_5M_JOB` بتكرار `FREQ=MINUTELY; INTERVAL=5` إلى جانب مهمة الـ 30 دقيقة `APP_ACCOUNTS_BACKUP_JOB`.
+- [x] التحقق: أول تشغيل مجدول في 20:30:45 نجح (SUCCEEDED) وأنتج ملف 291,471,360 بايت في 21 ثانية؛ التشغيل التالي 20:35:44؛ مهمة الـ 30 دقيقة ما زالت مفعّلة وتشغيلها القادم 20:33:59. الملف المكافئ: `kyApp_API/database/oracle/21_auto_backup_accounts_5min.sql`.
+## 2026-12-19 20:52 — Buffy (Freebuff)
+- [x] **إصلاح انزياح سند الكاشير يميناً وقص أطراف الأسطر:** `esc_pos_raster_builder.dart` يرسل الآن `ESC a 0` (محاذاة لليسار) و`GS L 0 0` (إلغاء الهامش الأيسر) قبل `GS v 0`، فلا يبقى أثر لمحاذاة أو هامش من مهمة طباعة سابقة.
+- [x] `thermal_print_service.dart`: `_sendPdf` يستقبل المقاس ويستخدم عرض الرأس الصحيح (576 لـ80مم، 384 لـ58مم)، ولا يكبّر صورة أصغر من عرض الرأس.
+- [x] `cutting_bill_thermal_receipt_pdf_builder.dart`: عرض التفاف النص أقل من عرض الصندوق بـ1.5 نقطة، و`Positioned` بعرض الصفحة الكامل (left/right = 0) بدل 2.
+- [x] تحديث الاختبار والتحقق: `flutter analyze` نظيف، و26 اختباراً ناجحاً. الطباعة على طابعة حقيقية لم تُختبر.
+
+
+## 2026-12-19 21:03 — Buffy (Freebuff)
+- [x] إزالة الجدول المكرر `APP_BACKUP_HISTORY_5M` والتسلسل `SEQ_APP_BACKUP_HISTORY_5M` نهائياً من قاعدة البيانات.
+- [x] إضافة عمود `BACKUP_TYPE` (`'30MIN'` / `'5MIN'`) إلى جدول السجل الوحيد `APP_BACKUP_HISTORY` ونقل سجلات الـ 5 دقائق إليه.
+- [x] تعديل الإجراءين `APP_ACCOUNTS_BACKUP` (30 دقيقة، يحتفظ بآخر 8 من نوع `30MIN`) و`APP_ACCOUNTS_BACKUP_5M` (5 دقائق، يحتفظ بآخر 10 من نوع `5MIN`) ليستخدما نفس الجدول ونفس التسلسل `SEQ_APP_BACKUP_HISTORY`، مع تنظيف كل نوع على حدة.
+- [x] التحقق: تشغيل مجدول 5 دقائق 21:00:44 نجح وسُجّل في الجدول المشترك؛ اختبار `APP_ACCOUNTS_BACKUP_5M(3)` أبقى آخر 3 نسخ 5 دقائق وحذف الأقدم ولم يمس أي صف 30MIN (بقيت 4)؛ الجدول القديم والتسلسل القديم لم يعودا موجودين؛ المهمتان مفعّلتان.
+- [x] تحديث الملفين `20_auto_backup_accounts.sql` و`21_auto_backup_accounts_5min.sql`.
