@@ -4519,3 +4519,66 @@ the root scope, and the portal's `IndexedStack` keeps sections mounted across ta
 - [x] تعديل الإجراءين `APP_ACCOUNTS_BACKUP` (30 دقيقة، يحتفظ بآخر 8 من نوع `30MIN`) و`APP_ACCOUNTS_BACKUP_5M` (5 دقائق، يحتفظ بآخر 10 من نوع `5MIN`) ليستخدما نفس الجدول ونفس التسلسل `SEQ_APP_BACKUP_HISTORY`، مع تنظيف كل نوع على حدة.
 - [x] التحقق: تشغيل مجدول 5 دقائق 21:00:44 نجح وسُجّل في الجدول المشترك؛ اختبار `APP_ACCOUNTS_BACKUP_5M(3)` أبقى آخر 3 نسخ 5 دقائق وحذف الأقدم ولم يمس أي صف 30MIN (بقيت 4)؛ الجدول القديم والتسلسل القديم لم يعودا موجودين؛ المهمتان مفعّلتان.
 - [x] تحديث الملفين `20_auto_backup_accounts.sql` و`21_auto_backup_accounts_5min.sql`.
+
+## 2026-12-19 â€” AutoClaw (coding)
+- [x] ط¥طµظ„ط§ط­ ظ†ط§ظپط°ط© ط§ط´ط¹ط§ط±ط§طھظٹ: طµظ†ط¯ظˆظ‚ ط§ظ„ظˆط§ط±ط¯ ظ„ظٹط³ ظ…ظ†ط­ط§ظ‹ ط¥ط¯ط§ط±ظٹط§ظ‹ — ط¥ط²ط§ظ„ط© permission:notifications.view ظ…ظ† GET /notifications/inbox ظپظٹ kyApp_API/routes/api.php (ظٹط¨ظ‚ظ‰ ط®ظ„ظپ uth:sanctum ظˆظ…ظ‚ظٹط¯ ط¨ظ€ TARGET_USER_ID).
+- [x] ط¥ط²ط§ظ„ط© ط¨ظˆط§ط¨طھظٹظ† can(Perm.notificationsView) طظˆظ„ ط¬ط±ط³ ط§ظ„ط¥ط´ط¹ط§ط±ط§طھ ظپظٹ employee_main_layout.dart (ط§ظ„ط´ط±ظٹط· ط§ظ„ط¹ظ„ظˆظٹ + ط§ظ„ظˆط¶ط¹ ط§ظ„ط¹ط±ظٹط¶)طŒ ظپط§ظ„ط¬ط±ط³ ظ…طھط§ط ظ„ظƒظ„ ظ…ط³طھط®ط¯ظ… ظ…ط³ط¬ظ‘ظ„.
+- [x] طھطط¯ظٹط« BusinessRoutesSealedTest.php: ط¥ط²ط§ظ„ط© طط§ظ„ط© ط§ظ„ط±ظپط¶ ط§ظ„ظ…ظ…ظ†ظˆط­ط©طŒ ظˆط¥ط¶ط§ظپط© pi/notifications/inbox ط¥ظ„ظ‰ ظ‚ط§ط¦ظ…ط© ط§ظ„ط¬ظ„ط³ط§طھ ط§ظ„ط°ط§طھظٹط© auth-only. ظ…ط³ط§ط± ط§ظ„ط¥ط¯ط§ط±ط© /services/notifications ط£طµظ„ط§ظ‹ ط؛ظٹط± ظ…طھط£ط«ط±.
+- [x] ط§ظ„طھطظ‚ظ‚: pint ظ†ط¸ظٹظپطŒ ط§ط®طھط¨ط§ط± BusinessRoutesSealedTest 8/8 ظ†ط§ط¬ط­طŒ flutter analyze ظ†ط¸ظٹظپ ط¹ط¯ط§ طھطط°ظٹط±ط§ظ‹ ظ‚ط¯ظٹظ…ط§ظ‹ ط³ط§ط¨ظ‚ط§ظ‹ (cutting_bill_edit_screen.dart)طŒ ظˆط¥ط®ظپط§ظ‚ط§طھ responsive_layout_test ط§ظ„ط³ط¨ط¹ ط£ط«ط¨طھطھ ط£ظ†ظ‡ط§ ظ‚ط¯ظٹظ…ط© (ط¨ط§ط³طھط¨ط¹ط§ط¯ ط§ظ„طھط؛ظٹظٹط± ظˆط¥ط¹ط§ط¯ط© ط§ظ„طھط´ط؛ظٹظ„).
+
+## 2026-12-19 22:27 — Buffy (Freebuff)
+- [x] تنفيذ ميزة «الحفظ التلقائي كمسودة» لنموذج إنشاء فواتير التفصيل فقط (خارج التعديل والاعتماد نهائياً).
+- [x] `tailoring_local_draft.dart` (جديد): موديل المسودة `TailoringLocalDraft` + فهرس `TailoringDraftIndexEntry` + `schemaVersion = 1` + تحويل الموديلات والقطع ذهاباً وإياباً.
+- [x] `tailoring_draft_store.dart` (جديد) في `lib/core/storage/`: `save/read/readLatest/listIndex/delete/purgeAll` فوق التخزين الآمن، قفل واحد للفهرس، سقف 5 مسودات (الأقدم يُحذف)، سقف 256KB، شفاء ذاتي للمسودة التالفة.
+- [x] `secure_storage_service.dart`: مفاتيح المسودات `ky_tailoring_draft_<id>` + `ky_tailoring_draft_index` (لا تُمس في `clearAll()`، ويمسحها `purgeEverything`).
+- [x] `create_invoice_form.dart`: `WidgetsBindingObserver` (paused/inactive/detached) + كتابة هادئة 1500ms مربوطة بنقطة `_markDirty` المركزية + `flushDraft` + التقاط/استرجاع كامل + حذف المسودة بعد نجاح الحفظ النهائي فقط.
+- [x] حوار الخروج في الإنشاء: ثلاثة خيارات (متابعة / إغلاق دون حفظ / حفظ كمسودة والخروج).
+- [x] `multi_invoice_host_screen.dart`: لكل نافذة `draftId` مستقل، النافذة الأولى تسترجع أجدد مسودة تلقائياً، حوار إغلاق/إغلاق الكل ثلاثة خيارات، وقائمة «المسودات» (فتح/حذف).
+- [x] `multi_invoice_rail.dart`: زر «المسودات» اختياري بجانب «نافذة جديدة».
+- [x] اختبار جديد `test/features/tailoring/tailoring_local_draft_test.dart` (6 اختبارات) + التحقق: `flutter analyze` لا أخطاء جديدة، ومجموعة إخفاقات اختبارات التفصيل مطابقة تماماً لما قبل التغيير (12 إخفاقاً قديماً)، والاختبارات الجديدة كلها ناجحة.
+
+## 2026-12-19 22:56 — Buffy (Freebuff)
+- [x] `multi_invoice_host_screen.dart`: فتح نافذة لكل مسودة محفوظة تلقائياً عند فتح واجهة النوافذ (الأجدد أولاً)، وتسمية التبويب باسم العميل من الفهرس، والبدء على أحدث مسودة.
+- [x] إزالة زر «المسودات» من الشريط الجانبي وحذف حوار قائمة المسودات (`_openDrafts`) — المسودات تظهر كتبويبات مباشرة.
+- [x] إن لم يكفِ المتسع لكل المسودات تُزال نافذة البداية الفارغة (سقف النوافذ 5 كما هو).
+- [x] التحقق: `flutter analyze` للملف نظيف؛ `multi_invoice_host_test.dart` 6 ناجحة و4 إخفاقات مطابقة تماماً لما قبل التغيير (تحقق بـ`git stash`)، و`tailoring_local_draft_test.dart` 6/6. لم يُجرَّب على جهاز حقيقي.
+
+## [2026-12-19 23:19] إصدار v1.2.4+7 · Codebuff Agent
+- [x] رفع الإصدار في `pubspec.yaml` من `1.2.3+6` إلى `1.2.4+7` (versionCode 7، يتجاوز 1.2.3).
+- [x] حذف الملف المؤقت الفارغ `0.30.0` من جذر المشروع.
+- [x] إزالة استيراد غير مستخدم في `cutting_bill_edit_screen.dart` حتى أصبح `flutter analyze` نظيفاً (`No issues found!`).
+- [x] بناء 4 نسخ release موقّعة (arm64-v8a · armeabi-v7a · x86_64 · universal) والتحقق من التوقيع والبيانات.
+- [x] أرشفة في `release_artifacts/v1.2.4+7` مع `mapping-v1.2.4.txt`.
+
+## 2026-12-20 15:57 — Buffy (Freebuff)
+- [x] إصلاح عدم مسح مسودة الفاتورة بعد حفظها في `create_invoice_form.dart`: `dispose()` كان يعيد كتابة المسودة لأن `_dirty` يبقى true بعد الحفظ.
+- [x] إضافة `_draftFinalized` يُرفع في `_discardDraft()` ويمنع الكتابة الهادئة والفلاش ودورة الحياة و`dispose` من إعادة إنشاء المسودة.
+- [x] التحقق: `flutter analyze` للملف نظيف · `tailoring_local_draft_test.dart` 6/6 · لم يُجرَّب على جهاز حقيقي.
+
+## 2026-12-20 17:16 — Buffy (Freebuff)
+- [x] تمييز نص البحث المطابق داخل بطاقات نافذة «مقاسات سابقة» في `tailoring_model_dialogs.dart`: النص المطابق يصبح بخط عريض `w900` ولون غامق (`AppColors.textPrimary`) مع خلفية تحذيرية شفافة لتباين قوي، عبر دالة `_highlightedText`.
+- [x] التحقق: `flutter analyze` للملف نظيف. لم يُجرَّب بصرياً على جهاز.
+- [x] لا تغيير في الخادم ولا في قاعدة البيانات.
+
+## 2026-12-20 â€” AutoClaw (coding)
+- [x] ط§ط¯ط¹ط§ط، ط§ط´ط¹ط§ط±ط§طھ ظ…ط³طھط®ط¯ظ…ظٹظ† ط¢ط®ط±ظٹظ† ظپظٹ ظ†ط§ظپط°ط© ط§ط´ط¹ط§ط±ط§طھظٹ: ط§ظ„ط«ط¨ظˆطھ ط£ظ† ط§ظ„ط®ط§ط¯ظ… ظ…ط¹ط²ظˆظ„ (ط§ط³طھط¯ط¹ط§ط، HTTP ظپط¹ظ„ظٹ ط¨ط«ظ„ط§ط« ط¬ظ„ط³ط§طھ ظ…ط®طھظ„ظپط© ط£ط¹ط§ط¯ ظ„ظƒظ„ ط¬ظ„ط³ط© طµظپظˆظپ TARGET_USER_ID ط§ظ„ط®ط§طµط© ط¨ظ‡ط§ ظپظ‚ط·)ط› ط§ظ„ط³ط¨ط¨ ط§ظ„ظپط¹ظ„ظٹ ظƒط§ط´ Riverpod ط§ظ„ط¯ط§ط¦ظ… 
+otificationsProvider ط§ظ„ط°ظٹ ظٹط­طھظپط¸ ط¨ظ‚ط§ط¦ظ…ط© ط§ظ„ظ…ط³طھط®ط¯ظ… ط§ظ„ط³ط§ط¨ظ‚ ط¹ظ„ظ‰ ظ†ظپط³ ط§ظ„ط¬ظ‡ط§ط² ط¨ط¹ط¯ طھط³ط¬ظٹظ„ ط§ظ„ط®ط±ظˆط¬.
+- [x] ط§ظ„ط¥طµظ„ط§ط­: 
+otificationsProvider ط£طµط¨ط­ utoDispose ظˆظ…ط±طھط¨ط·ط§ظ‹ ط¨ظ…ط¹ط±ظ‘ظپ ط§ظ„ظ…ط³طھط®ط¯ظ… ط§ظ„ط­ط§ظ„ظٹ (uthNotifierProvider.select) ظپطھط³ط¬ظٹظ„ ط§ظ„ط¯ط®ظˆظ„/ط§ظ„ط®ط±ظˆط¬ ظٹط¹ظٹط¯ ط¨ظ†ط§ط¦ظ‡طŒ ظ…ط¹ طھطµظپظٹط© ط¯ظپط§ط¹ظٹط© ط¨ظ€ 	argetUserId ط¬ط¯ظٹط¯ ظپظٹ AppNotificationModel.
+- [x] ط§ط®طھط¨ط§ط± ط¬ط¯ظٹط¯ 	est/features/notifications/app_notification_model_test.dart (3 ط­ط§ظ„ط§طھ طھط­ظ„ظٹظ„ TARGET_USER_ID) â€” ظ†ط§ط¬ط­طŒ ظˆlutter analyze ظ†ط¸ظٹظپ ط¨ط¯ظˆظ† ط£ظٹ ظ…ط´ط§ظƒظ„.
+- [x] طھظ†ط¸ظٹظپ ط¢ط«ط§ط± ط§ظ„طھط´ط®ظٹطµ: ط­ط°ظپ طھظˆظƒظ†ط§طھ debug-inbox-test ظ…ظ† PERSONAL_ACCESS_TOKENSطŒ ط¥ظٹظ‚ط§ظپ ط§ظ„ط®ط§ط¯ظ… ط§ظ„ظ…ط¤ظ‚طھطŒ ط­ط°ظپ ط§ظ„ط³ظƒط±ط¨طھ ط§ظ„ظ…ط¤ظ‚طھ.
+
+## 2026-12-20 18:05 — Buffy (Freebuff)
+- [x] تنفيذ خطة «واجهات الخياطين في خط الإنتاج» كملفات مستقلة بالكامل: خلفية Laravel في `kyApp_API/app/Support/Production/TailorLine/` + متحكمات `TailorDeliveryController` و`TailorReceiptController` و`TailorTransferController` + مسارات `/api/production/tailor-*` بأكواد الصلاحيات الموجودة.
+- [x] واجهات Flutter جديدة تحت `lib/features/tailoring_line/` (3 شاشات + منتقي أقسام + شاشة القسم + منتقي الخياط + حوار سبب التحويل + مولّدا PDF للتقارير + النماذج والمستودع والمزوّدات).
+- [x] مداخل جديدة: بطاقة «خط الخياطين» في شاشة التفصيل واختصار `tailor.line` في الرئيسية، وإخفاء محطات الخياطين المخططة من منتقي القص (D3) دون مساس بسلوك القص.
+- [x] إصلاح بوابة إلغاء التسليم في شاشة تسليم الخياط لتستخدم `prod_to_tailor.undo` (D7) مع إبقاء خلل إزاحة عمود جدول التحويل كما هو مطلوب.
+- [x] اختبارات العميل: `test/features/tailoring_line/` (5 ملفات، 39 اختباراً ناجحاً) وتحديث `section_picker_test.dart` و`home_catalog_test.dart`.
+- [x] اختبارات الخادم: `ProductionTailorDeliveryTest` و`ProductionTailorReceiptTest` و`ProductionTailorTransferTest` و`TailorLinePolicyTest` + توسيع `BusinessRoutesSealedTest` للمسارات الـ22؛ `pint` نظيف والاختبارات المستهدفة 28/28 ناجحة.
+- [ ] ملاحظة: فشلان سابقان في `home_catalog_test.dart` (`tailoring.edit` وعدد بطاقات `defaultOn`) موجودان قبل هذه المهمة ولم يُعدّلا لأنهما خارجها.
+
+## 2026-12-20 18:40 — Buffy (Freebuff)
+- [x] ضم محطات الخياطين الثلاث إلى خط الإنتاج: `to_tailor` و`from_tailor` و`tailor_transfer` أصبحت `available: true` بأنواع delivery/receipt/transfer في `production_sections.dart`.
+- [x] توجيه `ProductionSectionScreen` للمحطات الثلاث إلى شاشات الخياطين الجديدة `TailorDeliveryScreen` و`TailorReceiptScreen` و`TailorTransferScreen`.
+- [x] إلغاء الفصل: حذف بطاقة «خط الخياطين» من شاشة التفصيل واختصار `tailor.line` من الرئيسية وحذف `tailor_line_launcher_screen.dart`، وإعادة إظهار المحطات الثلاث في منتقي أقسام خط الإنتاج.
+- [x] تحديث الاختبارات: `production_models_test` (7 أقسام منفّذة من 8) و`section_picker_test` (المدير يرى الأقسام الثمانية) وإرجاع `home_catalog_test` لحالته. `flutter analyze` نظيف واختبارات `production_line` و`tailoring_line` ناجحة عدا 3 إخفاقات قديمة في `approval_workspace_screen_test`.

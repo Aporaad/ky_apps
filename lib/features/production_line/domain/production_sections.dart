@@ -45,8 +45,8 @@ class ProductionSection {
   bool get needsDate => kind == ProductionSectionKind.receipt;
 }
 
-/// الأقسام الثمانية بترتيب النافذة. الأربعة الأولى منفّذة، والباقي معروض «قريباً».
-/// The eight stations in picker order; the first four are implemented, the rest say "soon".
+/// الأقسام الثمانية بترتيب النافذة. سبعة منفّذة، والتجهيز النهائي وحده معروض «قريباً».
+/// The eight stations in picker order; seven are implemented, only final finishing says "soon".
 const List<ProductionSection> productionSections = [
   ProductionSection(
     id: 'approval',
@@ -100,7 +100,8 @@ const List<ProductionSection> productionSections = [
     viewCode: Perm.prodToTailorView,
     actionCode: Perm.prodToTailorDeliver,
     actionLabel: 'تسليم المحدد',
-    kind: ProductionSectionKind.planned,
+    kind: ProductionSectionKind.delivery,
+    available: true,
   ),
   ProductionSection(
     id: 'from_tailor',
@@ -110,7 +111,8 @@ const List<ProductionSection> productionSections = [
     viewCode: Perm.prodFromTailorView,
     actionCode: Perm.prodFromTailorReceive,
     actionLabel: 'استلام المحدد',
-    kind: ProductionSectionKind.planned,
+    kind: ProductionSectionKind.receipt,
+    available: true,
   ),
   ProductionSection(
     id: 'tailor_transfer',
@@ -120,7 +122,8 @@ const List<ProductionSection> productionSections = [
     viewCode: Perm.prodTailorTransferView,
     actionCode: Perm.prodTailorTransferTransfer,
     actionLabel: 'تحويل المحدد',
-    kind: ProductionSectionKind.planned,
+    kind: ProductionSectionKind.transfer,
+    available: true,
   ),
   ProductionSection(
     id: 'ready',

@@ -88,7 +88,9 @@ void main() {
     expect((dialog.center.dx - 640).abs(), lessThan(2));
   });
 
-  testWidgets('an admin sees eight stations, four of them soon', (tester) async {
+  testWidgets('an admin sees eight stations including the tailor ones', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       _app(
         auth: const AuthState(isAuthenticated: true, isAdmin: true),
@@ -99,8 +101,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('اعتماد الطلبات'), findsOneWidget);
+    expect(find.text('التسليم إلى الخياطين'), findsOneWidget);
+    expect(find.text('استلام من الخياط'), findsOneWidget);
+    expect(find.text('التحويل بين الخياطين'), findsOneWidget);
     expect(find.text('التجهيز النهائي'), findsOneWidget);
-    expect(find.byType(ProductionSoonChip), findsNWidgets(4));
+    // سبعة أقسام منفّذة، والتجهيز النهائي وحده «قريباً».
+    // Seven stations are available, only final finishing stays "soon".
+    expect(find.byType(ProductionSoonChip), findsNWidgets(1));
   });
 
   testWidgets('tapping a station returns it to the caller', (tester) async {

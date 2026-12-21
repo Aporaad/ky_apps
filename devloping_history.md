@@ -8593,3 +8593,60 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
   - `APP_ACCOUNTS_BACKUP_5M` (5 دقائق): يسجل `BACKUP_TYPE='5MIN'` ويستخدم نفس الجدول والتسلسل، وينظف فقط صفوف `5MIN` الزائدة عن 10.
 - تحديث `kyApp_API/database/oracle/20_auto_backup_accounts.sql` و`kyApp_API/database/oracle/21_auto_backup_accounts_5min.sql`.
 - التحقق: تشغيل 5 دقائق المجدول 21:00:44 → `SUCCESS` في الجدول المشترك؛ `APP_ACCOUNTS_BACKUP_5M(3)` أبقى آخر 3 نسخ 5 دقائق (`BACKUP_ID` 14,15,16) وحذف 9–13 وملفاتها، وصفوف `30MIN` الأربعة بقيت كما هي؛ المهمتان مفعّلتان دون أخطاء.
+
+## 2026-12-19 22:27 — Buffy (Freebuff)
+- ميزة «الحفظ التلقائي كمسودة» لنموذج **إنشاء** فاتورة التفصيل فقط؛ واجهة التعديل واعتماد الإنتاج خارج النطاق (`_isEdit`/`approvalMode`/`isApprovalItemEdit` لا تكتب ولا تسترجع مسودة).
+- `lib/features/tailoring/data/models/tailoring_local_draft.dart` (جديد): `TailoringLocalDraft` (schemaVersion=1، draftId، savedAt، header، customer، models، finance، piecePrices، selectedModel) + `TailoringDraftIndexEntry` + `tailoringModelDraftToJson/FromJson` و`tailoringPieceDraftToJson/FromJson`. لا تُسلسل حقول الخادم المشتقة، ولا يمر أي نص عبر `ArabicEncodingUtils` (المسودة UTF-8 محلية).
+- `lib/core/storage/tailoring_draft_store.dart` (جديد): فوق `SecureStorageService` بمفاتيح `ky_tailoring_draft_<draftId>` وفهرس `ky_tailoring_draft_index`؛ قفل `Future` واحد للفهرس، ترتيب بالأحدث، سقف `maxDrafts = 5` يحذف الأقدم من القرص والفهرس، سقف `maxDraftChars = 256KB`، والمسودة التالفة/قديمة الإصدار تُحذف صامتةً.
+- `lib/core/storage/secure_storage_service.dart`: ست دوال للمسودات؛ خارج `clearAll()` (تبقى بعد الخروج والخمول والطرد) وداخل `purgeEverything` تلقائياً (`deleteAll`).
+- `lib/features/tailoring/data/models/tailoring_create_models.dart`: `TailoringCustomerOption.toJson`، `TailoringWorkerOption.toJson` و`fromDraftJson`.
+- `create_invoice_screen.dart` / `create_invoice_form.dart`: `draftId` و`restoreLatestDraft` في الشاشة؛ `WidgetsBindingObserver` يكتب المسودة عند `paused/inactive/detached`؛ مؤقّت 1500ms يُعاد ضبطه من `_markDirty` (نقطة واحدة، فتشمل الحقول والاختيارات)؛ `_writeDraft/_flushDraft/_discardDraft`؛ `_restoreDraftIfAny` بعد `_bootstrap` ثم `_applyDraft` داخل حارس `_suppressDirty` مع `_setDirty(false)` فلا يظهر تنبيه خروج بعد الاسترجاع؛ حذف المسودة بعد نجاح `saveBill` أو تأكيد `checkBillSaveStatus` فقط (تبقى عند الحفظ الغامض)؛ حوار الخروج ثلاثة خيارات؛ شارة «مسودة محفوظة HH:mm» و«استُعيدت مسودة — تحقق من الأرقام» في شريط الملخص.
+- `multi_invoice_host_screen.dart`: `InvoiceSession.draftId` (UUID) و`restoreLatestDraft`؛ النافذة الأولى تسترجع أجدد مسودة ثم تُنقل ملكيتها لمفتاح النافذة؛ حوار إغلاق النافذة وحوار إغلاق الكل بثلاثة خيارات (خروج دون حفظ يحذف المسودة)؛ زر/قائمة «المسودات المحفوظة» (فتح في نافذة جديدة أو حذف بعد تأكيد).
+- `multi_invoice_rail.dart`: معامل اختياري `onDrafts` يرسم زر «المسودات» فوق «نافذة جديدة».
+- `test/features/tailoring/tailoring_local_draft_test.dart` (جديد): roundtrip عربي كامل (مقاسات/مواصفات/قطع/أسعار)، رفض إصدار آخر، ترتيب الفهرس، سقف 5 مسودات وحذف الأقدم من القرص، الحذف، والشفاء من مسودة تالفة.
+- **التحقق:** `flutter analyze` = لا أخطاء جديدة (يبقى تحذير قديم واحد: استيراد غير مستخدم في `cutting_bill_edit_screen.dart`) · الاختبارات الجديدة 6/6 · إخفاقات `test/features/tailoring/` مطابقة حرفياً لما قبل التغيير (12 إخفاقاً قديماً موجودة على `main`، وقائمة أسماء الإخفاقات لم تتغير). لم يُجرَّب الاسترجاع على جهاز حقيقي ولا قتل العملية يدوياً.
+- لا تغيير في الخادم ولا في قاعدة البيانات ولا في `pubspec.yaml` (لا تبعية جديدة).
+
+## 2026-12-19 22:56 — Buffy (Freebuff)
+- `multi_invoice_host_screen.dart`: `initState` يفتح نافذة البداية ثم `unawaited(_openSavedDrafts())` يقرأ فهرس المسودات ويفتح نافذة لكل مسودة (الأجدد أولاً) بمعرّف مسودتها `draftId` وتسمية تبويب من `customerLabel`؛ `_active = 0` فتبدأ الواجهة على أحدث مسودة.
+- إزالة زر «المسودات» من `MultiInvoiceRail` في المضيف (لم يُمرَّر `onDrafts`) وحذف `_openDrafts` وحوار قائمتها بالكامل.
+- إن كانت المسودات أكثر من المتسع تُزال نافذة البداية الفارغة (بلا بيانات) قبل الإضافة؛ السقف `kMaxInvoiceWindows = 5` والمسودة تُقرأ عبر `read(draftId)` لا عبر `readLatest`.
+- **التحقق:** `flutter analyze` للملف = بلا ملاحظات · `test/features/tailoring/multi_invoice_host_test.dart` = 6 ناجحة و4 إخفاقات (نفس الأسماء قبل التغيير بعد `git stash`) · `tailoring_local_draft_test.dart` 6/6 · لم يُجرَّب على جهاز حقيقي.
+
+### 2026-12-19 23:19 — إصدار v1.2.4+7 (Codebuff Agent)
+- **الإصدار**: `pubspec.yaml` ← `version: 1.2.4+7` (versionName 1.2.4، versionCode 7/1007/2007/4007 لكل ABI/universal).
+- **التنظيف**: حذف الملف المؤقت الفارغ `0.30.0` من جذر المشروع.
+- **إصلاح analyze**: إزالة الاستيراد غير المستخدم `tailoring_edit_models.dart` من `lib/features/tailoring/presentation/screens/cutting_bill_edit_screen.dart` — النتيجة `No issues found!`.
+- **الاختبارات**: `flutter test test/features/auth/` — 28 ناجحاً واختبار تخطيط قديم واحد فاشل (`last_username_test.dart:473`، غير متعلق بهذا التغيير).
+- **البناء**: `flutter build apk --release --split-per-abi` ثم `flutter build apk --release`.
+  - الأحجام: arm64-v8a 37.5MB · armeabi-v7a 36.0MB · x86_64 39.3MB · universal 105.3MB.
+- **التحقق (apksigner + aapt2) لكل النسخ الأربع**: DN `CN=Al-Kaboodi Tailoring, OU=KY Apps, O=Al-Kaboodi, L=Sanaa, ST=Sanaa, C=YE` · SHA-256 `811e477c851aba177b6504f0a57bdac005e6400012a9be476c5778d6dada5d0f` · package `com.alkaboudy.app` · versionName `1.2.4` · versionCode 7 / 1007 / 2007 / 4007 · minSdk 23.
+- **الأرشفة**: `release_artifacts/v1.2.4+7/` — النسخ الأربع + `mapping-v1.2.4.txt`.
+
+## 2026-12-20 15:57 — Buffy (Freebuff)
+- `create_invoice_form.dart`: إصلاح بقاء مسودة الفاتورة بعد حفظها — كان `dispose()` يستدعي `_writeDraft()` لأن `_dirty` يبقى مرفوعاً بعد نجاح الحفظ، فتعود المسودة المحذوفة إلى التخزين لحظة هدم النافذة.
+- إضافة علم `_draftFinalized` يُرفع متزامناً داخل `_discardDraft()` (بعد نجاح `saveBill` أو تأكيد `checkBillSaveStatus` أو اختيار «خروج دون حفظ»)، ويمنع `_writeDraft` و`_flushDraft` و`_scheduleDraftWrite` وكتابة `dispose` من إعادة كتابة المسودة بعده.
+- **التحقق:** `flutter analyze lib/features/tailoring/presentation/screens/create_invoice_form.dart` = `No issues found!` · `test/features/tailoring/tailoring_local_draft_test.dart` 6/6. لم يُجرَّب الحفظ على جهاز حقيقي.
+- لا تغيير في الخادم ولا في قاعدة البيانات.
+
+## 2026-12-20 17:16 — Buffy (Freebuff)
+- `lib/features/tailoring/presentation/screens/tailoring_model_dialogs.dart`: إضافة `_highlightedText(text, query, style)` داخل `_PreviousModelsBodyState` تُقسّم النص إلى `TextSpan` وتُبرز كل تطابق مع نص البحث (غير حساس لحالة الأحرف) بوزن `FontWeight.w900` ولون `AppColors.textPrimary` وخلفية `AppColors.warning` بشفافية 0.35.
+- طُبّقت على حقول بطاقة المقاس: النوع، المستفيد، العميل (عند عرض الكل)، وسطر الفاتورة.
+- **التحقق:** `flutter analyze lib/features/tailoring/presentation/screens/tailoring_model_dialogs.dart` = `No issues found!`. لم يُجرَّب بصرياً على جهاز.
+- لا تغيير في الخادم ولا في قاعدة البيانات.
+
+## 2026-12-20 18:05 — Buffy (Freebuff)
+- **خلفية جديدة مستقلة**: `kyApp_API/app/Support/Production/TailorLine/{TailorPolicy,TailorConflictException,TailorLockException,TailorQuery,TailorLineWriter}.php` و`kyApp_API/app/Http/Controllers/Production/{TailorBaseController,TailorDeliveryController,TailorReceiptController,TailorTransferController}.php`، مع دمج عدّادات الخياطين في `ProductionSummaryController` ومسارات في `routes/api.php` تحت `production/tailor-delivery|receipt|transfer` (22 مساراً).
+- **عميل جديد مستقل**: `lib/features/tailoring_line/` يشمل `data/models/tailor_models.dart` و`data/repositories/tailor_line_repository.dart` و`domain/tailor_sections.dart` و`presentation/providers/tailor_line_providers.dart` و`presentation/screens/{tailor_delivery_screen,tailor_receipt_screen,tailor_transfer_screen,tailor_section_screen,tailor_line_launcher_screen}.dart` و`presentation/widgets/{tailor_picker_dialog,tailor_transfer_reason_dialog,tailor_sections_shortcut,tailor_sections_picker_dialog}.dart` و`presentation/utils/{tailor_delivery_reports_pdf_builder,tailor_receipt_reports_pdf_builder}.dart`.
+- **إصلاحات داخلية**: استبدال مخلفات النسخ `cutterName/calcCutter` بـ`tailorName/calcTailor` في مولّدي PDF، حذف طريقتي الاعتماد المنسوختين من المستودع الجديد، إصلاح فيض RenderFlex في شريط عنوان لوحة الاستلام عند عرض 360px عبر LayoutBuilder+ConstrainedBox.
+- **المداخل**: بطاقة «خط الخياطين» في `tailoring_dashboard_screen.dart` واختصار `tailor.line` في `home_shortcut_catalog.dart` بأكواد الخياطين الثلاثة؛ إخفاء `to_tailor/from_tailor/tailor_transfer` من `section_picker_dialog.dart` كي لا يتكرر الدخول (D3).
+- **الاختبارات**: `test/features/tailoring_line/` (models, picker, delivery, receipt, transfer) — 39 ناجحة؛ تحديث `test/features/production_line/section_picker_test.dart` (5 محطات بدل 8) و`test/home_catalog_test.dart` (إضافة `tailor.line`). خادم: 4 ملفات Pest جديدة + توسيع `BusinessRoutesSealedTest` (22 مسار خياطين) — 28 ناجحة، و`pint` نظيف. `home_catalog_test` فيه فشلان قديمان خارج المهمة (`tailoring.edit` وعدد `defaultOn`).
+- **غير مُتحقق**: لم تُجرَّب الشاشات بصرياً على جهاز/محاكي، ولم تُنفَّذ كتابة فعلية على أوراكل (الاختبارات للقراءة فقط أو الرفض).
+
+## 2026-12-20 18:40 — Buffy (Freebuff)
+- `lib/features/production_line/domain/production_sections.dart`: تفعيل محطات الخياطين الثلاث (`to_tailor`, `from_tailor`, `tailor_transfer`) بـ`available: true` وتصحيح أنواعها إلى delivery/receipt/transfer.
+- `lib/features/production_line/presentation/screens/production_section_screen.dart`: توجيه المعرّفات الثلاثة إلى `TailorDeliveryScreen` و`TailorReceiptScreen` و`TailorTransferScreen` (استيراد من `features/tailoring_line`).
+- `lib/features/production_line/presentation/widgets/section_picker_dialog.dart`: إزالة إخفاء محطات الخياطين من منتقي خط الإنتاج.
+- إزالة المداخل المستقلة: حذف `lib/features/tailoring_line/presentation/screens/tailor_line_launcher_screen.dart` وبطاقة «خط الخياطين» من `tailoring_dashboard_screen.dart` واختصار `tailor.line` من `home_shortcut_catalog.dart`.
+- تحديث `test/features/production_line/production_models_test.dart` و`section_picker_test.dart` و`test/home_catalog_test.dart`.
+- **التحقق:** `flutter analyze` للملفات المعدّلة = `No issues found!` · `flutter test test/features/production_line test/features/tailoring_line` = 66 ناجحة و3 إخفاقات قديمة في `approval_workspace_screen_test` (غير متعلقة بالتغيير). لم يُجرَّب بصرياً على جهاز.

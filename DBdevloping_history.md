@@ -3150,3 +3150,12 @@ SUM(CASE WHEN m.P_QTY < 0 AND NVL(m.BILL_DOC_TYPE, -1) <> 2
 - **`APP_ACCOUNTS_BACKUP_5M(p_keep DEFAULT 10)`:** يسجل في نفس الجدول بنوع `'5MIN'`، والتنظيف يقتصر على `BACKUP_TYPE='5MIN'` (لا يمس صفوف `30MIN`).
 - **التحقق الحي:** تشغيل مجدول 5 دقائق 21:00:44 نجح (`BACKUP_ID=15`, `SUCCESS`) في الجدول المشترك بعد حذف الجدول القديم؛ اختبار `APP_ACCOUNTS_BACKUP_5M(3)` أنتج `BACKUP_ID=16` وأبقى آخر 3 صفوف `5MIN` (14,15,16) وحذف الصفوف 9–13 وملفاتها من `C:\ultramsg-bridge\public`، وبقيت صفوف `30MIN` (5,6,7,8) دون تغيير؛ الإجراءان `VALID` والجدول والتسلسل `VALID`؛ الجدولان `APP_BACKUP_HISTORY_5M` و`SEQ_APP_BACKUP_HISTORY_5M` غير موجودين.
 - الملفان: `kyApp_API/database/oracle/20_auto_backup_accounts.sql` و`21_auto_backup_accounts_5min.sql`. كل SQL موثّق في `db_commends.md`.
+
+## 2026-12-20 18:05 — Buffy (Freebuff)
+**بلا أي تغيير في بنية قاعدة البيانات.** الجولة كلها قراءات فقط من أوراكل الحية (عبر أدوات MCP) وإضافة كود Laravel/Flutter:
+- القياسات الحية أكدت أن حركات الخياطين تُكتب في نفس جدولي `CUTING_TRANSM`/`CUTING_TRANSM_D` مع عمود `CUTTER_NO` الذي يحمل رقم الخياط، و`DETAILE` العربية: «تسليم للخياط / تم الخياط / تم التجهيز 1 / استلام من الخياط».
+- صفوف التسليم: `ORDSID=5 TYPENO=5 DEPTID/STORENO=12` (المخزن الرئيسي) و`ORDSID=6 TYPENO=4 DEPT=22` (الخياطة). صفوف الاستلام: `ORDSID=7 TYPENO=5 DEPT=22` و`ORDSID=8 TYPENO=4 DEPT=12`.
+- أعمدة الخياط في `MULTI_CLOTHS`: `TAILOR_NO1, TAILOR_NO_OLD, TAILOR_DONE, TAILOR_DATE, TAILOR_PCS_PRICE1, RESON_CHANG2, TAILOR_TRANSFER_NO/DATE, CALC_TAILOR` — لا يوجد `TAILOR_NAME1` في `MULTI_CLOTHS`.
+- `TAILOR_STATUS` قيمه الفعلية `'1'` أو NULL فقط؛ `TAILOR_DETAILS` موجودة (501 صف)؛ `APP_PERMISSIONS` يحوي 16 كود `prod_%tailor%`؛ العروض `CUTTING_BILL_IN_TAILOR` و`TAILOR_TO_QTY` و`TAILOR_FROM_QTY` و`TAILOR_DONE_AMT` و`TAILOR_FROM_CALC/UNCALC` موجودة.
+- مقارنة `TAILOR_STATUS` كُتبت بصيغة متوافقة مع Oracle 11g: `NVL(TRIM(t.TAILOR_STATUS), '0') = '1'`.
+- لم يُنفَّذ أي DDL أو DML على جداول الإرث؛ الكتابة الجديدة (تسليم/استلام/تحويل/تراجع) مضافة في `TailorLineWriter` وتغطى اختباراتها بمسارات الرفض فقط.

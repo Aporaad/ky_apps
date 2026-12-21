@@ -4755,3 +4755,37 @@ SELECT BACKUP_ID, BACKUP_TYPE, DUMPFILE, STATUS FROM APP_BACKUP_HISTORY ORDER BY
 -- 30MIN: 5,6,7,8 بقيت كما هي | 5MIN: 14,15,16 فقط (حُذفت 9–13 وملفاتها)
 ```
 الملفان: kyApp_API/database/oracle/20_auto_backup_accounts.sql و21_auto_backup_accounts_5min.sql. لم تُمسّ جداول الأعمال.
+
+## إصلاح ORA-00001 على APP_USERS_PERMISSIONS (2026-12-19)
+
+- العرض: فشل تعديل المستخدم (PUT /users/128) بـ `ORA-00001: unique constraint (ACCOUNTS.APP_UQ_PK) violated` عند إدراج المنح.
+- التشخيص: `APP_UQ_PK` هو المفتاح الأساسي على عمود `ID` الذي يملؤه `TRG_APP_USERS_PERM` من `SEQ_APP_USERS_PERM`.
+  التسلسل كان عند 301 بينما `MAX(ID) = 306` — توليد مفاتيح موجودة (عودة نفس الحادثة السابقة).
+- الإصلاح:
+  ALTER SEQUENCE ACCOUNTS.SEQ_APP_USERS_PERM INCREMENT BY 6;
+  SELECT ACCOUNTS.SEQ_APP_USERS_PERM.NEXTVAL FROM DUAL;   -- 307
+  ALTER SEQUENCE ACCOUNTS.SEQ_APP_USERS_PERM INCREMENT BY 1;
+- التحقق بعد الإصلاح: NEXTVAL = 308 (> 306)، وTRG_APP_USERS_PERM بحالة VALID.
+- مسبار احترازي لبقية التسلسلات: SEQ_APP_USERS_ID 129 (> 128) · SEQ_APP_PERMISSIONS 498 (> 497) ·
+  SEQ_APP_SETTINGS 46 (> 45) · SEQ_APP_ACTIVITY 3195 (> 3194) — كلها سليمة.
+
+### الحل النهائي — حارس التسلسلات في طبقة Laravel (2026-12-19)
+
+قرار المستخدم: لا كائنات جديدة على قاعدة البيانات (حُذف الإجراء `FIX_APP_SEQUENCES` قبل تفعيله، ولا مهمة مجدولة).
+الحل بالكامل في مسار الكتابة: `kyApp_API/app/Support/SequenceGuard.php`.
+
+- `ensureAhead(table)`: قبل أي إدراج يعتمد محفّزاً — يقارن قيمة التسلسل القادمة بـ MAX(pk) ويرفع التسلسل مؤقتاً (INCREMENT BY الفرق ثم NEXTVAL ثم إرجاع 1) إن تأخر. فاشله صامت.
+- `nextId(table)`: معرّف آمن للإدراجات التي تسند المفتاح يدوياً (APP_USERS بدل `nextUserId()` القديم).
+- خريطة الجداول محصورة في ثابت `PAIRS` (الجدول/المفتاح/التسلسل) — لا معرفات من إدخال المستخدم.
+- نقاط الربط:
+  - `PermissionGrantSync::replace()` — الحارس قبل المعاملة + إعادة محاولة واحدة عند ORA-00001.
+  - `UserAdminController::nextUserId()` — عبر `nextId('APP_USERS')`.
+  - `ActivityLogger::record()` — حارس صامت على `APP_USER_ACTIVITY` في كل تسجيل (يحمي أيضاً `RequestDedup::guardInsert` ضمنياً؛ لا يُستدعى الحارس داخل معاملات المتصل لأن ALTER SEQUENCE يُلزم بالالتزام).
+- التحقق: php -l نظيف، pint نظيف، `PermissionSyncTest|IbacCoreTest` = 27 passed،
+  وإثبات حي: تسلسل مكسور عمداً (NEXT=306 ≤ MAX=316) ← `ensureAhead()` ← NEXT=318 > 316 (FIXED).
+
+## 2026-12-20 18:05 — Buffy (Freebuff)
+**استعلامات قراءة فقط (SELECT) عبر أدوات MCP على مخطط `ACCOUNTS`؛ لا DDL ولا DML ولا تغيير بيانات.**
+- فحص وجود وأعمدة الجداول والعروض: `CUTING_TRANSM`, `CUTING_TRANSM_D`, `MULTI_CLOTHS`, `TAILOR`, `TAILOR_STATUS`, `TAILOR_DETAILS`, `APP_PERMISSIONS`, `CUTTING_BILL_IN_TAILOR`, `TAILOR_TO_QTY`, `TAILOR_FROM_QTY`, `TAILOR_DONE_AMT`, `TAILOR_FROM_CALC`, `TAILOR_FROM_UNCALC`.
+- عدّ/تجميع صفوف حركات الخياطين حسب `ORDSID`/`TYPENO`/`DEPTID`/`STORENO` وقراءة قيم `DETAILE` و`TAILOR_STATUS` للتحقق من القيم الفعلية (4/5/6/7/8 و`'1'`/NULL).
+- لا توجد عبارات SQL معدِّلة في هذه المهمة.

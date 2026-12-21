@@ -255,7 +255,7 @@ void main() {
   });
 
   group('The production section registry', () {
-    test('holds eight unique stations, four implemented', () {
+    test('holds eight unique stations, seven implemented', () {
       expect(productionSections, hasLength(8));
       expect(
         productionSections.map((section) => section.id).toSet(),
@@ -263,7 +263,7 @@ void main() {
       );
       expect(
         productionSections.where((section) => section.available).length,
-        4,
+        7,
       );
     });
 

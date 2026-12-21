@@ -16,6 +16,9 @@ import 'cutting_delivery_screen.dart';
 import 'cutting_transfer_screen.dart';
 import 'cutting_receipt_screen.dart';
 import 'production_pieces_sheet.dart';
+import '../../../tailoring_line/presentation/screens/tailor_delivery_screen.dart';
+import '../../../tailoring_line/presentation/screens/tailor_receipt_screen.dart';
+import '../../../tailoring_line/presentation/screens/tailor_transfer_screen.dart';
 
 /// شاشة محطة إنتاج — قائمة فواتير، عاملون، تحديد، وعملية واحدة
 /// A production station screen — invoice list, workers, selection and one action.
@@ -55,6 +58,9 @@ class _ProductionSectionScreenState extends ConsumerState<ProductionSectionScree
     if (section.id == 'to_cut') return const CuttingDeliveryScreen();
     if (section.id == 'from_cut') return const CuttingReceiptScreen();
     if (section.id == 'cut_transfer') return const CuttingTransferScreen();
+    if (section.id == 'to_tailor') return const TailorDeliveryScreen();
+    if (section.id == 'from_tailor') return const TailorReceiptScreen();
+    if (section.id == 'tailor_transfer') return const TailorTransferScreen();
 
     final auth = ref.watch(authNotifierProvider);
 
