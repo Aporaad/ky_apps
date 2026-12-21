@@ -84,6 +84,13 @@ class Perm {
   // Cash boxes in the financial-account pickers show only with this grant — except the
   // user's own box linked to the bill, which shows automatically.
   static const String tailoringCashBoxesView = 'tailoring.cash_boxes_view';
+  // حقول العربون في إنشاء/تعديل فاتورة التفصيل (العربون، المتبقي، حساب دائن، حساب
+  // العربون) لا تظهر إلا لهذه الصلاحية — والحجب الحقيقي على الخادم: بلاها تُرفض
+  // أي قيمة عربون جديدة (قرار المستخدم 2026-12-21).
+  // The deposit fields of the tailoring invoice create/edit form (deposit, remaining,
+  // credit account, deposit account) show only with this grant — the real block is
+  // server-side: any new deposit value is rejected without it (user decision 2026-12-21).
+  static const String tailoringDepositManage = 'tailoring.deposit_manage';
 
   // ── خط الإنتاج / production line ─────────────────────────
   // ثماني محطات داخل التفصيل، لكل محطة عرضها وعمليتها. الأكواد ASCII حصراً.
@@ -518,6 +525,7 @@ const List<String> allPermissionCodes = [
   Perm.tailoringExport,
   Perm.tailoringProgress,
   Perm.tailoringCashBoxesView,
+  Perm.tailoringDepositManage,
   Perm.prodApprovalWildcard,
   Perm.prodApprovalView,
   Perm.prodApprovalApprove,
@@ -891,6 +899,7 @@ const Map<String, String> permActionLabels = {
   'toggle': 'تفعيل/تعطيل',
   'deliver': 'تسليم',
   'payments_view': 'عرض الدفع',
+  'deposit_manage': 'اضافه عربون للفاتوره',
   'progress': 'متابعة السير',
   'edit_limit': 'تعديل السقف',
   'measurements_view': 'عرض المقاسات',

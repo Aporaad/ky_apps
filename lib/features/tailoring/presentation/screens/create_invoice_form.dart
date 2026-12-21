@@ -964,7 +964,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen>
         _customer != null || (_newCustomerName?.trim().isNotEmpty ?? false);
 
     if (hasCustomer) {
-      _focusOf('paid').requestFocus();
+      if (ref.read(authNotifierProvider).can(Perm.tailoringDepositManage)) {
+        _focusOf('paid').requestFocus();
+      }
       return;
     }
 
@@ -1490,7 +1492,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen>
       await _addPiece(working);
     } else {
       FocusScope.of(context).unfocus();
-      _focusOf('paid').requestFocus();
+      if (ref.read(authNotifierProvider).can(Perm.tailoringDepositManage)) {
+        _focusOf('paid').requestFocus();
+      }
     }
   }
 
@@ -2340,8 +2344,14 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen>
     final lines = [
       'الإجمالي: ${tailoringNumber(_total)}',
       'الموديلات: ${_models.length} · القطع: $_piecesCount',
-      'العربون: ${tailoringNumber(_paidValue)}',
-      'المتبقي: ${tailoringNumber(_remaining.abs())}${_remaining < 0 ? ' (رصيد مقدم)' : ''}',
+      // خانات العربون في الملخص تظهر فقط لمن يملك صلاحية إضافة العربون
+      // Deposit lines in the summary show only with the add-deposit grant
+      if (ref
+          .read(authNotifierProvider)
+          .can(Perm.tailoringDepositManage)) ...[
+        'العربون: ${tailoringNumber(_paidValue)}',
+        'المتبقي: ${tailoringNumber(_remaining.abs())}${_remaining < 0 ? ' (رصيد مقدم)' : ''}',
+      ],
       if (_paidValue == 0 && !_custKnown && _workerType == null)
         'سيتم حفظ الفاتورة بحالة معلقة',
     ];
@@ -4515,12 +4525,21 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen>
     // After editing (not adding) a fabric, input moves to the deposit field, not the
     // price (literal request).
     FocusScope.of(context).unfocus();
-    _focusOf('paid').requestFocus();
+    if (ref.read(authNotifierProvider).can(Perm.tailoringDepositManage)) {
+      _focusOf('paid').requestFocus();
+    }
   }
 
   // ── قسم المال / the money section ──
 
   Widget _buildFinanceCard() {
+    // حقول العربون (العربون/المتبقي/حساب دائن/حساب العربون) تظهر فقط لمن يملك
+    // صلاحية «إضافة عربون للفاتورة» — والحجب الحقيقي على الخادم لا هنا.
+    // The deposit fields (deposit/remaining/credit/deposit account) show only with
+    // the «add deposit» grant — the real block is server-side, not here.
+    final canDeposit = ref.watch(
+      authNotifierProvider.select((a) => a.can(Perm.tailoringDepositManage)),
+    );
     return TailoringSectionCard(
       title: 'المال',
       icon: Icons.payments_rounded,
@@ -4565,13 +4584,14 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen>
               Expanded(child: _statBox('القطع', '$_piecesCount')),
             ],
           ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              SizedBox(
-                width: 50,
-                child: Text(
-                  'العربون',
+          if (canDeposit) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 50,
+                  child: Text(
+                    'العربون',
                   style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                 ),
               ),
@@ -4709,6 +4729,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen>
                 decoration: _inputDecoration('رقم الحوالة البنكية'),
               ),
             ),
+          ],
           ],
         ],
       ),

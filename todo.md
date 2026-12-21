@@ -4582,3 +4582,9 @@ otificationsProvider ط£طµط¨ط­ utoDispose ظˆظ…ط±طھط¨ط·ط§�
 - [x] توجيه `ProductionSectionScreen` للمحطات الثلاث إلى شاشات الخياطين الجديدة `TailorDeliveryScreen` و`TailorReceiptScreen` و`TailorTransferScreen`.
 - [x] إلغاء الفصل: حذف بطاقة «خط الخياطين» من شاشة التفصيل واختصار `tailor.line` من الرئيسية وحذف `tailor_line_launcher_screen.dart`، وإعادة إظهار المحطات الثلاث في منتقي أقسام خط الإنتاج.
 - [x] تحديث الاختبارات: `production_models_test` (7 أقسام منفّذة من 8) و`section_picker_test` (المدير يرى الأقسام الثمانية) وإرجاع `home_catalog_test` لحالته. `flutter analyze` نظيف واختبارات `production_line` و`tailoring_line` ناجحة عدا 3 إخفاقات قديمة في `approval_workspace_screen_test`.
+
+## [2026-12-21] - صلاحية جديدة «اضافه عربون للفاتوره» وربطها بحقول العربون
+- [x] إضافة كود الصلاحية 	ailoring.deposit_manage إلى كتالوج الصلاحيات في الخادم (PermissionCatalog) والعميل (permission_codes.dart) مع التسمية العربية «اضافه عربون للفاتوره».
+- [x] إخفاء حقول العربون (العربون/المتبقي/حساب دائن/حساب العربون/رقم الحوالة) في نموذج إنشاء وتعديل فاتورة التفصيل عن من لا يملك الصلاحية، ومنع قفز التركيز إليها، وحذف سطري العربون/المتبقي من ملخص تأكيد الحفظ.
+- [x] حجب على الخادم: الإنشاء بلا الصلاحية يرفض أي عربون موجب 403، والتعديل يرفض أي تغيير لقيم العربون المحفوظة 403.
+- [ ] تنفيذ بذر الصف الجديد في APP_PERMISSIONS عبر php database/oracle/02_ibac_seed.php ثم منح الصلاحية من شاشة الإدارة.
