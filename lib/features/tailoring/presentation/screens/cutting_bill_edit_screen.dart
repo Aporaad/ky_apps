@@ -5,7 +5,6 @@ import '../../../../core/constants/permission_codes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/permission_gate.dart';
 import '../../data/models/cutting_bill_summary_model.dart';
-import '../../data/models/tailoring_edit_models.dart';
 import 'edit_invoice_screen.dart';
 
 /// غلاف تعديل الفاتورة — يستخدم نموذج الإنشاء نفسه بلا واجهة موازية.

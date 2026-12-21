@@ -208,6 +208,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen>
   String? _draftSavedLabel;
   bool _draftRestored = false;
 
+  /// انتهت حياة المسودة (حُفظت الفاتورة أو حُذفت صراحةً) — لا كتابة بعدها أبداً.
+  /// The draft's life is over (bill saved or draft discarded explicitly) — never write again.
+  bool _draftFinalized = false;
+
   /// الحفظ التلقائي للإنشاء وحده — واجهة التعديل والاعتماد خارج النطاق.
   /// Autosave for creation only — the edit and approval UIs are out of scope.
   bool get _draftEnabled =>
@@ -321,8 +325,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen>
     WidgetsBinding.instance.removeObserver(this);
     _draftTimer?.cancel();
     // التقاط المسودة قبل إفراغ المتحكمات — الكتابة تُكمل بعد الإفراغ.
+    // لا كتابة إذا انتهت حياة المسودة (نجاح الحفظ) أو اختار المستخدم الخروج دون حفظ.
     // Capture the draft before the controllers are disposed — the write finishes after.
-    if (_draftEnabled && _dirty) unawaited(_writeDraft());
+    // No write once the draft is finalized (save succeeded) or the user chose to discard it.
+    if (_draftEnabled && _dirty && !_draftFinalized) unawaited(_writeDraft());
     _cancel.cancel();
     _refNo.dispose();
     _details.dispose();
@@ -644,7 +650,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen>
 
   /// إعادة ضبط مؤقّت الكتابة الهادئة / restart the quiet write timer.
   void _scheduleDraftWrite() {
-    if (!_draftEnabled) return;
+    if (!_draftEnabled || _draftFinalized) return;
     _draftTimer?.cancel();
     _draftTimer = Timer(
       const Duration(milliseconds: 1500),
@@ -655,7 +661,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen>
   /// كتابة المسودة إن كان للنموذج ما يستحق الحفظ.
   /// Write the draft when the form holds anything worth keeping.
   Future<void> _writeDraft() async {
-    if (!_draftEnabled) return;
+    if (!_draftEnabled || _draftFinalized) return;
     final draft = _captureDraft();
     if (draft == null) return;
 
@@ -671,14 +677,18 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen>
   /// كتابة فورية تتجاوز المؤقّت — عند تبديل النافذة أو الخروج أو انطفاء الشاشة.
   /// An immediate write that bypasses the timer — on window switch, exit or screen-off.
   Future<void> _flushDraft() async {
-    if (!_draftEnabled) return;
+    if (!_draftEnabled || _draftFinalized) return;
     _draftTimer?.cancel();
     await _writeDraft();
   }
 
   /// حذف مسودة هذه النافذة وحدها / delete only this window's draft.
   Future<void> _discardDraft() async {
+    // العلامة أولاً وبشكل متزامن — يمنع مؤقّتاً أو دورة حياة أو dispose من إعادة كتابتها.
+    // The flag first and synchronously — stops a timer, lifecycle event or dispose from re-writing it.
+    _draftFinalized = true;
     _draftTimer?.cancel();
+    _draftTimer = null;
     await _draftStore.delete(_draftId);
     if (!mounted) return;
     setState(() {

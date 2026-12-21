@@ -12,11 +12,11 @@ library;
 
 /// نسخة التطبيق الظاهرة للمستخدم — يجب أن تطابق `version:` في `pubspec.yaml`
 /// The user-facing app version — MUST match `version:` in `pubspec.yaml`.
-const String kAppVersion = '1.1.0';
+const String kAppVersion = '1.2.4';
 
 /// رقم البناء الظاهر بجانب النسخة — يجب أن يطابق الجزء الثاني بعد `+` في `pubspec.yaml`
 /// The build number shown beside the version — MUST match the part after `+` in `pubspec.yaml`.
-const String kAppBuildNumber = '2';
+const String kAppBuildNumber = '7';
 
 /// فاصل الحقوق/النسخة المشترك: `1.1.0 (2)`
 /// The shared version badge: `1.1.0 (2)`.

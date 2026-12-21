@@ -1165,6 +1165,45 @@ class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
     }
   }
 
+  /// تمييز نص البحث المطابق داخل بطاقة المقاس بلون غامق وخط عريض وتباين قوي
+  /// (طلب المستخدم الحرفي).
+  /// Highlights the matching search text inside a measurement card with a dark,
+  /// bold, high-contrast style (literal request).
+  Widget _highlightedText(String text, String query, TextStyle style) {
+    final q = query.trim();
+    if (q.isEmpty) return Text(text, style: style);
+
+    final lowerText = text.toLowerCase();
+    final lowerQuery = q.toLowerCase();
+    final spans = <TextSpan>[];
+    var start = 0;
+
+    while (true) {
+      final index = lowerText.indexOf(lowerQuery, start);
+      if (index < 0) break;
+      if (index > start) {
+        spans.add(TextSpan(text: text.substring(start, index)));
+      }
+      spans.add(
+        TextSpan(
+          text: text.substring(index, index + q.length),
+          style: TextStyle(
+            fontWeight: FontWeight.w900,
+            color: AppColors.textPrimary,
+            backgroundColor: AppColors.warning.withValues(alpha: 0.35),
+          ),
+        ),
+      );
+      start = index + q.length;
+    }
+
+    if (spans.isEmpty) return Text(text, style: style);
+    if (start < text.length) {
+      spans.add(TextSpan(text: text.substring(start)));
+    }
+    return Text.rich(TextSpan(style: style, children: spans));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -1270,6 +1309,7 @@ class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
                     );
                   }
                   final m = _filtered[index];
+                  final query = _search.text.trim();
                   return InkWell(
                     onTap: () => Navigator.of(context).pop(m),
                     child: Container(
@@ -1285,37 +1325,41 @@ class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          _highlightedText(
                             'النوع: ${m.typeName ?? '—'}',
-                            style: TextStyle(
+                            query,
+                            TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.bold,
                               color: AppColors.textPrimary,
                             ),
                           ),
-                          Text(
+                          _highlightedText(
                             // المقاس لمستفيد يعرض اسم المستفيد، والمقاس للعميل نفسه
                             // يعرض اسم العميل (طلب المستخدم الحرفي).
                             // A beneficiary's model shows the beneficiary's name; the
                             // customer's own model shows the customer's name (literal).
                             'المستفيد: ${m.beneficiary ?? m.custName ?? '—'}',
-                            style: TextStyle(
+                            query,
+                            TextStyle(
                               fontSize: 11.5,
                               color: AppColors.textMuted,
                             ),
                           ),
                           if (_all)
-                            Text(
+                            _highlightedText(
                               'العميل: ${m.custName ?? '—'}',
-                              style: TextStyle(
+                              query,
+                              TextStyle(
                                 fontSize: 11.5,
                                 color: AppColors.textMuted,
                               ),
                             ),
-                          Text(
+                          _highlightedText(
                             'فاتورة ${m.manualBillNo ?? m.billNo} (${m.year}) · '
                             '${m.piecesCount} قطعة · ${m.date ?? '—'}',
-                            style: TextStyle(
+                            query,
+                            TextStyle(
                               fontSize: 11,
                               color: AppColors.textMuted,
                             ),
