@@ -84,6 +84,9 @@ class Perm {
   // Cash boxes in the financial-account pickers show only with this grant — except the
   // user's own box linked to the bill, which shows automatically.
   static const String tailoringCashBoxesView = 'tailoring.cash_boxes_view';
+  // اختيار «عميل معروف» في فاتورة التفصيل — منح مستقل عن إنشاء الفاتورة.
+  // Selecting «known customer» on a tailoring invoice — separate from bill creation.
+  static const String tailoringKnownCustomer = 'tailoring.known_customer';
   // حقول العربون في إنشاء/تعديل فاتورة التفصيل (العربون، المتبقي، حساب دائن، حساب
   // العربون) لا تظهر إلا لهذه الصلاحية — والحجب الحقيقي على الخادم: بلاها تُرفض
   // أي قيمة عربون جديدة (قرار المستخدم 2026-12-21).
@@ -525,6 +528,7 @@ const List<String> allPermissionCodes = [
   Perm.tailoringExport,
   Perm.tailoringProgress,
   Perm.tailoringCashBoxesView,
+  Perm.tailoringKnownCustomer,
   Perm.tailoringDepositManage,
   Perm.prodApprovalWildcard,
   Perm.prodApprovalView,
@@ -899,6 +903,7 @@ const Map<String, String> permActionLabels = {
   'toggle': 'تفعيل/تعطيل',
   'deliver': 'تسليم',
   'payments_view': 'عرض الدفع',
+  'known_customer': 'تمييز عميل معروف',
   'deposit_manage': 'اضافه عربون للفاتوره',
   'progress': 'متابعة السير',
   'edit_limit': 'تعديل السقف',

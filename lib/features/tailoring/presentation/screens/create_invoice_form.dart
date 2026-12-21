@@ -241,6 +241,16 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen>
   }
 
   bool get _isEdit => widget.mode == TailoringInvoiceMode.edit;
+  bool get _custKnownPayload {
+    if (ref.read(authNotifierProvider).can(Perm.tailoringKnownCustomer)) {
+      return _custKnown;
+    }
+    // الإنشاء بلا منحة لا يحمل أي تمييز مستعاد من مسودة قديمة؛ في التعديل نحافظ
+    // على القيمة المخزنة فقط ولا نسمح بتغييرها.
+    // Without the grant, creation never carries a restored flag; editing preserves
+    // only the stored value and cannot change it.
+    return _isEdit ? (_editSnapshot?.header.custKnown ?? false) : false;
+  }
   bool get _isStopped => _billKind == 2;
   bool get _serverLocksContent =>
       _editSnapshot?.capability.locksContent ?? false;
@@ -1964,7 +1974,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen>
       ],
       'finance': {
         'paid': _paidValue,
-        'cust_known': _custKnown,
+        'cust_known': _custKnownPayload,
         'credit_account': _creditAccount ?? 41210001,
         // حساب العربون يُرسل دائماً مهما كانت حالة الدفع — صفر العربون لا يعني إهمال
         // الحساب المختار (طلب المستخدم الحرفي 2026-11-30).
@@ -2002,7 +2012,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen>
     'customer': {'phone': _phoneCtl.text.trim()},
     'finance': {
       'paid': _paidValue,
-      'cust_known': _custKnown,
+      'cust_known': _custKnownPayload,
       'transfer_no': _voucherNo.text.trim(),
       'acc_no1': _creditAccount ?? 41210001,
       // حساب العربون يبقى جزءاً من بيانات الفاتورة حتى عندما يكون المبلغ صفراً.
@@ -4540,13 +4550,17 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen>
     final canDeposit = ref.watch(
       authNotifierProvider.select((a) => a.can(Perm.tailoringDepositManage)),
     );
+    final canMarkKnownCustomer = ref.watch(
+      authNotifierProvider.select((a) => a.can(Perm.tailoringKnownCustomer)),
+    );
     return TailoringSectionCard(
       title: 'المال',
       icon: Icons.payments_rounded,
       accent: AppColors.accent,
       // «عميل معروف» مربع صغير بجانب عنوان القسم في نفس الصف (طلب المستخدم الحرفي)
       // The known-customer checkbox beside the section title (literal request).
-      trailing: InkWell(
+      trailing: canMarkKnownCustomer
+          ? InkWell(
         borderRadius: BorderRadius.circular(8),
         onTap: () => setState(() => _custKnown = !_custKnown),
         child: Padding(
@@ -4573,7 +4587,8 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen>
             ],
           ),
         ),
-      ),
+      )
+          : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

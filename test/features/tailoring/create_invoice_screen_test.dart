@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ky_apps/core/network/dio_client.dart';
+import 'package:ky_apps/core/constants/permission_codes.dart';
 import 'package:ky_apps/core/storage/secure_storage_service.dart';
+import 'package:ky_apps/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:ky_apps/features/tailoring/data/repositories/tailoring_create_repository.dart';
 import 'package:ky_apps/features/tailoring/presentation/providers/tailoring_create_providers.dart';
 import 'package:ky_apps/features/tailoring/presentation/screens/create_invoice_screen.dart';
@@ -82,7 +84,21 @@ Widget _host(ProviderScope scope) => MaterialApp(
   home: Directionality(textDirection: TextDirection.rtl, child: scope),
 );
 
-ProviderScope _scope(HttpClientAdapter adapter) {
+class _TestAuthNotifier extends AuthNotifier {
+  _TestAuthNotifier(this.canMarkKnownCustomer);
+
+  final bool canMarkKnownCustomer;
+
+  @override
+  AuthState build() => AuthState(
+    permissions: canMarkKnownCustomer ? {Perm.tailoringKnownCustomer} : const {},
+  );
+}
+
+ProviderScope _scope(
+  HttpClientAdapter adapter, {
+  bool canMarkKnownCustomer = false,
+}) {
   final client = DioClient(
     storage: SecureStorageService(),
     baseUrl: 'http://127.0.0.1',
@@ -92,6 +108,9 @@ ProviderScope _scope(HttpClientAdapter adapter) {
 
   return ProviderScope(
     overrides: [
+      authNotifierProvider.overrideWith(
+        () => _TestAuthNotifier(canMarkKnownCustomer),
+      ),
       tailoringCreateRepositoryProvider.overrideWithValue(
         TailoringCreateRepository(client: client),
       ),
@@ -187,6 +206,24 @@ void main() {
     expect(find.text('بيانات الطلب'), findsOneWidget);
     expect(find.text('الموديلات'), findsOneWidget);
     expect(find.text('المال'), findsOneWidget);
+    expect(find.text('عميل معروف'), findsNothing);
+  });
+
+  testWidgets('known-customer option is visible and selectable with its grant', (
+    tester,
+  ) async {
+    final adapter = _ScriptedAdapter([_referenceBody(), _numbersBody()]);
+
+    await tester.pumpWidget(
+      _host(_scope(adapter, canMarkKnownCustomer: true)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('عميل معروف'), findsOneWidget);
+    expect(find.byIcon(Icons.check_box_outline_blank_rounded), findsOneWidget);
+    await tester.tap(find.text('عميل معروف'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.check_box_rounded), findsOneWidget);
   });
 
   testWidgets('host windows share one reference but fetch their own number estimates', (
