@@ -8,6 +8,7 @@ class AppNotificationModel {
     required this.title,
     required this.body,
     required this.eventType,
+    this.targetUserId,
     this.refType,
     this.refId,
     this.createdOn,
@@ -18,6 +19,10 @@ class AppNotificationModel {
   final String title;
   final String body;
   final String eventType;
+
+  /// المستخدم المستهدف كما ورد من الخادم — للتصفية الدفاعية في المزوّد
+  /// The targeted user as returned by the server — used by the provider's defensive filter.
+  final int? targetUserId;
   final String? refType;
   final int? refId;
   final String? createdOn;
@@ -28,6 +33,7 @@ class AppNotificationModel {
     int? number(String key) => int.tryParse(value(key) ?? '');
     return AppNotificationModel(
       archiveId: number('ARCHIVE_ID') ?? 0,
+      targetUserId: number('TARGET_USER_ID'),
       title: ArabicEncodingUtils.fix(value('TITLE') ?? 'إشعار جديد'),
       body: ArabicEncodingUtils.fix(value('BODY') ?? ''),
       eventType: value('EVENT_TYPE') ?? 'GENERIC',

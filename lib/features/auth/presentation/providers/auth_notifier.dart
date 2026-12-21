@@ -256,7 +256,7 @@ String? usernameToRemember({
 }
 
 /// إدارة حالة المصادقة عبر Riverpod Notifier الحديث
-class AuthNotifier extends Notifier<AuthState> {
+class AuthNotifier extends Notifier<AuthState> with WidgetsBindingObserver {
   /// دورية فحص الموعد — لا طلب شبكة فيها: أي استعلام يمدّد الجلسة عند الخادم فيُبطل الخمول
   /// Watchdog cadence — deliberately network-free: any probe would renew the session server-side
   ///
@@ -271,6 +271,8 @@ class AuthNotifier extends Notifier<AuthState> {
   Timer? _sessionWatchdog;
   DateTime? _lastUserActivityAt;
   bool _isRefreshingSession = false;
+  bool _isCheckingRestoredSession = false;
+  bool _isLifecycleObserverAttached = false;
 
   @override
   AuthState build() {
@@ -284,13 +286,68 @@ class AuthNotifier extends Notifier<AuthState> {
       _watchdogInterval,
       (_) => _enforceDeadline(),
     );
+    _attachLifecycleObserver();
     _attachFocusListener();
     ref.onDispose(() {
       _sessionWatchdog?.cancel();
+      if (_isLifecycleObserverAttached) {
+        WidgetsBinding.instance.removeObserver(this);
+        _isLifecycleObserverAttached = false;
+      }
       _detachFocusListener();
     });
 
     return const AuthState(isLoading: true);
+  }
+
+  void _attachLifecycleObserver() {
+    if (_isLifecycleObserverAttached) return;
+    try {
+      WidgetsBinding.instance.addObserver(this);
+      _isLifecycleObserverAttached = true;
+    } catch (_) {
+      _isLifecycleObserverAttached = false;
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState lifecycleState) {
+    if (lifecycleState != AppLifecycleState.resumed ||
+        !state.isAuthenticated ||
+        _isCheckingRestoredSession) {
+      return;
+    }
+
+    unawaited(_validateSessionOnResume());
+  }
+
+  Future<void> _validateSessionOnResume() async {
+    if (!state.isAuthenticated || _isCheckingRestoredSession) return;
+
+    final deadline = state.sessionExpiresAt;
+    if (_deadlinePassed(deadline)) {
+      forceLogout(
+        reason: AppException.sessionExpiredMessage,
+        explicit: true,
+      );
+      return;
+    }
+
+    _isCheckingRestoredSession = true;
+    try {
+      await ref.read(dioClientProvider).dio.get(ApiConstants.me);
+    } on DioException catch (error) {
+      if (AppException.from(error).requiresReauthentication) {
+        forceLogout(
+          reason: AppException.sessionExpiredMessage,
+          explicit: true,
+        );
+      }
+    } catch (_) {
+      // عطل الشبكة عند العودة لا يثبت انتهاء الجلسة؛ يظل القرار للخادم عند الطلب التالي.
+    } finally {
+      _isCheckingRestoredSession = false;
+    }
   }
 
   void _attachFocusListener() {
@@ -470,11 +527,18 @@ class AuthNotifier extends Notifier<AuthState> {
       // وانتظار 401 يعني رسم البوابة كاملة ثم إسقاطها
       // A session that expired while the app was closed ends here, before any request: the deadline
       // came back from secure storage, and waiting for a 401 would draw the whole portal first.
-      _enforceDeadline();
+      if (_deadlinePassed(state.sessionExpiresAt)) {
+        forceLogout(
+          reason: AppException.sessionExpiredMessage,
+          explicit: true,
+        );
+        return;
+      }
 
       // فحص شبكي خفيف (/auth/me بمهلة 7 ثوانٍ) لاكتشاف التوكن المُلغى خادميًا قبل رسم البوابة
       // Light /auth/me probe (7s timeout) to catch server-revoked tokens before drawing the portal.
       if (state.isAuthenticated) {
+        _isCheckingRestoredSession = true;
         try {
           await client.dio.get(
             ApiConstants.me,
@@ -486,11 +550,17 @@ class AuthNotifier extends Notifier<AuthState> {
         } on DioException catch (e) {
           final appErr = AppException.from(e);
           if (appErr.requiresReauthentication) {
-            forceLogout(reason: AppException.sessionExpiredMessage);
+            forceLogout(
+              reason: AppException.sessionExpiredMessage,
+              explicit: true,
+            );
             return;
           }
           // فشل شبكة مؤقت: نُبقي الجلسة المحلية ونرسم البوابة من الكاش
         } catch (_) {}
+        finally {
+          _isCheckingRestoredSession = false;
+        }
       }
 
       // جلسة حيّة بلا أي منح على القرص؟ تُطلَب مزامنة فوراً بدل رسم بوابة نصف فارغة.
@@ -799,6 +869,13 @@ class AuthNotifier extends Notifier<AuthState> {
 
   /// معالجة 401 من الخادم: محاولة إعادة مصادقة صامتة بالبصمة أولاً إن كانت مفعلة، وإلا نافذة إعادة الدخول
   void handleUnauthorized() {
+    if (_isCheckingRestoredSession) {
+      forceLogout(
+        reason: AppException.sessionExpiredMessage,
+        explicit: true,
+      );
+      return;
+    }
     if (state.isAuthenticated) {
       if (state.isBiometricEnabled &&
           state.user != null &&
