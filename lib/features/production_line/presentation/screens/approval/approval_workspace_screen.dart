@@ -1710,7 +1710,7 @@ class _ApprovalWorkspaceScreenState
             ),
             const SizedBox(width: 6),
             PermissionGate(
-              code: Perm.prodApprovalPrint,
+              code: Perm.tailoringCashierPrint,
               child: PopupMenuButton<ThermalPaperSize>(
                 enabled: !_printing,
                 tooltip: 'طباعة الكاشير',

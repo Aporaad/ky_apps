@@ -2514,7 +2514,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen>
   /// May the user print tailoring bills?
   bool _canThermalPrint() {
     final auth = ref.read(authNotifierProvider);
-    return auth.can(Perm.tailoringPrint) || auth.isAdmin;
+    return auth.can(Perm.tailoringCashierPrint);
   }
 
   /// بيانات سند الكاشير من حالة النموذج الحالية + أرقام الفاتورة المحفوظة.
@@ -2657,16 +2657,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen>
   }
 
   Future<void> _showEditSuccess(TailoringEditSnapshot snapshot) async {
-    // الطباعة التلقائية بعد الحفظ — بلا أي فحص صلاحية (فقرة 8 من الخطة)
-    // Auto-print after save — no permission check (plan section 8).
-    unawaited(
-      _maybeAutoPrintThermal(
-        billNo: snapshot.identity.billNo,
-        year: snapshot.identity.year,
-        manualBillNo: snapshot.identity.manualBillNo,
-        total: snapshot.finance.total,
-      ),
-    );
+    // تعديل الفاتورة لا يطبع سند الكاشير تلقائياً؛ الطباعة اليدوية متاحة لمن يملك
+    // صلاحية طباعة الكاشير فقط.
+    // Editing never auto-prints the cashier receipt; manual printing requires its grant.
     final auth = ref.read(authNotifierProvider);
     final canView = auth.can(Perm.tailoringView) || auth.isAdmin;
     final canEntry = auth.can(Perm.journalView) || auth.isAdmin;

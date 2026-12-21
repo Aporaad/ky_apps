@@ -87,6 +87,9 @@ class Perm {
   // اختيار «عميل معروف» في فاتورة التفصيل — منح مستقل عن إنشاء الفاتورة.
   // Selecting «known customer» on a tailoring invoice — separate from bill creation.
   static const String tailoringKnownCustomer = 'tailoring.known_customer';
+  // طباعة فاتورة الكاشير (80/58 مم) يدوياً في شاشات التفصيل.
+  // Manually print cashier receipts (80/58 mm) from tailoring screens.
+  static const String tailoringCashierPrint = 'tailoring.cashier_print';
   // حقول العربون في إنشاء/تعديل فاتورة التفصيل (العربون، المتبقي، حساب دائن، حساب
   // العربون) لا تظهر إلا لهذه الصلاحية — والحجب الحقيقي على الخادم: بلاها تُرفض
   // أي قيمة عربون جديدة (قرار المستخدم 2026-12-21).
@@ -529,6 +532,7 @@ const List<String> allPermissionCodes = [
   Perm.tailoringProgress,
   Perm.tailoringCashBoxesView,
   Perm.tailoringKnownCustomer,
+  Perm.tailoringCashierPrint,
   Perm.tailoringDepositManage,
   Perm.prodApprovalWildcard,
   Perm.prodApprovalView,
@@ -904,6 +908,7 @@ const Map<String, String> permActionLabels = {
   'deliver': 'تسليم',
   'payments_view': 'عرض الدفع',
   'known_customer': 'تمييز عميل معروف',
+  'cashier_print': 'طباعة فاتورة كاشير التفصيل يدوياً',
   'deposit_manage': 'اضافه عربون للفاتوره',
   'progress': 'متابعة السير',
   'edit_limit': 'تعديل السقف',

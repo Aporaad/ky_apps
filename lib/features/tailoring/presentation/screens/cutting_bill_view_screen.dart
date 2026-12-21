@@ -144,6 +144,11 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
         ref.watch(
           authNotifierProvider.select((auth) => auth.can(Perm.journalExport)),
         );
+    final canCashierPrint = ref.watch(
+      authNotifierProvider.select(
+        (auth) => auth.can(Perm.tailoringCashierPrint),
+      ),
+    );
 
     List<CuttingBillPdfTemplate> templatesFor({required bool print}) {
       return CuttingBillPdfTemplate.values.where((template) {
@@ -151,7 +156,7 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
         // Both cashier templates are print-only — never exported.
         if (template == CuttingBillPdfTemplate.thermal80 ||
             template == CuttingBillPdfTemplate.thermal58) {
-          return print;
+          return false;
         }
         return template != CuttingBillPdfTemplate.invoiceEntry ||
             (hasEntry && (print ? canPrintEntry : canExportEntry));
@@ -272,6 +277,23 @@ class _CuttingBillViewScreenState extends ConsumerState<CuttingBillViewScreen> {
             },
           ),
         ),
+        if (canCashierPrint)
+          PopupMenuButton<CuttingBillPdfTemplate>(
+            enabled: detail != null && !_busy,
+            tooltip: 'طباعة الكاشير',
+            icon: const Icon(Icons.receipt_long_outlined, size: 21),
+            itemBuilder:
+                (context) => [
+                  for (final template in [
+                    CuttingBillPdfTemplate.thermal80,
+                    CuttingBillPdfTemplate.thermal58,
+                  ])
+                    PopupMenuItem(value: template, child: Text(template.label)),
+                ],
+            onSelected: (template) {
+              if (detail != null) _print(detail, template);
+            },
+          ),
         IconButton(
           onPressed:
               () => ref.invalidate(cuttingBillDetailProvider(widget.billKey)),
