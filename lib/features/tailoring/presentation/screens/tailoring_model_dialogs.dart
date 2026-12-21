@@ -284,7 +284,13 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
       // No results for the typed beneficiary (or the customer): the window still opens
       // with the name preloaded in the search — previous measurements are never blocked
       // (literal request).
-      String? initialSearch;
+      // اسم المستفيد المكتوب يُحمَّل دائماً في خانة البحث تمييزاً للنتائج المطابقة
+      // (طلب المستخدم الحرفي). إعادة البحث عبر الخادم تلزم فقط عند عرض قائمة
+      // «كل المقاسات» البديلة.
+      // The typed beneficiary's name always lands in the search box to highlight
+      // matching results (literal request). Re-querying the server is needed only
+      // when the fallback "all measurements" list is shown.
+      var runInitialSearch = false;
       if (models.isEmpty && byBeneficiary) {
         initialPage = await repo.fetchPreviousModelsPage(
           custNo,
@@ -296,7 +302,7 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
         if (!mounted) return;
         models = initialPage.items;
         initialAll = custNo <= 0;
-        initialSearch = beneficiary;
+        runInitialSearch = true;
       } else if (models.isEmpty && !byBeneficiary && custNo > 0) {
         showTailoringDialogMessage(context, 'لا مقاسات سابقة لهذا العميل');
         return;
@@ -321,7 +327,8 @@ class _ModelEditorBodyState extends State<_ModelEditorBody> {
                   repo: repo,
                   cancelToken: widget.cancelToken,
                   custNo: custNo,
-                  initialSearch: initialSearch,
+                  initialSearch: byBeneficiary ? beneficiary : null,
+                  runInitialSearch: runInitialSearch,
                   initialAll: initialAll,
                   initialHasMore: initialPage.hasMore,
                 ),
@@ -943,6 +950,12 @@ class _PreviousModelsBody extends StatefulWidget {
   /// even when no such beneficiary exists (literal request).
   final String? initialSearch;
 
+  /// تشغيل البحث عبر الخادم عند الفتح — يلزم فقط عندما لا تكون القائمة
+  /// المعروضة نتيجة بحث عن المستفيد أصلاً.
+  /// Whether to run the server search on open — needed only when the shown list
+  /// is not already the beneficiary search result.
+  final bool runInitialSearch;
+
   const _PreviousModelsBody({
     super.key,
     required this.models,
@@ -952,6 +965,7 @@ class _PreviousModelsBody extends StatefulWidget {
     this.initialHasMore = false,
     this.custNo = 0,
     this.initialSearch,
+    this.runInitialSearch = true,
   });
 
   @override
@@ -982,7 +996,9 @@ class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
     // اسم المستفيد المكتوب يُحمَّل في البحث تلقائياً (طلب المستخدم الحرفي)
     // The typed beneficiary's name lands in the search automatically (literal).
     _search.text = widget.initialSearch ?? '';
-    if (widget.initialSearch != null && widget.initialSearch!.isNotEmpty) {
+    if (widget.runInitialSearch &&
+        widget.initialSearch != null &&
+        widget.initialSearch!.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _applySearch(widget.initialSearch!);
       });
@@ -1355,14 +1371,27 @@ class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
                                 color: AppColors.textMuted,
                               ),
                             ),
-                          _highlightedText(
-                            'فاتورة ${m.manualBillNo ?? m.billNo} (${m.year}) · '
-                            '${m.piecesCount} قطعة · ${m.date ?? '—'}',
-                            query,
-                            TextStyle(
-                              fontSize: 11,
-                              color: AppColors.textMuted,
-                            ),
+                          Row(
+                            children: [
+                              _highlightedText(
+                                'فاتورة ${m.manualBillNo ?? m.billNo} (${m.year}) · '
+                                '${m.piecesCount} قطعة ',
+                                query,
+                                TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                              _highlightedText(
+                                '${m.date ?? '—'}',
+                                query,
+                                TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.accentLight,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -1679,4 +1708,3 @@ class _BeneficiariesBodyState extends State<_BeneficiariesBody> {
     );
   }
 }
-

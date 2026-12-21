@@ -18,9 +18,9 @@ import '../../../tailoring/presentation/utils/cutting_bill_official_receipt_pdf_
 import '../../data/models/tailor_models.dart';
 import '../providers/tailor_line_providers.dart';
 import '../utils/tailor_receipt_reports_pdf_builder.dart';
-import '../widgets/tailor_sections_shortcut.dart';
-import '../widgets/tailor_sections_picker_dialog.dart';
-import 'tailor_section_screen.dart';
+import '../../../production_line/presentation/screens/production_section_screen.dart';
+import '../../../production_line/presentation/widgets/production_sections_shortcut.dart';
+import '../../../production_line/presentation/widgets/section_picker_dialog.dart';
 
 /// شاشة «الاستلام من الخياط» المخصّصة — شريط واحد للبحث والفلاتر، وأربعة جداول:
 /// الخياطون، الفواتير، أقمشة الفاتورة، والأقمشة التي ما زالت بحالة استلام للخياط،
@@ -37,7 +37,7 @@ class TailorReceiptScreen extends ConsumerStatefulWidget {
 }
 
 class _TailorReceiptScreenState extends ConsumerState<TailorReceiptScreen>
-    with TailorSectionExitMixin<TailorReceiptScreen> {
+    with ProductionSectionExitMixin<TailorReceiptScreen> {
   static const _statusOptions = <String, String>{
     'all': 'الكل',
     'approved': 'معتمدة',
@@ -470,10 +470,10 @@ class _TailorReceiptScreenState extends ConsumerState<TailorReceiptScreen>
   // ─────────────────────────────── الواجهة ───────────────────────────────
 
   Future<void> _openSectionPicker() async {
-    final result = await showTailorSectionPicker(context);
+    final result = await showProductionSectionPicker(context);
     if (!mounted || result == null) return;
     if (result.exitToTailoring) {
-      exitTailorSection();
+      exitProductionSection();
       return;
     }
     final section = result.section!;
@@ -481,7 +481,7 @@ class _TailorReceiptScreenState extends ConsumerState<TailorReceiptScreen>
 
     Navigator.of(context).pushReplacement<void, void>(
       MaterialPageRoute<void>(
-        builder: (_) => TailorSectionScreen(section: section),
+        builder: (_) => ProductionSectionScreen(section: section),
       ),
     );
   }
@@ -531,7 +531,7 @@ class _TailorReceiptScreenState extends ConsumerState<TailorReceiptScreen>
           ],
         ),
         actions: [
-          TailorSectionsShortcut(onPressed: _openSectionPicker),
+          ProductionSectionsShortcut(onPressed: _openSectionPicker),
           IconButton(
             tooltip: 'تحديث',
             onPressed: _refresh,
@@ -540,9 +540,9 @@ class _TailorReceiptScreenState extends ConsumerState<TailorReceiptScreen>
           const SizedBox(width: 4),
         ],
       ),
-      body: TailorSectionsBackGuard(
+      body: ProductionSectionsBackGuard(
         onBack: _openSectionPicker,
-        canPop: canExitTailor,
+        canPop: canExitProduction,
         child: LayoutBuilder(
         builder: (context, constraints) {
           // شاشة قصيرة في الأصل (هاتف بالوضع الأفقي مثلاً) لا تتسع لأدنى ارتفاع

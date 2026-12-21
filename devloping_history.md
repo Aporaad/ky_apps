@@ -8650,3 +8650,15 @@ reportType جديدة. اختبارات لوحة الرئيسية في التش�
 - إزالة المداخل المستقلة: حذف `lib/features/tailoring_line/presentation/screens/tailor_line_launcher_screen.dart` وبطاقة «خط الخياطين» من `tailoring_dashboard_screen.dart` واختصار `tailor.line` من `home_shortcut_catalog.dart`.
 - تحديث `test/features/production_line/production_models_test.dart` و`section_picker_test.dart` و`test/home_catalog_test.dart`.
 - **التحقق:** `flutter analyze` للملفات المعدّلة = `No issues found!` · `flutter test test/features/production_line test/features/tailoring_line` = 66 ناجحة و3 إخفاقات قديمة في `approval_workspace_screen_test` (غير متعلقة بالتغيير). لم يُجرَّب بصرياً على جهاز.
+
+## 2026-12-20 19:20 — Buffy (Freebuff)
+- حُذفت الملفات المستقلة: `lib/features/tailoring_line/presentation/widgets/tailor_sections_picker_dialog.dart`, `tailor_sections_shortcut.dart`, `presentation/screens/tailor_section_screen.dart`, `domain/tailor_sections.dart`, و`test/features/tailoring_line/tailor_sections_picker_test.dart`.
+- `tailor_delivery_screen.dart` و`tailor_receipt_screen.dart` و`tailor_transfer_screen.dart`: استبدال المنتقي والاختصار وحراسة الرجوع ومزيج الخروج بنظيراتها في `production_line` (`production_sections_shortcut.dart`, `section_picker_dialog.dart`, `production_section_screen.dart`)، فأي رجوع أو تبديل قسم يعرض نافذة أقسام خط الإنتاج (8 أقسام) فقط.
+- `test/features/tailoring_line/tailor_models_test.dart`: حذف مجموعة اختبار سجل أقسام الخياطين المحذوف.
+- إزالة تسمية «خط الخياطين» من تعليقات `kyApp_API` (`Tailor*` و`routes/api.php`) واستبدالها بـ«أقسام الخياطين في خط الإنتاج».
+- **التحقق:** `flutter analyze lib/features/tailoring_line lib/features/production_line test/features/tailoring_line` = `No issues found!` · `flutter test` للملفات الثلاثة = 48 ناجحة. لم يُجرَّب بصرياً على جهاز.
+
+## 2026-12-21 — Buffy (Freebuff)
+- `lib/features/tailoring/presentation/screens/tailoring_model_dialogs.dart`: في `openPreviousMeasurements` يُمرَّر `initialSearch: byBeneficiary ? beneficiary : null` دائماً، مع `runInitialSearch` يُفعَّل فقط في مسار القائمة البديلة «كل المقاسات»؛ وفي `_PreviousModelsBodyState.initState` يُحمَّل نص البحث في الحقل دائماً ويُشغَّل `_applySearch` فقط عند `runInitialSearch`. النتيجة: `_highlightedText` يستخدم نص اسم المستفيد فيُبرز التطابق في البطاقات.
+- **التحقق:** `flutter analyze lib/features/tailoring/presentation/screens/tailoring_model_dialogs.dart` = `No issues found!`. لم يُجرَّب بصرياً على جهاز.
+- لا تغيير في الخادم ولا في قاعدة البيانات.

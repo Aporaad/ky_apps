@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ky_apps/core/constants/permission_codes.dart';
 import 'package:ky_apps/features/tailoring_line/data/models/tailor_models.dart';
-import 'package:ky_apps/features/tailoring_line/domain/tailor_sections.dart';
 
 /// نماذج خط الإنتاج وسجل الأقسام — لا تلمس الشبكة ولا القاعدة
 /// Tailor models and the section registry — no network, no database.
@@ -251,60 +250,6 @@ void main() {
       for (final module in permModuleOrder) {
         expect(permModuleLabels, contains(module));
       }
-    });
-  });
-
-  group('The tailor section registry', () {
-    test('holds three unique implemented stations', () {
-      expect(tailorSections, hasLength(3));
-      expect(tailorSections.map((section) => section.id).toSet(), {
-        'to_tailor',
-        'from_tailor',
-        'tailor_transfer',
-      });
-      expect(tailorSections.every((section) => section.available), isTrue);
-    });
-
-    test('every station carries real catalog codes', () {
-      final known = allPermissionCodes.toSet();
-
-      for (final section in tailorSections) {
-        expect(known, contains(section.viewCode), reason: section.id);
-        expect(known, contains(section.actionCode), reason: section.id);
-      }
-    });
-
-    test('registers tailor transfer as an available dedicated station', () {
-      final transfer = tailorSectionById('tailor_transfer')!;
-
-      expect(transfer.kind, TailorSectionKind.transfer);
-      expect(transfer.available, isTrue);
-      expect(transfer.viewCode, Perm.prodTailorTransferView);
-      expect(transfer.actionCode, Perm.prodTailorTransferTransfer);
-    });
-
-    test('the tailor view codes are part of the twelve production view codes', () {
-      for (final code in [
-        Perm.prodToTailorView,
-        Perm.prodFromTailorView,
-        Perm.prodTailorTransferView,
-      ]) {
-        expect(allPermissionCodes, contains(code));
-        expect(Perm.productionViewCodes, contains(code));
-      }
-    });
-
-    test('only delivery and receipt need a worker; only receipt filters by it', () {
-      final delivery = tailorSectionById('to_tailor')!;
-      final receipt = tailorSectionById('from_tailor')!;
-      final transfer = tailorSectionById('tailor_transfer')!;
-
-      expect(delivery.needsWorker, isTrue);
-      expect(delivery.filtersByWorker, isFalse);
-      expect(receipt.needsWorker, isTrue);
-      expect(receipt.filtersByWorker, isTrue);
-      expect(receipt.needsDate, isTrue);
-      expect(transfer.needsWorker, isFalse);
     });
   });
 }

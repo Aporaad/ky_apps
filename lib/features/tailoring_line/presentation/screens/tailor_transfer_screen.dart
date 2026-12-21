@@ -16,10 +16,10 @@ import '../../data/models/tailor_models.dart';
 import '../providers/tailor_line_providers.dart';
 import '../utils/tailor_delivery_reports_pdf_builder.dart';
 import '../widgets/tailor_picker_dialog.dart';
-import '../widgets/tailor_sections_shortcut.dart';
-import '../widgets/tailor_sections_picker_dialog.dart';
+import '../../../production_line/presentation/screens/production_section_screen.dart';
+import '../../../production_line/presentation/widgets/production_sections_shortcut.dart';
+import '../../../production_line/presentation/widgets/section_picker_dialog.dart';
 import '../widgets/tailor_transfer_reason_dialog.dart';
-import 'tailor_section_screen.dart';
 import '../../../tailoring/data/models/cutting_bill_summary_model.dart';
 import '../../../tailoring/presentation/screens/cutting_bill_view_screen.dart';
 
@@ -34,7 +34,7 @@ class TailorTransferScreen extends ConsumerStatefulWidget {
 }
 
 class _TailorTransferScreenState extends ConsumerState<TailorTransferScreen>
-    with TailorSectionExitMixin<TailorTransferScreen> {
+    with ProductionSectionExitMixin<TailorTransferScreen> {
   final TextEditingController _tailorSearchController = TextEditingController();
   final TextEditingController _fabricSearchController = TextEditingController();
   final TextEditingController _topSearchController = TextEditingController();
@@ -349,10 +349,10 @@ class _TailorTransferScreenState extends ConsumerState<TailorTransferScreen>
   }
 
   Future<void> _openSectionPicker() async {
-    final result = await showTailorSectionPicker(context);
+    final result = await showProductionSectionPicker(context);
     if (!mounted || result == null) return;
     if (result.exitToTailoring) {
-      exitTailorSection();
+      exitProductionSection();
       return;
     }
     final section = result.section!;
@@ -360,7 +360,7 @@ class _TailorTransferScreenState extends ConsumerState<TailorTransferScreen>
 
     Navigator.of(context).pushReplacement<void, void>(
       MaterialPageRoute<void>(
-        builder: (_) => TailorSectionScreen(section: section),
+        builder: (_) => ProductionSectionScreen(section: section),
       ),
     );
   }
@@ -399,7 +399,7 @@ class _TailorTransferScreenState extends ConsumerState<TailorTransferScreen>
           ],
         ),
         actions: [
-          TailorSectionsShortcut(onPressed: _openSectionPicker),
+          ProductionSectionsShortcut(onPressed: _openSectionPicker),
           IconButton(
             tooltip: 'تحديث',
             onPressed: _refresh,
@@ -408,9 +408,9 @@ class _TailorTransferScreenState extends ConsumerState<TailorTransferScreen>
           const SizedBox(width: 4),
         ],
       ),
-      body: TailorSectionsBackGuard(
+      body: ProductionSectionsBackGuard(
         onBack: _openSectionPicker,
-        canPop: canExitTailor,
+        canPop: canExitProduction,
         child: LayoutBuilder(
         builder: (context, constraints) {
           final compact = constraints.maxHeight < 340;
