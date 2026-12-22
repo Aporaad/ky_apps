@@ -8,6 +8,7 @@ import '../models/finance_reference_model.dart';
 import '../models/finance_search_result_model.dart';
 import '../models/journal_entry_model.dart';
 import '../models/voucher_model.dart';
+import '../models/worker_account_model.dart';
 
 class FinanceException implements Exception {
   final String message;
@@ -84,6 +85,20 @@ class FinanceRepository {
     VoucherSummary.fromJson,
   );
 
+  Future<FinancePage<VoucherSummary>> fetchWorkerWithdrawals({
+    FinanceListQuery query = const FinanceListQuery(),
+    int page = 1,
+    int limit = 20,
+    CancelToken? cancelToken,
+  }) async => FinancePage.fromJson(
+    await _request(
+      '/finance/worker-withdrawals',
+      query: {...query.toQuery(page: page, limit: limit), 'kind': 'cash'},
+      cancelToken: cancelToken,
+    ),
+    VoucherSummary.fromJson,
+  );
+
   Future<JournalEntryDetail> fetchEntry(
     EntryKey key, {
     CancelToken? cancelToken,
@@ -95,6 +110,33 @@ class FinanceRepository {
     CancelToken? cancelToken,
   }) async => VoucherDetail.fromJson(
     await _data(voucherPath(key), cancelToken: cancelToken),
+  );
+
+  Future<VoucherDetail> fetchWorkerWithdrawal(
+    int no,
+    int year, {
+    CancelToken? cancelToken,
+  }) async => VoucherDetail.fromJson(
+    await _data(
+      '/finance/worker-withdrawals/$no/$year',
+      cancelToken: cancelToken,
+    ),
+  );
+
+  Future<void> deleteWorkerWithdrawal(int no, int year) async =>
+      _request(
+        '/finance/worker-withdrawals/$no/$year',
+        method: 'DELETE',
+      );
+
+  Future<void> logWorkerWithdrawalActivity(
+    int no,
+    int year,
+    FinanceActivity action,
+  ) async => _request(
+    '/finance/worker-withdrawals/$no/$year/activity',
+    method: 'POST',
+    data: {'action': action.name},
   );
   Future<FinanceReference> fetchReference({CancelToken? cancelToken}) async =>
       FinanceReference.fromJson(
@@ -114,6 +156,16 @@ class FinanceRepository {
       'data',
     ),
   ).map(FinanceAccount.fromJson).toList(growable: false);
+
+  Future<List<WorkerAccount>> fetchWorkerAccounts({
+    CancelToken? cancelToken,
+  }) async => financeMaps(
+    financeField(
+      await _request('/finance/worker-accounts', cancelToken: cancelToken),
+      'data',
+    ),
+  ).map(WorkerAccount.fromJson).toList(growable: false);
+
   Future<List<FinanceCustomer>> fetchCustomers(
     String query, {
     CancelToken? cancelToken,
@@ -221,6 +273,41 @@ class FinanceRepository {
       method: 'DELETE',
       cancelToken: cancelToken,
     );
+  }
+
+  Future<VoucherKey> saveWorkerWithdrawal({
+    required int boxAccNo,
+    required int workerAccNo,
+    required double amount,
+    required String details,
+    VoucherKey? existing,
+    CancelToken? cancelToken,
+  }) async {
+    if (workerAccNo <= 0 || amount <= 0 || details.trim().isEmpty) {
+      throw const FinanceException('أدخل حساب العامل والمبلغ والبيان');
+    }
+    final data = await _data(
+      existing == null
+          ? '/finance/worker-withdrawals'
+          : '/finance/worker-withdrawals/${existing.no}/${existing.year}',
+      method: existing == null ? 'POST' : 'PUT',
+      data: {
+        'source': 'cash',
+        'date': financeIsoDate(DateTime.now()),
+        'details': details.trim(),
+        'box_acc_no': boxAccNo,
+        'lines': [
+          {'acc_no': workerAccNo, 'amount': financeRound(amount), 'sub_details': details.trim()},
+        ],
+      },
+      cancelToken: cancelToken,
+    );
+    final no = financeInt(data, 'no');
+    final year = financeInt(data, 'year');
+    if (no == null || year == null) {
+      throw const FinanceException('لم يُرجع الخادم رقم المسحوبة');
+    }
+    return (direction: VoucherDirection.payment, source: VoucherSource.cash, no: no, year: year);
   }
 
   Future<void> logEntryActivity(

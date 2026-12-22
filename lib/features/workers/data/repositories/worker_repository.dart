@@ -4,6 +4,7 @@ import '../models/worker_model.dart';
 import '../models/worker_statement_model.dart';
 import '../models/worker_work_report_model.dart';
 import '../models/worker_group_work_report_model.dart';
+import '../models/worker_pricing_model.dart';
 
 /// نتيجة عملية العامل
 class WorkerResult {
@@ -132,6 +133,63 @@ class WorkerRepository {
           e.message ??
           'خطأ في الشبكة';
       return WorkerResult(success: false, message: msg.toString());
+    }
+  }
+
+  /// جلب تسعيرات العامل وتسلسل الجدول التالي / Fetch pricing rows and the table-wide next sequence.
+  Future<({List<WorkerPricingModel> rows, int nextSeq})> fetchPricing(
+    WorkerType type,
+    int workerId, {
+    CancelToken? cancelToken,
+  }) async {
+    final response = await client.dio.get('/workers/${type.apiPath}/$workerId/pricing', cancelToken: cancelToken);
+    final body = response.data as Map<String, dynamic>;
+    if (body['success'] != true) throw StateError(body['message']?.toString() ?? 'تعذر تحميل التسعيرات');
+    final rows = (body['data'] as List? ?? const [])
+        .map((row) => WorkerPricingModel.fromJson(Map<String, dynamic>.from(row as Map)))
+        .toList();
+    final meta = Map<String, dynamic>.from(body['meta'] as Map? ?? const {});
+    return (rows: rows, nextSeq: int.tryParse('${meta['next_seq']}') ?? 1);
+  }
+
+  /// تحميل قائمة الموديلات وأنواع الطلب / Fetch pricing models and request types.
+  Future<Map<String, dynamic>> fetchPricingLookups(WorkerType type) async {
+    final response = await client.dio.get('/workers/${type.apiPath}/pricing/model-types');
+    final body = response.data as Map<String, dynamic>;
+    if (body['success'] != true) throw StateError(body['message']?.toString() ?? 'تعذر تحميل القوائم');
+    return Map<String, dynamic>.from(body['data'] as Map? ?? const {});
+  }
+
+  Future<WorkerResult> createPricing(WorkerType type, int workerId, WorkerPricingModel pricing) async {
+    try {
+      final response = await client.dio.post('/workers/${type.apiPath}/$workerId/pricing', data: pricing.toJsonForApi(type));
+      final body = response.data as Map<String, dynamic>;
+      return WorkerResult(success: body['success'] == true, message: '${body['message'] ?? ''}', data: body['data']);
+    } on DioException catch (error) {
+      final body = error.response?.data;
+      return WorkerResult(success: false, message: (body is Map ? body['message'] : null)?.toString() ?? error.message ?? 'خطأ في الشبكة');
+    }
+  }
+
+  Future<WorkerResult> updatePricing(WorkerType type, int workerId, WorkerPricingModel pricing) async {
+    try {
+      final response = await client.dio.put('/workers/${type.apiPath}/$workerId/pricing/${pricing.seq}', data: pricing.toJsonForApi(type));
+      final body = response.data as Map<String, dynamic>;
+      return WorkerResult(success: body['success'] == true, message: '${body['message'] ?? ''}');
+    } on DioException catch (error) {
+      final body = error.response?.data;
+      return WorkerResult(success: false, message: (body is Map ? body['message'] : null)?.toString() ?? error.message ?? 'خطأ في الشبكة');
+    }
+  }
+
+  Future<WorkerResult> deletePricing(WorkerType type, int workerId, int seq) async {
+    try {
+      final response = await client.dio.delete('/workers/${type.apiPath}/$workerId/pricing/$seq');
+      final body = response.data as Map<String, dynamic>;
+      return WorkerResult(success: body['success'] == true, message: '${body['message'] ?? ''}');
+    } on DioException catch (error) {
+      final body = error.response?.data;
+      return WorkerResult(success: false, message: (body is Map ? body['message'] : null)?.toString() ?? error.message ?? 'خطأ في الشبكة');
     }
   }
 

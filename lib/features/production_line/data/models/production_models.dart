@@ -56,6 +56,7 @@ class ProductionInvoice {
   final int billsKinds;
   final bool isUrgent;
   final int ordsid;
+  final String? ordsName;
   final int pieces;
   final int pendingPieces;
   final int gabzorCount;
@@ -89,6 +90,7 @@ class ProductionInvoice {
     this.billsKinds = 1,
     this.isUrgent = false,
     this.ordsid = 0,
+    this.ordsName,
     this.pieces = 0,
     this.pendingPieces = 0,
     this.gabzorCount = 0,
@@ -125,6 +127,7 @@ class ProductionInvoice {
       billsKinds: _int(json['bills_kinds'] ?? json['BILLS_KINDS'], fallback: 1),
       isUrgent: _int(json['urgent'] ?? json['URGENT']) == 1,
       ordsid: _int(json['ordsid'] ?? json['ORDSID']),
+      ordsName: _textOrNull(json['ordsname'] ?? json['ORDSNAME']),
       pieces: _int(json['pieces'] ?? json['PIECES']),
       pendingPieces: _int(json['pending_pieces'] ?? json['PENDING_PIECES']),
       gabzorCount: _int(json['gabzor_count'] ?? json['GABZOR_COUNT']),
@@ -185,6 +188,14 @@ class ProductionInvoice {
     4 => 'معلقة',
     _ => 'غير محدد',
   };
+
+  /// مرحلة الفاتورة مترجمة من جدول ORDSTATE (جديد / معتمد / تسليم للقص ...)
+  /// Invoice workflow stage translated from ORDSTATE.
+  String get orderStateLabel {
+    final name = ordsName?.trim();
+    if (name != null && name.isNotEmpty) return name;
+    return ordsid == 0 ? 'جديد' : 'معتمد';
+  }
 
   /// حالة الطلب كما يطلبها فلتر الاعتماد — تجمع نوع الفاتورة وحالة الاعتماد
   /// The order state the approval filter asks for — bill kind plus approval state.
@@ -547,6 +558,7 @@ class ProductionDistributedFabric {
   final int qty;
   final int? manualBillNo;
   final String? custName;
+  final String? beneficiaryName;
   final String? dateTxt;
   final String? dateIso;
   final String? deliveredTxt;
@@ -556,6 +568,12 @@ class ProductionDistributedFabric {
   final String? cancelDate;
   final double? l1;
   final double? l5;
+  final int? billsKinds;
+  final int? groupNo;
+  /// مجموعة حساب العميل المالية من `CHART_ACC.GROUP_ID`، وليست `SALES_BILL.GROUP_NO`.
+  /// The customer's financial account group from `CHART_ACC.GROUP_ID`, not `SALES_BILL.GROUP_NO`.
+  final int? customerGroupId;
+  final bool urgent;
 
   const ProductionDistributedFabric({
     required this.ohdid,
@@ -572,6 +590,7 @@ class ProductionDistributedFabric {
     this.qty = 0,
     this.manualBillNo,
     this.custName,
+    this.beneficiaryName,
     this.dateTxt,
     this.dateIso,
     this.deliveredTxt,
@@ -581,6 +600,10 @@ class ProductionDistributedFabric {
     this.cancelDate,
     this.l1,
     this.l5,
+    this.billsKinds,
+    this.groupNo,
+    this.customerGroupId,
+    this.urgent = false,
   });
 
   factory ProductionDistributedFabric.fromJson(Map<String, dynamic> json) {
@@ -599,12 +622,21 @@ class ProductionDistributedFabric {
       qty: _int(json['qty'] ?? json['QTY']),
       manualBillNo: _intOrNull(json['manual_bill_no'] ?? json['MANUAL_BILL_NO']),
       custName: _textOrNull(json['cust_name'] ?? json['CUST_NAME']),
+      beneficiaryName: _textOrNull(
+        json['beneficiary_name'] ?? json['BENEFICIARY_NAME'],
+      ),
       dateTxt: _textOrNull(json['dat_txt'] ?? json['DAT_TXT']),
       dateIso: _textOrNull(json['dat_iso'] ?? json['DAT_ISO']),
       deliveredTxt: _textOrNull(json['delivered_txt'] ?? json['DELIVERED_TXT']),
       deliveredIso: _textOrNull(json['delivered_iso'] ?? json['DELIVERED_ISO']),
       l1: _double(json['l1'] ?? json['L1']),
       l5: _double(json['l5'] ?? json['L5']),
+      billsKinds: _intOrNull(json['bills_kinds'] ?? json['BILLS_KINDS']),
+      groupNo: _intOrNull(json['group_no'] ?? json['GROUP_NO']),
+      customerGroupId: _intOrNull(
+        json['customer_group_id'] ?? json['CUSTOMER_GROUP_ID'],
+      ),
+      urgent: _int(json['urgent'] ?? json['URGENT']) == 1,
       cancelled: _int(json['cancel'] ?? json['CANCEL']) == 1,
       cancelNote: _textOrNull(json['cancel_note'] ?? json['CANCEL_NOTE']),
       cancelDate: _textOrNull(json['cancel_date_txt'] ?? json['CANCEL_DATE_TXT']),

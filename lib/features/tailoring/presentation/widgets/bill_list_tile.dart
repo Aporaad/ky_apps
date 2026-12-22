@@ -18,6 +18,7 @@ import '../../data/models/tailoring_parse.dart';
 class BillListTile extends StatelessWidget {
   final CuttingBillSummary bill;
   final VoidCallback onTap;
+  final VoidCallback? onEdit;
 
   /// هل تُعرض خانات المال؟ (صلاحية `tailoring.payments_view` غير مطلوبة هنا لأن الصافي
   /// من الـ VIEW لا من SALES_BILL، لكن الشاشة المضيفة تُمرّر الرأي).
@@ -28,6 +29,7 @@ class BillListTile extends StatelessWidget {
     super.key,
     required this.bill,
     required this.onTap,
+    this.onEdit,
     this.showMoney = true,
   });
 
@@ -71,11 +73,28 @@ class BillListTile extends StatelessWidget {
                         const SizedBox(width: 2),
                         _numbersColumn(statusColor),
                         const SizedBox(width: 2),
-                        Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          size: 13,
-                          color: AppColors.textSecondary,
-                        ),
+                        if (onEdit != null)
+                          IconButton(
+                            onPressed: onEdit,
+                            icon: Icon(
+                              Icons.edit_outlined,
+                              size: 18,
+                              color: AppColors.info,
+                            ),
+                            tooltip: 'تعديل الفاتورة',
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 28,
+                              minHeight: 28,
+                            ),
+                            visualDensity: VisualDensity.compact,
+                          )
+                        else
+                          Icon(
+                            Icons.arrow_forward_ios_rounded,
+                            size: 13,
+                            color: AppColors.textSecondary,
+                          ),
                       ],
                     ),
                   ),
@@ -157,6 +176,16 @@ class BillListTile extends StatelessWidget {
           children: [
             if (bill.telNo1 != null) _meta(Icons.phone_rounded, bill.telNo1!),
             if (bill.date != null) _meta(Icons.event_rounded, bill.date!),
+            if (cuttingBillKindName(bill.billKind) != null)
+              _meta(
+                Icons.category_outlined,
+                cuttingBillKindName(bill.billKind)!,
+                color: switch (bill.billKind) {
+                  2 || 4 => AppColors.warning,
+                  3 => AppColors.error,
+                  _ => AppColors.textSecondary,
+                },
+              ),
             // شارة الاستعجال — حمراء بارزة لأنها أولوية تنفيذ
             // The urgency badge — a prominent red because it is an execution priority.
             if (bill.urgent)

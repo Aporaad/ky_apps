@@ -5,8 +5,7 @@ import '../../../../core/constants/permission_codes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/permission_gate.dart';
 import '../../data/models/cutting_bill_summary_model.dart';
-import '../../data/models/tailoring_edit_models.dart';
-import 'create_invoice_screen.dart';
+import 'edit_invoice_screen.dart';
 
 /// غلاف تعديل الفاتورة — يستخدم نموذج الإنشاء نفسه بلا واجهة موازية.
 /// The invoice-edit wrapper — it reuses the creation form without a parallel UI.
@@ -23,10 +22,7 @@ class CuttingBillEditScreen extends ConsumerWidget {
       code: Perm.tailoringUpdate,
       hide: false,
       onDenied: const _NoEditGrant(),
-      child: CreateInvoiceScreen(
-        mode: TailoringInvoiceMode.edit,
-        billKey: billKey,
-      ),
+      child: EditInvoiceScreen(billKey: billKey),
     );
   }
 }

@@ -45,9 +45,11 @@ class TreeRowMetrics {
     required this.width,
     required this.codeW,
     required this.balanceW,
+    required this.localBalanceW,
     required this.debitW,
     required this.creditW,
     required this.movementsW,
+    required this.currencyW,
     required this.nameW,
     required this.indentStep,
     required this.maxIndent,
@@ -62,10 +64,18 @@ class TreeRowMetrics {
 
   /// عرض عمود الرقم: يكفي ٩ أرقام (حسابات العملاء تسعة أرقام فعلاً).
   final double codeW;
+  /// عرض عمود الرصيد الأصلي، ويظل فارغاً للحسابات المحلية.
   final double balanceW;
+  /// عرض عمود المقابل بالعملة المحلية.
+  final double localBalanceW;
   final double debitW;
   final double creditW;
   final double movementsW;
+
+  /// عرض عمود العملة: المبلغ الأجنبي + رمز العملة للحسابات ذات عملة غير محلية.
+  /// Column for the foreign-currency amount and its symbol; local-only rows
+  /// show a dash, and the column never appears on phones.
+  final double currencyW;
 
   /// الاسم يأخذ الباقي — محسوب لا مفترض، ولهذا لا يُقصّ.
   final double nameW;
@@ -84,7 +94,13 @@ class TreeRowMetrics {
   /// ارتفاع السطر الحالي.
   double get height => density.height;
 
-  double get fontSize => density.fontSize;
+  /// حجم الخط يتدرّج مع عرض الشاشة نفسها لا مع الكثافة وحدها: على الشاشات العريضة
+  /// يكبر الخط حتى تمتلئ الواجهة، وعلى الضيقة يصغر قليلاً لتبقى كل الأعمدة ظاهرة.
+  /// Font size scales with the viewport width as well as the density, so wide
+  /// screens fill their space and phones keep every column visible.
+  double get fontScale => (width / 800).clamp(0.92, 1.35);
+
+  double get fontSize => density.fontSize * fontScale;
 
   /// جانب زر الإجراء المصغّر — تُشتق منه مساحة الأزرار كلها.
   double get actionSide => (density.height * 0.86).clamp(22.0, 30.0);
@@ -97,8 +113,8 @@ class TreeRowMetrics {
 
   /// هل يسع الاسم اسمه المعتاد؟ إن لم يسع فالخط يصغر درجة بدل أن يُقصّ.
   double get nameFontSize => nameW < _minComfortableName
-      ? density.fontSize - 1
-      : density.fontSize;
+      ? density.fontSize * fontScale - 1
+      : density.fontSize * fontScale;
 
   /// الاسم يحتاج هذا القدر ليُقرأ بلا حذف؛ تحته تُطفأ الزوائد اختيارياً.
   static const double _minComfortableName = 130;
@@ -123,24 +139,25 @@ class TreeRowMetrics {
     // خرج الرصيد في غير موضعه الذي حدده رأس العمود.
     final actionsW = (density.height * 0.86).clamp(22.0, 30.0) * 3 + 2;
 
-    var showColumns = width >= 780;
-    var showBadge = width >= 880;
+    var showColumns = false;
+    var showBadge = false;
     var showActions = width >= 500;
 
     // ثوابت لا تُساوم: الحشوة + الإزاحة + مقبض التوسيع + الفواصل.
     double fixed = 12 + (indentStep * maxIndent) + handleW + 12;
 
-    // الرقم والرصيد proportional: نسبة من العرض بحدّين، فالرقم تسعة أرقام والرصيد
-    // قد يبلغ مليارات (أرصدة هذا الدليل تتجاوز المليار فعلاً).
-    double codeW = (width * 0.17).clamp(46.0, 96.0);
-    double balanceW = (width * 0.18).clamp(56.0, 124.0);
+    // عمودان مستقلان: الرصيد الأصلي ثم المقابل المحلي، مع أولوية إبقاء الاسم مقروءاً.
+    double codeW = (width * 0.16).clamp(46.0, 92.0);
+    double balanceW = (width * 0.15).clamp(52.0, 132.0);
+    double localBalanceW = (width * 0.15).clamp(52.0, 132.0);
     double debitW = (width * 0.11).clamp(40.0, 76.0);
     double creditW = (width * 0.11).clamp(40.0, 76.0);
-    double movementsW = (width * 0.09).clamp(34.0, 64.0);
+    double movementsW = (width * 0.08).clamp(34.0, 60.0);
+    double currencyW = (width * 0.10).clamp(44.0, 84.0);
 
     double nameOf() {
-      var left = width - fixed - codeW - balanceW - 8;
-      if (showColumns) left -= debitW + creditW + movementsW + 12;
+      var left = width - fixed - codeW - balanceW - localBalanceW - 12;
+      if (showColumns) left -= debitW + creditW + movementsW + currencyW + 16;
       if (showBadge) left -= badgeW + 6;
       if (showActions) left -= actionsW;
       return left;
@@ -161,8 +178,10 @@ class TreeRowMetrics {
         continue;
       }
       // لا شيء اختياري تبقّى: الرصيد هو التالي بالضبط، فالاسم لا يُقصّ أبداً.
-      balanceW = (balanceW * 0.82).clamp(44.0, 124.0);
+      balanceW = (balanceW * 0.82).clamp(40.0, 132.0);
+      localBalanceW = (localBalanceW * 0.82).clamp(40.0, 132.0);
       codeW = (codeW * 0.9).clamp(38.0, 96.0);
+      currencyW = (currencyW * 0.85).clamp(36.0, 84.0);
       if (balanceW <= 44.5 && codeW <= 38.5) break;
     }
 
@@ -171,9 +190,11 @@ class TreeRowMetrics {
       width: width,
       codeW: codeW,
       balanceW: balanceW,
+      localBalanceW: localBalanceW,
       debitW: debitW,
       creditW: creditW,
       movementsW: movementsW,
+      currencyW: currencyW,
       nameW: nameOf(),
       indentStep: indentStep,
       maxIndent: maxIndent,

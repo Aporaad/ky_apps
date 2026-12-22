@@ -192,6 +192,27 @@ class ProductionLineRepository {
     return ProductionActionResult.fromJson(_dataMap(envelope));
   }
 
+  /// تحويل قطعة واحدة إلى قصاص آخر دون تعديل سجل الحركات السابقة
+  /// Transfer one fabric to another cutter without changing historical movements.
+  Future<ProductionActionResult> transferFabric({
+    required int ohdid,
+    required int newCutterNo,
+    required String reason,
+    CancelToken? cancelToken,
+  }) async {
+    final envelope = await _post(
+      '/production/cut-transfer/transfer',
+      body: {
+        'ohdid': ohdid,
+        'new_cutter_no': newCutterNo,
+        'reason': reason.trim(),
+      },
+      cancelToken: cancelToken,
+    );
+
+    return ProductionActionResult.fromJson(_dataMap(envelope));
+  }
+
   Future<ProductionActionResult> undoReceipt({
     required List<Map<String, dynamic>> items,
     String? reason,

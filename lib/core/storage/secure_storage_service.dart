@@ -60,6 +60,13 @@ class SecureStorageService {
   // prefill it. Only `purgeEverything` or the field's clear button removes it; never clearAll().
   static const String _lastUsernameKey = 'ky_last_username';
 
+  // الطابعة الافتراضية للفواتير وقائمة الطابعات المعروفة — إعداد جهاز لا حالة جلسة:
+  // تبقى بعد تسجيل الخروج وتبديل الفرع، ويمسحها `purgeEverything` وحده.
+  // Default invoice printer and known printers list — device-level, not session state:
+  // survive logout and branch switching; only `purgeEverything` removes them.
+  static const String _defaultThermalPrinterKey = 'ky_default_thermal_printer';
+  static const String _thermalPrintersKey = 'ky_thermal_printers';
+
   /// حفظ رمز الوصول (Token)
   Future<void> saveToken(String token) async {
     await _storage.write(key: _tokenKey, value: token);
@@ -419,6 +426,87 @@ class SecureStorageService {
   /// Delete the local API-settings password hash.
   Future<void> deleteApiPasswordHash() async {
     await _storage.delete(key: _apiPasswordHashKey);
+  }
+
+  // ── الطابعة الحرارية الافتراضية (محلية على الجهاز) ───────
+  // Default thermal printer (device-local).
+
+  /// حفظ سجل الطابعة الافتراضية كـ JSON
+  /// Persist the default printer record as JSON.
+  Future<void> saveDefaultThermalPrinter(String json) async {
+    await _storage.write(key: _defaultThermalPrinterKey, value: json);
+  }
+
+  /// قراءة سجل الطابعة الافتراضية (null = لا طابعة محددة)
+  /// Read the default printer record (null means none selected).
+  Future<String?> getDefaultThermalPrinter() async {
+    return _storage.read(key: _defaultThermalPrinterKey);
+  }
+
+  /// حذف الطابعة الافتراضية
+  /// Delete the default printer.
+  Future<void> deleteDefaultThermalPrinter() async {
+    await _storage.delete(key: _defaultThermalPrinterKey);
+  }
+
+  /// حفظ قائمة الطابعات المعروفة كـ JSON
+  /// Persist the known printers list as JSON.
+  Future<void> saveThermalPrinters(String json) async {
+    await _storage.write(key: _thermalPrintersKey, value: json);
+  }
+
+  /// قراءة قائمة الطابعات المعروفة (null = لم يُحفظ شيء بعد)
+  /// Read the known printers list (null means nothing saved yet).
+  Future<String?> getThermalPrinters() async {
+    return _storage.read(key: _thermalPrintersKey);
+  }
+
+  /// حذف قائمة الطابعات المعروفة
+  /// Delete the known printers list.
+  Future<void> deleteThermalPrinters() async {
+    await _storage.delete(key: _thermalPrintersKey);
+  }
+
+  // ── مسودات إنشاء فواتير التفصيل ───────────────────────────
+  // Cutting-bill creation drafts.
+  //
+  // مفاتيح جهازية لا حالة جلسة: مسودة فاتورة غير مكتملة تنجو من تسجيل الخروج
+  // وانتهاء الخمول والطرد بـ 401، ويمسحها الحفظ النهائي الناجح أو حذف المستخدم
+  // الصريح أو `purgeEverything` وحده. لا تُضاف إلى `clearAll()` أبداً.
+  // Device-level, not session state: an unfinished bill survives logout, idle
+  // expiry and a 401 eviction; only a successful final save, an explicit delete
+  // or `purgeEverything` removes it. Never part of `clearAll()`.
+  static const String _tailoringDraftPrefix = 'ky_tailoring_draft_';
+  static const String _tailoringDraftIndexKey = 'ky_tailoring_draft_index';
+
+  /// حفظ JSON مسودة واحدة بمفتاح معرّفها / store one draft's JSON by its id.
+  Future<void> saveTailoringDraft(String draftId, String json) async {
+    await _storage.write(key: '$_tailoringDraftPrefix$draftId', value: json);
+  }
+
+  /// قراءة JSON مسودة (null = لا توجد) / read a draft's JSON (null means none).
+  Future<String?> getTailoringDraft(String draftId) async {
+    return _storage.read(key: '$_tailoringDraftPrefix$draftId');
+  }
+
+  /// حذف مسودة واحدة / delete one draft.
+  Future<void> deleteTailoringDraft(String draftId) async {
+    await _storage.delete(key: '$_tailoringDraftPrefix$draftId');
+  }
+
+  /// حفظ فهرس المسودات / store the drafts index.
+  Future<void> saveTailoringDraftIndex(String json) async {
+    await _storage.write(key: _tailoringDraftIndexKey, value: json);
+  }
+
+  /// قراءة فهرس المسودات / read the drafts index.
+  Future<String?> getTailoringDraftIndex() async {
+    return _storage.read(key: _tailoringDraftIndexKey);
+  }
+
+  /// حذف فهرس المسودات / delete the drafts index.
+  Future<void> deleteTailoringDraftIndex() async {
+    await _storage.delete(key: _tailoringDraftIndexKey);
   }
 
   // ── تخطيط الواجهة الرئيسية (الاختصارات) ──────────────────

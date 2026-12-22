@@ -64,7 +64,8 @@ class SalesReportSlice {
     bool isArabic = false,
   }) {
     return SalesReportSlice(
-      key: (isArabic
+      key:
+          (isArabic
               ? salesText(json, keyField)
               : salesPlainText(json, keyField)) ??
           '',
@@ -84,7 +85,8 @@ class SalesReportSlice {
 
   factory SalesReportSlice.billType(Map<String, dynamic> json) {
     final bt = salesInt(json, 'bill_type');
-    final label = salesText(json, 'label') ??
+    final label =
+        salesText(json, 'label') ??
         switch (bt) {
           1 => 'نقدي',
           2 => 'آجل',
@@ -103,14 +105,13 @@ class SalesReportSlice {
   factory SalesReportSlice.category(Map<String, dynamic> json) =>
       SalesReportSlice._from(json, 'category', isArabic: true);
 
-  factory SalesReportSlice.period(Map<String, dynamic> json) =>
-      SalesReportSlice(
-        key: salesPlainText(json, 'period') ??
-            salesPlainText(json, 'month') ??
-            '',
-        count: salesInt(json, 'count') ?? 0,
-        amount: salesDouble(json, 'amount') ?? 0,
-      );
+  factory SalesReportSlice.period(
+    Map<String, dynamic> json,
+  ) => SalesReportSlice(
+    key: salesPlainText(json, 'period') ?? salesPlainText(json, 'month') ?? '',
+    count: salesInt(json, 'count') ?? 0,
+    amount: salesDouble(json, 'amount') ?? 0,
+  );
 
   factory SalesReportSlice.month(Map<String, dynamic> json) =>
       SalesReportSlice.period(json);
@@ -137,7 +138,8 @@ class SalesReportRank {
     final qty = salesDouble(json, 'qty') ?? 0;
     final billsCount = salesInt(json, 'bills_count') ?? 0;
     return SalesReportRank(
-      label: salesText(json, 'sanf_name') ??
+      label:
+          salesText(json, 'sanf_name') ??
           (salesInt(json, 'sanf_no')?.toString() ?? '—'),
       value: salesDouble(json, 'amount') ?? 0,
       count: billsCount > 0 ? billsCount : qty.toInt(),
@@ -146,11 +148,12 @@ class SalesReportRank {
     );
   }
 
-  factory SalesReportRank.customer(Map<String, dynamic> json) => SalesReportRank(
-    label: salesText(json, 'cust_name') ?? '—',
-    value: salesDouble(json, 'amount') ?? 0,
-    count: salesInt(json, 'count') ?? 0,
-  );
+  factory SalesReportRank.customer(Map<String, dynamic> json) =>
+      SalesReportRank(
+        label: salesText(json, 'cust_name') ?? '—',
+        value: salesDouble(json, 'amount') ?? 0,
+        count: salesInt(json, 'count') ?? 0,
+      );
 }
 
 /// إحصائية مجموعة رئيسية أو فرعية — اسم وعدد المبيعات وصافي المبلغ.
@@ -334,7 +337,8 @@ class SalesReport {
             .toList();
 
     final periodRows = list('by_period');
-    final fallbackMonthRows = periodRows.isNotEmpty ? periodRows : list('by_month');
+    final fallbackMonthRows =
+        periodRows.isNotEmpty ? periodRows : list('by_month');
 
     final rawPeriods = json['by_periods'];
     final parsedPeriods = <String, List<SalesReportSlice>>{};
@@ -343,10 +347,14 @@ class SalesReport {
         final k = entry.key.toString();
         final v = entry.value;
         if (v is List) {
-          parsedPeriods[k] = v
-              .whereType<Map>()
-              .map((e) => SalesReportSlice.period(Map<String, dynamic>.from(e)))
-              .toList();
+          parsedPeriods[k] =
+              v
+                  .whereType<Map>()
+                  .map(
+                    (e) =>
+                        SalesReportSlice.period(Map<String, dynamic>.from(e)),
+                  )
+                  .toList();
         }
       }
     }
@@ -361,18 +369,16 @@ class SalesReport {
       byPeriod: fallbackMonthRows.map(SalesReportSlice.period).toList(),
       byPeriods: parsedPeriods,
       periodType: salesPlainText(json, 'period_type') ?? 'monthly',
-      mainGroupsStats: list('main_groups_stats')
-          .map(SalesReportGroupStat.fromJson)
-          .toList(),
-      subGroupsStats: list('sub_groups_stats')
-          .map(SalesReportGroupStat.fromJson)
-          .toList(),
+      mainGroupsStats:
+          list('main_groups_stats').map(SalesReportGroupStat.fromJson).toList(),
+      subGroupsStats:
+          list('sub_groups_stats').map(SalesReportGroupStat.fromJson).toList(),
       topItems: list('top_items').map(SalesReportRank.item).toList(),
-      topCustomers: list('top_customers').map(SalesReportRank.customer).toList(),
+      topCustomers:
+          list('top_customers').map(SalesReportRank.customer).toList(),
       rows: list('rows').map(SalesReportRow.fromJson).toList(),
-      returnRows: list('return_rows')
-          .map(SalesReportReturnRow.fromJson)
-          .toList(),
+      returnRows:
+          list('return_rows').map(SalesReportReturnRow.fromJson).toList(),
     );
   }
 }

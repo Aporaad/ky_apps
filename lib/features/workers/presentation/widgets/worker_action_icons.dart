@@ -13,6 +13,7 @@ class WorkerActionIcons extends ConsumerWidget {
   final WorkerModel worker;
   final VoidCallback? onStatement;
   final VoidCallback? onWorkReport;
+  final VoidCallback? onPricing;
   final VoidCallback? onEdit;
   final VoidCallback? onToggle;
   final VoidCallback? onDelete;
@@ -25,6 +26,7 @@ class WorkerActionIcons extends ConsumerWidget {
     required this.worker,
     this.onStatement,
     this.onWorkReport,
+    this.onPricing,
     this.onEdit,
     this.onToggle,
     this.onDelete,
@@ -72,6 +74,16 @@ class WorkerActionIcons extends ConsumerWidget {
           onTap: onEdit,
         ),
       ),
+      if (worker.type != WorkerType.employee)
+        (
+          '$module.pricing_view',
+          _ActionBtn(
+            icon: Icons.price_change_outlined,
+            tooltip: 'استعراض التسعيرات',
+            color: AppColors.info,
+            onTap: onPricing,
+          ),
+        ),
       (
         '$module.toggle',
         _ActionBtn(

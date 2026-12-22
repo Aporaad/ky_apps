@@ -86,7 +86,7 @@ CuttingBillDetail _detail() => CuttingBillDetail.fromJson({
       'header': {
         'bill_no': '778',
         'year': '2026',
-        'cust_name': 'سالم الكبودي',
+        'cust_name': 'سالم الديرمان',
         'ordsdid': '0',
       },
       'payment': null,
@@ -183,7 +183,7 @@ void main() {
       // المستفيد الخاص بالموديل الثاني، واسم العميل الأصلي بدل الفارغ في الأول
       // The second model's beneficiary, and the original customer name for the first.
       expect(find.text('محمد الأهدل'), findsWidgets);
-      expect(find.text('سالم الكبودي'), findsWidgets);
+      expect(find.text('سالم الديرمان'), findsWidgets);
     });
 
     testWidgets('requests the movement log for the selected fabric only',

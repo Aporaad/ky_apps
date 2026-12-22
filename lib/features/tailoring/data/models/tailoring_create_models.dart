@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart' show TextEditingController;
 
 import 'tailoring_parse.dart';
@@ -543,6 +545,20 @@ class TailoringCustomerOption {
 
   String get label => custName ?? 'عميل $custNo';
 
+  /// تمثيل كامل لاسترجاع مسودة محلية — بلا إصلاح ترميز (المسودة UTF-8 محلية).
+  /// A complete representation for local draft restore — no encoding repair (the
+  /// draft is local UTF-8).
+  Map<String, dynamic> toJson() => {
+    'cust_no': custNo,
+    'cust_name': custName,
+    'tel1': tel1,
+    'tel2': tel2,
+    'addr': address,
+    'acc_no': accNo,
+    'stopping_cust': stopped ? 1 : 0,
+    'acc_balance': accBalance,
+  };
+
   /// الرصيد المنسق للعرض / the formatted balance.
   String get balanceLabel => tailoringNumber(accBalance, decimals: 2);
 }
@@ -591,6 +607,24 @@ class TailoringWorkerOption {
   }
 
   String get label => name ?? 'عامل $no';
+
+  /// تمثيل كامل لاسترجاع مسودة محلية / a complete representation for local draft restore.
+  Map<String, dynamic> toJson() => {
+    'worker_type': type,
+    'worker_no': no,
+    'worker_name': name,
+    'acc_no': accNo,
+  };
+
+  /// قراءة عامل من مسودة محلية / read a worker from a local draft.
+  factory TailoringWorkerOption.fromDraftJson(Map<String, dynamic> json) {
+    return TailoringWorkerOption(
+      type: json['worker_type']?.toString() ?? '',
+      no: tailoringInt(json, 'worker_no'),
+      name: json['worker_name']?.toString(),
+      accNo: tailoringInt(json, 'acc_no'),
+    );
+  }
 }
 
 /// موديل سابق للعميل — مرجع الاختيار في «مقاسات سابقة».
@@ -651,6 +685,24 @@ class TailoringPreviousModelRef {
     'فاتورة ${manualBillNo ?? billNo}',
     date,
   ]);
+}
+
+/// صفحة من المقاسات السابقة مع حالة وجود صفحات لاحقة.
+/// A page of previous models with an indicator for more results.
+class TailoringPreviousModelsPage {
+  final List<TailoringPreviousModelRef> items;
+  final int page;
+  final int limit;
+  final bool hasMore;
+  final String scope;
+
+  const TailoringPreviousModelsPage({
+    required this.items,
+    required this.page,
+    required this.limit,
+    required this.hasMore,
+    required this.scope,
+  });
 }
 
 /// تفصيل موديل سابق — المقاسات والمواصفات بلا أقمشة (تُختار من جديد).
@@ -975,7 +1027,10 @@ class TailoringPieceDraft {
   /// The piece after a re-quote — consumption and cost from the new quote; the price
   /// follows the new pricing unless the user had overridden it by hand (user request:
   /// editing measurements or specs recomputes the model's fabrics).
-  TailoringPieceDraft withQuote(TailoringClothQuote quote) {
+  TailoringPieceDraft withQuote(
+    TailoringClothQuote quote, {
+    bool preservePrice = false,
+  }) {
     final priceWasDefault = defaultPrice == null || price == defaultPrice;
     final newPrice = quote.defaultPrice ?? defaultPrice;
 
@@ -997,12 +1052,16 @@ class TailoringPieceDraft {
       yards: quote.yards ?? yards,
       hinsh1: quote.hinsh1 ?? hinsh1,
       sharkh: quote.sharkh ?? sharkh,
-      price: priceWasDefault && newPrice != null ? newPrice : price,
+      price: !preservePrice && priceWasDefault && newPrice != null
+          ? newPrice
+          : price,
       fromStore: fromStore,
       sanfCost: quote.sanfCost ?? sanfCost,
       stkCost: quote.stkCost ?? stkCost,
       available: quote.available ?? available,
-      defaultPrice: quote.defaultPrice ?? defaultPrice,
+      defaultPrice: preservePrice
+          ? defaultPrice
+          : (quote.defaultPrice ?? defaultPrice),
       ohdidPreview: ohdidPreview,
     );
   }
@@ -1376,7 +1435,7 @@ class TailoringModelDraft {
 
   /// فئة الخياط المختارة بنصها المعروض (1-A / 2-B / 3-AA / 4-BB) — كما حددها المستخدم.
   /// The selected tailor grade's display text, exactly as the user defines the options.
-  String tailorGrade = '1-A';
+  String tailorGrade = '';
   String beneficiary = '';
   String notes = '';
   bool gabzorHand = false;
@@ -1602,6 +1661,10 @@ class TailoringCreateResult {
   final int piecesCount;
   final bool customerCreated;
 
+  /// هل أعادها الخادم كنتيجة طلب مكرر محفوظ مسبقاً؟
+  /// Whether the server returned this as an already-committed duplicate request.
+  final bool duplicate;
+
   const TailoringCreateResult({
     required this.billNo,
     required this.year,
@@ -1613,9 +1676,13 @@ class TailoringCreateResult {
     required this.remaining,
     required this.piecesCount,
     required this.customerCreated,
+    this.duplicate = false,
   });
 
-  factory TailoringCreateResult.fromJson(Map<String, dynamic> json) {
+  factory TailoringCreateResult.fromJson(
+    Map<String, dynamic> json, {
+    bool duplicate = false,
+  }) {
     return TailoringCreateResult(
       billNo: tailoringInt(json, 'bill_no') ?? 0,
       year: tailoringInt(json, 'year') ?? 0,
@@ -1626,26 +1693,81 @@ class TailoringCreateResult {
       paid: tailoringDouble(json, 'paid') ?? 0,
       remaining: tailoringDouble(json, 'remaining') ?? 0,
       piecesCount: tailoringInt(json, 'pieces_count') ?? 0,
-      customerCreated: (tailoringInt(json, 'customer_created') ?? 0) == 1,
+      customerCreated:
+          json['customer_created'] == true ||
+          (tailoringInt(json, 'customer_created') ?? 0) == 1,
+      duplicate: duplicate || json['duplicate'] == true,
     );
   }
 }
 
-/// استثناء إنشاء التفصيل مع أخطاء الحقول وحالة HTTP.
-/// The creation exception with field errors and the HTTP status.
+/// نتيجة الاستعلام عن حالة حفظ فاتورة بمعرّف الطلب (`GET /tailoring/create/bills/status/{id}`).
+/// The save-status query result for a client request id.
+class TailoringBillSaveStatus {
+  final bool committed;
+  final TailoringCreateResult? result;
+
+  const TailoringBillSaveStatus({required this.committed, this.result});
+
+  factory TailoringBillSaveStatus.fromJson(Map<String, dynamic> json) {
+    final committed = json['committed'] == true;
+    final rawData = json['data'];
+    return TailoringBillSaveStatus(
+      committed: committed,
+      result:
+          committed && rawData is Map
+              ? TailoringCreateResult.fromJson(
+                Map<String, dynamic>.from(rawData),
+                duplicate: true,
+              )
+              : null,
+    );
+  }
+}
+
+/// استثناء إنشاء التفصيل مع أخطاء الحقول وحالة HTTP وتصنيف خطأ الشبكة الغامض.
+/// The creation exception with field errors, HTTP status, and ambiguous-network classification.
 class TailoringCreateException implements Exception {
   final String message;
   final Map<String, dynamic> errors;
   final int? statusCode;
 
+  /// خطأ شبكة غامض أثناء الحفظ (مهلة أو انقطاع): لا نعلم هل التزم الخادم أم لا —
+  /// يُمنع إعادة الحفظ حتى تعود نقطة الحالة بجواب قاطع.
+  /// Ambiguous network failure during save (timeout or drop): the server may have
+  /// committed — resending is blocked until the status endpoint answers.
+  final bool isAmbiguousNetworkError;
+
   const TailoringCreateException(
     this.message, {
     this.errors = const {},
     this.statusCode,
+    this.isAmbiguousNetworkError = false,
   });
+
+  bool get isValidationError => statusCode == 422;
+  bool get isForbidden => statusCode == 403;
+  bool get isServerError => statusCode != null && statusCode! >= 500;
 
   String get displayMessage => message;
 
   @override
   String toString() => message;
+}
+
+/// توليد معرّف طلب فريد (UUID v4) لكل فاتورة تفصيل — بدون أي حزمة خارجية.
+/// Generates a unique per-bill request id (UUID v4) without any external package.
+String generateTailoringClientRequestId() {
+  final rng = Random.secure();
+  final bytes = List<int>.generate(16, (_) => rng.nextInt(256));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40; // version 4
+  bytes[8] = (bytes[8] & 0x3f) | 0x80; // variant RFC 4122
+
+  String hex(int start, int end) =>
+      bytes
+          .sublist(start, end)
+          .map((b) => b.toRadixString(16).padLeft(2, '0'))
+          .join();
+
+  return '${hex(0, 4)}-${hex(4, 6)}-${hex(6, 8)}-${hex(8, 10)}-${hex(10, 16)}';
 }

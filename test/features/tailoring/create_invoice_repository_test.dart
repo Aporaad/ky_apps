@@ -195,6 +195,53 @@ void main() {
       expect(models.single.piecesCount, 1);
     });
 
+    test('fetchPreviousModelsPage rejects HTML/non-JSON responses clearly', () async {
+      final adapter = _CapturingAdapter(['<html>hotspot login</html>']);
+      final repo = _repo(adapter);
+
+      expect(
+        () => repo.fetchPreviousModelsPage(1784),
+        throwsA(
+          isA<TailoringCreateException>().having(
+            (e) => e.message,
+            'message',
+            contains('تعذّر الاتصال بخادم المقاسات'),
+          ),
+        ),
+      );
+    });
+
+    test('fetchPreviousModelsPage sends pagination and reads has_more', () async {
+      final adapter = _CapturingAdapter([
+        {
+          'success': true,
+          'data': [],
+          'meta': {
+            'page': 2,
+            'limit': 30,
+            'scope': 'all',
+            'has_more': true,
+          },
+        },
+      ]);
+      final repo = _repo(adapter);
+
+      final result = await repo.fetchPreviousModelsPage(
+        1784,
+        all: true,
+        search: 'حربي',
+        page: 2,
+        limit: 30,
+      );
+
+      expect(adapter.captured.single.queryParameters['scope'], 'all');
+      expect(adapter.captured.single.queryParameters['search'], 'حربي');
+      expect(adapter.captured.single.queryParameters['page'], 2);
+      expect(adapter.captured.single.queryParameters['limit'], 30);
+      expect(result.page, 2);
+      expect(result.hasMore, isTrue);
+    });
+
     test(
       'fetchFabricVariants hits the fabric-variant route with the width',
       () async {

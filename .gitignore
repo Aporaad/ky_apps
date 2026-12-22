@@ -11,6 +11,9 @@
 .svn/
 .swiftpm/
 migrate_working_dir/
+*.bak
+test_arabic_pdf/*
+test_sys/*
 
 # IntelliJ related
 *.iml

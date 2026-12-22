@@ -61,7 +61,7 @@ class _RecordingAuthNotifier extends AuthNotifier {
   AuthState build() => _initial;
 
   @override
-  void forceLogout({String? reason, bool silent = false}) {
+  void forceLogout({String? reason, bool silent = false, bool explicit = false}) {
     if (silent) silentLogouts++;
     // محاكاة السقوط: تغيير الحالة فقط، بلا `clearAll()` يمس شريان اختبار الودجت
     // Simulate the fall: change state only, no storage wipe a widget test cannot serve.

@@ -182,6 +182,46 @@ void main() {
     expect(changed.primaryColor, base.primaryColor);
   });
 
+  group('إعدادات الفواتير والطباعة', () {
+    test('الافتراضي: الطباعة التلقائية متوقفة والمقاس 80', () {
+      final d = AppConfigModel.defaults();
+      expect(d.thermalAutoPrint, isFalse);
+      expect(d.thermalPaperSize, '80');
+    });
+
+    test('يقرأ المفتاح والمقاس بصيغ مختلفة ويعوّض غير الصالح', () {
+      expect(
+        AppConfigModel.fromJson({'thermal_auto_print': '1', 'thermal_paper_size': '58'})
+            .thermalAutoPrint,
+        isTrue,
+      );
+      expect(
+        AppConfigModel.fromJson({'thermal_auto_print': '58'}).thermalPaperSize,
+        '80',
+      );
+      expect(
+        AppConfigModel.fromJson({'thermal_auto_print': 1, 'thermal_paper_size': 58})
+            .thermalPaperSize,
+        '58',
+      );
+      expect(
+        AppConfigModel.fromJson({
+          'THERMAL_AUTO_PRINT': true,
+          'THERMAL_PAPER_SIZE': '58',
+        }).thermalAutoPrint,
+        isTrue,
+      );
+    });
+
+    test('toJsonForUpdate لا يرسل مفتاحي الطباعة (مسارهما مخصص)', () {
+      final json = AppConfigModel.defaults()
+          .copyWith(thermalAutoPrint: true, thermalPaperSize: '58')
+          .toJsonForUpdate();
+      expect(json.containsKey('thermal_auto_print'), isFalse);
+      expect(json.containsKey('thermal_paper_size'), isFalse);
+    });
+  });
+
   test('applyToPalette يدفع الألوان إلى اللوحة الزمنية', () {
     // بعد التطبيق يجب أن تعكس اللوحة القيم الجديدة
     AppConfigModel.fromJson({'theme_primary_color': '#010203'}).applyToPalette();

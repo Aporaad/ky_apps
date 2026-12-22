@@ -15,12 +15,12 @@ import '../models/app_config_model.dart';
 /// App-config repository — network + secure cache + local logo file.
 class AppConfigRepository {
   AppConfigRepository({
-    required DioClient client,
+    DioClient? client,
     required SecureStorageService storage,
   }) : _client = client,
        _storage = storage;
 
-  final DioClient _client;
+  final DioClient? _client;
   final SecureStorageService _storage;
 
   static String _normalizeSourceUrl(String url) {
@@ -41,7 +41,7 @@ class AppConfigRepository {
   /// Fixed logo filename inside the app-documents directory.
   static const String _logoFileName = 'ky_app_logo.img';
 
-  Dio get _dio => _client.dio;
+  Dio get _dio => _client!.dio;
 
   // ── الشبكة / network ─────────────────────────────────────
 
@@ -82,6 +82,40 @@ class AppConfigRepository {
     // لم يعد بالحمولة المعتادة — نعيد النموذج المُرسَل كما هو
     // No standard payload returned — send back what we submitted.
     return config;
+  }
+
+  /// حفظ إعدادات الفواتير والطباعة عبر `PUT /app-config/print-settings`
+  /// Save invoice & print settings via `PUT /app-config/print-settings`.
+  ///
+  /// يعيد `(autoPrint, paperSize)` كما أعادها الخادم. يرمي DioException عند فشل
+  /// الشبكة/الصلاحية/التحقق ليعرضه المزوّد برسالة واضحة (لا حفظ متفائل).
+  /// Returns the server's (autoPrint, paperSize). Throws DioException on
+  /// network/permission/validation failure so the notifier can show a clear message.
+  Future<({bool autoPrint, String paperSize})> updatePrintSettings({
+    bool? autoPrint,
+    String? paperSize,
+  }) async {
+    final body = <String, dynamic>{};
+    if (autoPrint != null) body['thermal_auto_print'] = autoPrint ? '1' : '0';
+    if (paperSize != null) body['thermal_paper_size'] = paperSize;
+
+    final response = await _dio.put<dynamic>(
+      ApiConstants.appConfigPrintSettings,
+      data: body,
+    );
+    final data = response.data;
+    if (data is Map<String, dynamic> && data['success'] == true) {
+      final payload = data['data'];
+      if (payload is Map<String, dynamic>) {
+        final auto = payload['thermal_auto_print']?.toString();
+        final size = payload['thermal_paper_size']?.toString();
+        return (
+          autoPrint: auto == '1' || auto == 'true',
+          paperSize: size == '58' ? '58' : '80',
+        );
+      }
+    }
+    throw Exception('تعذّر حفظ إعدادات الطباعة على الخادم');
   }
 
   // ── الكاش الآمن / secure cache ───────────────────────────

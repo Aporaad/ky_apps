@@ -16,7 +16,9 @@ import '../../data/models/tailoring_parse.dart';
 enum CuttingBillPdfTemplate {
   detailed('النموذج التفصيلي الحالي'),
   officialReceipt('بطاقة الفاتورة فقط — بلا ترويسة'),
-  invoiceEntry('قيد الفاتورة');
+  invoiceEntry('قيد الفاتورة'),
+  thermal80('طباعة الكاشير — 80 مم'),
+  thermal58('طباعة الكاشير — 58 مم');
 
   const CuttingBillPdfTemplate(this.label);
 

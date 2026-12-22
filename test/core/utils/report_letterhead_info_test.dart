@@ -24,7 +24,7 @@ void main() {
 
     test('appends the website line only when it is configured', () {
       const info = ReportLetterheadInfo(
-        companyName: 'الكبودي',
+        companyName: 'الديرمان',
         address: 'صنعاء',
         phone: '780154000',
         website: 'kabodi.dev',
@@ -94,7 +94,7 @@ void main() {
   group('ReportLetterheadInfo.fromConfig', () {
     test('maps the six company fields of the app config', () {
       final config = AppConfigModel.defaults().copyWith(
-        companyName: 'شركة الكبودي',
+        companyName: 'شركة الديرمان',
         companyAddress: 'صنعاء - خط المطار',
         companyPhone: '780154000',
         companyWebsite: 'kabodi.dev',
@@ -104,7 +104,7 @@ void main() {
 
       final info = ReportLetterheadInfo.fromConfig(config);
 
-      expect(info.companyName, 'شركة الكبودي');
+      expect(info.companyName, 'شركة الديرمان');
       expect(info.companyNameEn, 'AL-KABODI CO.');
       expect(info.address, 'صنعاء - خط المطار');
       expect(info.addressEn, 'Airport Street');

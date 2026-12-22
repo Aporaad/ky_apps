@@ -4431,3 +4431,361 @@ php kyApp_API/vendor/bin/pint kyApp_API/app/Http/Controllers/TailoringController
 - `MERGE INTO ACCOUNTS.W_MSG_TEMPLATE` لإضافة/تحديث قالب `TAILORING_BILL`.
 - `CREATE OR REPLACE PROCEDURE ACCOUNTS.GENERATE_TAILORING_INVOICE_PDF` لتشغيل `RWRUN60.EXE` عبر `DBMS_SCHEDULER`.
 - `CREATE OR REPLACE TRIGGER ACCOUNTS.SALES_BILL_TAILOR_WMSG_AI` على `ACCOUNTS.SALES_BILL` لإدراج إشعار الواتساب في `ACCOUNTS.W_MSG_QUEUE`.
+
+
+## 2026-12-11 02:02 — Gemini 3 Flash
+- استعلامات قراءة فقط (`SELECT`) عبر `oracledb3` للتحقق من إعدادات الجلسة وحالة التوكنات:
+  - `SELECT SETTING_KEY, SETTING_VALUE FROM ACCOUNTS.APP_SETTINGS WHERE SETTING_KEY LIKE 'session%'`
+  - `SELECT TO_CHAR(SYSDATE, 'YYYY-MM-DD HH24:MI:SS') AS DB_NOW FROM DUAL`
+  - `SELECT ID, TOKENABLE_ID, NAME, TO_CHAR(CREATED_AT, 'YYYY-MM-DD HH24:MI:SS') AS CREATED_AT, TO_CHAR(UPDATED_AT, 'YYYY-MM-DD HH24:MI:SS') AS UPDATED_AT, TO_CHAR(LAST_USED_AT, 'YYYY-MM-DD HH24:MI:SS') AS LAST_USED_AT, TO_CHAR(EXPIRES_AT, 'YYYY-MM-DD HH24:MI:SS') AS EXPIRES_AT FROM ACCOUNTS.PERSONAL_ACCESS_TOKENS WHERE ROWNUM <= 10 ORDER BY ID DESC`
+  - `SELECT SETTING_KEY, SETTING_VALUE FROM ACCOUNTS.APP_SETTINGS WHERE SETTING_KEY IN ('single_active_session_per_device', 'session_idle_minutes', 'session_absolute_days', 'session_touch_threshold_minutes')`
+  - `SELECT ID, NAME, TO_CHAR(CREATED_AT, 'YYYY-MM-DD HH24:MI:SS') AS CREATED_AT, TO_CHAR(LAST_USED_AT, 'YYYY-MM-DD HH24:MI:SS') AS LAST_USED_AT, TO_CHAR(EXPIRES_AT, 'YYYY-MM-DD HH24:MI:SS') AS EXPIRES_AT FROM ACCOUNTS.PERSONAL_ACCESS_TOKENS WHERE TOKENABLE_ID = 1 ORDER BY ID DESC`
+
+
+---
+### [2026-12-13 04:29] — Gemini 4 Hydrogen
+```sql
+CREATE OR REPLACE TRIGGER ACCOUNTS.ENTRY_SUB_NOTIF_AI
+AFTER INSERT ON ACCOUNTS.ENTRY_SUB
+FOR EACH ROW
+DECLARE
+    PRAGMA AUTONOMOUS_TRANSACTION;
+    ...
+```
+*(تمت إضافة `PRAGMA AUTONOMOUS_TRANSACTION;` و`ROLLBACK;` عند الخطأ وإضافة `:NEW.ENTRY_MNT` إلى رصيد الحساب في `ACCOUNTS.ENTRY_SUB_NOTIF_AI`.)*
+
+
+---
+### [2026-12-13 04:31] — Gemini 4 Hydrogen
+- تحديث `ACCOUNTS.ENTRY_SUB_NOTIF_AI`: استبدال `SELECT user_id INTO v_user_id FROM app_users WHERE acc_no = :NEW.ACC_NO` بحلقة `FOR` على `APP_USERS` مع fallback إلى `IS_ADMIN = 1 AND IS_ACTIVATED = 1` عند عدم وجود مالك للحساب.
+
+
+---
+### [2026-12-13 04:41] — Gemini 4 Hydrogen
+- إنشاء الدالة `ACCOUNTS.FN_GET_ENTRY_ACC_BALANCE(p_acc_no IN VARCHAR2)` بـ `PRAGMA AUTONOMOUS_TRANSACTION`، وتحديث `ACCOUNTS.ENTRY_SUB_NOTIF_AI` لاستدعائها بدون `PRAGMA AUTONOMOUS_TRANSACTION` أو `COMMIT` على مستوى الـ Trigger.
+
+
+---
+### [2026-12-13 05:22] — Gemini 4 Hydrogen
+```sql
+UPDATE ACCOUNTS.APP_NOTIF_CONFIG SET CONFIG_VALUE = '45' WHERE CONFIG_KEY = 'HTTP_TIMEOUT';
+```
+
+
+---
+### [2026-12-13 05:48] — Gemini 4 Hydrogen
+- إعادة تجميع `PACKAGE BODY ACCOUNTS.KY_NOTIFICATIONS` مع استخدام `'PUSHED'` كحالة حجز قبل `UTL_HTTP` واسترداد الصفوف العالقة في `RECOVER_STUCK`.
+
+
+---
+- **الوقت:** 2026-12-13 18:00 (+03:00)
+- **النموذج:** Gemini 4 Hydrogen
+- **SQL:**
+```sql
+ALTER TABLE APP_NOTIFICATIONS_QUEUE DROP CONSTRAINT CK_APP_NOTIF_Q_STATUS;
+ALTER TABLE APP_NOTIFICATIONS_QUEUE ADD CONSTRAINT CK_APP_NOTIF_Q_STATUS CHECK (STATUS IN ('NEW', 'PUSHED', 'FAILED', 'PAUSED'));
+INSERT INTO APP_PERMISSIONS (PERMISSION_ID, PERMISSION_CODE, MODULE_CODE, ACTION_CODE, NAME_AR, NAME_EN, IS_CORE, SORT_ORDER, IS_ACTIVE, DESCRIPTION_AR, CREATED_ON) VALUES (478, 'notifications.create', 'notifications', 'create', 'Create notification', 'Create notification', 0, 4, 1, 'Send direct notification or queue a new notification', SYSDATE);
+INSERT INTO APP_PERMISSIONS (PERMISSION_ID, PERMISSION_CODE, MODULE_CODE, ACTION_CODE, NAME_AR, NAME_EN, IS_CORE, SORT_ORDER, IS_ACTIVE, DESCRIPTION_AR, CREATED_ON) VALUES (479, 'notifications.delete', 'notifications', 'delete', 'Delete notification', 'Delete notification', 0, 5, 1, 'Delete notification from queue or archive', SYSDATE);
+INSERT INTO APP_PERMISSIONS (PERMISSION_ID, PERMISSION_CODE, MODULE_CODE, ACTION_CODE, NAME_AR, NAME_EN, IS_CORE, SORT_ORDER, IS_ACTIVE, DESCRIPTION_AR, CREATED_ON) VALUES (480, 'notifications.toggle', 'notifications', 'toggle', 'Toggle notification', 'Toggle notification', 0, 6, 1, 'Pause, resume, resend, or send-now notifications', SYSDATE);
+INSERT INTO APP_PERMISSIONS (PERMISSION_ID, PERMISSION_CODE, MODULE_CODE, ACTION_CODE, NAME_AR, NAME_EN, IS_CORE, SORT_ORDER, IS_ACTIVE, DESCRIPTION_AR, CREATED_ON) VALUES (481, 'notifications.settings_manage', 'notifications', 'settings_manage', 'Manage notification settings', 'Manage notification settings', 0, 7, 1, 'View/update APP_NOTIF_CONFIG and test connection', SYSDATE);
+```
+
+### [2026-12-14 00:39] - Model: Gemini 4 Hydrogen
+```sql
+CREATE OR REPLACE TRIGGER ACCOUNTS.ENTRY_SUB_WMSG
+AFTER INSERT ON ACCOUNTS.ENTRY_SUB FOR EACH ROW
+-- تم تحديث التريجر لحماية استعلامات البحث من NO_DATA_FOUND وتصحيح v_cust_balance وإظهار الأخطاء عبر RAISE_APPLICATION_ERROR
+```
+
+
+### [2026-12-15 02:27] - Model: Gemini 4 Hydrogen
+```sql
+SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE, DATA_LENGTH, NULLABLE, COLUMN_ID FROM ALL_TAB_COLUMNS WHERE OWNER = 'ACCOUNTS' AND TABLE_NAME IN ('PAYABLE_DOC', 'PAYABLED_DOC', 'BANK_BOX', 'BOX_USR') ORDER BY TABLE_NAME, COLUMN_ID;
+SELECT * FROM ACCOUNTS.BOX_USR WHERE ROWNUM <= 10;
+SELECT * FROM ACCOUNTS.BANK_BOX WHERE ROWNUM <= 10;
+SELECT PAYM_ID, PAY_DATE, BOX, TOTAL, DECLARATION, PAY_TYP, CURR_ID, BOX_ID, POSTED, DOC_NO, YEAR, GLH_ID, USR_C, CURR_PRICE, BCURR_ID, BCURR_PRICE, TOTAL_B FROM ACCOUNTS.PAYABLE_DOC WHERE ROWNUM <= 5 ORDER BY PAYM_ID DESC;
+SELECT PAYD_ID, PAYM_ID, ACC_ID, AMOUNT, DISCRETION, AMOUNT_LOCAL, AMOUNTD, PTYPE, CURRID, CURRPRICE, BCURRID, BCURRPRICE, AMOUNTB FROM ACCOUNTS.PAYABLED_DOC WHERE ROWNUM <= 5 ORDER BY PAYD_ID DESC;
+```
+
+
+### [2026-12-15 04:45] - Model: Gemini 4 Hydrogen
+```sql
+INSERT INTO ACCOUNTS.APP_PERMISSIONS (PERMISSION_ID, PERMISSION_CODE, MODULE_CODE, ACTION_CODE, NAME_AR, NAME_EN, IS_CORE, SORT_ORDER, IS_ACTIVE, DESCRIPTION_AR, CREATED_ON) VALUES (482, 'worker_withdrawals.view', 'worker_withdrawals', 'view', 'View worker withdrawals', 'View worker withdrawals', 0, 1, 1, 'View worker withdrawals list and details', TRUNC(SYSDATE));
+INSERT INTO ACCOUNTS.APP_PERMISSIONS (PERMISSION_ID, PERMISSION_CODE, MODULE_CODE, ACTION_CODE, NAME_AR, NAME_EN, IS_CORE, SORT_ORDER, IS_ACTIVE, DESCRIPTION_AR, CREATED_ON) VALUES (483, 'worker_withdrawals.create', 'worker_withdrawals', 'create', 'Create worker withdrawal', 'Create worker withdrawal', 0, 2, 1, 'Create new worker withdrawal', TRUNC(SYSDATE));
+INSERT INTO ACCOUNTS.APP_PERMISSIONS (PERMISSION_ID, PERMISSION_CODE, MODULE_CODE, ACTION_CODE, NAME_AR, NAME_EN, IS_CORE, SORT_ORDER, IS_ACTIVE, DESCRIPTION_AR, CREATED_ON) VALUES (484, 'worker_withdrawals.update', 'worker_withdrawals', 'update', 'Update worker withdrawal', 'Update worker withdrawal', 0, 3, 1, 'Update existing worker withdrawal', TRUNC(SYSDATE));
+INSERT INTO ACCOUNTS.APP_PERMISSIONS (PERMISSION_ID, PERMISSION_CODE, MODULE_CODE, ACTION_CODE, NAME_AR, NAME_EN, IS_CORE, SORT_ORDER, IS_ACTIVE, DESCRIPTION_AR, CREATED_ON) VALUES (485, 'worker_withdrawals.delete', 'worker_withdrawals', 'delete', 'Delete worker withdrawal', 'Delete worker withdrawal', 0, 4, 1, 'Delete worker withdrawal', TRUNC(SYSDATE));
+INSERT INTO ACCOUNTS.APP_PERMISSIONS (PERMISSION_ID, PERMISSION_CODE, MODULE_CODE, ACTION_CODE, NAME_AR, NAME_EN, IS_CORE, SORT_ORDER, IS_ACTIVE, DESCRIPTION_AR, CREATED_ON) VALUES (486, 'worker_withdrawals.print', 'worker_withdrawals', 'print', 'Print worker withdrawal', 'Print worker withdrawal', 0, 5, 1, 'Print worker withdrawal', TRUNC(SYSDATE));
+INSERT INTO ACCOUNTS.APP_PERMISSIONS (PERMISSION_ID, PERMISSION_CODE, MODULE_CODE, ACTION_CODE, NAME_AR, NAME_EN, IS_CORE, SORT_ORDER, IS_ACTIVE, DESCRIPTION_AR, CREATED_ON) VALUES (487, 'worker_withdrawals.export', 'worker_withdrawals', 'export', 'Export worker withdrawals', 'Export worker withdrawals', 0, 6, 1, 'Export worker withdrawals', TRUNC(SYSDATE));
+```
+
+---
+
+### [2026-12-19 04:39] الطباعة التلقائية لفاتورة الكاشير — تشغيل البذر وتصحيح التسلسل (Buffy / Freebuff)
+
+**أمر البذر:**
+```bash
+cd kyApp_API
+php artisan tinker --execute="require base_path('database/oracle/02_ibac_seed.php');"
+```
+**الناتج الحيّ بعد تصحيح التسلسل:**
+```
+PERMISSIONS  catalog=298 inserted=10 updated=288 total=308
+SETTINGS     seeded=25 inserted=0 updated=25 total=27
+```
+
+**تصحيح تسلسل `SEQ_APP_PERMISSIONS` (كان LAST_NUMBER=483 وأعلى PERMISSION_ID=487 ⇒ ORA-00001 عند الإدراج):**
+```sql
+SELECT MAX(PERMISSION_ID) FROM ACCOUNTS.APP_PERMISSIONS;                    -- 487
+SELECT LAST_NUMBER FROM USER_SEQUENCES WHERE SEQUENCE_NAME='SEQ_APP_PERMISSIONS'; -- 483
+ALTER SEQUENCE SEQ_APP_PERMISSIONS INCREMENT BY 5;
+SELECT SEQ_APP_PERMISSIONS.NEXTVAL FROM DUAL;                               -- 488
+ALTER SEQUENCE SEQ_APP_PERMISSIONS INCREMENT BY 1;
+```
+
+**الصفّان المُدرجان في `APP_SETTINGS` (عبر البذر بـ toOracleSearchChars):**
+```sql
+INSERT INTO ACCOUNTS.APP_SETTINGS
+ (SETTING_KEY, SETTING_VALUE, VALUE_TYPE, NAME_AR, DESCRIPTION_AR, MIN_VALUE, MAX_VALUE, IS_LOCKABLE, SORT_ORDER, UPDATED_ON)
+VALUES ('thermal_auto_print','0','bool','ØÈÇÚÉ ÇáßÇÔíÑ ÊáÞÇÆíÇð ÈÚÏ ÇáÍÝÙ','ÊÝÚíá ØÈÇÚÉ ÓäÏ ÇáßÇÔíÑ ãÈÇÔÑÉ ÚäÏ ÍÝÙ ÝÇÊæÑÉ ÇáÊÝÕíá',NULL,NULL,0,150,SYSDATE);
+INSERT INTO ACCOUNTS.APP_SETTINGS
+ (SETTING_KEY, SETTING_VALUE, VALUE_TYPE, NAME_AR, DESCRIPTION_AR, MIN_VALUE, MAX_VALUE, IS_LOCKABLE, SORT_ORDER, UPDATED_ON)
+VALUES ('thermal_paper_size','80','string','ãÞÇÓ ÝÇÊæÑÉ ÇáßÇÔíÑ ÇáÇÝÊÑÇÖíÉ','ãÞÇÓ æÑÞ ØÇÈÚÉ ÇáßÇÔíÑ: 80 ãã Ãæ 58 ãã',NULL,NULL,0,155,SYSDATE);
+COMMIT;
+-- الملف المكافئ: kyApp_API/database/oracle/19_thermal_auto_print.sql
+```
+
+**استعلامات التحقق (نُفّذت فعلياً):**
+```sql
+SELECT PERMISSION_CODE FROM ACCOUNTS.APP_PERMISSIONS
+ WHERE PERMISSION_CODE LIKE 'app_config.print%' ORDER BY PERMISSION_CODE;
+-- app_config.print_settings_update
+-- app_config.print_settings_view
+
+SELECT SETTING_KEY, SETTING_VALUE, VALUE_TYPE, SORT_ORDER FROM ACCOUNTS.APP_SETTINGS
+ WHERE SETTING_KEY IN ('thermal_auto_print','thermal_paper_size') ORDER BY SORT_ORDER;
+-- thermal_auto_print|0|bool|150
+-- thermal_paper_size|80|string|155
+```
+لم تُجر أي كتابة على جداول الأعمال؛ التغييرات محصورة في `APP_SETTINGS` و`APP_PERMISSIONS` عبر البذر المعتمد.
+
+## 2026-12-19 05:23 — Buffy (Freebuff)
+لم يُنفَّذ أي SQL في إصلاح فشل بناء Kotlin (`MainActivity.kt`).
+
+## 2026-12-19 05:56 — Buffy (Freebuff)
+لم يُنفَّذ أي SQL في تحسين نافذة اختيار الطابعة.
+
+## 2026-12-19 06:03 — Buffy (Freebuff)
+لم يُنفَّذ أي SQL في تحويل حقل مقاس الورق إلى قائمة منسدلة.
+
+## 2026-12-19 19:07 — Buffy (Freebuff)
+لم يُنفَّذ أي SQL في تعديل قالب سند الكاشير للفاتورة التفصيلية.
+
+## 2026-12-19 19:44 — Buffy (Freebuff) — نسخ احتياطي تلقائي لمخطط ACCOUNTS كل 30 دقيقة
+
+**الكائنات المنشأة (كلها في مخطط ACCOUNTS):**
+```sql
+CREATE TABLE APP_BACKUP_HISTORY (
+  BACKUP_ID NUMBER PRIMARY KEY, DUMPFILE VARCHAR2(100) NOT NULL, LOGFILE VARCHAR2(100),
+  STARTED_ON DATE, FINISHED_ON DATE, STATUS VARCHAR2(20), ERROR_MSG VARCHAR2(4000), FILE_BYTES NUMBER);
+
+CREATE SEQUENCE SEQ_APP_BACKUP_HISTORY START WITH 1 INCREMENT BY 1 NOCACHE;
+
+CREATE OR REPLACE PROCEDURE APP_ACCOUNTS_BACKUP(p_keep IN NUMBER DEFAULT 8) AS
+  PRAGMA AUTONOMOUS_TRANSACTION;
+  v_handle NUMBER; v_state VARCHAR2(30); v_ts VARCHAR2(30);
+  v_dump VARCHAR2(100); v_log VARCHAR2(100); v_id NUMBER;
+  v_exists BOOLEAN; v_len PLS_INTEGER; v_blk PLS_INTEGER; v_err VARCHAR2(4000);
+BEGIN
+  v_ts := TO_CHAR(SYSDATE,'YYYYMMDD_HH24MI');
+  v_dump := 'FULLEXPDP11_'||v_ts||'.DMP';
+  v_log := 'EXP_DATA11_'||v_ts||'.LOG';
+  SELECT SEQ_APP_BACKUP_HISTORY.NEXTVAL INTO v_id FROM dual;
+  INSERT INTO APP_BACKUP_HISTORY(BACKUP_ID,DUMPFILE,LOGFILE,STARTED_ON,STATUS)
+  VALUES (v_id,v_dump,v_log,SYSDATE,'RUNNING');
+  COMMIT;
+  BEGIN
+    v_handle := DBMS_DATAPUMP.OPEN('EXPORT','SCHEMA',NULL,NULL,'LATEST');
+    DBMS_DATAPUMP.ADD_FILE(v_handle, v_dump, 'PUBLIC_FILE');
+    DBMS_DATAPUMP.ADD_FILE(v_handle, v_log, 'PUBLIC_FILE', NULL, DBMS_DATAPUMP.KU$_FILE_TYPE_LOG_FILE);
+    DBMS_DATAPUMP.METADATA_FILTER(v_handle, 'SCHEMA_EXPR', 'IN (''ACCOUNTS'')');
+    DBMS_DATAPUMP.START_JOB(v_handle);
+    DBMS_DATAPUMP.WAIT_FOR_JOB(v_handle, v_state);
+    DBMS_DATAPUMP.DETACH(v_handle);
+    v_handle := 0;
+    IF v_state <> 'COMPLETED' THEN RAISE_APPLICATION_ERROR(-20001,'Data Pump job ended with state '||v_state); END IF;
+    UTL_FILE.FGETATTR('PUBLIC_FILE', v_dump, v_exists, v_len, v_blk);
+    UPDATE APP_BACKUP_HISTORY SET STATUS='SUCCESS', FINISHED_ON=SYSDATE, FILE_BYTES=v_len WHERE BACKUP_ID=v_id;
+    COMMIT;
+  EXCEPTION WHEN OTHERS THEN
+    v_err := SUBSTR(SQLERRM,1,1000)||' BT: '||SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE,1,2900);
+    BEGIN IF v_handle IS NOT NULL AND v_handle > 0 THEN DBMS_DATAPUMP.DETACH(v_handle); END IF; EXCEPTION WHEN OTHERS THEN NULL; END;
+    UPDATE APP_BACKUP_HISTORY SET STATUS='FAILED', FINISHED_ON=SYSDATE, ERROR_MSG=v_err WHERE BACKUP_ID=v_id;
+    COMMIT; RAISE;
+  END;
+  FOR r IN (SELECT BACKUP_ID,DUMPFILE,LOGFILE FROM APP_BACKUP_HISTORY
+            WHERE STATUS='SUCCESS' AND BACKUP_ID NOT IN
+              (SELECT BACKUP_ID FROM (SELECT BACKUP_ID FROM APP_BACKUP_HISTORY WHERE STATUS='SUCCESS' ORDER BY BACKUP_ID DESC) WHERE ROWNUM <= p_keep)
+            ORDER BY BACKUP_ID) LOOP
+    BEGIN UTL_FILE.FREMOVE('PUBLIC_FILE', r.DUMPFILE); EXCEPTION WHEN OTHERS THEN NULL; END;
+    BEGIN UTL_FILE.FREMOVE('PUBLIC_FILE', r.LOGFILE); EXCEPTION WHEN OTHERS THEN NULL; END;
+    DELETE FROM APP_BACKUP_HISTORY WHERE BACKUP_ID = r.BACKUP_ID;
+  END LOOP;
+  COMMIT;
+END;
+/
+
+BEGIN
+  DBMS_SCHEDULER.CREATE_JOB(
+    job_name => 'APP_ACCOUNTS_BACKUP_JOB', job_type => 'STORED_PROCEDURE',
+    job_action => 'APP_ACCOUNTS_BACKUP', number_of_arguments => 0,
+    start_date => SYSTIMESTAMP, repeat_interval => 'FREQ=MINUTELY; INTERVAL=30',
+    enabled => TRUE,
+    comments => 'Automatic Data Pump export of ACCOUNTS schema every 30 minutes to PUBLIC_FILE; keeps last 8 backups');
+END;
+/
+```
+
+**ملاحظة تصحيح:** المحاولة الأولى استخدمت `DBMS_DATAPUMP.WAIT_FOR_JOB(v_handle, 3600)` فرفضها المترجم لأن الوسيط الثاني `job_state OUT VARCHAR2` في 11.2.0.1، ثم استُخدم متغير NUMBER فظهر `ORA-06502` رغم اكتمال التصدير؛ الصيغة الصحيحة `WAIT_FOR_JOB(v_handle, v_state VARCHAR2)` + التحقق `v_state = 'COMPLETED'`.
+
+**استعلامات التحقق (نُفّذت فعلياً):**
+```sql
+SELECT JOB_NAME, JOB_TYPE, JOB_ACTION, ENABLED, STATE, RUN_COUNT, FAILURE_COUNT, NEXT_RUN_DATE
+  FROM USER_SCHEDULER_JOBS WHERE JOB_NAME='APP_ACCOUNTS_BACKUP_JOB';
+-- ENABLED=TRUE, STATE=SCHEDULED, NEXT_RUN_DATE=2026-12-19 20:03:59, REPEAT_INTERVAL=FREQ=MINUTELY; INTERVAL=30
+
+BEGIN DBMS_SCHEDULER.RUN_JOB('APP_ACCOUNTS_BACKUP_JOB', FALSE); END;
+SELECT TO_CHAR(LOG_DATE,'HH24:MI:SS') LOG_DATE, STATUS, ERROR#
+  FROM USER_SCHEDULER_JOB_RUN_
+DETAILS WHERE JOB_NAME='APP_ACCOUNTS_BACKUP_JOB' ORDER BY LOG_DATE DESC;
+-- 19:42:31 | SUCCEEDED | 0
+
+SELECT BACKUP_ID, DUMPFILE, STATUS, FILE_BYTES, TO_CHAR(FINISHED_ON,'HH24:MI:SS') FT
+  FROM APP_BACKUP_HISTORY ORDER BY BACKUP_ID;
+-- 5 | FULLEXPDP11_20261219_1942.DMP | SUCCESS | 291446784 | 19:42:31
+-- 6 | FULLEXPDP11_20261219_1943.DMP | SUCCESS | 291446784 | 19:43:47
+
+-- اختبار التنظيف: BEGIN APP_ACCOUNTS_BACKUP(2); END; حذف النسخ الأقدم وبقيت نسختان فقط في C:\ultramsg-bridge\public.
+```
+الملف المكافئ: kyApp_API/database/oracle/20_auto_backup_accounts.sql. لم تُمسّ جداول الأعمال.
+
+## 2026-12-19 20:17 — Buffy (Freebuff)
+- لا يوجد أي أمر SQL في هذه المهمة.
+
+## 2026-12-19 20:32 — Buffy (Freebuff)
+```sql
+-- كائنات نسخ الـ 5 دقائق (مستقلة عن نسخ الـ 30 دقيقة)
+CREATE TABLE APP_BACKUP_HISTORY_5M (
+  BACKUP_ID NUMBER PRIMARY KEY, DUMPFILE VARCHAR2(100) NOT NULL, LOGFILE VARCHAR2(100),
+  STARTED_ON DATE, FINISHED_ON DATE, STATUS VARCHAR2(20), ERROR_MSG VARCHAR2(4000), FILE_BYTES NUMBER);
+CREATE SEQUENCE SEQ_APP_BACKUP_HISTORY_5M START WITH 1 INCREMENT BY 1 NOCACHE;
+
+CREATE OR REPLACE PROCEDURE APP_ACCOUNTS_BACKUP_5M(p_keep IN NUMBER DEFAULT 10) AS
+  PRAGMA AUTONOMOUS_TRANSACTION;
+  -- نفس منطق APP_ACCOUNTS_BACKUP لكن جدول APP_BACKUP_HISTORY_5M والتسلسل SEQ_APP_BACKUP_HISTORY_5M
+  -- والملفات: FULLEXPDP11_5M_||TO_CHAR(SYSDATE,'YYYYMMDD_HH24MI')||'.DMP' و EXP_DATA11_5M_...LOG
+  -- DBMS_DATAPUMP: OPEN('EXPORT','SCHEMA') > ADD_FILE x2 (PUBLIC_FILE) > SCHEMA_EXPR IN ('ACCOUNTS')
+  -- > START_JOB > WAIT_FOR_JOB(v_handle, v_state) > DETACH > فحص v_state='COMPLETED'
+  -- > SUCCESS/FILE_BYTES أو FAILED/ERROR_MSG > حذف الزائد عن p_keep عبر UTL_FILE.FREMOVE
+  ...
+END;
+/
+
+BEGIN
+  DBMS_SCHEDULER.CREATE_JOB(
+    job_name => 'APP_ACCOUNTS_BACKUP_5M_JOB', job_type => 'STORED_PROCEDURE',
+    job_action => 'APP_ACCOUNTS_BACKUP_5M', number_of_arguments => 0,
+    start_date => SYSTIMESTAMP, repeat_interval => 'FREQ=MINUTELY; INTERVAL=5',
+    enabled => TRUE, comments => 'Automatic Data Pump export of ACCOUNTS schema every 5 minutes to PUBLIC_FILE; keeps last 10 backups');
+END;
+/
+
+-- التحقق
+SELECT JOB_NAME, ENABLED, STATE, RUN_COUNT, FAILURE_COUNT, NEXT_RUN_DATE FROM USER_SCHEDULER_JOBS
+ WHERE JOB_NAME IN ('APP_ACCOUNTS_BACKUP_JOB','APP_ACCOUNTS_BACKUP_5M_JOB');
+-- APP_ACCOUNTS_BACKUP_5M_JOB | TRUE | SCHEDULED | 1 | 0 | 2026-12-19 20:35:44
+-- APP_ACCOUNTS_BACKUP_JOB    | TRUE | SCHEDULED | 3 | 1 | 2026-12-19 20:33:59   (الفشل القديم من 19:34)
+
+SELECT BACKUP_ID, DUMPFILE, STATUS, FILE_BYTES, TO_CHAR(FINISHED_ON,'HH24:MI:SS') FT FROM APP_BACKUP_HISTORY_5M;
+-- 1 | FULLEXPDP11_5M_20261219_2030.DMP | SUCCESS | 291471360 | 20:31:06
+
+SELECT LOG_DATE, STATUS, ERROR#, ADDITIONAL_INFO FROM USER_SCHEDULER_JOB_RUN_DETAILS
+ WHERE JOB_NAME='APP_ACCOUNTS_BACKUP_5M_JOB' ORDER BY LOG_DATE DESC;
+-- 2026-12-19T20:31:06 | SUCCEEDED | 0 | (null)
+```
+
+- ملاحظة: `DBMS_SCHEDULER.RUN_JOB('APP_ACCOUNTS_BACKUP_5M_JOB', FALSE)` أعاد `ORA-27478: job is running` لأن التشغيل المجدول التلقائي كان جارياً في تلك اللحظة، واكتمل بنجاح بعد ~21 ثانية.
+الملف المكافئ: kyApp_API/database/oracle/21_auto_backup_accounts_5min.sql. لم تُمسّ جداول الأعمال.
+## 2026-12-19 20:52 — Buffy (Freebuff)
+- لا أوامر SQL في هذه الجولة.
+
+
+## 2026-12-19 21:03 — Buffy (Freebuff)
+```sql
+-- توحيد سجل النسخ في جدول واحد
+ALTER TABLE APP_BACKUP_HISTORY ADD (BACKUP_TYPE VARCHAR2(10) DEFAULT '30MIN');
+
+BEGIN
+  INSERT INTO APP_BACKUP_HISTORY (BACKUP_ID, DUMPFILE, LOGFILE, STARTED_ON, FINISHED_ON, STATUS, ERROR_MSG, FILE_BYTES, BACKUP_TYPE)
+  SELECT SEQ_APP_BACKUP_HISTORY.NEXTVAL, DUMPFILE, LOGFILE, STARTED_ON, FINISHED_ON, STATUS, ERROR_MSG, FILE_BYTES, '5MIN'
+    FROM APP_BACKUP_HISTORY_5M;
+  COMMIT;
+END;
+
+-- إعادة إنشاء الإجراءين (نفس الكود مع BACKUP_TYPE)
+-- APP_ACCOUNTS_BACKUP(p_keep DEFAULT 8): INSERT بنوع '30MIN' والتنظيف WHERE BACKUP_TYPE='30MIN'
+-- APP_ACCOUNTS_BACKUP_5M(p_keep DEFAULT 10): INSERT بنوع '5MIN' والتنظيف WHERE BACKUP_TYPE='5MIN'
+CREATE OR REPLACE PROCEDURE APP_ACCOUNTS_BACKUP ...;  -- (النص الكامل في 20_auto_backup_accounts.sql)
+CREATE OR REPLACE PROCEDURE APP_ACCOUNTS_BACKUP_5M ...;  -- (النص الكامل في 21_auto_backup_accounts_5min.sql)
+
+-- حذف الكائنات المكررة
+DROP TABLE APP_BACKUP_HISTORY_5M;
+DROP SEQUENCE SEQ_APP_BACKUP_HISTORY_5M;
+
+-- التحقق
+SELECT OBJECT_NAME, OBJECT_TYPE, STATUS FROM USER_OBJECTS
+ WHERE OBJECT_NAME LIKE 'APP_BACKUP%' OR OBJECT_NAME LIKE 'SEQ_APP_BACKUP%'
+    OR OBJECT_NAME IN ('APP_ACCOUNTS_BACKUP','APP_ACCOUNTS_BACKUP_5M') ORDER BY OBJECT_TYPE, OBJECT_NAME;
+-- APP_BACKUP_HISTORY (TABLE, VALID)، SEQ_APP_BACKUP_HISTORY (SEQUENCE, VALID)،
+-- APP_ACCOUNTS_BACKUP (PROCEDURE, VALID)، APP_ACCOUNTS_BACKUP_5M (PROCEDURE, VALID)
+
+-- اختبار الاحتفاظ لنسخ الـ 5 دقائق
+BEGIN APP_ACCOUNTS_BACKUP_5M(3); END;
+
+SELECT BACKUP_ID, BACKUP_TYPE, DUMPFILE, STATUS FROM APP_BACKUP_HISTORY ORDER BY BACKUP_ID;
+-- 30MIN: 5,6,7,8 بقيت كما هي | 5MIN: 14,15,16 فقط (حُذفت 9–13 وملفاتها)
+```
+الملفان: kyApp_API/database/oracle/20_auto_backup_accounts.sql و21_auto_backup_accounts_5min.sql. لم تُمسّ جداول الأعمال.
+
+## إصلاح ORA-00001 على APP_USERS_PERMISSIONS (2026-12-19)
+
+- العرض: فشل تعديل المستخدم (PUT /users/128) بـ `ORA-00001: unique constraint (ACCOUNTS.APP_UQ_PK) violated` عند إدراج المنح.
+- التشخيص: `APP_UQ_PK` هو المفتاح الأساسي على عمود `ID` الذي يملؤه `TRG_APP_USERS_PERM` من `SEQ_APP_USERS_PERM`.
+  التسلسل كان عند 301 بينما `MAX(ID) = 306` — توليد مفاتيح موجودة (عودة نفس الحادثة السابقة).
+- الإصلاح:
+  ALTER SEQUENCE ACCOUNTS.SEQ_APP_USERS_PERM INCREMENT BY 6;
+  SELECT ACCOUNTS.SEQ_APP_USERS_PERM.NEXTVAL FROM DUAL;   -- 307
+  ALTER SEQUENCE ACCOUNTS.SEQ_APP_USERS_PERM INCREMENT BY 1;
+- التحقق بعد الإصلاح: NEXTVAL = 308 (> 306)، وTRG_APP_USERS_PERM بحالة VALID.
+- مسبار احترازي لبقية التسلسلات: SEQ_APP_USERS_ID 129 (> 128) · SEQ_APP_PERMISSIONS 498 (> 497) ·
+  SEQ_APP_SETTINGS 46 (> 45) · SEQ_APP_ACTIVITY 3195 (> 3194) — كلها سليمة.
+
+### الحل النهائي — حارس التسلسلات في طبقة Laravel (2026-12-19)
+
+قرار المستخدم: لا كائنات جديدة على قاعدة البيانات (حُذف الإجراء `FIX_APP_SEQUENCES` قبل تفعيله، ولا مهمة مجدولة).
+الحل بالكامل في مسار الكتابة: `kyApp_API/app/Support/SequenceGuard.php`.
+
+- `ensureAhead(table)`: قبل أي إدراج يعتمد محفّزاً — يقارن قيمة التسلسل القادمة بـ MAX(pk) ويرفع التسلسل مؤقتاً (INCREMENT BY الفرق ثم NEXTVAL ثم إرجاع 1) إن تأخر. فاشله صامت.
+- `nextId(table)`: معرّف آمن للإدراجات التي تسند المفتاح يدوياً (APP_USERS بدل `nextUserId()` القديم).
+- خريطة الجداول محصورة في ثابت `PAIRS` (الجدول/المفتاح/التسلسل) — لا معرفات من إدخال المستخدم.
+- نقاط الربط:
+  - `PermissionGrantSync::replace()` — الحارس قبل المعاملة + إعادة محاولة واحدة عند ORA-00001.
+  - `UserAdminController::nextUserId()` — عبر `nextId('APP_USERS')`.
+  - `ActivityLogger::record()` — حارس صامت على `APP_USER_ACTIVITY` في كل تسجيل (يحمي أيضاً `RequestDedup::guardInsert` ضمنياً؛ لا يُستدعى الحارس داخل معاملات المتصل لأن ALTER SEQUENCE يُلزم بالالتزام).
+- التحقق: php -l نظيف، pint نظيف، `PermissionSyncTest|IbacCoreTest` = 27 passed،
+  وإثبات حي: تسلسل مكسور عمداً (NEXT=306 ≤ MAX=316) ← `ensureAhead()` ← NEXT=318 > 316 (FIXED).
+
+## 2026-12-20 18:05 — Buffy (Freebuff)
+**استعلامات قراءة فقط (SELECT) عبر أدوات MCP على مخطط `ACCOUNTS`؛ لا DDL ولا DML ولا تغيير بيانات.**
+- فحص وجود وأعمدة الجداول والعروض: `CUTING_TRANSM`, `CUTING_TRANSM_D`, `MULTI_CLOTHS`, `TAILOR`, `TAILOR_STATUS`, `TAILOR_DETAILS`, `APP_PERMISSIONS`, `CUTTING_BILL_IN_TAILOR`, `TAILOR_TO_QTY`, `TAILOR_FROM_QTY`, `TAILOR_DONE_AMT`, `TAILOR_FROM_CALC`, `TAILOR_FROM_UNCALC`.
+- عدّ/تجميع صفوف حركات الخياطين حسب `ORDSID`/`TYPENO`/`DEPTID`/`STORENO` وقراءة قيم `DETAILE` و`TAILOR_STATUS` للتحقق من القيم الفعلية (4/5/6/7/8 و`'1'`/NULL).
+- لا توجد عبارات SQL معدِّلة في هذه المهمة.

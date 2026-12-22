@@ -3014,3 +3014,148 @@ SUM(CASE WHEN m.P_QTY < 0 AND NVL(m.BILL_DOC_TYPE, -1) <> 2
 - إضافة قالب إشعار فاتورة التفصيل `TAILORING_BILL` إلى جدول `ACCOUNTS.W_MSG_TEMPLATE`.
 - إنشاء الإجراء المخزن `ACCOUNTS.GENERATE_TAILORING_INVOICE_PDF` لاستدعاء `C:\dev6i\bin\RWRUN60.EXE` وتوليد ملف PDF عبر `CUST_INVOICES_GROUP.rep` وحفظه في `ACCOUNTS.CORP.FILE_PATH`.
 - إنشاء التريغر `ACCOUNTS.SALES_BILL_TAILOR_WMSG_AI` (`AFTER INSERT` على `ACCOUNTS.SALES_BILL`) لتوليد ملف الفاتورة وإدراج رسالة الواتساب في `ACCOUNTS.W_MSG_QUEUE`.
+
+
+---
+### [2026-12-13 04:29] — Gemini 4 Hydrogen
+- إصلاح الـ Trigger `ACCOUNTS.ENTRY_SUB_NOTIF_AI` عبر إضافة `PRAGMA AUTONOMOUS_TRANSACTION;` (لتجاوز خطأ `ORA-04091` عند الاستعلام من `ENTRY_SUB` و`ORA-04092` عند `COMMIT`) مع إضافة `NVL(:NEW.ENTRY_MNT, 0)` لرصيد الحساب.
+
+
+---
+### [2026-12-13 04:31] — Gemini 4 Hydrogen
+- إصلاح `ORA-01403: no data found` في `ACCOUNTS.ENTRY_SUB_NOTIF_AI` عند عدم وجود مستخدم مرتبط بـ `ACC_NO` في `APP_USERS` (مثل `12310000`) عبر استبدال `SELECT INTO` بحلقة `FOR` مع خطة احتياطية لإرسال الإشعار للمشرفين (`IS_ADMIN = 1 AND IS_ACTIVATED = 1`).
+
+
+---
+### [2026-12-13 04:41] — Gemini 4 Hydrogen
+- نقل `PRAGMA AUTONOMOUS_TRANSACTION` من الـ Trigger `ENTRY_SUB_NOTIF_AI` إلى دالة مستقلة `ACCOUNTS.FN_GET_ENTRY_ACC_BALANCE` (لأن وجود `PRAGMA AUTONOMOUS_TRANSACTION` على الـ Trigger نفسه يمنعه من رؤية صف `ENTRY_MAIN` غير المثبت في نفس المعاملة).
+
+
+---
+### [2026-12-13 05:22] — Gemini 4 Hydrogen
+- رفع `HTTP_TIMEOUT` في `ACCOUNTS.APP_NOTIF_CONFIG` من `10` إلى `45` ثانية لمنع خطأ `ORA-29276: transfer timeout` وتكرار الإشعارات أثناء انتظار رد Laravel/FCM.
+
+
+---
+### [2026-12-13 05:48] — Gemini 4 Hydrogen
+- تحديث `KY_NOTIFICATIONS.PUSH_QUEUE` و`RECOVER_STUCK` لاستخدام الحالة `'PUSHED'` (المسموحة في `CK_APP_NOTIF_Q_STATUS`) كحالة حجز أثناء الإرسال بدلاً من `'PROCESSING'`، وتحديث `NotificationIngestController` للتحقق من عدم التكرار وإرسال الإشعار لآخر جهاز مسجل فقط.
+
+
+## 2026-12-13 18:00 (+03:00) — تحديثات جداول الإشعارات والصلاحيات
+- توسيع قيد `CK_APP_NOTIF_Q_STATUS` في `APP_NOTIFICATIONS_QUEUE` ليشمل `'PAUSED'`.
+- إضافة 4 صلاحيات جديدة في `APP_PERMISSIONS` (IDs 478–481): `notifications.create`, `notifications.delete`, `notifications.toggle`, `notifications.settings_manage`.
+- توثيق السكربت في `kyApp_API/database/oracle/17_notifications_admin_updates.sql`.
+
+### [2026-12-14 00:39] إصلاح التريجر `ACCOUNTS.ENTRY_SUB_WMSG` (Gemini 4 Hydrogen)
+- حماية استعلامات `CUR_CODE` و `ENTRY_MAIN` و `CORP` و `W_MSG_TEMPLATE` بكتل `EXCEPTION WHEN NO_DATA_FOUND` مع قيم افتراضية آمنة لمنع توقف التريجر صامتاً.
+- تصحيح حساب `v_cust_balance` بإضافة `+ NVL(:NEW.ENTRY_MNT, 0)` إلى ناتج `FN_GET_ENTRY_ACC_BALANCE` لأنها تعمل بـ `AUTONOMOUS_TRANSACTION`.
+- التحقق من `v_tel_clean IS NOT NULL` قبل `TO_NUMBER`، واستبدال `WHEN OTHERS THEN NULL;` بـ `RAISE_APPLICATION_ERROR(-20001, ...)` لكشف أي خطأ فعلي أثناء الإدراج.
+- حالة التريجر بعد التعديل: `VALID`.
+
+
+### [2026-12-15] استكشاف جداول حسابات العهد — قراءة فقط
+- تم التحقق من المخطط الفعلي الذي زوّد به مسؤول قاعدة البيانات، ولم تُنفّذ أي أوامر DDL أو Migrations.
+- `ACCOUNTS.BANK_BOX` يحتوي الأعمدة: `B_ID NUMBER`، `B_TYPE NUMBER`، `B_NAME VARCHAR2(500 BYTE)`، `NOTES VARCHAR2(200 BYTE)`، `ACC_ID NUMBER`، `B_MAN VARCHAR2(500 CHAR)`، `COSTCN_ID NUMBER`، `CURR_ID NUMBER`.
+- `ACCOUNTS.BOX_USR` يحتوي الأعمدة: `USRID NUMBER`، `BOX_ID NUMBER`، `ACTIVE NUMBER`، `COSTCN_ID NUMBER`.
+- لذلك تستخدم واجهة API أسماء مستقرة `box_no` و`box_name` كـ aliases من `B_ID` و`B_NAME`، بينما يستخدم الخادم عند القراءة والكتابة الأعمدة الفعلية `USRID` و`BOX_ID`، ويُدرج الربط الجديد مع `ACTIVE = 1`.
+- لا يُمسّ `BANK_BOX`، ولا تُنشأ أعمدة أو فهارس، ولا يُستخدم `CASH_ACC_NO` لهذا الربط.
+- محاولة الاستكشاف الآلية من جهاز التطوير فشلت بـ `ORA-12546: TNS:permission denied`، لكن المخطط أعلاه هو المخطط الفعلي المقدم أثناء التحقق اليدوي.
+
+
+### [2026-12-15] تحديث حسابات العهد المالية وتسلسل الربط
+- أضيفت قراءة `BANK_BOX.ACC_ID` إلى مسار حسابات العهد، وتُعرض في Flutter باسم الحساب المالي داخل بطاقة الاختيار.
+- عند مزامنة `BOX_USR` تُكتب الأعمدة `USRID`, `BOX_ID`, `ACTIVE`, `COSTCN_ID`، مع `ACTIVE = 1` و`COSTCN_ID = 101 + index` حسب ترتيب العهد المختارة للمستخدم؛ أي 101 للعهدة الأولى، 102 للثانية، وهكذا.
+- التعديل يتم بالحذف وإعادة الإدراج داخل المعاملة نفسها، ولا يغيّر `BANK_BOX` ولا ينشئ أي بنية جديدة.
+
+
+### [2026-12-15 02:27] استكشاف PAYABLE_DOC و PAYABLED_DOC و BANK_BOX و BOX_USR (إلغاء التوجيه القديم)
+- **إلغاء توجيه سابق:** بناءً على توجيه العميل بتاريخ 2026-12-15، يُلغى التوجيه القديم (2026-11-16) القائل بعدم استخدام `PAYABLE_DOC` و`PAYABLED_DOC`؛ أصبحت الكتابة فيهما إلزامية عند حفظ/تعديل/حذف مسحوبات العاملين.
+- **`BANK_BOX`**: `B_ID` (NOT NULL), `B_TYPE`, `B_NAME`, `NOTES`, `ACC_ID` (مثال: `12710034`, `12710026`), `B_MAN`, `COSTCN_ID`, `CURR_ID`.
+- **`BOX_USR`**: `USRID` (NOT NULL، يربط بـ `APP_USERS.USER_ID`), `BOX_ID` (NOT NULL، يربط بـ `BANK_BOX.B_ID`), `ACTIVE`, `COSTCN_ID`.
+- **`PAYABLE_DOC`**: رأس سند الصرف/السحبية — `PAYM_ID` (NOT NULL، يطابق `DOC_NO` ويُرقَّم `MAX+1`), `PAY_DATE`, `BOX` (اسم العهدة بـ Windows-1256), `BOX_ID` (يخزن `BANK_BOX.ACC_ID`), `TOTAL`, `TOTAL_B`, `DECLARATION`, `PAY_TYP` (`نقد`), `CURR_ID`, `CURR_PRICE`, `BCURR_ID`, `BCURR_PRICE`, `POSTED` (`0`), `YEAR`, `USR_C`, `USR_CDATE`.
+- **`PAYABLED_DOC`**: سطر السحبية — `PAYD_ID` (NOT NULL، `MAX+1`), `PAYM_ID` (يربط بالرأس), `ACC_ID` (حساب العامل), `AMOUNT`, `AMOUNTD`, `AMOUNTB`, `DISCRETION`, `PTYPE` (`نقد`), `CURRID`, `BCURRID`, `BCURRPRICE`.
+
+
+### [2026-12-15 04:45] فصل مسحوبات العاملين عن سندات الصرف — صلاحيات `worker_withdrawals.*`
+- إضافة 6 صلاحيات جديدة في `ACCOUNTS.APP_PERMISSIONS` (`PERMISSION_ID` من `482` إلى `487`): `worker_withdrawals.view`, `create`, `update`, `delete`, `print`, `export`.
+- اعتماد `PAYABLE_DOC` و`PAYABLED_DOC` كجداول رسمية وحيدة لمسحوبات العاملين، مع بقاء القيد المحاسبي (`ENTRY_MAIN`/`ENTRY_SUB`) بنوع القيد `3` وبادئة الترقيم المشتركة، ودعم المسحوبات النقدية فقط دون ترحيل البيانات القديمة من `CASH_SARF`.
+
+---
+
+## [2026-12-19 04:39] صفّا `APP_SETTINGS` وصلاحيتا الطباعة — الطباعة التلقائية لفاتورة الكاشير (Buffy / Freebuff)
+
+**بلا DDL جديد:** صفّان في `ACCOUNTS.APP_SETTINGS` وصلاحيتان في `ACCOUNTS.APP_PERMISSIONS` فقط.
+
+- **صفّا الإعدادات (`APP_SETTINGS`):**
+  | SETTING_KEY | VALUE_TYPE | SETTING_VALUE | SORT_ORDER |
+  |---|---|---|---|
+  | `thermal_auto_print` | `bool` | `'0'` | 150 |
+  | `thermal_paper_size` | `string` | `'80'` | 155 |
+  - `NAME_AR`/`DESCRIPTION_AR`: «طباعة الكاشير تلقائياً بعد الحفظ» / «تفعيل طباعة سند الكاشير مباشرة عند حفظ فاتورة التفصيل» و«مقاس فاتورة الكاشير الافتراضية» / «مقاس ورق طابعة الكاشير: 80 مم أو 58 مم»، مخزّنة ببايتات Windows-1256 بنمط الصفوف السابقة، والملف المكافئ `database/oracle/19_thermal_auto_print.sql`.
+  - `SETTING_ID` من `TRG_APP_SETTINGS`/`SEQ_APP_SETTINGS`. إجمالي الإعدادات الحيّ صار **27**.
+- **صلاحيتان جديدتان (`APP_PERMISSIONS`) تحت `app_config`:**
+  - `app_config.print_settings_view` — «عرض إعدادات الفواتير والطباعة».
+  - `app_config.print_settings_update` — «تعديل إعدادات الفواتير والطباعة».
+  - الكتالوج المرجعي 296 ⇒ **298**؛ إجمالي صفوف `APP_PERMISSIONS` الحيّ 308 (يشمل صفوفاً تاريخية خارج الكتالوج).
+- **إصلاح تسلسل قبل البذر:** `SEQ_APP_PERMISSIONS.LAST_NUMBER` كانت 483 وأعلى `PERMISSION_ID` 487 فأدّت إعادة البذر إلى `ORA-00001`؛ تم تقديم التسلسل بزيادة مؤقتة 5 ثم إرجاعها إلى 1، ثم نجح البذر: `inserted=10 updated=288 total=308` و`SETTINGS updated=25 total=27`.
+- **تحقق حيّ:** وجود الصلاحيتين، والصفّين بالقيم `0/bool/150` و`80/string/155`. كل SQL موثّق في `db_commends.md`. لم تُمسّ جداول الأعمال ولا أي صف قائم بالتعديل/الحذف.
+
+## 2026-12-19 05:23 — Buffy (Freebuff)
+- لا تغيير على قاعدة البيانات في إصلاح فشل بناء Kotlin (`MainActivity.kt`).
+
+## 2026-12-19 05:56 — Buffy (Freebuff)
+- لا تغيير على قاعدة البيانات في تحسين نافذة اختيار الطابعة.
+
+## 2026-12-19 06:03 — Buffy (Freebuff)
+- لا تغيير على قاعدة البيانات في تحويل حقل مقاس الورق إلى قائمة منسدلة.
+
+## 2026-12-19 19:07 — Buffy (Freebuff)
+- لا تغيير على قاعدة البيانات في تعديل قالب سند الكاشير للفاتورة التفصيلية.
+
+## [2026-12-19 19:44] نسخ احتياطي تلقائي لمخطط ACCOUNTS كل 30 دقيقة (Buffy / Freebuff)
+
+**بلا أي تغيير على جداول الأعمال.** أُنشئت الكائنات التالية في مخطط `ACCOUNTS`:
+
+- **جدول `APP_BACKUP_HISTORY`:** أعمدة `BACKUP_ID` (PK)، `DUMPFILE`، `LOGFILE`، `STARTED_ON`، `FINISHED_ON`، `STATUS` (`RUNNING`/`SUCCESS`/`FAILED`)، `ERROR_MSG`، `FILE_BYTES`. مع التسلسل `SEQ_APP_BACKUP_HISTORY`.
+- **الإجراء `APP_ACCOUNTS_BACKUP(p_keep DEFAULT 8)`:** معاملة مستقلة (`PRAGMA AUTONOMOUS_TRANSACTION`)، يفتح مهمة `DBMS_DATAPUMP.OPEN('EXPORT','SCHEMA',...)` ويضيف الملفين إلى `PUBLIC_FILE` (`C:\ultramsg-bridge\public`)، ثم `METADATA_FILTER SCHEMA_EXPR IN ('ACCOUNTS')` و`START_JOB` و`WAIT_FOR_JOB(v_handle, v_state)` (في 11gR2 الوسيط الثاني هو `job_state OUT VARCHAR2`، وليس timeout — استخدام رقم هنا يعطي `ORA-06502`). بعد النجاح يسجل `SUCCESS` وحجم الملف عبر `UTL_FILE.FGETATTR`، وفي حال الفشل يسجل `ERROR_MSG` مع backtrace. أخيراً يحذف أقدم النسخ الناجحة الزائدة عن `p_keep` (الملف DMP والسجل LOG) عبر `UTL_FILE.FREMOVE`.
+- **المهمة `APP_ACCOUNTS_BACKUP_JOB`:** `DBMS_SCHEDULER`، النوع `STORED_PROCEDURE`، التكرار `FREQ=MINUTELY; INTERVAL=30`، مفعّلة.
+- **أسماء الملفات:** `FULLEXPDP11_YYYYMMDD_HH24MI.DMP` و`EXP_DATA11_YYYYMMDD_HH24MI.LOG` — اسم فريد لكل تشغيل لأن Data Pump يرفض الكتابة فوق ملف موجود.
+- **سياسة الاحتفاظ:** آخر 8 نسخ ناجحة (تغطي 4 ساعات) لأن قرص C: فيه ~16GB حر فقط وكل نسخة ~291MB (48 نسخة يومياً = ~13.8GB).
+- **التحقق الحي:** تصدير فعلي نجح في ~25–45 ثانية بحجم 291,446,784 بايت؛ `DBMS_SCHEDULER.RUN_JOB` أعاد `SUCCEEDED`؛ اختبار الاحتفاظ على آخر نسختين حذف الملفات الأقدم وبقيت نسختان؛ `NEXT_RUN_DATE = 2026-12-19 20:03:59`.
+- الملف المكافئ: `kyApp_API/database/oracle/20_auto_backup_accounts.sql`. كل SQL موثّق في `db_commends.md`.
+
+## 2026-12-19 20:17 — Buffy (Freebuff)
+- لا تغيير في قاعدة البيانات. التعديل كله في مولّد PDF لسند الكاشير واختباره.
+
+## 2026-12-19 20:32 — Buffy (Freebuff)
+**بلا أي تغيير على جداول الأعمال.** أُنشئت الكائنات التالية في مخطط `ACCOUNTS` إلى جانب كائنات نسخ الـ 30 دقيقة:
+
+- **جدول `APP_BACKUP_HISTORY_5M`:** نفس أعمدة `APP_BACKUP_HISTORY` (`BACKUP_ID` PK، `DUMPFILE`، `LOGFILE`، `STARTED_ON`، `FINISHED_ON`، `STATUS`، `ERROR_MSG`، `FILE_BYTES`) مع التسلسل `SEQ_APP_BACKUP_HISTORY_5M`.
+- **الإجراء `APP_ACCOUNTS_BACKUP_5M(p_keep DEFAULT 10)`:** معاملة مستقلة، تصدير Data Pump لمخطط `ACCOUNTS` إلى `PUBLIC_FILE`، ملف `FULLEXPDP11_5M_YYYYMMDD_HH24MI.DMP` وسجل `EXP_DATA11_5M_YYYYMMDD_HH24MI.LOG`، يحذف أقدم النسخ الزائدة عن 10 (DMP وLOG وسجل).
+- **المهمة `APP_ACCOUNTS_BACKUP_5M_JOB`:** `STORED_PROCEDURE`، التكرار `FREQ=MINUTELY; INTERVAL=5`، مفعّلة.
+- **لماذا كائنات مستقلة:** إجراء الـ 30 دقيقة يحتفظ بآخر 8 نسخ من جدوله ويحذف الباقي؛ الفصل يمنع حذف نسخ الـ 5 دقائق.
+- **التحقق الحي:** أول تشغيل مجدول تلقائي 20:30:45 → `SUCCEEDED`، الحجم 291,471,360 بايت، المدة ~21 ثانية، السجل `BACKUP_ID=1 STATUS=SUCCESS`؛ `RUN_COUNT=1 FAILURE_COUNT=0`؛ `NEXT_RUN_DATE=2026-12-19 20:35:44`. مهمة الـ 30 دقيقة باقية كما هي.
+- **مساحة القرص (C:):** متبقٍ ~15GB. نسخ الـ 5 دقائق (10 × 278MB ≈ 2.8GB) + نسخ الـ 30 دقيقة (8 × 278MB ≈ 2.2GB) ≈ 5GB إجمالاً.
+- الملف المكافئ: `kyApp_API/database/oracle/21_auto_backup_accounts_5min.sql`. كل SQL موثّق في `db_commends.md`.
+## 2026-12-19 20:52 — Buffy (Freebuff)
+- لا تغيير في قاعدة البيانات. هذه الجولة تعديل عميل فقط (أوامر ESC/POS وتنسيق PDF)، ولا SQL ولا هجرات.
+
+
+## 2026-12-19 21:03 — Buffy (Freebuff)
+**بلا أي تغيير على جداول الأعمال.** تعديل هيكل تسجيل النسخ الاحتياطي في مخطط `ACCOUNTS`:
+
+- **`APP_BACKUP_HISTORY` (الجدول الوحيد للسجل):** أُضيف عمود `BACKUP_TYPE VARCHAR2(10) DEFAULT '30MIN'` لتمييز نوع الجدولة (`'30MIN'` أو `'5MIN'`). الصفوف السابقة أخذت القيمة الافتراضية `'30MIN'`.
+- **حذف الكائنات المكررة:** نُقلت صفوف `APP_BACKUP_HISTORY_5M` (5 صفوف) إلى `APP_BACKUP_HISTORY` بنوع `'5MIN'`، ثم `DROP TABLE APP_BACKUP_HISTORY_5M` و`DROP SEQUENCE SEQ_APP_BACKUP_HISTORY_5M`. التسلسل الوحيد المستخدم هو `SEQ_APP_BACKUP_HISTORY`.
+- **`APP_ACCOUNTS_BACKUP(p_keep DEFAULT 8)`:** يسجل `BACKUP_TYPE='30MIN'`، والتنظيف يقتصر على `WHERE STATUS='SUCCESS' AND BACKUP_TYPE='30MIN'` (لا يمس صفوف `5MIN`).
+- **`APP_ACCOUNTS_BACKUP_5M(p_keep DEFAULT 10)`:** يسجل في نفس الجدول بنوع `'5MIN'`، والتنظيف يقتصر على `BACKUP_TYPE='5MIN'` (لا يمس صفوف `30MIN`).
+- **التحقق الحي:** تشغيل مجدول 5 دقائق 21:00:44 نجح (`BACKUP_ID=15`, `SUCCESS`) في الجدول المشترك بعد حذف الجدول القديم؛ اختبار `APP_ACCOUNTS_BACKUP_5M(3)` أنتج `BACKUP_ID=16` وأبقى آخر 3 صفوف `5MIN` (14,15,16) وحذف الصفوف 9–13 وملفاتها من `C:\ultramsg-bridge\public`، وبقيت صفوف `30MIN` (5,6,7,8) دون تغيير؛ الإجراءان `VALID` والجدول والتسلسل `VALID`؛ الجدولان `APP_BACKUP_HISTORY_5M` و`SEQ_APP_BACKUP_HISTORY_5M` غير موجودين.
+- الملفان: `kyApp_API/database/oracle/20_auto_backup_accounts.sql` و`21_auto_backup_accounts_5min.sql`. كل SQL موثّق في `db_commends.md`.
+
+## 2026-12-20 18:05 — Buffy (Freebuff)
+**بلا أي تغيير في بنية قاعدة البيانات.** الجولة كلها قراءات فقط من أوراكل الحية (عبر أدوات MCP) وإضافة كود Laravel/Flutter:
+- القياسات الحية أكدت أن حركات الخياطين تُكتب في نفس جدولي `CUTING_TRANSM`/`CUTING_TRANSM_D` مع عمود `CUTTER_NO` الذي يحمل رقم الخياط، و`DETAILE` العربية: «تسليم للخياط / تم الخياط / تم التجهيز 1 / استلام من الخياط».
+- صفوف التسليم: `ORDSID=5 TYPENO=5 DEPTID/STORENO=12` (المخزن الرئيسي) و`ORDSID=6 TYPENO=4 DEPT=22` (الخياطة). صفوف الاستلام: `ORDSID=7 TYPENO=5 DEPT=22` و`ORDSID=8 TYPENO=4 DEPT=12`.
+- أعمدة الخياط في `MULTI_CLOTHS`: `TAILOR_NO1, TAILOR_NO_OLD, TAILOR_DONE, TAILOR_DATE, TAILOR_PCS_PRICE1, RESON_CHANG2, TAILOR_TRANSFER_NO/DATE, CALC_TAILOR` — لا يوجد `TAILOR_NAME1` في `MULTI_CLOTHS`.
+- `TAILOR_STATUS` قيمه الفعلية `'1'` أو NULL فقط؛ `TAILOR_DETAILS` موجودة (501 صف)؛ `APP_PERMISSIONS` يحوي 16 كود `prod_%tailor%`؛ العروض `CUTTING_BILL_IN_TAILOR` و`TAILOR_TO_QTY` و`TAILOR_FROM_QTY` و`TAILOR_DONE_AMT` و`TAILOR_FROM_CALC/UNCALC` موجودة.
+- مقارنة `TAILOR_STATUS` كُتبت بصيغة متوافقة مع Oracle 11g: `NVL(TRIM(t.TAILOR_STATUS), '0') = '1'`.
+- لم يُنفَّذ أي DDL أو DML على جداول الإرث؛ الكتابة الجديدة (تسليم/استلام/تحويل/تراجع) مضافة في `TailorLineWriter` وتغطى اختباراتها بمسارات الرفض فقط.

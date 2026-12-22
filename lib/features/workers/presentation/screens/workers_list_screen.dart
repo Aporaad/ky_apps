@@ -9,6 +9,7 @@ import '../widgets/worker_action_icons.dart';
 import 'add_edit_worker_screen.dart';
 import 'worker_statement_screen.dart';
 import 'worker_work_report_screen.dart';
+import 'worker_pricing_screen.dart';
 
 /// شاشة قائمة العمال المشتركة (تعمل للموظفين والقصاصين والخياطين)
 class WorkersListScreen extends ConsumerStatefulWidget {
@@ -100,6 +101,10 @@ class _WorkersListScreenState extends ConsumerState<WorkersListScreen> {
           ),
         )
         .then((_) => ref.read(workersListProvider(widget.workerType).notifier).loadWorkers(refresh: true));
+  }
+
+  void _goToPricing(WorkerModel worker) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => WorkerPricingScreen(worker: worker)));
   }
 
   void _goToAdd() {
@@ -398,6 +403,7 @@ class _WorkersListScreenState extends ConsumerState<WorkersListScreen> {
           workReportLabel: widget.workReportLabel,
           onStatement: () => _goToStatement(workers[index]),
           onWorkReport: () => _goToWorkReport(workers[index]),
+          onPricing: () => _goToPricing(workers[index]),
           onEdit: () => _goToEdit(workers[index]),
           onToggle: () => _toggleStatus(workers[index]),
           onDelete: () => _confirmDelete(workers[index]),
@@ -441,6 +447,7 @@ class _WorkerListTile extends StatelessWidget {
   final Color accentColor;
   final Color lightColor;
   final String workReportLabel;
+  final VoidCallback? onPricing;
   final VoidCallback? onStatement;
   final VoidCallback? onWorkReport;
   final VoidCallback? onEdit;
@@ -452,6 +459,7 @@ class _WorkerListTile extends StatelessWidget {
     required this.accentColor,
     required this.lightColor,
     required this.workReportLabel,
+    this.onPricing,
     this.onStatement,
     this.onWorkReport,
     this.onEdit,
@@ -610,6 +618,7 @@ class _WorkerListTile extends StatelessWidget {
           WorkerActionIcons(
             worker: worker,
             workReportLabel: workReportLabel,
+            onPricing: onPricing,
             onStatement: onStatement,
             onWorkReport: onWorkReport,
             onEdit: onEdit,

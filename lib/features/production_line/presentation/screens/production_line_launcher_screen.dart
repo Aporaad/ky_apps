@@ -5,12 +5,11 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../domain/production_sections.dart';
 import '../widgets/section_picker_dialog.dart';
-import 'approval/approval_list_screen.dart';
+import 'approval/approval_workspace_screen.dart';
 import 'production_section_screen.dart';
 
-/// شاشة إطلاق خط الإنتاج — تفتح نافذة الاختيار فوراً ثم تحل محلها بالمحطة
-/// The production-line launcher — opens the picker immediately, then replaces itself with
-/// the chosen station so Back returns to the tailoring dashboard.
+/// شاشة إطلاق خط الإنتاج — تفتح نافذة الاختيار مرة واحدة عند دخولها.
+/// The production-line launcher opens the section picker once on entry.
 class ProductionLineLauncherScreen extends ConsumerStatefulWidget {
   const ProductionLineLauncherScreen({super.key});
 
@@ -33,18 +32,25 @@ class _ProductionLineLauncherScreenState
     if (_opening || !mounted) return;
     _opening = true;
 
-    final section = await showProductionSectionPicker(context);
-    _opening = false;
+    try {
+      final result = await showProductionSectionPicker(context);
+      if (!mounted || result == null) return;
+      if (result.exitToTailoring) {
+        Navigator.of(context).pop();
+        return;
+      }
+      final section = result.section!;
 
-    if (!mounted || section == null) return;
-
-    await Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => section.id == 'approval'
-            ? const ApprovalListScreen()
-            : ProductionSectionScreen(section: section),
-      ),
-    );
+      await Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => section.id == 'approval'
+              ? const ApprovalWorkspaceScreen()
+              : ProductionSectionScreen(section: section),
+        ),
+      );
+    } finally {
+      _opening = false;
+    }
   }
 
   @override

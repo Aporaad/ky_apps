@@ -1,38 +1,76 @@
 import 'package:dio/dio.dart';
 import '../storage/secure_storage_service.dart';
+import 'app_exception.dart';
 
-/// معالج وسيط مركزي للتعامل مع أخطاء الـ API (مثل 401 Unauthorized)
-/// Centralized interceptor for API errors like 401 Unauthorized
+/// معالج وسيط مركزي للتعامل مع أخطاء الـ API — يقرر عبر التصنيف الموحد [AppException]
+/// Centralized interceptor for API errors — decides through the unified [AppException]
+/// classification.
 class ErrorInterceptor extends Interceptor {
   final SecureStorageService _storage;
   final void Function()? onUnauthorized;
+  final void Function(String message, RequestOptions requestOptions)? onNetworkError;
 
-  ErrorInterceptor(this._storage, {this.onUnauthorized});
+  ErrorInterceptor(
+    this._storage, {
+    this.onUnauthorized,
+    this.onNetworkError,
+  });
 
   @override
   Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
-    // 1. معالجة طلبات الإلغاء بسلاسة (DioExceptionType.cancel) دون رمي استثناءات غير متوقعة للمنقح
-    if (err.type == DioExceptionType.cancel) {
-      return handler.resolve(
-        Response(
-          requestOptions: err.requestOptions,
-          data: const <String, dynamic>{
-            'success': false,
-            'cancelled': true,
-            'data': <dynamic>[],
-            'meta': <String, dynamic>{},
-          },
-          statusCode: 200,
-        ),
-      );
-    }
+    // التصنيف الموحد هو صاحب القرار: إلغاء / جلسة منتهية / شبكة مؤقتة / رفض خادمي
+    // The unified classification decides: cancel / dead session / transient network /
+    // server denial.
+    final failure = AppException.from(err);
 
-    // 2. معالجة انتهاء الجلسة 401
-    if (err.response?.statusCode == 401) {
-      // حذف التوكن المنتهي الصلاحية وتسجيل الخروج التلقائي
-      await _storage.clearAll();
-      onUnauthorized?.call();
+    switch (failure.category) {
+      // 1. طلبات الإلغاء تسوّل بلا استثناءات: رد اصطناعي موحّد يفهمه المنقح
+      // 1. Cancelled requests flow smoothly: one synthetic response the debugger understands.
+      case AppFailureCategory.cancelled:
+        return handler.resolve(
+          Response(
+            requestOptions: err.requestOptions,
+            data: const <String, dynamic>{
+              'success': false,
+              'cancelled': true,
+              'data': <dynamic>[],
+              'meta': <String, dynamic>{},
+            },
+            statusCode: 200,
+          ),
+        );
+
+      // 2. انتهاء الجلسة الحقيقي الوحيد (401 خارج مسارات الدخول وغير fallback):
+      //    إبلاغ حالة المصادقة فقط، أو مسح التخزين حين لا يوجد مَن يُبلَّغ
+      // 2. The only real session end (a 401 outside auth paths and not a fallback):
+      //    notify the auth state, or clear storage when there is no one to notify.
+      case AppFailureCategory.sessionExpired:
+        if (onUnauthorized != null) {
+          onUnauthorized!.call();
+        } else {
+          await _storage.clearAll();
+        }
+        return handler.next(err.copyWith(message: failure.message));
+
+      // 3. الشبكة المؤقتة والرفض الخادمي يمرّان كما هما: لا جلسة ولا تخزين ولا إعادة
+      //    كتابة — فشل الشبكة لا ينهي جلسة أبدًا ولا يلمس التخزين أبدًا (القاعدة الذهبية)
+      // 3. Transient network and server denials pass untouched: no session, no storage,
+      //    no rewrite — a network failure never ends a session nor touches storage
+      //    (the golden rule).
+      case AppFailureCategory.transientNetwork:
+      case AppFailureCategory.serverRejection:
+        if (onNetworkError != null &&
+            !_isSilentBackgroundPath(err.requestOptions.path)) {
+          onNetworkError!.call(failure.message, err.requestOptions);
+        }
+        return handler.next(err.copyWith(message: failure.message));
     }
-    return handler.next(err);
+  }
+
+  static bool _isSilentBackgroundPath(String path) {
+    final lower = path.toLowerCase();
+    return lower.contains('/auth/me') ||
+        lower.contains('/auth/permissions') ||
+        lower.contains('/app-config');
   }
 }

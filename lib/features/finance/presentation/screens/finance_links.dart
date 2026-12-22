@@ -14,6 +14,10 @@ import 'voucher_form_screen.dart';
 import 'voucher_view_screen.dart';
 import 'vouchers_screen.dart';
 import 'wages_dialog.dart';
+import 'worker_withdrawal_form_screen.dart';
+import 'worker_withdrawal_host_screen.dart';
+import 'worker_withdrawal_view_screen.dart';
+import 'worker_withdrawals_list_body.dart';
 
 /// روابط قسم القيود والسندات: تنقّل واحد تستخدمه اللوحة والاختصارات وشاشات القوائم
 /// The entries & vouchers links: one navigation layer used by the dashboard, the shortcuts and
@@ -102,6 +106,13 @@ Widget buildReceiptsScreen() =>
 Widget buildPaymentsScreen() =>
     const _VouchersRoute(direction: VoucherDirection.payment);
 
+Widget buildWorkerWithdrawalsScreen() => const _WorkerWithdrawalsRoute();
+
+Future<bool?> openWorkerWithdrawalForm(BuildContext context) => Navigator.push<bool>(
+  context,
+  MaterialPageRoute(builder: (_) => const WorkerWithdrawalHostScreen()),
+);
+
 // ── الشاشات المتكيّفة مع الكتالوج / catalog-facing route widgets ──────────────
 
 class _EntriesRoute extends ConsumerWidget {
@@ -168,6 +179,39 @@ class _VouchersRoute extends ConsumerWidget {
     return VouchersScreen(
       direction: direction,
       onOpen: (key) => openVoucherView(context, key),
+      onEdit: edit,
+      onCreate: create,
+    );
+  }
+}
+
+class _WorkerWithdrawalsRoute extends ConsumerWidget {
+  const _WorkerWithdrawalsRoute();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    Future<void> create() async {
+      final saved = await openWorkerWithdrawalForm(context);
+      if (saved == true) ref.invalidate(workerWithdrawalsProvider);
+    }
+
+    Future<void> edit(VoucherKey key) async {
+      final saved = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(builder: (_) => WorkerWithdrawalFormScreen(existing: key)),
+      );
+      if (saved == true) ref.invalidate(workerWithdrawalsProvider);
+    }
+
+    void openWithdrawal(VoucherKey key) => Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => WorkerWithdrawalViewScreen(no: key.no, year: key.year),
+      ),
+    );
+
+    return WorkerWithdrawalsScreen(
+      onOpen: openWithdrawal,
       onEdit: edit,
       onCreate: create,
     );

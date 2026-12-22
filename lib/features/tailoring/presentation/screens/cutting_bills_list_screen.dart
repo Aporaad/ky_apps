@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/constants/permission_codes.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../data/models/cutting_bill_filter_options_model.dart';
 import '../../data/models/cutting_bill_summary_model.dart';
 import '../../data/models/tailoring_reference_model.dart';
@@ -9,6 +11,7 @@ import '../providers/tailoring_providers.dart';
 import '../widgets/bill_list_tile.dart';
 import '../widgets/bills_filter_sheet.dart';
 import '../widgets/bills_sort_sheet.dart';
+import 'cutting_bill_edit_screen.dart';
 import 'cutting_bill_progress_screen.dart';
 import 'cutting_bill_view_screen.dart';
 
@@ -272,7 +275,88 @@ class _CuttingBillsListScreenState
                   visualDensity: VisualDensity.compact,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
+              // زر تصنيف الفاتورة — قائمة منسدلة سريعة (عادية - موقفة - ملغية - معلقة - الكل)
+              PopupMenuButton<int?>(
+                onSelected: (kind) => _listNotifier.setBillKind(kind),
+                itemBuilder:
+                    (_) => [
+                      for (final entry in const <int?, String>{
+                        1: 'عادية',
+                        2: 'موقفة',
+                        3: 'ملغية',
+                        4: 'معلقة',
+                        null: 'الكل',
+                      }.entries)
+                        PopupMenuItem<int?>(
+                          value: entry.key,
+                          child: Row(
+                            children: [
+                              if (state.billKind == entry.key)
+                                Icon(
+                                  Icons.check_rounded,
+                                  size: 16,
+                                  color: AppColors.primary,
+                                )
+                              else
+                                const SizedBox(width: 16),
+                              const SizedBox(width: 8),
+                              Text(
+                                entry.value,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight:
+                                      state.billKind == entry.key
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color:
+                          state.billKind != null
+                              ? AppColors.primary
+                              : AppColors.border,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'النوع: ${cuttingBillKindName(state.billKind) ?? 'الكل'}',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color:
+                              state.billKind != null
+                                  ? AppColors.primary
+                                  : AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      Icon(
+                        Icons.arrow_drop_down_rounded,
+                        size: 16,
+                        color:
+                            state.billKind != null
+                                ? AppColors.primary
+                                : AppColors.textSecondary,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
               // زر الفرز — يعرض الحقل الحالي واتجاهه
               // The sort button — shows the current field and its direction.
               Expanded(
@@ -540,7 +624,17 @@ class _CuttingBillsListScreenState
         itemBuilder: (_, index) {
           if (index >= state.items.length) return _buildLoadMoreRow(state);
           final bill = state.items[index];
-          return BillListTile(bill: bill, onTap: () => _openBill(bill));
+          final canEdit = ref.watch(
+            authNotifierProvider.select((a) => a.can(Perm.tailoringUpdate)),
+          );
+          return BillListTile(
+            bill: bill,
+            onTap: () => _openBill(bill),
+            onEdit:
+                (widget.mode == CuttingBillsListMode.view && canEdit)
+                    ? () => _openEditBill(bill)
+                    : null,
+          );
         },
       ),
     );
@@ -628,6 +722,14 @@ class _CuttingBillsListScreenState
             ],
           ],
         ),
+      ),
+    );
+  }
+
+  void _openEditBill(CuttingBillSummary bill) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CuttingBillEditScreen(billKey: bill.key),
       ),
     );
   }

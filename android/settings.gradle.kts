@@ -24,6 +24,7 @@ plugins {
     // share_plus 12.0.2 يُصرَّف ضد Kotlin 2.2.0 — يجب أن تكون إضافة Kotlin >= 2.2.0
     // share_plus 12.0.2 is compiled against Kotlin 2.2.0 stdlib; the plugin must read that metadata.
     id("org.jetbrains.kotlin.android") version "2.2.0" apply false
+    id("com.google.gms.google-services") version "4.4.2" apply false
 }
 
 include(":app")

@@ -70,6 +70,16 @@ class FinanceDashboardScreen extends ConsumerWidget {
                 MaterialPageRoute(builder: (_) => buildPaymentsScreen()),
               ),
         ),
+      if (auth.can(Perm.paymentsView))
+        _SectionCard(
+          title: 'مسحوبات العاملين',
+          subtitle: 'سندات صرف نقدية للعاملين',
+          icon: Icons.payments_rounded,
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => buildWorkerWithdrawalsScreen()),
+          ),
+        ),
       if (auth.can(Perm.finSearchView))
         _SectionCard(
           title: 'البحث عن عملية مالية',

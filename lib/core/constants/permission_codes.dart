@@ -84,6 +84,19 @@ class Perm {
   // Cash boxes in the financial-account pickers show only with this grant — except the
   // user's own box linked to the bill, which shows automatically.
   static const String tailoringCashBoxesView = 'tailoring.cash_boxes_view';
+  // اختيار «عميل معروف» في فاتورة التفصيل — منح مستقل عن إنشاء الفاتورة.
+  // Selecting «known customer» on a tailoring invoice — separate from bill creation.
+  static const String tailoringKnownCustomer = 'tailoring.known_customer';
+  // طباعة فاتورة الكاشير (80/58 مم) يدوياً في شاشات التفصيل.
+  // Manually print cashier receipts (80/58 mm) from tailoring screens.
+  static const String tailoringCashierPrint = 'tailoring.cashier_print';
+  // حقول العربون في إنشاء/تعديل فاتورة التفصيل (العربون، المتبقي، حساب دائن، حساب
+  // العربون) لا تظهر إلا لهذه الصلاحية — والحجب الحقيقي على الخادم: بلاها تُرفض
+  // أي قيمة عربون جديدة (قرار المستخدم 2026-12-21).
+  // The deposit fields of the tailoring invoice create/edit form (deposit, remaining,
+  // credit account, deposit account) show only with this grant — the real block is
+  // server-side: any new deposit value is rejected without it (user decision 2026-12-21).
+  static const String tailoringDepositManage = 'tailoring.deposit_manage';
 
   // ── خط الإنتاج / production line ─────────────────────────
   // ثماني محطات داخل التفصيل، لكل محطة عرضها وعمليتها. الأكواد ASCII حصراً.
@@ -195,6 +208,10 @@ class Perm {
   // تقرير عمل مجموعة القصاصين صلاحية مستقلة: رؤية أرشيف الكل لا تعني رؤية سجل فرد.
   // Group work report is its own grant: seeing the pooled archive is not seeing one worker.
   static const String cuttersGroupWorkReport = 'cutters.group_work_report';
+  static const String cuttersPricingView = 'cutters.pricing_view';
+  static const String cuttersPricingCreate = 'cutters.pricing_create';
+  static const String cuttersPricingUpdate = 'cutters.pricing_update';
+  static const String cuttersPricingDelete = 'cutters.pricing_delete';
 
   // ── الخياطين / tailors ───────────────────────────────────
   static const String tailorsWildcard = 'tailors.*';
@@ -206,6 +223,10 @@ class Perm {
   static const String tailorsStatementFinancial = 'tailors.statement_financial';
   static const String tailorsStatementWork = 'tailors.statement_work';
   static const String tailorsGroupWorkReport = 'tailors.group_work_report';
+  static const String tailorsPricingView = 'tailors.pricing_view';
+  static const String tailorsPricingCreate = 'tailors.pricing_create';
+  static const String tailorsPricingUpdate = 'tailors.pricing_update';
+  static const String tailorsPricingDelete = 'tailors.pricing_delete';
 
   // ── الحسابات / accounts ──────────────────────────────────
   static const String accountsWildcard = 'accounts.*';
@@ -271,6 +292,14 @@ class Perm {
   static const String paymentsDelete = 'payments.delete';
   static const String paymentsPrint = 'payments.print';
   static const String paymentsExport = 'payments.export';
+
+  // مسحوبات العاملين / Worker withdrawals
+  static const String workerWithdrawalsView = 'worker_withdrawals.view';
+  static const String workerWithdrawalsCreate = 'worker_withdrawals.create';
+  static const String workerWithdrawalsUpdate = 'worker_withdrawals.update';
+  static const String workerWithdrawalsDelete = 'worker_withdrawals.delete';
+  static const String workerWithdrawalsPrint = 'worker_withdrawals.print';
+  static const String workerWithdrawalsExport = 'worker_withdrawals.export';
 
   // ── البحث عن عملية مالية / fin_search ──────────────
   static const String finSearchWildcard = 'fin_search.*';
@@ -368,6 +397,12 @@ class Perm {
   static const String appConfigView = 'app_config.view';
   static const String appConfigUpdate = 'app_config.update';
   static const String appConfigApiManage = 'app_config.api_manage';
+  // إعدادات الفواتير والطباعة (الطابعة الافتراضية محلية على الجهاز)
+  // Invoice & print settings (the default printer is device-local).
+  static const String appConfigPrintSettingsView =
+      'app_config.print_settings_view';
+  static const String appConfigPrintSettingsUpdate =
+      'app_config.print_settings_update';
 
   // ── الخدمات والمزودون / services ─────────────────────────
   static const String servicesWildcard = 'services.*';
@@ -416,6 +451,16 @@ class Perm {
   static const String supportWildcard = 'support.*';
   static const String supportView = 'support.view';
   static const String supportUpdate = 'support.update';
+
+  // ── الإشعارات / notifications ────────────────────────────
+  static const String notificationsWildcard = 'notifications.*';
+  static const String notificationsView = 'notifications.view';
+  static const String notificationsCreate = 'notifications.create';
+  static const String notificationsUpdate = 'notifications.update';
+  static const String notificationsDelete = 'notifications.delete';
+  static const String notificationsToggle = 'notifications.toggle';
+  static const String notificationsSettingsManage =
+      'notifications.settings_manage';
 
   // ── الكشوفات الشخصية / my_statement ─────────────────────
   /// كشف مالي وكشف عمل خاصان بالموظف الحالي — لا يتطلبان اختيار حساب
@@ -486,6 +531,9 @@ const List<String> allPermissionCodes = [
   Perm.tailoringExport,
   Perm.tailoringProgress,
   Perm.tailoringCashBoxesView,
+  Perm.tailoringKnownCustomer,
+  Perm.tailoringCashierPrint,
+  Perm.tailoringDepositManage,
   Perm.prodApprovalWildcard,
   Perm.prodApprovalView,
   Perm.prodApprovalApprove,
@@ -559,6 +607,10 @@ const List<String> allPermissionCodes = [
   Perm.cuttersStatementFinancial,
   Perm.cuttersStatementWork,
   Perm.cuttersGroupWorkReport,
+  Perm.cuttersPricingView,
+  Perm.cuttersPricingCreate,
+  Perm.cuttersPricingUpdate,
+  Perm.cuttersPricingDelete,
   Perm.tailorsWildcard,
   Perm.tailorsView,
   Perm.tailorsCreate,
@@ -568,6 +620,10 @@ const List<String> allPermissionCodes = [
   Perm.tailorsStatementFinancial,
   Perm.tailorsStatementWork,
   Perm.tailorsGroupWorkReport,
+  Perm.tailorsPricingView,
+  Perm.tailorsPricingCreate,
+  Perm.tailorsPricingUpdate,
+  Perm.tailorsPricingDelete,
   Perm.accountsWildcard,
   Perm.accountsView,
   Perm.accountsCreate,
@@ -681,6 +737,8 @@ const List<String> allPermissionCodes = [
   Perm.appConfigView,
   Perm.appConfigUpdate,
   Perm.appConfigApiManage,
+  Perm.appConfigPrintSettingsView,
+  Perm.appConfigPrintSettingsUpdate,
   Perm.servicesWildcard,
   Perm.servicesView,
   Perm.servicesUpdate,
@@ -714,6 +772,13 @@ const List<String> allPermissionCodes = [
   Perm.supportWildcard,
   Perm.supportView,
   Perm.supportUpdate,
+  Perm.notificationsWildcard,
+  Perm.notificationsView,
+  Perm.notificationsCreate,
+  Perm.notificationsUpdate,
+  Perm.notificationsDelete,
+  Perm.notificationsToggle,
+  Perm.notificationsSettingsManage,
   Perm.myStatementWildcard,
   Perm.myStatementView,
   Perm.myStatementFinancial,
@@ -762,6 +827,7 @@ const List<String> permModuleOrder = [
   'whatsapp',
   'jobs',
   'support',
+  'notifications',
   'my_statement',
   'system',
 ];
@@ -807,6 +873,7 @@ const Map<String, String> permModuleLabels = {
   'whatsapp': 'خدمة رسائل واتساب',
   'jobs': 'إدارة المهام الزمنية',
   'support': 'الدعم والاستفسارات',
+  'notifications': 'الإشعارات',
   'my_statement': 'الكشوفات الشخصية',
   'system': 'النظام',
 };
@@ -833,9 +900,16 @@ const Map<String, String> permActionLabels = {
   'statement_detail': 'كشف تحليلي مفصل',
   'statement_work': 'كشف عمل',
   'group_work_report': 'تقرير عمل مجموعة',
+  'pricing_view': 'عرض التسعيرات',
+  'pricing_create': 'إضافة تسعيرة',
+  'pricing_update': 'تعديل تسعيرة',
+  'pricing_delete': 'حذف تسعيرة',
   'toggle': 'تفعيل/تعطيل',
   'deliver': 'تسليم',
   'payments_view': 'عرض الدفع',
+  'known_customer': 'تمييز عميل معروف',
+  'cashier_print': 'طباعة فاتورة كاشير التفصيل يدوياً',
+  'deposit_manage': 'اضافه عربون للفاتوره',
   'progress': 'متابعة السير',
   'edit_limit': 'تعديل السقف',
   'measurements_view': 'عرض المقاسات',
@@ -850,6 +924,8 @@ const Map<String, String> permActionLabels = {
   'terminate': 'إنهاء الجلسة',
   'security_manage': 'إدارة حساسة',
   'api_manage': 'إدارة اتصال API',
+  'print_settings_view': 'عرض إعدادات الطباعة',
+  'print_settings_update': 'تعديل إعدادات الطباعة',
   'settings_manage': 'إدارة إعدادات الخدمات',
   'subscriptions_manage': 'إدارة الاشتراكات',
   'reveal_credentials': 'إظهار بيانات الدخول',

@@ -343,6 +343,7 @@ class _PiecesSheetState extends ConsumerState<_PiecesSheet> {
           items: items,
         ),
       ),
+      ProductionSectionKind.transfer => null,
       ProductionSectionKind.planned => null,
     };
 

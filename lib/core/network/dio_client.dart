@@ -1,15 +1,21 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import '../constants/api_constants.dart';
 import '../storage/secure_storage_service.dart';
+import 'app_exception.dart';
 import 'auth_interceptor.dart';
 import 'error_interceptor.dart';
+import 'write_retry_queue.dart';
 
 /// عميل Dio المركزي الموحد لإدارة جميع طلبات الشبكة
 /// Centralized Dio client for managing network requests
 class DioClient {
   late final Dio dio;
+  late final WriteRetryQueue writeRetryQueue;
   final SecureStorageService storage;
   final void Function()? onUnauthorized;
+  final void Function(String message, RequestOptions requestOptions)? onNetworkError;
 
   /// بلّغ بموعد انتهاء الجلسة القادم في ترويسة `X-Session-Expires-At`
   /// Reports the deadline carried by the server's `X-Session-Expires-At` header.
@@ -27,6 +33,7 @@ class DioClient {
     required this.storage,
     this.onUnauthorized,
     this.onSessionDeadline,
+    this.onNetworkError,
     String? baseUrl,
   }) {
     final initialUrl = (baseUrl != null && baseUrl.isNotEmpty)
@@ -40,6 +47,21 @@ class DioClient {
         receiveTimeout: ApiConstants.receiveTimeout,
         headers: {
           'Accept': 'application/json',
+        },
+      ),
+    );
+    writeRetryQueue = WriteRetryQueue(dioProvider: () => dio);
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onResponse: (response, handler) {
+          unawaited(writeRetryQueue.flush());
+          handler.next(response);
+        },
+        onError: (err, handler) {
+          if (AppException.from(err).isRetryable) {
+            writeRetryQueue.enqueueIfEligible(err.requestOptions);
+          }
+          handler.next(err);
         },
       ),
     );
@@ -61,39 +83,16 @@ class DioClient {
           }
           handler.next(options);
         },
-        onError: (error, handler) async {
-          final isNetworkFailure = error.type == DioExceptionType.connectionError ||
-              error.type == DioExceptionType.connectionTimeout ||
-              error.type == DioExceptionType.receiveTimeout;
-          final alreadyRetried = error.requestOptions.extra['api_fallback_retry'] == true;
-          // لا نخلط هوية الفرع: app-config يجب أن يأتي من الرابط المختار فقط.
-          // Never mix branch branding: app-config must come from the selected URL only.
-          final isAppConfigRequest =
-              error.requestOptions.path == ApiConstants.appConfig;
-          if (_useLocalUrl &&
-              isNetworkFailure &&
-              !alreadyRetried &&
-              !isAppConfigRequest) {
-            final retryOptions = error.requestOptions.copyWith(
-              baseUrl: _internetUrl,
-              extra: {...error.requestOptions.extra, 'api_fallback_retry': true},
-            );
-            try {
-              handler.resolve(await dio.fetch(retryOptions));
-              return;
-            } on DioException catch (retryError) {
-              handler.next(retryError);
-              return;
-            }
-          }
-          handler.next(error);
-        },
       ),
     );
 
     dio.interceptors.addAll([
       AuthInterceptor(storage, onSessionDeadline: onSessionDeadline),
-      ErrorInterceptor(storage, onUnauthorized: onUnauthorized),
+      ErrorInterceptor(
+        storage,
+        onUnauthorized: onUnauthorized,
+        onNetworkError: onNetworkError,
+      ),
       LogInterceptor(
         requestBody: true,
         responseBody: true,

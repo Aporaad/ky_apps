@@ -5,7 +5,7 @@ import '../../../../core/constants/permission_codes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../data/models/cutting_bill_filter_options_model.dart';
-import '../../data/models/cutting_bill_summary_model.dart';
+
 import '../providers/tailoring_create_providers.dart';
 import '../providers/tailoring_providers.dart';
 
@@ -240,24 +240,6 @@ class _BillsFilterSheetState extends ConsumerState<BillsFilterSheet> {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    _sectionTitle('نوع الفاتورة'),
-                    _dropdown<int>(
-                      value: _billKind,
-                      hint: 'كل الأنواع',
-                      items: [
-                        // النوع باسمه من خريطة النظام القديم (عادية/موقفة/ملغية/معلقة)،
-                        // والكود الخام احتياط فقط إن ظهر كود لم تُعرف تسميته.
-                        // The kind by its legacy-system name (normal/stopped/cancelled/pending);
-                        // the raw code is a fallback only for an unnamed code.
-                        for (final kind in options.billKinds)
-                          DropdownMenuItem(
-                            value: kind,
-                            child: Text(cuttingBillKindName(kind) ?? ''),
-                          ),
-                      ],
-                      onChanged: (v) => setState(() => _billKind = v),
-                    ),
-                    const SizedBox(height: 16),
                     _sectionTitle('حالة التسليم'),
                     _choices<String>(
                       value: _delivery,
@@ -312,20 +294,7 @@ class _BillsFilterSheetState extends ConsumerState<BillsFilterSheet> {
                       ],
                       onChanged: (v) => setState(() => _urgent = v),
                     ),
-                    const SizedBox(height: 16),
-                    _sectionTitle('الفرع'),
-                    _dropdown<int>(
-                      value: _branch,
-                      hint: 'كل الفروع',
-                      items: [
-                        for (final branch in options.branches)
-                          DropdownMenuItem(
-                            value: branch,
-                            child: Text('فرع $branch'),
-                          ),
-                      ],
-                      onChanged: (v) => setState(() => _branch = v),
-                    ),
+
                     const SizedBox(height: 16),
                     _sectionTitle('سنة الفاتورة'),
                     _dropdown<int>(

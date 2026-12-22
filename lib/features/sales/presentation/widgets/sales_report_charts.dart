@@ -96,20 +96,12 @@ class SalesDonutChart extends StatelessWidget {
     if (compact) {
       return Column(
         mainAxisSize: MainAxisSize.min,
-        children: [
-          donut,
-          const SizedBox(height: 10),
-          legend,
-        ],
+        children: [donut, const SizedBox(height: 10), legend],
       );
     }
 
     return Row(
-      children: [
-        donut,
-        const SizedBox(width: 16),
-        Expanded(child: legend),
-      ],
+      children: [donut, const SizedBox(width: 16), Expanded(child: legend)],
     );
   }
 }
@@ -126,9 +118,10 @@ class _DonutPainter extends CustomPainter {
     final center = rect.center;
     final radius = math.min(size.width, size.height) / 2;
     final stroke = radius * 0.42;
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke;
+    final paint =
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke;
 
     var start = -math.pi / 2;
     for (var i = 0; i < fractions.length; i++) {
@@ -203,7 +196,10 @@ class SalesBarChart extends StatelessWidget {
                 Expanded(
                   child: LayoutBuilder(
                     builder: (ctx, c) {
-                      final fraction = (bars[i].value / effectiveMax).clamp(0.0, 1.0);
+                      final fraction = (bars[i].value / effectiveMax).clamp(
+                        0.0,
+                        1.0,
+                      );
                       return Stack(
                         children: [
                           Container(
@@ -368,9 +364,10 @@ class _SalesTopItemsChartState extends State<SalesTopItemsChart> {
                               style: TextStyle(
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.bold,
-                                color: fraction > 0.45
-                                    ? Colors.white
-                                    : AppColors.textPrimary,
+                                color:
+                                    fraction > 0.45
+                                        ? Colors.white
+                                        : AppColors.textPrimary,
                               ),
                             ),
                           ),
@@ -395,6 +392,7 @@ class _SalesTopItemsChartState extends State<SalesTopItemsChart> {
                       ),
                     ),
                   ),
+                  SizedBox(width: 5),
                 ],
               ),
             );

@@ -146,9 +146,8 @@ class AccountTreeState {
       searchQuery: searchQuery ?? this.searchQuery,
       searchResults: searchResults ?? this.searchResults,
       isSearching: isSearching ?? this.isSearching,
-      searchError: searchError == _unset
-          ? this.searchError
-          : searchError as String?,
+      searchError:
+          searchError == _unset ? this.searchError : searchError as String?,
       sort: sort ?? this.sort,
       dir: dir ?? this.dir,
       fromDate: fromDate == _unset ? this.fromDate : fromDate as String?,
@@ -173,6 +172,11 @@ class AccountTreeNotifier extends StateNotifier<AccountTreeState> {
   /// سقف التحميل التلقائي عند «توسيع الكل»: فوقه تُترك الحسابات للفتح اليدوي،
   /// لأن ألف مجموعة تعني ألف طلب في لحظة واحدة.
   static const int _autoLoadCap = 30;
+
+  /// سقف صفحات التحميل التلقائي التدريجي لكل عقدة: بعده يبقى سطر السهم اليدوي.
+  /// Cap for the progressive auto-paging chain per node; beyond it the (icon-only)
+  /// manual row stays so nothing loads forever.
+  static const int _autoPageCap = 8;
 
   AccountTreeNotifier(this._repo) : super(const AccountTreeState()) {
     loadTree();
@@ -214,6 +218,11 @@ class AccountTreeNotifier extends StateNotifier<AccountTreeState> {
       );
       if (token.isCancelled) return;
       state = state.copyWith(isLoading: false, tree: tree);
+
+      // تحميل تدريجي تلقائي عند فتح القسم: الصفحة الأولى لكل مجموعة تُجلب بالتتابع
+      // (مع تأخير قصير يمنع ضغط الخادم)، والحسابات الفرعية تبقى مغلقة افتراضياً —
+      // تم تعطيل الجلب المسبق التلقائي لأبناء المجموعات لتجنب إغراق الشبكة عند الإقلاع؛
+      // تُجلب الأبناء عند توسيع العقدة فعلياً في toggleExpand().
     } catch (e) {
       if (e is DioException && CancelToken.isCancel(e)) return;
       state = state.copyWith(isLoading: false, error: e.toString());
@@ -232,9 +241,7 @@ class AccountTreeNotifier extends StateNotifier<AccountTreeState> {
   Future<void> toggleExpand(AccountTreeNode node) async {
     final key = node.id;
     if (state.expanded.contains(key)) {
-      state = state.copyWith(
-        expanded: state.expanded.difference({key}),
-      );
+      state = state.copyWith(expanded: state.expanded.difference({key}));
       return;
     }
     state = state.copyWith(expanded: {...state.expanded, key});
@@ -275,9 +282,10 @@ class AccountTreeNotifier extends StateNotifier<AccountTreeState> {
       );
       if (token.isCancelled) return;
 
-      final previous = append
-          ? (state.childrenCache[key] ?? const <AccountLeafModel>[])
-          : const <AccountLeafModel>[];
+      final previous =
+          append
+              ? (state.childrenCache[key] ?? const <AccountLeafModel>[])
+              : const <AccountLeafModel>[];
 
       state = state.copyWith(
         childrenCache: Map.of(state.childrenCache)
@@ -287,6 +295,21 @@ class AccountTreeNotifier extends StateNotifier<AccountTreeState> {
         childHasMore: Map.of(state.childHasMore)..[key] = res.hasMore,
         loadingChildren: state.loadingChildren.difference({key}),
       );
+
+      // تحميل تدريجي تلقائي: ما دام هناك صفحة تالية وسقف الصفحات لم يبلغ، تُجلب
+      // الصفحة التالية تلقائياً بلا لمسة من المستخدم ولا سطر نصي.
+      // Progressive auto-paging: the next page chains automatically while the
+      // cap allows, so the node fills itself gradually without any manual row.
+      if (res.hasMore && res.page < _autoPageCap && !token.isCancelled) {
+        // تأخير تدريجي حتى لا تُضغط الشاشة والخادم بطلبات متتالية، مع تحقّق من
+        // بقاء الكاش قبل جلب الصفحة التالية.
+        Future.delayed(const Duration(milliseconds: 500), () {
+          if (token.isCancelled) return;
+          if (state.childrenCache[key] == null) return;
+          if (!(state.childHasMore[key] ?? false)) return;
+          loadChildren(node, append: true);
+        });
+      }
     } catch (e) {
       if (e is DioException && CancelToken.isCancel(e)) return;
       state = state.copyWith(
@@ -363,11 +386,12 @@ class AccountTreeNotifier extends StateNotifier<AccountTreeState> {
 
   /// توسيع المسار الكامل لعقدة نتيجة بحث: codePath = "1 / 12 / 120 / G5".
   Future<void> revealPath(AccountTreeNode node) async {
-    final parts = node.codePath
-        .split('/')
-        .map((p) => p.trim())
-        .where((p) => p.isNotEmpty)
-        .toList();
+    final parts =
+        node.codePath
+            .split('/')
+            .map((p) => p.trim())
+            .where((p) => p.isNotEmpty)
+            .toList();
 
     final ids = {...state.expanded};
     for (final p in parts) {
@@ -384,9 +408,10 @@ class AccountTreeNotifier extends StateNotifier<AccountTreeState> {
     state = state.copyWith(expanded: ids);
 
     // العقدة المضيفة للأبناء: مجموعتها إن كانت ضمن مجموعة، وجزئيها إن كان مباشراً
-    final hostId = node.groupId != null
-        ? 'group_${node.groupId}'
-        : (node.accPart != null ? 'sub_${node.accPart}' : null);
+    final hostId =
+        node.groupId != null
+            ? 'group_${node.groupId}'
+            : (node.accPart != null ? 'sub_${node.accPart}' : null);
     final host = hostId == null ? null : findById(hostId);
     if (host != null &&
         isFinancialHost(host) &&
@@ -453,10 +478,7 @@ class AccountTreeNotifier extends StateNotifier<AccountTreeState> {
   /// refetching here is what makes the full tree replace the last filtered view.
   void resetTransient({bool reload = false}) {
     clearSearch();
-    state = state.copyWith(
-      fromDate: null,
-      toDate: null,
-    );
+    state = state.copyWith(fromDate: null, toDate: null);
     if (reload) {
       Future.microtask(() => loadTree(fromDate: null, toDate: null));
     }

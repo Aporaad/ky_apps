@@ -625,6 +625,15 @@ void main() {
           find.text(CuttingBillPdfTemplate.invoiceEntry.label),
           findsNothing,
         );
+        // خيارا الكاشير ظاهران في قائمة الطباعة / the two cashier options show in the print menu.
+        expect(
+          find.text(CuttingBillPdfTemplate.thermal80.label),
+          findsOneWidget,
+        );
+        expect(
+          find.text(CuttingBillPdfTemplate.thermal58.label),
+          findsOneWidget,
+        );
       },
     );
 
@@ -648,6 +657,11 @@ void main() {
       expect(
         find.text(CuttingBillPdfTemplate.invoiceEntry.label),
         findsOneWidget,
+      );
+      // قائمة التصدير لا تعرض قالب الكاشير / the export menu never offers the cashier template.
+      expect(
+        find.text(CuttingBillPdfTemplate.thermal80.label),
+        findsNothing,
       );
     });
 

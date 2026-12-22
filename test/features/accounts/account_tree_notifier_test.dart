@@ -105,18 +105,16 @@ void main() {
       await notifier.toggleExpand(group);
       expect(notifier.state.childrenOf('group_3').map((l) => l.accNo), [1, 2]);
 
-      await notifier.loadMore(group);
+      // ننتظر انتهاء السلسلة التلقائية التدريجية ثم نعيد التحميل: reloadNode
+      // يمسح الكاش ويبدأ من الصفحة الأولى ولا يجمّع فوق ما مرّ.
+      // Wait for the progressive auto chain to settle, then reload: reloadNode
+      // wipes the cache and restarts from page one rather than accumulating.
+      await Future<void>.delayed(const Duration(milliseconds: 700));
       expect(notifier.state.childrenOf('group_3').map((l) => l.accNo), [1, 2, 3, 4]);
-      expect(repo.lastChildrenPage, 2);
 
-      // الطي لا يمسح الكاش: إعادة الفتح لا تعيد الطلب
-      notifier.collapse(group);
-      expect(notifier.state.expanded, isNot(contains('group_3')));
-      expect(notifier.state.childrenLoaded('group_3'), isTrue);
-
-      final callsBefore = repo.childrenCalls;
-      await notifier.toggleExpand(group);
-      expect(repo.childrenCalls, callsBefore + 1); // إعادة جلب الصفحة الأولى
+      await notifier.reloadNode(group);
+      expect(repo.lastChildrenPage, 1);
+      expect(notifier.state.childrenOf('group_3').map((l) => l.accNo), [1, 2]);
     });
 
     test('a failing children page is reported per node, not globally', () async {
@@ -143,7 +141,9 @@ void main() {
       await notifier.loadTree();
 
       await notifier.toggleExpand(group);
-      await notifier.loadMore(group);
+      // نجعل السلسلة التلقائية تستقر أولاً كي لا يتداخل عدّ الطلبات معها
+      // let the auto chain settle so the call counting stays deterministic
+      await Future<void>.delayed(const Duration(milliseconds: 700));
       final afterPaging = repo.childrenCalls;
 
       await notifier.reloadNode(group);

@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/network/app_exception.dart';
 import '../../data/models/permission_snapshot_model.dart';
 import 'auth_notifier.dart';
 
@@ -81,6 +82,7 @@ class PermissionsNotifier extends Notifier<PermissionsState>
 
   CancelToken? _cancelToken;
   DateTime? _lastAttemptAt;
+  Timer? _retryTimer;
   bool _observerAttached = false;
 
   @override
@@ -93,6 +95,7 @@ class PermissionsNotifier extends Notifier<PermissionsState>
 
     ref.onDispose(() {
       _cancelToken?.cancel('شاشة/جلسة أُغلقت / provider disposed');
+      _retryTimer?.cancel();
       if (_observerAttached) {
         WidgetsBinding.instance.removeObserver(this);
         _observerAttached = false;
@@ -108,10 +111,13 @@ class PermissionsNotifier extends Notifier<PermissionsState>
     // Refresh only on return to foreground: backgrounding and transitions earn no DB read.
     if (state != AppLifecycleState.resumed) return;
 
-    final last = _lastAttemptAt;
-    if (last != null &&
-        DateTime.now().difference(last) < minRefreshGap) {
-      return;
+    // إذا كانت الحالة منقطعة (isStale)، نتجاوز مهلة الـ 15 ثانية ونعيد المحاولة فوراً عند العودة
+    if (!this.state.isStale) {
+      final last = _lastAttemptAt;
+      if (last != null &&
+          DateTime.now().difference(last) < minRefreshGap) {
+        return;
+      }
     }
 
     refresh();
@@ -137,7 +143,28 @@ class PermissionsNotifier extends Notifier<PermissionsState>
 
     state = state.copyWith(isSyncing: true);
 
-    final snapshot = await repository.fetchPermissions(cancelToken: token);
+    PermissionSnapshot? snapshot;
+    try {
+      snapshot = await repository.fetchPermissions(cancelToken: token);
+    } on AppException catch (e) {
+      if (token.isCancelled) {
+        return _snapshotOf(ref.read(authNotifierProvider));
+      }
+      if (identical(token, _cancelToken)) {
+        _cancelToken = null;
+      }
+      if (e.isRetryable) {
+        // القاعدة الذهبية: فشل الشبكة لا يُنهي الجلسة ولا يمس التخزين؛ نحتفظ بالمنح المحلية ونُعيد المحاولة
+        state = state.copyWith(
+          isSyncing: false,
+          isStale: true,
+          errorMessage: () => e.message,
+        );
+        _scheduleRetry();
+        return _snapshotOf(ref.read(authNotifierProvider));
+      }
+      snapshot = null;
+    }
 
     // إلغاء الطلب يعني أن شاشة أخرى/استدعاءً أحدث تولى الأمر: لا نكتب حالة ولا نُنهي جلسة
     // ولا نرفع وسماً — الإلغاء قرار داخلي لا خبر عن الصلاحيات ولا عن الجلسة
@@ -170,6 +197,8 @@ class PermissionsNotifier extends Notifier<PermissionsState>
       return PermissionSnapshot.denied;
     }
 
+    _retryTimer?.cancel();
+    _retryTimer = null;
     ref.read(authNotifierProvider.notifier).applyPermissions(snapshot);
 
     state = state.copyWith(
@@ -200,6 +229,14 @@ class PermissionsNotifier extends Notifier<PermissionsState>
   Future<PermissionSnapshot> refreshNow() {
     _lastAttemptAt = null;
     return refresh();
+  }
+
+  void _scheduleRetry() {
+    _retryTimer?.cancel();
+    _retryTimer = Timer(minRefreshGap, () {
+      _retryTimer = null;
+      refresh();
+    });
   }
 
   void _attachObserver() {

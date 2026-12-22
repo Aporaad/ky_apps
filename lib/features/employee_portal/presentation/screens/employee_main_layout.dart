@@ -1,17 +1,17 @@
-// ignore_for_file: unused_import
-
-import 'package:dm_app/features/admin/data/models/app_security_setting_model.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dm_app/features/app_config/presentation/providers/app_config_notifier.dart';
 import 'package:dm_app/features/app_config/presentation/screens/app_config_screen.dart';
 import 'package:dm_app/features/app_info/presentation/screens/app_info_screen.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/notifications/notification_bootstrap.dart';
 import '../../../../core/state/session_view_state.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_exit_guard.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../../auth/presentation/providers/permissions_notifier.dart';
+import '../../../notifications/presentation/providers/notifications_provider.dart';
+import '../../../notifications/presentation/widgets/notification_bell_button.dart';
 import '../../domain/portal_sections.dart';
 import '../widgets/collapsible_side_drawer.dart';
 import '../widgets/floating_nav_bar.dart';
@@ -48,6 +48,22 @@ class _EmployeeMainLayoutState extends ConsumerState<EmployeeMainLayout> {
   /// Fire-once: after a no-grants session is redirected to login, later builds must not reschedule it.
   bool _noGrantsRedirectScheduled = false;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  @override
+  void initState() {
+    super.initState();
+    NotificationBootstrap.onNotificationReceived = () {
+      Future<void>.delayed(const Duration(milliseconds: 700), () {
+        if (mounted) ref.invalidate(notificationsProvider);
+      });
+    };
+  }
+
+  @override
+  void dispose() {
+    NotificationBootstrap.onNotificationReceived = null;
+    super.dispose();
+  }
 
   Widget _buildOptionsMenu() {
     return PopupMenuButton<String>(
@@ -419,8 +435,12 @@ class _EmployeeMainLayoutState extends ConsumerState<EmployeeMainLayout> {
                 Container(
                   width: 8,
                   height: 8,
-                  decoration: const BoxDecoration(
-                    color: AppColors.success,
+                  decoration: BoxDecoration(
+                    color: ref.watch(
+                      permissionsNotifierProvider.select((s) => s.isStale),
+                    )
+                        ? AppColors.error
+                        : AppColors.success,
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -429,6 +449,10 @@ class _EmployeeMainLayoutState extends ConsumerState<EmployeeMainLayout> {
           ),
           centerTitle: false,
           actions: [
+            // جرس الإشعارات متاح لكل مستخدم مسجَّل — الصندوق بياناته الخاصة وليس صلاحية إدارة الإشعارات
+            // The bell is available to every signed-in user — the inbox is their own data,
+            // not the notifications-administration grant.
+            const NotificationBellButton(),
             if (user?.branchNo != null)
               // Padding(
               //   padding: const EdgeInsets.symmetric(vertical: 12),
@@ -588,6 +612,8 @@ class _EmployeeMainLayoutState extends ConsumerState<EmployeeMainLayout> {
                           ),
                         ),
                         const Spacer(),
+                        // متاح لكل مستخدم مسجَّل — الصندوق بياناته الخاصة (انظر الملاحظة أعلاه)
+                        const NotificationBellButton(),
 
                         // if (user?.branchNo != null) ...[
                         //   Chip(

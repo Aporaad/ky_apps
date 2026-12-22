@@ -4279,6 +4279,329 @@ the root scope, and the portal's `IndexedStack` keeps sections mounted across ta
 ### 2026-12-04 03:48
 - [x] إنشاء مجلد `release_artifacts/v1.2.0+3/` ونقل/نسخ ملفات الـ APK النهائية وملف `mapping-v1.2.0.txt` وتقرير البناء إليه.
 
+
+### 2026-12-11 — خطة الإنشاء المتعدد لنوافذ فواتير التفصيل
+- [x] إضافة مضيف متعدد الجلسات وشريط يمين قابل للطي/الفتح وسقف خمس نوافذ.
+- [x] عزل حالة كل نموذج داخل نسخة مستقلة من `CreateInvoiceScreen` مع معرّف داخلي متزايد وإشعارات dirty/اسم العميل.
+- [x] ربط بطاقة الإضافة في لوحة التفصيل، ومعالجة الحفظ الناجح والخروج والإغلاق المؤكد للنوافذ غير المحفوظة.
+- [x] إضافة اختبارات Widget للمضيف واختبار تخطيط على مقاسين، وتصحيح نطاق `tester` في اختبار التنظيف.
+- [x] إضافة سجل التنفيذ إلى `devloping_history.md`.
+- [ ] إعادة تشغيل `flutter analyze` و`flutter test test/features/tailoring/multi_invoice_host_test.dart` والتحقق من نتائجها؛ المحاولتان في 2026-12-11 علقتا وأُوقفتا بتوجيه المستخدم.
+- [ ] اختبار يدوي على جهاز: حفظ نافذتين متتاليتين والتحقق من أرقام OHID النهائية، واختبار إغلاق dirty والعودة من شاشة عرض فاتورة محفوظة.
+- [x] حجز حفظ متبادل بين النوافذ، وتحديث الأرقام التقديرية للعرض قبل الحفظ دون إرسالها ضمن الحمولة، وتصحيح الفهرس النشط بعد إغلاق نافذة سابقة.
+- [x] إصلاح import `AppColors`، والتحقق من اسم العميل nullable، وتحذير استخدام السياق بعد async gap.
+- [x] استخدام مزود المرجع المشترك أثناء حياة النوافذ المستضافة، مع جلب أرقام مستقل لكل نافذة؛ وإضافة اختباري responsive بالحجمين 360×640 و1280×800 واختبار مرجع واحد/طلب أرقام لكل نافذة.
+- [x] نقل زر الطي إلى منتصف الحد الملاصق لواجهة الإنشاء، ووضع زر الإضافة بعد قائمة النوافذ، وتوسيط مجموعة القائمة رأسيًا بحيث تتمدد من المنتصف؛ أضيف اختبار موضعي لهذه المتطلبات.
+- [ ] تشغيل اختبار موضع الشريط الجديد وبوابات Flutter بعد استعادة استجابة البيئة.
+- [ ] بوابات التنفيذ الآلي غير متحققة: `dart format` علق وأُوقف، ولم يُعد تشغيل `flutter analyze` أو اختبارات Flutter بعد آخر التعديلات. أعدها عندما تستجيب البيئة.
+
+- [x] 2026-12-11: إصلاح فقدان حالة النوافذ المتبقية عند إغلاق نافذة محفوظة باستخدام خانات ثابتة قابلة لإعادة الاستخدام في `IndexedStack`، وإضافة اختبار انحدار للحفظ/الإنهاء.
+- [ ] 2026-12-11: اختبار المضيف والتنسيق لم ينتجا مخرجات خلال 45/30 ثانية؛ محاولة إيقاف العمليات أعادت `Access denied`، لذا لم تُتحقق نتائج الاختبارات أو `flutter analyze`.
+
+- [x] 2026-12-11 02:02: إصلاح الخروج المفاجئ للجلسة أثناء إدخال البيانات (`SessionPolicy` ساعة القاعدة وسقف عتبة التجديد الانزلاقي، تجاهل `401` من `api_fallback_retry` ومسارات الدخول في `ErrorInterceptor`، وتمديد الجلسة تلقائياً عند نشاط المستخدم في الواجهة عبر `AuthNotifier` و`KyApp`).
+- [x] 2026-12-11 02:16: إزالة التحويل التلقائي الصامت في `DioClient` من الرابط المحلي (`_localUrl`) إلى رابط الإنترنت (`_internetUrl`) عند أخطاء/مهل الشبكة لمنع انتقال الطلبات فجأة إلى `http://kyapi.alkaboudy.com/api` وطرد الجلسة المحلية بـ 401.
+- [x] 2026-12-11 02:34: إصلاح تحذير Dio (`CancelToken was cancelled multiple times`) في `CuttingBillsListNotifier` (`resetTransient` و`_fetch`) بالتحقق من `!isCancelled` وتصفير `_cancelToken`.
+
+- [x] (2026-12-11 04:28) إصلاح حفظ بيانات فاتورة التفصيل (الموديلات، الأقمشة، الحقول المالية، الإجمالي) عند اختيار الفئة «موقفة» (`bill_kind = 2`) في `TailoringEditWriter.php` مع الاكتفاء بتجاوز الإلزاميات وعدم إنشاء أطراف قيد تقييد الفاتورة.
+- [x] (2026-12-11 04:55) إزالة مسح الموديلات (`$request->merge(['models' => []])`) من `TailoringCreateController::prepareWritePayload()` عند اختيار الفئة «موقفة» (`bill_kind = 2`).
+
+## [2026-12-12 00:39] إصلاح 4 مشاكل في تعديل فاتورة التفصيل
+- [x] الحفاظ على التسعيرة القديمة عند تعديل بيانات الموديلات أو الأقمشة في وضع التعديل، وإعادة احتساب التسعيرة فقط عند تغيير القماش نفسه.
+- [x] حذف أطراف قيد تقييد الفاتورة فقط عند تغيير التصنيف من عادية/معلقة إلى موقفة مع إبقاء رأس القيد وأطراف العربون.
+- [x] إصلاح خطأ `ORA-01407` عند إلغاء الفاتورة العادية بإبقاء `ENTRY_NO` مرتبطاً برأس القيد وحذف `ENTRY_SUB` فقط.
+- [x] السماح بتغيير حالة الفاتورة من موقفة/معلقة إلى ملغية.
+
+- [2026-12-12 01:56] تعديل قسم التفصيل: حذف بطاقة «تعديل فاتورة»، إعادة تسمية «استعراض فاتورة» إلى «فواتير التفصيل»، وإضافة أيقونة تعديل صغيرة في نهاية بطاقة الفاتورة ضمن قائمة الفواتير (مرتبطة بصلاحية `tailoring.update`).
+
+- [2026-12-12 02:06] تحديث اختصارات الشاشة الرئيسية (حذف «تعديل فاتورة تفصيل» وتعديل «استعراض فاتورة تفصيل» إلى «فواتير التفصيل»)، وإضافة زر «النوع» في الشريط العلوي لقائمة فواتير التفصيل بالتحديد الافتراضي «عادية»، وإظهار التصنيف في بطاقة الفاتورة، وحذف حقل نوع الفاتورة من نافذة الفلترة.
+
+## [2026-12-12 03:40] توحيد القيد المحاسبي للحالتين موقفة (2) ومعلقة (4)
+- [x] حفظ أطراف قيد العربون عند تعديل فاتورة موقفة وإضافة عربون.
+- [x] منع إنشاء أو بقاء أطراف تقييد الفاتورة في حالة معلقة (4) والاكتفاء بأطراف العربون فقط.
+
+## 2026-12-12 04:22:30 (+03:00)
+- [ ] بناء الإصدار `1.2.1+4` من تطبيق الأندرويد (نسخ نظيفة وخفيفة `--split-per-abi`) بعد التنظيف والتحقق من التوقيع والاختبارات.
+- [x] نسخ ملف `mapping.txt` إلى `release_artifacts\v1.2.1+4\mapping-v1.2.1.txt` (2026-12-12 04:35:33 +03:00).
+
+
+## 2026-12-13 06:16 — تحسين نظام الإشعارات المحلية
+- [x] التحقق من تسجيل الدخول عند النقر على الإشعار والتوجيه لشاشة الدخول عند عدم المصادقة (`lib/main.dart`)
+- [x] تحسين تصميم قالب الإشعارات وتكبير شعار التطبيق وإظهاره بألوانه الكاملة (`lib/core/notifications/notification_bootstrap.dart`)
+- [x] حذف قسم الإشعارات من اللوحة الجانبية والاكتفاء بزر الجرس (`lib/features/employee_portal/domain/portal_sections.dart`)
+
+
+## 2026-12-13 18:00 (+03:00) — إضافة قسم إدارة الإشعارات وإعداداتها
+- [x] توسيع قيد `CK_APP_NOTIF_Q_STATUS` لقبول `'PAUSED'` وإضافة صلاحيات `notifications.create`, `notifications.delete`, `notifications.toggle`, `notifications.settings_manage` في Oracle (`17_notifications_admin_updates.sql`).
+- [x] إنشاء `NotificationAdminController` وتسجيل 15 مساراً في `kyApp_API/routes/api.php` مع تسجيل النشاط والتدقيق في `ActivityLogger`.
+- [x] إضافة نماذج ومستودع ومزود إدارة الإشعارات في `lib/features/services/`.
+- [x] إنشاء واجهات `NotificationsLogScreen` و `NotificationComposeScreen` و `NotificationConfigDialog` وربطها في `ServicesDashboardScreen`.
+
+
+## 2026-12-13 20:50 (+03:00) — توحيد نافذة إشعاراتي وإصلاح القراءة التلقائية
+- [x] حذف `notifications_inbox_screen.dart` وتوجيه النقر على الإشعار في `main.dart` لفتح `NotificationCenterDialog`.
+- [x] تحديد الإشعارات غير المقروءة كمقروءة تلقائياً عند فتح `NotificationCenterDialog`.
+- [x] إضافة زري **البحث** و**التحديث** في أعلى نافذة `NotificationCenterDialog` مع شريط بحث فوري.
+
+- [x] (2026-12-14 01:22) إعادة تنسيق وضبط ملف خطة مسحوبات العاملين `docs/worker-accounts endpoint_plan.md` وتحويله من JSON إلى Markdown منظم.
+
+- [x] (2026-12-14 01:27) إعادة تنسيق وضبط ملف خطة مسحوبات العاملين `docs/worker-accounts endpoint_plan.md` بالتعديلات الجديدة (صفر تغييرات على قاعدة البيانات، إعادة استخدام `payments.*`).
+
+- [x] (2026-12-14 02:50) إصلاح تقييد أطراف فاتورة التفصيل في القيد (`TailoringPosting`, `TailoringCreateController`, `TailoringEditWriter`, `TailoringFinancialUpdate`) بحيث يتم ترحيل طرف المبيعات الدائن أولاً بالإجمالي، ثم إنشاء طرف مدين منفصل لكل عميل/مستفيد بنفس الحساب المالي ورقم العميل الرئيسي.
+
+
+## 2026-12-14 02:58
+- [x] إكمال واجهة إنشاء مسحوبات العاملين (شريط المعلومات العلوي، بطاقة الصندوق، بطاقة الموظف، حقلا المبلغ والبيان).
+- [x] إنشاء نوافذ اختيار حساب الموظف والصندوق المنبثقة في منتصف الشاشة مع البحث.
+- [x] تطبيق تسلسل التنقل التلقائي والتركيز وصولاً إلى نافذة تأكيد الإنشاء.
+- [x] إضافة اختصار «إنشاء مسحوبات العاملين» في الشاشة الرئيسية.
+
+- [x] **2026-12-14 19:20** — إصلاح مشكلة طرد المستخدم وفقدان المدخلات عند انقطاع الاتصال أو انتهاء الجلسة أثناء العمل عبر تحويل حالات `401` وانتهاء المهلة إلى نافذة إعادة تسجيل دخول منبثقة (`ReauthDialog`) تحافظ على الشاشة الحالية والمدخلات.
+- [x] (2026-12-14 20:10) إصلاح بطء وتعليق الخادم في `TailoringLookupController` عند طلب `previous-models?scope=all` و`beneficiaries?scope=all` بتقييد نطاق `SEQ_NO` لآخر 5000 سجل في `previousModels` وإضافة سقف `ROWNUM <= :cap` ودفع البحث إلى SQL في `beneficiaries`.
+
+
+### [2026-12-15 02:32] تنفيذ خطة حسابات العهد (BOX_USR) والكتابة في PAYABLE_DOC و PAYABLED_DOC لمسحوبات العاملين
+- [x] استكشاف جداول `PAYABLE_DOC` و`PAYABLED_DOC` و`BANK_BOX` و`BOX_USR` وتوثيقها في `DBdevloping_history.md` و`db_commends.md` مع إلغاء التوجيه القديم.
+- [x] تمديد `FinanceReferenceController@reference` لإرجاع `custody_boxes` من `BOX_USR` ⋈ `BANK_BOX` للمستخدم الحالي فقط.
+- [x] تحديث `VoucherController` للتحقق من انتساب الصندوق لعهد المستخدم في `BOX_USR` وتخفيف شرط `boxKind === 'cash'` لفرع المسحوبات.
+- [x] إنشاء `PayableDocumentWriter` والكتابة/التعديل/الحذف المتزامن في `PAYABLE_DOC` و`PAYABLED_DOC` داخل معاملة `VoucherController`.
+- [x] تحديث `FinanceReference` و`WorkerWithdrawalFormScreen` في Flutter لاستخدام `custodyBoxes` وإزالة بوابة `tailoring.cash_boxes_view`.
+
+
+### [2026-12-15 04:48] تنفيذ خطة الفصل التام بين سندات الصرف وسندات مسحوبات العاملين
+- [x] إضافة 6 صلاحيات جديدة لمسحوبات العاملين (`worker_withdrawals.*`) في `ACCOUNTS.APP_PERMISSIONS` (`482`–`487`) وفي `lib/core/constants/permission_codes.dart`.
+- [x] إنشاء متحكم مستقل `WorkerWithdrawalController.php` مبني على `PAYABLE_DOC` و`PAYABLED_DOC` فقط (قراءة وكتابة وتعديل وحذف ونشاط) مع بقاء القيد المحاسبي بنوع `3` وبادئة الترقيم المشتركة.
+- [x] استبدال مسارات `/finance/sarf-workers` في `kyApp_API/routes/api.php` بمسارات `/finance/worker-withdrawals` تحت حارس `permission:worker_withdrawals.*`.
+- [x] تحديث `FinanceTest.php` لعدد الصلاحيات المحدث (`296`) والتحقق من نجاح جميع الاختبارات (`12 passed, 217 assertions`).
+- [x] تحديث `finance_repository.dart` في Flutter لاستخدام نهايات `/finance/worker-withdrawals`.
+
+## [2026-12-15] إصدار v1.2.2+5 · ZCode Agent
+- [x] رفع الإصدار في `pubspec.yaml` إلى `1.2.2+5` (versionCode 5، يتجاوز 1.2.1+4).
+- [x] تنظيف التحذيرات: حذف كود ميت في `notification_bell_button.dart` و`notifications_log_screen.dart` و`notification_config_dialog.dart` و`create_invoice_screen.dart` — `flutter analyze` بلا تحذيرات (6 معلومات أسلوبية سابقة فقط).
+- [x] `flutter clean` + بناء نظيف: `--split-per-abi` + universal.
+- [x] تحقق `apksigner`: البصمة `811E477C...DADA5D0F` و`CN=Al-Kaboodi Tailoring` و`com.alkaboudy.app` على النسخ الأربع.
+- [x] أرشفة في `release_artifacts/v1.2.2+5` مع `mapping-v1.2.2.txt`.
+- ملاحظة: 36 إخفاق اختبار قديمة (اختبارات لم تلحق تغيّر الواجهات، موجودة قبل الإصدار — ليست إخفاقات جديدة).
+
+## [2026-12-15] إكمال خطة إعادة تصميم واجهة «اعتماد الفواتير» — مساحة العمل الموحّدة · ZCode Agent
+- [x] بناء `approval_workspace_screen.dart` بستة أقسام في شاشة واحدة: الشريط العلوي (بحث + الحالة + التصنيف + الفرز + تحديث + حفظ التعديلات الشرطي)، جدول الفواتير (بحث/تحديد الكل/طباعة المحدد/تعديل ✎)، مقاسات ومواصفات الموديل في أربعة أعمدة (اثنان للمقاسات واثنان للمواصفات)، جدول الموديلات والمستفيدين (فئة الخياط تظهر إن وُجدت وتُترك فارغة إن لم توجد)، جدول الطلبات/الأقمشة (سعر قابل للتعديل السريع + اعتماد المحدد)، وشريط التدقيق السفلي.
+- [x] حذف قسم «جدول الطلبات المعتمدة» من الخطة والتنفيذ بالكامل، ولا إلغاء اعتماد من هذه الشاشة (قرار المستخدم 2026-12-15).
+- [x] إعادة استخدام لقطة التعديل نفسها (`fetchEditSnapshot`) كمصدر الأقسام الثلاثة السفلية — فتبقى الأنواع والخيارات والقوائم مطابقة لواجهة التعديل حرفياً؛ التعديل الكامل يفتح `CreateInvoiceScreen` بوضع edit.
+- [x] اختيار أول موديل تلقائياً عند وصول بيانات الفاتورة، والبقاء على المحدد إن ما زال موجوداً.
+- [x] حفظ التعديلات السريعة (أسعار القطع) عبر مسار التعديل المالي الآمن نفسه (`patchBillFinancial`) مع قفل `expected_revision`، وزر الحفظ يظهر فقط عند وجود تعديلات غير محفوظة.
+- [x] طباعة المحدد بالقالب الرسمي لفاتورة التفصيل مع تسجيل حقول الطباعة، وعدم اعتبار الفواتير المطبوعة قابلة للتحديد.
+- [x] حذف الشاشة القديمة `approval_list_screen.dart` وربط نقاط الدخول (`production_line_launcher_screen.dart` + `production_section_screen.dart`) بالشاشة الجديدة، مع إبقاء `approval_pieces_dialog.dart` لأنه مستخدم من واجهة التعديل.
+- [x] إعادة كتابة الاختبار على الشاشة الجديدة (`test/features/production_line/approval_workspace_screen_test.dart`) — 25 اختبار production_line كلها ناجحة، و`flutter analyze` نظيف (نفس 7 ملاحظات خط الأساس فقط).
+
+
+### 2026-12-15 23:45
+- [x] إصلاح أخطاء الترجمة في `approval_workspace_screen.dart` (`_InlineModelDraft`, `_InlinePieceDraft`, `stylNo`, `_priceCtrls`).
+- [x] إضافة ترجمة عمود حالة الطلب (`ORDSID`) من جدول `ORDSTATE` (`ORDSNAME`) في `ProductionQuery.php` و`ProductionInvoice`.
+- [x] تحويل حقول `مستعجل` و`جبزور` و`خبنه` إلى مربعات تحديد (`☑`) تفاعلية في وضع التعديل.
+- [x] تحسين تصميم وتباين حقول مقاسات ومواصفات الموديل ودعم تعديلها داخل الواجهة.
+- [x] التحقق عبر `flutter analyze` و`flutter test test/features/production_line/`.
+
+- [x] (2026-12-16 22:07) إصلاح مشكلة `Unauthenticated` عند إعادة فتح التطبيق: معالجة تأخر `rootNavigatorKey.currentState` عند بدء التشغيل في `lib/main.dart` (تأجيل فتح `ReauthDialog` لإطار لاحق أو تنفيذ `forceLogout` لمسح التوكن الميت)، وتحسين رسالة خطأ 401 في `ErrorInterceptor`.
+
+## 2026-12-16 22:15
+- [x] فصل قسم مسحوبات العاملين بالكامل عن شاشة سندات الصرف (`WorkerWithdrawalsScreen` مستقلة، إزالة `workerOnly` من `VouchersScreen`).
+- [x] إصلاح التوجيه في `finance_links.dart` لفتح `WorkerWithdrawalViewScreen` بدلًا من `openVoucherView` (حل خطأ 404).
+- [x] فصل الصلاحيات والحذف في `WorkerWithdrawalsScreen` و `VoucherCard` لاستخدام `worker_withdrawals.*` و `deleteWorkerWithdrawal`.
+
+- [x] **2026-12-17T16:55:00+03:00**: إكمال تنفيذ خطة إصلاح مشاكل إدارة الجلسات والمصادقة (المحاور 1–4) — `session_auth_fix_plan.md`.
+- [x] **2026-12-17T17:48:00+03:00**: تنفيذ خطة إصلاح رسائل الشبكة واللمبة العلوية وإعادة المحاولة التلقائية عند العودة.
+
+- [x] **2026-12-17 23:17**: تعديل تنسيق جدول الأقمشة في شاشة التحويل بين القصاصين (`cutting_transfer_screen.dart`) لإظهار جميع الأعمدة بنفس المساحة بدون تمرير جانبي مع التفاف النص وتناسب الخطوط مع حجم الشاشة.
+
+- [x] **2026-12-17 23:21**: ضبط نسب عرض أعمدة جدول الأقمشة (`_fabricColumnFlex`) حسب محتوى كل عمود ومنع تكسر عناوين رأس الجدول بوضعها في سطر واحد (`FittedBox` + `singleLine: true`).
+
+- [x] **2026-12-17 23:38**: إضافة الشريط العلوي (شريط البحث + خيارات الحالة والتصنيف والترتيب) وتفعيل التحديد التلقائي لأول قصاص عند فتح شاشة التحويل بين القصاصين (`cutting_transfer_screen.dart`).
+
+- [x] **2026-12-17 23:54**: تنفيذ خطة إصلاح وتطوير شاشة التحويل بين القصاصين (`cutting_transfer_screen.dart`, `production_models.dart`, `ProductionQuery.php`): جعل الحالة الافتراضية «معتمدة»، تصفية حسب الحالة والتصنيف والمرحلة 2، ترتيب المستعجل أولاً ثم الأقدم، وإضافة عمود «مستعجل».
+
+## [2026-12-18 03:01] إصدار v1.2.3+6 · Codebuff Agent
+- [x] رفع الإصدار في `pubspec.yaml` من `1.2.2+5` إلى `1.2.3+6` (versionCode 6، يتجاوز 1.2.2).
+- [x] حذف الملفات المؤقتة: `0.30.0` وملفات `.manus-*.tmp` وسجلات JVM (`replay_pid*.log` و`hs_err_pid*.log`) من `android/`.
+- [x] إصلاح ملاحظات `flutter analyze` الثلاث (BuildContext بعد await، ترتيب `child`، استيراد غير مستخدم) حتى أصبحت النتيجة `No issues found!`.
+- [x] إصلاح تجاوز RenderFlex في شريط فلاتر شاشة اعتماد الفواتير على الهواتف الضيقة، وتحديث اختبارات production_line القديمة لتطابق السلوك الحالي (35 اختبار ناجح).
+- [x] بناء 4 نسخ release موقّعة (arm64-v8a · armeabi-v7a · x86_64 · universal) والتحقق من التوقيع والبيانات.
+- [x] أرشفة في `release_artifacts/v1.2.3+6` مع `mapping-v1.2.3.txt`.
+
+## [2026-12-18 03:40] إعادة بناء v1.2.3+6 بعد إصلاح نافذة التحميل · Codebuff Agent
+- [x] إصلاح نافذة التحميل في شاشة الدخول: إدارتها كمسار `DialogRoute` وإغلاقه بـ `removeRoute` بدل `pop()`، واستثناء مسارات `/auth/login` و`/auth/biometric/login` من نافذة خطأ الشبكة، وضمان تصفير `isLoading` عند أي استثناء.
+- [x] إعادة بناء 4 نسخ release موقّعة (arm64-v8a · armeabi-v7a · x86_64 · universal) والتحقق من التوقيع والبيانات.
+- [x] تحديث الأرشيف في `release_artifacts/v1.2.3+6` مع `mapping-v1.2.3.txt`.
+
+## [2026-12-19 01:37] قالب طباعة كاشير (80مم / 58مم) لفاتورة التفصيل · Buffy (Freebuff)
+- [x] إضافة `lib/features/tailoring/presentation/utils/cutting_bill_thermal_receipt_pdf_builder.dart`: `ThermalPaperSize` (80 مم / 58 مم)، الثابت الافتراضي `kThermalReceiptDefaultSize = mm80`، `ThermalReceiptData` بمصنّعين `fromDetail` و`fromDraft`، ومولّد `buildCuttingBillThermalReceiptPdf` + `printCuttingBillThermalReceipt` بنص القالب المطلوب حرفياً (الترويسة، البيانات، جدول الموديل/المستفيد/العدد/الإجمالي، الإجمالي النهائي، الشكر، سطرا الإخلاء، التذييل).
+- [x] شاشة الاستعراض: خيارا «طباعة الكاشير — 80 مم» و«58 مم» داخل قائمة الطباعة الحالية فقط، دون قائمة التصدير، مع تسجيل نشاط `print`.
+- [x] نافذتا نجاح الإنشاء والتعديل: زر «طباعة الكاشير» بالمقاس الافتراضي 80مم وقائمة صغيرة لاختيار 58مم، تحت صلاحية `tailoring.print`، ولا تُغلق النافذة عند الطباعة.
+- [x] مساحة عمل الاعتماد: قائمة «طباعة الكاشير» (80/58 مم) للفواتير المحددة تحت صلاحية `prodApprovalPrint` مع تسجيل الطباعة عبر `recordPrinted`.
+- [x] اختبارات جديدة لمولّد الكاشير وبياناته، وتحديث اختبار قائمة الطباعة/التصدير في شاشة الاستعراض — `flutter analyze`: No issues found، والاختبارات الموجّهة: 38 ناجحاً.
+
+## [2026-12-19 02:01] إزالة كلمة «ثوب» من اسم الموديل في سند الكاشير · Buffy (Freebuff)
+- [x] `cutting_bill_thermal_receipt_pdf_builder.dart`: إضافة `_stripThobWord` لإزالة كلمة «ثوب» المنفردة من اسم الموديل في `ThermalReceiptData.fromDetail` و`fromDraft`.
+- [x] تحديث اختبارات مولّد سند الكاشير للتحقق من إزالة «ثوب» ومن سلامة الاسم بعد الإزالة.
+
+## [2026-12-19 04:39] تنفيذ خطة الطباعة التلقائية لفاتورة الكاشير (المراحل 1–7) · Buffy (Freebuff)
+- [x] **المرحلة 1 — الخادم والصلاحيات:** `app_config.print_settings_view` و`app_config.print_settings_update` في `PermissionCatalog.php` (الكتالوج 296 ⇒ 298)، وثوابت/قيم/مفاتيح الطباعة في `AppConfig.php` (`thermal_auto_print`, `thermal_paper_size`, `PRINT_KEYS`, `ALLOWED_PAPER_SIZES`)، ومساري `GET/PUT /app-config/print-settings` في `AppConfigController.php` + `routes/api.php`، ورفض المفتاحين في `PUT /app-config`. اختبارات جديدة في `AppConfigTest.php` وتصحيح عدّادات الكتالوج.
+- [x] **المرحلة 2 — قاعدة البيانات:** ملف `kyApp_API/database/oracle/19_thermal_auto_print.sql` (نمط CP-1256)، وإضافة الصفّين إلى `$settings` في `02_ibac_seed.php`. تشغيل البذر: `PERMISSIONS catalog=298 total=308` · `SETTINGS total=27` بعد تقديم تسلسل `SEQ_APP_PERMISSIONS` من 483 إلى 488.
+- [x] **المرحلة 3 — مرآة العميل والإعدادات:** أكواد الصلاحيتين في `permission_codes.dart` (+ التسميات)، حقلا `thermalAutoPrint`/`thermalPaperSize` في `AppConfigModel` (قراءة/كتابة/نسخ)، و`ApiConstants.appConfigPrintSettings`، و`updatePrintSettings` في المستودع و`savePrintSettings` في المزوّد، واختبارات النموذج و`ibac_test`.
+- [x] **المرحلة 4 — طبقة النقل والطباعة:** `ThermalPrinter` + `ThermalTransport` (بلوتوث/شبكة/Wi-Fi Direct)، `ThermalPrinterStore` (تخزين محلي في `SecureStorageService`: `ky_default_thermal_printer` و`ky_thermal_printers` تبقى بعد الخروج)، `esc_pos_raster_builder.dart` (تحويل RGBA إلى نقطية + أمر `GS v 0` + تقسيم الشرائح)، وسطاء TCP/بلوتوث/Wi-Fi Direct، `ThermalPrintService` (قائمة انتظار + `Printing.raster(dpi: 203)` + صفحة اختبار)، أذونات `AndroidManifest.xml`، وقناة `ky_apps/thermal_printer` في `MainActivity.kt` (SPP + WifiP2pManager).
+- [x] **المرحلة 5 — واجهة الإعدادات:** شاشة `invoice_print_settings_screen.dart` (اختيار الطابعة من المقترنة/الشبكة/الواي فاي دايركت + إدخال IP يدوي + اختبار الطباعة + قراءة/تعديل المقاس والمفتاح حسب `print_settings_update`)، وبطاقة «إعدادات الفواتير والطباعة» في `settings_section.dart` خلف `Perm.appConfigPrintSettingsView`.
+- [x] **المرحلة 6 — الربط عند الحفظ:** `create_invoice_screen.dart`: `_maybeAutoPrintThermal` بعد نجاح الحفظ/التعديل بلا فحص صلاحية + حارس `_lastAutoPrintedBillKey` + بديل `Printing.layoutPdf` عند غياب الطابعة أو فشل الاتصال + تلميح واضح، وزر نجاح الطباعة يستخدم المقاس المحفوظ من الإعدادات.
+- [x] **المرحلة 7 — التحقق والتوثيق:** `flutter analyze`: No issues found! · اختبارات Flutter الموجّهة: 50 ناجحة · اختبارات Laravel (`AppConfigTest|IbacCoreTest|TailoringTest`): 49 ناجحة (610 تأكيدات) · Pint نظيف · توثيق السجلات.
+
+## تعطّل بناء Kotlin (2026-12-19 05:23) — Buffy (Freebuff)
+- [x] سبب فشل `compileDebugKotlin`: `isWifiEnabled` و`groupCapability` واجهتان مخفيتان في Android SDK 36 ولا تظهران في مكتبات الترجمة.
+- [x] الإصلاح في `MainActivity.kt`: فحص تفعيل Wi-Fi عبر `WifiManager.isWifiEnabled` بدل `WifiP2pManager.isWifiEnabled`، واستبدال شرط `groupCapability` بحالة `WifiP2pDevice.CONNECTED`، وحذف الدالة المساعدة `groupCapabilityAsInt`.
+- [x] التحقق: `./gradlew :app:compileDebugKotlin` = BUILD SUCCESSFUL (مع تحذير deprecation فقط لـ `BluetoothAdapter.getDefaultAdapter`).
+
+## [2026-12-19 05:33] تحسين تصميم قسم إعدادات التطبيق كبطاقات · Buffy (Freebuff)
+- [x] إعادة تصميم `lib/features/employee_portal/presentation/screens/sections/settings_section.dart`: شبكة بطاقات عرضية متجاوبة (3 أعمدة / عمودان / عمود واحد) لكل قسم.
+- [x] كل بطاقة تعرض الأيقونة والعنوان ووصفاً مختصراً فقط دون خصائص المحتوى الداخلي: الاتصال بالخادم، تهيئة التطبيق، الفواتير والطباعة، الأمان والمصادقة، معلومات التطبيق.
+- [x] الحفاظ على بوابات الصلاحيات لكل بطاقة وعلى مسارات الانتقال الحالية، وحذف مكونات المجموعات القديمة غير المستخدمة.
+
+## [2026-12-19 05:37] تحسين تخطيط بطاقات الإعدادات · Buffy (Freebuff)
+- [x] `settings_section.dart`: السطر الأول يعرض أيقونة القسم ثم العنوان بجانبها ثم أيقونة الدخول (سهم)، والسطر الثاني يعرض الوصف المختصر.
+
+## تحسين نافذة اختيار الطابعة (2026-12-19 05:56) — Buffy (Freebuff)
+- [x] تحويل نافذة اختيار الطابعة من Bottom Sheet إلى نافذة منبثقة بالمنتصف (Dialog) بحد أقصى 560px عرضاً و82% من ارتفاع الشاشة.
+- [x] تقسيم النافذة إلى ثلاثة تبويبات: «بلوتوث» — «شبكة Wi-Fi/LAN» — «Wi-Fi Direct».
+- [x] تبويب البلوتوث يعرض أجهزة فئة الطباعة/التصوير فقط (BluetoothClass IMAGING)؛ وإن لم توجد يعرض جميع الأجهزة المقترنة مع تنبيه.
+- [x] التحقق: `flutter analyze` لا أخطاء في الملفات المعدلة (تحذير unused_import قديم في `cutting_bill_edit_screen.dart`)، و`:app:compileDebugKotlin` = BUILD SUCCESSFUL.
+
+## تحويل مقاس فاتورة الكاشير إلى قائمة منسدلة (2026-12-19 06:03) — Buffy (Freebuff)
+- [x] تغيير حقل «مقاس فاتورة الكاشير الافتراضية» من أزرار اختيار إلى قائمة منسدلة (Dropdown) في صف واحد: التسمية يميناً والقائمة يساراً.
+- [x] التحقق: `flutter analyze` بلا أخطاء في الملفات المعدلة (بقي تحذير `unused_import` غير المتعلق في `cutting_bill_edit_screen.dart`).
+
+## إصلاح تخطيط قسم مقاسات ومواصفات الموديل في اعتماد طلبات التفصيل (2026-12-19 07:19) — Buffy (Freebuff)
+- [x] إعادة بناء تخطيط قسم «مقاسات ومواصفات الموديل» في `approval_workspace_screen.dart`: عمودان متساويان للمقاسات وعمودان للمواصفات توزّعان بالتساوي على كامل مساحة القسم بدل `FittedBox` الذي كان يصغّر الشبكة ويحشرها في البداية.
+- [x] حقل «الملاحظة» أصبح آخر حقل في مجموعة المواصفات ويمتد على عرض عمودي المواصفات كاملاً، وبقية الحقول تتوزع على ارتفاع القسم بلا تمرير طولي أو جانبي.
+- [x] تطبيق نفس التخطيط في وضع التعديل عبر حقول مضغوطة (TextField/DropdownButton) داخل شبكة صفوف مرنة.
+- [x] جعل الشريط العلوي متجاوباً: نقل القوائم الثلاث إلى صف ثانٍ عند العرض < 900px لإصلاح فيض `DropdownButtonFormField` (17px).
+- [x] التحقق: `flutter analyze` على الملف = No issues found.
+
+## تعديل قالب سند الكاشير للفاتورة التفصيلية (2026-12-19 19:07) — Buffy (Freebuff)
+- [x] تجميع الأسطر بحسب المستفيد: سطر واحد لكل مستفيد مع جمع العدد والإجمالي، وإزالة عمود الموديل. الأعمدة الآن: المستفيد | العدد | الإجمالي.
+- [x] المستفيد الفارغ يعرض اسم العميل (في `fromDetail` و`fromDraft`).
+- [x] إصلاح الطباعة التلقائية: تصغير عرض الصورة النقطية إلى عرض رأس الطابعة (576 نقطة لورق 80مم و384 لـ58مم) لمنع القص والتشوه، وإصلاح غياب اسم المستفيد بالرجوع إلى اسم العميل.
+- [x] التحقق: `flutter test` للمولد ومسار ESC/POS = 15 ناجحة؛ `flutter analyze` بقي تحذير `unused_import` القديم فقط في `cutting_bill_edit_screen.dart`.
+
+## جدولة النسخ الاحتياطي التلقائي لقاعدة البيانات (2026-12-19 19:44) — Buffy (Freebuff)
+- [x] إنشاء جدول `APP_BACKUP_HISTORY` وتسلسل `SEQ_APP_BACKUP_HISTORY` لتسجيل كل عملية نسخ احتياطي ونتيجتها وحجم الملف.
+- [x] إنشاء الإجراء `APP_ACCOUNTS_BACKUP` الذي ينفذ تصدير Data Pump لمخطط `ACCOUNTS` إلى مجلد `PUBLIC_FILE` باسم `FULLEXPDP11_YYYYMMDD_HH24MI.DMP` وسجل `EXP_DATA11_YYYYMMDD_HH24MI.LOG` (مكافئ أمر `expdp system/axa@orcl schemas=accounts directory=PUBLIC_FILE ...`)، ويحتفظ بآخر 8 نسخ ناجحة ويحذف الأقدم تلقائياً.
+- [x] إنشاء المهمة المجدولة `APP_ACCOUNTS_BACKUP_JOB` عبر `DBMS_SCHEDULER` بتكرار `FREQ=MINUTELY; INTERVAL=30`.
+- [x] التحقق: تصدير فعلي ناجح (~291MB)؛ تشغيل المهمة عبر `DBMS_SCHEDULER.RUN_JOB` أعطى SUCCEEDED؛ اختبار التنظيف بآخر نسختين حذف الملفات الأقدم؛ التشغيل التالي 20:03:59. الملف المكافئ: `kyApp_API/database/oracle/20_auto_backup_accounts.sql`.
+
+## 2026-12-19 20:17 — Buffy (Freebuff)
+- [x] سند الكاشير: تثبيت كل سطر على ارتفاعه داخل `Stack` بدل `Column` حتى يبقى سطر الموظف وآخر الورقة وليس رأسها.
+- [x] سند الكاشير: فصل «الموظف» و«وقت الطباعة» في سطرين مستقلين في نهاية السند.
+- [x] سند الكاشير: إظهار الوقت بصيغة 12 ساعة مع ص/م في `formatThermalDateTime`.
+- [x] إعادة تسمية سطر تاريخ الفاتورة إلى «تاريخ الفاتورة».
+- [x] اختبارات: صيغة 12 ساعة (ص/م) وارتفاع الصفحة حسب عدد الأسطر — 11 ناجحة.
+- [ ] غير مختبَر: الطباعة على طابعة حرارية حقيقية.
+
+## 2026-12-19 20:32 — Buffy (Freebuff)
+- [x] إنشاء جدول `APP_BACKUP_HISTORY_5M` وتسلسل `SEQ_APP_BACKUP_HISTORY_5M` خاصين بنسخ الـ 5 دقائق (مستقلان عن نسخ الـ 30 دقيقة).
+- [x] إنشاء الإجراء `APP_ACCOUNTS_BACKUP_5M(p_keep DEFAULT 10)` الذي يصدّر مخطط `ACCOUNTS` إلى `PUBLIC_FILE` باسم `FULLEXPDP11_5M_YYYYMMDD_HH24MI.DMP` وسجل `EXP_DATA11_5M_YYYYMMDD_HH24MI.LOG`، ويحتفظ بآخر 10 نسخ ناجحة ويحذف الأقدم.
+- [x] إنشاء المهمة المجدولة `APP_ACCOUNTS_BACKUP_5M_JOB` بتكرار `FREQ=MINUTELY; INTERVAL=5` إلى جانب مهمة الـ 30 دقيقة `APP_ACCOUNTS_BACKUP_JOB`.
+- [x] التحقق: أول تشغيل مجدول في 20:30:45 نجح (SUCCEEDED) وأنتج ملف 291,471,360 بايت في 21 ثانية؛ التشغيل التالي 20:35:44؛ مهمة الـ 30 دقيقة ما زالت مفعّلة وتشغيلها القادم 20:33:59. الملف المكافئ: `kyApp_API/database/oracle/21_auto_backup_accounts_5min.sql`.
+## 2026-12-19 20:52 — Buffy (Freebuff)
+- [x] **إصلاح انزياح سند الكاشير يميناً وقص أطراف الأسطر:** `esc_pos_raster_builder.dart` يرسل الآن `ESC a 0` (محاذاة لليسار) و`GS L 0 0` (إلغاء الهامش الأيسر) قبل `GS v 0`، فلا يبقى أثر لمحاذاة أو هامش من مهمة طباعة سابقة.
+- [x] `thermal_print_service.dart`: `_sendPdf` يستقبل المقاس ويستخدم عرض الرأس الصحيح (576 لـ80مم، 384 لـ58مم)، ولا يكبّر صورة أصغر من عرض الرأس.
+- [x] `cutting_bill_thermal_receipt_pdf_builder.dart`: عرض التفاف النص أقل من عرض الصندوق بـ1.5 نقطة، و`Positioned` بعرض الصفحة الكامل (left/right = 0) بدل 2.
+- [x] تحديث الاختبار والتحقق: `flutter analyze` نظيف، و26 اختباراً ناجحاً. الطباعة على طابعة حقيقية لم تُختبر.
+
+
+## 2026-12-19 21:03 — Buffy (Freebuff)
+- [x] إزالة الجدول المكرر `APP_BACKUP_HISTORY_5M` والتسلسل `SEQ_APP_BACKUP_HISTORY_5M` نهائياً من قاعدة البيانات.
+- [x] إضافة عمود `BACKUP_TYPE` (`'30MIN'` / `'5MIN'`) إلى جدول السجل الوحيد `APP_BACKUP_HISTORY` ونقل سجلات الـ 5 دقائق إليه.
+- [x] تعديل الإجراءين `APP_ACCOUNTS_BACKUP` (30 دقيقة، يحتفظ بآخر 8 من نوع `30MIN`) و`APP_ACCOUNTS_BACKUP_5M` (5 دقائق، يحتفظ بآخر 10 من نوع `5MIN`) ليستخدما نفس الجدول ونفس التسلسل `SEQ_APP_BACKUP_HISTORY`، مع تنظيف كل نوع على حدة.
+- [x] التحقق: تشغيل مجدول 5 دقائق 21:00:44 نجح وسُجّل في الجدول المشترك؛ اختبار `APP_ACCOUNTS_BACKUP_5M(3)` أبقى آخر 3 نسخ 5 دقائق وحذف الأقدم ولم يمس أي صف 30MIN (بقيت 4)؛ الجدول القديم والتسلسل القديم لم يعودا موجودين؛ المهمتان مفعّلتان.
+- [x] تحديث الملفين `20_auto_backup_accounts.sql` و`21_auto_backup_accounts_5min.sql`.
+
+## 2026-12-19 â€” AutoClaw (coding)
+- [x] ط¥طµظ„ط§ط­ ظ†ط§ظپط°ط© ط§ط´ط¹ط§ط±ط§طھظٹ: طµظ†ط¯ظˆظ‚ ط§ظ„ظˆط§ط±ط¯ ظ„ظٹط³ ظ…ظ†ط­ط§ظ‹ ط¥ط¯ط§ط±ظٹط§ظ‹ — ط¥ط²ط§ظ„ط© permission:notifications.view ظ…ظ† GET /notifications/inbox ظپظٹ kyApp_API/routes/api.php (ظٹط¨ظ‚ظ‰ ط®ظ„ظپ uth:sanctum ظˆظ…ظ‚ظٹط¯ ط¨ظ€ TARGET_USER_ID).
+- [x] ط¥ط²ط§ظ„ط© ط¨ظˆط§ط¨طھظٹظ† can(Perm.notificationsView) طظˆظ„ ط¬ط±ط³ ط§ظ„ط¥ط´ط¹ط§ط±ط§طھ ظپظٹ employee_main_layout.dart (ط§ظ„ط´ط±ظٹط· ط§ظ„ط¹ظ„ظˆظٹ + ط§ظ„ظˆط¶ط¹ ط§ظ„ط¹ط±ظٹط¶)طŒ ظپط§ظ„ط¬ط±ط³ ظ…طھط§ط ظ„ظƒظ„ ظ…ط³طھط®ط¯ظ… ظ…ط³ط¬ظ‘ظ„.
+- [x] طھطط¯ظٹط« BusinessRoutesSealedTest.php: ط¥ط²ط§ظ„ط© طط§ظ„ط© ط§ظ„ط±ظپط¶ ط§ظ„ظ…ظ…ظ†ظˆط­ط©طŒ ظˆط¥ط¶ط§ظپط© pi/notifications/inbox ط¥ظ„ظ‰ ظ‚ط§ط¦ظ…ط© ط§ظ„ط¬ظ„ط³ط§طھ ط§ظ„ط°ط§طھظٹط© auth-only. ظ…ط³ط§ط± ط§ظ„ط¥ط¯ط§ط±ط© /services/notifications ط£طµظ„ط§ظ‹ ط؛ظٹط± ظ…طھط£ط«ط±.
+- [x] ط§ظ„طھطظ‚ظ‚: pint ظ†ط¸ظٹظپطŒ ط§ط®طھط¨ط§ط± BusinessRoutesSealedTest 8/8 ظ†ط§ط¬ط­طŒ flutter analyze ظ†ط¸ظٹظپ ط¹ط¯ط§ طھطط°ظٹط±ط§ظ‹ ظ‚ط¯ظٹظ…ط§ظ‹ ط³ط§ط¨ظ‚ط§ظ‹ (cutting_bill_edit_screen.dart)طŒ ظˆط¥ط®ظپط§ظ‚ط§طھ responsive_layout_test ط§ظ„ط³ط¨ط¹ ط£ط«ط¨طھطھ ط£ظ†ظ‡ط§ ظ‚ط¯ظٹظ…ط© (ط¨ط§ط³طھط¨ط¹ط§ط¯ ط§ظ„طھط؛ظٹظٹط± ظˆط¥ط¹ط§ط¯ط© ط§ظ„طھط´ط؛ظٹظ„).
+
+## 2026-12-19 22:27 — Buffy (Freebuff)
+- [x] تنفيذ ميزة «الحفظ التلقائي كمسودة» لنموذج إنشاء فواتير التفصيل فقط (خارج التعديل والاعتماد نهائياً).
+- [x] `tailoring_local_draft.dart` (جديد): موديل المسودة `TailoringLocalDraft` + فهرس `TailoringDraftIndexEntry` + `schemaVersion = 1` + تحويل الموديلات والقطع ذهاباً وإياباً.
+- [x] `tailoring_draft_store.dart` (جديد) في `lib/core/storage/`: `save/read/readLatest/listIndex/delete/purgeAll` فوق التخزين الآمن، قفل واحد للفهرس، سقف 5 مسودات (الأقدم يُحذف)، سقف 256KB، شفاء ذاتي للمسودة التالفة.
+- [x] `secure_storage_service.dart`: مفاتيح المسودات `ky_tailoring_draft_<id>` + `ky_tailoring_draft_index` (لا تُمس في `clearAll()`، ويمسحها `purgeEverything`).
+- [x] `create_invoice_form.dart`: `WidgetsBindingObserver` (paused/inactive/detached) + كتابة هادئة 1500ms مربوطة بنقطة `_markDirty` المركزية + `flushDraft` + التقاط/استرجاع كامل + حذف المسودة بعد نجاح الحفظ النهائي فقط.
+- [x] حوار الخروج في الإنشاء: ثلاثة خيارات (متابعة / إغلاق دون حفظ / حفظ كمسودة والخروج).
+- [x] `multi_invoice_host_screen.dart`: لكل نافذة `draftId` مستقل، النافذة الأولى تسترجع أجدد مسودة تلقائياً، حوار إغلاق/إغلاق الكل ثلاثة خيارات، وقائمة «المسودات» (فتح/حذف).
+- [x] `multi_invoice_rail.dart`: زر «المسودات» اختياري بجانب «نافذة جديدة».
+- [x] اختبار جديد `test/features/tailoring/tailoring_local_draft_test.dart` (6 اختبارات) + التحقق: `flutter analyze` لا أخطاء جديدة، ومجموعة إخفاقات اختبارات التفصيل مطابقة تماماً لما قبل التغيير (12 إخفاقاً قديماً)، والاختبارات الجديدة كلها ناجحة.
+
+## 2026-12-19 22:56 — Buffy (Freebuff)
+- [x] `multi_invoice_host_screen.dart`: فتح نافذة لكل مسودة محفوظة تلقائياً عند فتح واجهة النوافذ (الأجدد أولاً)، وتسمية التبويب باسم العميل من الفهرس، والبدء على أحدث مسودة.
+- [x] إزالة زر «المسودات» من الشريط الجانبي وحذف حوار قائمة المسودات (`_openDrafts`) — المسودات تظهر كتبويبات مباشرة.
+- [x] إن لم يكفِ المتسع لكل المسودات تُزال نافذة البداية الفارغة (سقف النوافذ 5 كما هو).
+- [x] التحقق: `flutter analyze` للملف نظيف؛ `multi_invoice_host_test.dart` 6 ناجحة و4 إخفاقات مطابقة تماماً لما قبل التغيير (تحقق بـ`git stash`)، و`tailoring_local_draft_test.dart` 6/6. لم يُجرَّب على جهاز حقيقي.
+
+## [2026-12-19 23:19] إصدار v1.2.4+7 · Codebuff Agent
+- [x] رفع الإصدار في `pubspec.yaml` من `1.2.3+6` إلى `1.2.4+7` (versionCode 7، يتجاوز 1.2.3).
+- [x] حذف الملف المؤقت الفارغ `0.30.0` من جذر المشروع.
+- [x] إزالة استيراد غير مستخدم في `cutting_bill_edit_screen.dart` حتى أصبح `flutter analyze` نظيفاً (`No issues found!`).
+- [x] بناء 4 نسخ release موقّعة (arm64-v8a · armeabi-v7a · x86_64 · universal) والتحقق من التوقيع والبيانات.
+- [x] أرشفة في `release_artifacts/v1.2.4+7` مع `mapping-v1.2.4.txt`.
+
+## 2026-12-20 15:57 — Buffy (Freebuff)
+- [x] إصلاح عدم مسح مسودة الفاتورة بعد حفظها في `create_invoice_form.dart`: `dispose()` كان يعيد كتابة المسودة لأن `_dirty` يبقى true بعد الحفظ.
+- [x] إضافة `_draftFinalized` يُرفع في `_discardDraft()` ويمنع الكتابة الهادئة والفلاش ودورة الحياة و`dispose` من إعادة إنشاء المسودة.
+- [x] التحقق: `flutter analyze` للملف نظيف · `tailoring_local_draft_test.dart` 6/6 · لم يُجرَّب على جهاز حقيقي.
+
+## 2026-12-20 17:16 — Buffy (Freebuff)
+- [x] تمييز نص البحث المطابق داخل بطاقات نافذة «مقاسات سابقة» في `tailoring_model_dialogs.dart`: النص المطابق يصبح بخط عريض `w900` ولون غامق (`AppColors.textPrimary`) مع خلفية تحذيرية شفافة لتباين قوي، عبر دالة `_highlightedText`.
+- [x] التحقق: `flutter analyze` للملف نظيف. لم يُجرَّب بصرياً على جهاز.
+- [x] لا تغيير في الخادم ولا في قاعدة البيانات.
+
+## 2026-12-20 â€” AutoClaw (coding)
+- [x] ط§ط¯ط¹ط§ط، ط§ط´ط¹ط§ط±ط§طھ ظ…ط³طھط®ط¯ظ…ظٹظ† ط¢ط®ط±ظٹظ† ظپظٹ ظ†ط§ظپط°ط© ط§ط´ط¹ط§ط±ط§طھظٹ: ط§ظ„ط«ط¨ظˆطھ ط£ظ† ط§ظ„ط®ط§ط¯ظ… ظ…ط¹ط²ظˆظ„ (ط§ط³طھط¯ط¹ط§ط، HTTP ظپط¹ظ„ظٹ ط¨ط«ظ„ط§ط« ط¬ظ„ط³ط§طھ ظ…ط®طھظ„ظپط© ط£ط¹ط§ط¯ ظ„ظƒظ„ ط¬ظ„ط³ط© طµظپظˆظپ TARGET_USER_ID ط§ظ„ط®ط§طµط© ط¨ظ‡ط§ ظپظ‚ط·)ط› ط§ظ„ط³ط¨ط¨ ط§ظ„ظپط¹ظ„ظٹ ظƒط§ط´ Riverpod ط§ظ„ط¯ط§ط¦ظ… 
+otificationsProvider ط§ظ„ط°ظٹ ظٹط­طھظپط¸ ط¨ظ‚ط§ط¦ظ…ط© ط§ظ„ظ…ط³طھط®ط¯ظ… ط§ظ„ط³ط§ط¨ظ‚ ط¹ظ„ظ‰ ظ†ظپط³ ط§ظ„ط¬ظ‡ط§ط² ط¨ط¹ط¯ طھط³ط¬ظٹظ„ ط§ظ„ط®ط±ظˆط¬.
+- [x] ط§ظ„ط¥طµظ„ط§ط­: 
+otificationsProvider ط£طµط¨ط­ utoDispose ظˆظ…ط±طھط¨ط·ط§ظ‹ ط¨ظ…ط¹ط±ظ‘ظپ ط§ظ„ظ…ط³طھط®ط¯ظ… ط§ظ„ط­ط§ظ„ظٹ (uthNotifierProvider.select) ظپطھط³ط¬ظٹظ„ ط§ظ„ط¯ط®ظˆظ„/ط§ظ„ط®ط±ظˆط¬ ظٹط¹ظٹط¯ ط¨ظ†ط§ط¦ظ‡طŒ ظ…ط¹ طھطµظپظٹط© ط¯ظپط§ط¹ظٹط© ط¨ظ€ 	argetUserId ط¬ط¯ظٹط¯ ظپظٹ AppNotificationModel.
+- [x] ط§ط®طھط¨ط§ط± ط¬ط¯ظٹط¯ 	est/features/notifications/app_notification_model_test.dart (3 ط­ط§ظ„ط§طھ طھط­ظ„ظٹظ„ TARGET_USER_ID) â€” ظ†ط§ط¬ط­طŒ ظˆlutter analyze ظ†ط¸ظٹظپ ط¨ط¯ظˆظ† ط£ظٹ ظ…ط´ط§ظƒظ„.
+- [x] طھظ†ط¸ظٹظپ ط¢ط«ط§ط± ط§ظ„طھط´ط®ظٹطµ: ط­ط°ظپ طھظˆظƒظ†ط§طھ debug-inbox-test ظ…ظ† PERSONAL_ACCESS_TOKENSطŒ ط¥ظٹظ‚ط§ظپ ط§ظ„ط®ط§ط¯ظ… ط§ظ„ظ…ط¤ظ‚طھطŒ ط­ط°ظپ ط§ظ„ط³ظƒط±ط¨طھ ط§ظ„ظ…ط¤ظ‚طھ.
+
+## 2026-12-20 18:05 — Buffy (Freebuff)
+- [x] تنفيذ خطة «واجهات الخياطين في خط الإنتاج» كملفات مستقلة بالكامل: خلفية Laravel في `kyApp_API/app/Support/Production/TailorLine/` + متحكمات `TailorDeliveryController` و`TailorReceiptController` و`TailorTransferController` + مسارات `/api/production/tailor-*` بأكواد الصلاحيات الموجودة.
+- [x] واجهات Flutter جديدة تحت `lib/features/tailoring_line/` (3 شاشات + منتقي أقسام + شاشة القسم + منتقي الخياط + حوار سبب التحويل + مولّدا PDF للتقارير + النماذج والمستودع والمزوّدات).
+- [x] مداخل جديدة: بطاقة «خط الخياطين» في شاشة التفصيل واختصار `tailor.line` في الرئيسية، وإخفاء محطات الخياطين المخططة من منتقي القص (D3) دون مساس بسلوك القص.
+- [x] إصلاح بوابة إلغاء التسليم في شاشة تسليم الخياط لتستخدم `prod_to_tailor.undo` (D7) مع إبقاء خلل إزاحة عمود جدول التحويل كما هو مطلوب.
+- [x] اختبارات العميل: `test/features/tailoring_line/` (5 ملفات، 39 اختباراً ناجحاً) وتحديث `section_picker_test.dart` و`home_catalog_test.dart`.
+- [x] اختبارات الخادم: `ProductionTailorDeliveryTest` و`ProductionTailorReceiptTest` و`ProductionTailorTransferTest` و`TailorLinePolicyTest` + توسيع `BusinessRoutesSealedTest` للمسارات الـ22؛ `pint` نظيف والاختبارات المستهدفة 28/28 ناجحة.
+- [ ] ملاحظة: فشلان سابقان في `home_catalog_test.dart` (`tailoring.edit` وعدد بطاقات `defaultOn`) موجودان قبل هذه المهمة ولم يُعدّلا لأنهما خارجها.
+
+## 2026-12-20 18:40 — Buffy (Freebuff)
+- [x] ضم محطات الخياطين الثلاث إلى خط الإنتاج: `to_tailor` و`from_tailor` و`tailor_transfer` أصبحت `available: true` بأنواع delivery/receipt/transfer في `production_sections.dart`.
+- [x] توجيه `ProductionSectionScreen` للمحطات الثلاث إلى شاشات الخياطين الجديدة `TailorDeliveryScreen` و`TailorReceiptScreen` و`TailorTransferScreen`.
+- [x] إلغاء الفصل: حذف بطاقة «خط الخياطين» من شاشة التفصيل واختصار `tailor.line` من الرئيسية وحذف `tailor_line_launcher_screen.dart`، وإعادة إظهار المحطات الثلاث في منتقي أقسام خط الإنتاج.
+- [x] تحديث الاختبارات: `production_models_test` (7 أقسام منفّذة من 8) و`section_picker_test` (المدير يرى الأقسام الثمانية) وإرجاع `home_catalog_test` لحالته. `flutter analyze` نظيف واختبارات `production_line` و`tailoring_line` ناجحة عدا 3 إخفاقات قديمة في `approval_workspace_screen_test`.
+
+## [2026-12-21] - صلاحية جديدة «اضافه عربون للفاتوره» وربطها بحقول العربون
+- [x] إضافة كود الصلاحية 	ailoring.deposit_manage إلى كتالوج الصلاحيات في الخادم (PermissionCatalog) والعميل (permission_codes.dart) مع التسمية العربية «اضافه عربون للفاتوره».
+- [x] إخفاء حقول العربون (العربون/المتبقي/حساب دائن/حساب العربون/رقم الحوالة) في نموذج إنشاء وتعديل فاتورة التفصيل عن من لا يملك الصلاحية، ومنع قفز التركيز إليها، وحذف سطري العربون/المتبقي من ملخص تأكيد الحفظ.
+- [x] حجب على الخادم: الإنشاء بلا الصلاحية يرفض أي عربون موجب 403، والتعديل يرفض أي تغيير لقيم العربون المحفوظة 403.
+- [ ] تنفيذ بذر الصف الجديد في APP_PERMISSIONS عبر php database/oracle/02_ibac_seed.php ثم منح الصلاحية من شاشة الإدارة.
+
+## 2026-12-20 19:20 — Buffy (Freebuff)
+- [x] حذف نافذة أقسام الخياطين نهائياً: حذف `tailor_sections_picker_dialog.dart` و`tailor_sections_shortcut.dart` و`tailor_section_screen.dart` و`domain/tailor_sections.dart` واختبار المنتقي الخاص.
+- [x] شاشات الخياطين الثلاث تستخدم الآن منتقي أقسام خط الإنتاج `showProductionSectionPicker` وزر `ProductionSectionsShortcut` و`ProductionSectionsBackGuard` و`ProductionSectionExitMixin`، وعند الرجوع أو تبديل القسم تظهر نافذة أقسام خط الإنتاج فقط.
+- [x] حذف اسم «خط الخياطين» من الشيفرة والتعليقات في Flutter وLaravel (استُبدل بـ«أقسام الخياطين في خط الإنتاج»).
+- [x] التحقق: `flutter analyze` نظيف واختبارات `tailoring_line` + منتقي خط الإنتاج + سجل الأقسام = 48 ناجحة.
+
+## 2026-12-21 — Buffy (Freebuff)
+- [x] عند فتح نافذة «المقاسات السابقة» من محرر الموديل مع اسم مستفيد مكتوب: يُحمَّل الاسم تلقائياً في خانة البحث تمييزاً للنتائج المطابقة (حتى عندما تكون القائمة المعروضة نتيجة بحث الخادم أصلاً بلا إعادة بحث).
+- [x] إضافة معامل `runInitialSearch` في `_PreviousModelsBody` كي لا يُعاد إرسال البحث عبر الخادم عند الفتح إلا في حالة قائمة «كل المقاسات» البديلة.
+
+
+++ b/todo.md
+
 - [x] (2026-12-06 03:12:45) إصلاح عرض اسم التطبيق في شريط العنوان بـ `employee_main_layout.dart` عبر قراءة `appConfigNotifierProvider` بدلاً من الوصول الساكن الخاطئ `AppConfigModel.appName`
 
 - [x] (2026-12-06 03:30:32) إضافة زر فتح وإغلاق اللوحة الجانبية في الشريط العلوي لوضع الأجهزة اللوحية وسطح المكتب في `employee_main_layout.dart`

@@ -6,6 +6,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/permission_gate.dart';
 import 'config/service_config_screen.dart';
 import 'jobs/jobs_list_screen.dart';
+import 'messaging/notifications_log_screen.dart';
 import 'messaging/sms_log_screen.dart';
 import 'messaging/whatsapp_log_screen.dart';
 import 'providers/providers_list_screen.dart';
@@ -46,6 +47,14 @@ class ServicesDashboardScreen extends ConsumerWidget {
         color: const Color(0xFF10B981),
         code: Perm.whatsappView,
         push: () => const WhatsappLogScreen(),
+      ),
+      _ServiceTile(
+        title: 'الإشعارات',
+        subtitle: 'طابور وأرشيف الإشعارات الفورية وإعداداتها',
+        icon: Icons.notifications_active_outlined,
+        color: const Color(0xFF0EA5E9),
+        code: Perm.notificationsView,
+        push: () => const NotificationsLogScreen(),
       ),
       _ServiceTile(
         title: 'إعدادات الخدمات',

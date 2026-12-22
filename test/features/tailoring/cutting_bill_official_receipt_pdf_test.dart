@@ -152,14 +152,14 @@ void main() {
     });
 
     test('no letterhead and no footer reach the card', () async {
-      // الترويسة والتذييل حُذفا: لا اسم الشركة ولا «الكبودي» ولا توقيعات المحاسب appear
+      // الترويسة والتذييل حُذفا: لا اسم الشركة ولا «الديرمان» ولا توقيعات المحاسب appear
       // The header and footer are gone: neither the company name nor the signature block.
       final text = String.fromCharCodes(
         await buildCuttingBillOfficialReceiptPdf(detail: sample()),
       );
 
       expect(text, isNot(contains(letterhead.companyName)));
-      expect(text, isNot(contains('الكبودي')));
+      expect(text, isNot(contains('الديرمان')));
       expect(text, isNot(contains('المحاسب')));
       expect(text, isNot(contains('أمين الصندوق')));
     });

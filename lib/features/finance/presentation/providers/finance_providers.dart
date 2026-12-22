@@ -11,6 +11,7 @@ import '../../data/models/finance_reference_model.dart';
 import '../../data/models/finance_search_result_model.dart';
 import '../../data/models/journal_entry_model.dart';
 import '../../data/models/voucher_model.dart';
+import '../../data/models/worker_account_model.dart';
 import '../../data/repositories/finance_repository.dart';
 
 final financeRepositoryProvider = Provider<FinanceRepository>((ref) {
@@ -259,10 +260,33 @@ class VouchersNotifier extends FinancePagedNotifier<VoucherSummary> {
   );
 }
 
+class WorkerWithdrawalsNotifier extends FinancePagedNotifier<VoucherSummary> {
+  @override
+  Object identity(VoucherSummary item) => item.key;
+
+  @override
+  Future<FinancePage<VoucherSummary>> fetchPage(
+    FinanceRepository repository,
+    FinanceListQuery query,
+    int page,
+    CancelToken token,
+  ) => repository.fetchWorkerWithdrawals(
+    query: query,
+    page: page,
+    limit: FinancePagedNotifier.pageSize,
+    cancelToken: token,
+  );
+}
+
 final vouchersProvider = NotifierProvider.autoDispose
     .family<VouchersNotifier, FinanceListState<VoucherSummary>, VoucherListKey>(
       VouchersNotifier.new,
     );
+
+final workerWithdrawalsProvider = NotifierProvider.autoDispose<
+  WorkerWithdrawalsNotifier,
+  FinanceListState<VoucherSummary>
+>(WorkerWithdrawalsNotifier.new);
 
 final financeReferenceProvider = FutureProvider.autoDispose<FinanceReference>((
   ref,
@@ -287,6 +311,14 @@ final voucherDetailProvider = FutureProvider.autoDispose
       return repository.fetchVoucher(key, cancelToken: token);
     });
 
+final workerWithdrawalDetailProvider = FutureProvider.autoDispose
+    .family<VoucherDetail, ({int no, int year})>((ref, key) {
+      final repository = ref.watch(financeRepositoryProvider);
+      final token = CancelToken();
+      ref.onDispose(token.cancel);
+      return repository.fetchWorkerWithdrawal(key.no, key.year, cancelToken: token);
+    });
+
 /// Lookup sheets supply their debounced text; closing a sheet cancels its requests.
 final financeAccountsProvider = FutureProvider.autoDispose
     .family<List<FinanceAccount>, String>((ref, query) {
@@ -295,6 +327,12 @@ final financeAccountsProvider = FutureProvider.autoDispose
       ref.onDispose(token.cancel);
       return repository.fetchAccounts(query, cancelToken: token);
     });
+final financeWorkerAccountsProvider = FutureProvider.autoDispose<List<WorkerAccount>>((ref) {
+  final repository = ref.watch(financeRepositoryProvider);
+  final token = CancelToken();
+  ref.onDispose(token.cancel);
+  return repository.fetchWorkerAccounts(cancelToken: token);
+});
 final financeCustomersProvider = FutureProvider.autoDispose
     .family<List<FinanceCustomer>, String>((ref, query) {
       final repository = ref.watch(financeRepositoryProvider);

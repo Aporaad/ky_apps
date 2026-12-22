@@ -39,8 +39,9 @@ class SalesReportsScreen extends ConsumerStatefulWidget {
 class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
   bool _busy = false;
 
-  ReportLetterheadInfo _letterhead() =>
-      ReportLetterheadInfo.fromConfig(ref.read(appConfigNotifierProvider).config);
+  ReportLetterheadInfo _letterhead() => ReportLetterheadInfo.fromConfig(
+    ref.read(appConfigNotifierProvider).config,
+  );
 
   @override
   void initState() {
@@ -48,20 +49,24 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
     // لا تقرير بعد — يُفتح حوار المعطيات أول مرة فقط.
     // No report yet — the params dialog opens only on the first build.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && ref.read(salesReportProvider).report == null) _openParams();
+      if (mounted && ref.read(salesReportProvider).report == null)
+        // ignore: curly_braces_in_flow_control_structures
+        _openParams();
     });
   }
 
   Future<void> _openParams() async {
-    final options = ref.read(salesInvoiceFilterOptionsProvider).value ??
+    final options =
+        ref.read(salesInvoiceFilterOptionsProvider).value ??
         SalesFilterOptions.empty;
     if (!mounted) return;
     final params = await showDialog<SalesReportParams>(
       context: context,
-      builder: (_) => SalesReportParamsDialog(
-        options: options,
-        initial: ref.read(salesReportProvider).params,
-      ),
+      builder:
+          (_) => SalesReportParamsDialog(
+            options: options,
+            initial: ref.read(salesReportProvider).params,
+          ),
     );
     if (params == null) return;
     await ref.read(salesReportProvider.notifier).run(params);
@@ -82,8 +87,10 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text('تقارير المبيعات',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+        title: const Text(
+          'تقارير المبيعات',
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+        ),
         actions: [
           IconButton(
             onPressed: _openParams,
@@ -106,12 +113,16 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
                 enabled: !_busy,
                 tooltip: 'تصدير',
                 icon: const Icon(Icons.ios_share_rounded, size: 21),
-                onSelected: (v) =>
-                    v == 'pdf' ? _exportPdf(state.report!) : _exportExcel(state.report!),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'pdf', child: Text('تصدير PDF')),
-                  PopupMenuItem(value: 'excel', child: Text('تصدير Excel')),
-                ],
+                onSelected:
+                    (v) =>
+                        v == 'pdf'
+                            ? _exportPdf(state.report!)
+                            : _exportExcel(state.report!),
+                itemBuilder:
+                    (_) => const [
+                      PopupMenuItem(value: 'pdf', child: Text('تصدير PDF')),
+                      PopupMenuItem(value: 'excel', child: Text('تصدير Excel')),
+                    ],
               ),
             ),
         ],
@@ -129,8 +140,10 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
           children: [
             CircularProgressIndicator(),
             SizedBox(height: 14),
-            Text('جارٍ إنشاء التقرير...',
-                style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
+            Text(
+              'جارٍ إنشاء التقرير...',
+              style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+            ),
           ],
         ),
       );
@@ -143,18 +156,26 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.wifi_off_rounded, size: 52, color: AppColors.error),
+              const Icon(
+                Icons.wifi_off_rounded,
+                size: 52,
+                color: AppColors.error,
+              ),
               const SizedBox(height: 14),
-              Text(state.error!,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+              Text(
+                state.error!,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              ),
               const SizedBox(height: 16),
               ElevatedButton.icon(
                 onPressed: _openParams,
                 icon: const Icon(Icons.tune_rounded),
                 label: const Text('إعادة المعطيات'),
                 style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                ),
               ),
             ],
           ),
@@ -169,24 +190,38 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.query_stats_rounded, size: 56, color: AppColors.textMuted),
+              const Icon(
+                Icons.query_stats_rounded,
+                size: 56,
+                color: AppColors.textMuted,
+              ),
               const SizedBox(height: 14),
-              Text('أدخل معطيات التقرير',
-                  style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary)),
+              Text(
+                'أدخل معطيات التقرير',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                ),
+              ),
               const SizedBox(height: 6),
-              Text('اختر المدة والعوامل لعرض إحصاءات المبيعات.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
+              Text(
+                'اختر المدة والعوامل لعرض إحصاءات المبيعات.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: AppColors.textSecondary,
+                ),
+              ),
               const SizedBox(height: 16),
               ElevatedButton.icon(
                 onPressed: _openParams,
                 icon: const Icon(Icons.tune_rounded),
                 label: const Text('إدخال المعطيات'),
                 style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                ),
               ),
             ],
           ),
@@ -203,7 +238,7 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
       onRefresh: () => ref.read(salesReportProvider.notifier).rerun(),
       child: ReportZoomView(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 20),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -213,7 +248,7 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
                   child: LinearProgressIndicator(minHeight: 2.5),
                 ),
               SalesReportStats(summary: report.summary),
-              const SizedBox(height: 10),
+              const SizedBox(height: 5),
               SalesSectionCard(
                 title: 'التوزيع حسب نوع الفاتورة والفئة',
                 icon: Icons.donut_small_rounded,
@@ -280,8 +315,10 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
                 icon: Icons.bar_chart_rounded,
                 trailing: _PeriodSelector(
                   selected: selectedPeriod,
-                  onSelected: (p) =>
-                      ref.read(salesReportProvider.notifier).changePeriodType(p),
+                  onSelected:
+                      (p) => ref
+                          .read(salesReportProvider.notifier)
+                          .changePeriodType(p),
                 ),
                 child: SalesBarChart(
                   bars: [
@@ -294,7 +331,8 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
               if (showMainGroups) ...[
                 const SizedBox(height: 10),
                 SalesSectionCard(
-                  title: 'المجموعات الرئيسية (${report.mainGroupsStats.length})',
+                  title:
+                      'المجموعات الرئيسية (${report.mainGroupsStats.length})',
                   icon: Icons.category_rounded,
                   child: SalesDataTable(
                     columns: const [
@@ -307,11 +345,7 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
                     emptyMessage: 'لا توجد بيانات للمجموعات الرئيسية',
                     rows: [
                       for (final g in report.mainGroupsStats)
-                        [
-                          g.name,
-                          '${g.salesCount}',
-                          salesNumber(g.netAmount),
-                        ],
+                        [g.name, '${g.salesCount}', salesNumber(g.netAmount)],
                     ],
                   ),
                 ),
@@ -332,11 +366,7 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
                     emptyMessage: 'لا توجد بيانات للمجموعات الفرعية',
                     rows: [
                       for (final g in report.subGroupsStats)
-                        [
-                          g.name,
-                          '${g.salesCount}',
-                          salesNumber(g.netAmount),
-                        ],
+                        [g.name, '${g.salesCount}', salesNumber(g.netAmount)],
                     ],
                   ),
                 ),
@@ -368,16 +398,20 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
                   ],
                   flexes: const [1.3, 1.5, 2.6, 1.2, 1.2, 1.2, 1.3],
                   linkColumns: const {0},
-                  maxVisibleRows: 50,
+                  maxVisibleRows: 15,
                   emptyMessage: 'لا توجد فواتير ضمن المعطيات المحددة',
                   onCellTap: (rowIndex, _) {
                     final r = report.rows[rowIndex];
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => SalesInvoiceViewScreen(
-                          billKey: SalesBillKey(billNo: r.billNo, year: r.year),
-                        ),
+                        builder:
+                            (_) => SalesInvoiceViewScreen(
+                              billKey: SalesBillKey(
+                                billNo: r.billNo,
+                                year: r.year,
+                              ),
+                            ),
                       ),
                     );
                   },
@@ -393,7 +427,15 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
                         r.paymentStatus?.label ?? '—',
                       ],
                   ],
-                  rightAlign: const [false, false, true, false, false, false, false],
+                  rightAlign: const [
+                    false,
+                    false,
+                    true,
+                    false,
+                    false,
+                    false,
+                    false,
+                  ],
                   footer: [
                     'المجموع',
                     '${report.rows.length} فواتير',
@@ -429,12 +471,13 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => SalesReturnViewScreen(
-                          returnKey: SalesReturnKey(
-                            returnNo: r.returnNo,
-                            year: r.year,
-                          ),
-                        ),
+                        builder:
+                            (_) => SalesReturnViewScreen(
+                              returnKey: SalesReturnKey(
+                                returnNo: r.returnNo,
+                                year: r.year,
+                              ),
+                            ),
                       ),
                     );
                   },
@@ -450,16 +493,30 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
                         r.billTypeLabel,
                       ],
                   ],
-                  rightAlign: const [false, false, true, false, false, false, false],
+                  rightAlign: const [
+                    false,
+                    false,
+                    true,
+                    false,
+                    false,
+                    false,
+                    false,
+                  ],
                   footer: [
                     'المجموع',
                     '${report.returnRows.length} مردودات',
                     '—',
                     salesNumber(
-                      report.returnRows.fold<double>(0, (s, r) => s + (r.total ?? 0)),
+                      report.returnRows.fold<double>(
+                        0,
+                        (s, r) => s + (r.total ?? 0),
+                      ),
                     ),
                     salesNumber(
-                      report.returnRows.fold<double>(0, (s, r) => s + (r.discount ?? 0)),
+                      report.returnRows.fold<double>(
+                        0,
+                        (s, r) => s + (r.discount ?? 0),
+                      ),
                     ),
                     salesNumber(report.summary.returnsTotal),
                     '—',
@@ -503,7 +560,9 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
         params: params,
       );
       await Printing.sharePdf(
-          bytes: bytes, filename: 'sales-report-${SalesExporter.stamp()}.pdf');
+        bytes: bytes,
+        filename: 'sales-report-${SalesExporter.stamp()}.pdf',
+      );
       ref.read(salesRepositoryProvider).recordReportActivity(action: 'export');
     } catch (_) {
       _showMessage('تعذّر تصدير الملف');
@@ -533,7 +592,9 @@ class _SalesReportsScreenState extends ConsumerState<SalesReportsScreen> {
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 }
 
@@ -568,9 +629,10 @@ class _PeriodSelector extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
-                  color: selected == item.key
-                      ? AppColors.primary
-                      : Colors.transparent,
+                  color:
+                      selected == item.key
+                          ? AppColors.primary
+                          : Colors.transparent,
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
@@ -578,9 +640,10 @@ class _PeriodSelector extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.bold,
-                    color: selected == item.key
-                        ? Colors.white
-                        : AppColors.textSecondary,
+                    color:
+                        selected == item.key
+                            ? Colors.white
+                            : AppColors.textSecondary,
                   ),
                 ),
               ),

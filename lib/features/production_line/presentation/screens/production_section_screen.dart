@@ -9,11 +9,16 @@ import '../../data/models/production_models.dart';
 import '../../domain/production_sections.dart';
 import '../providers/production_line_providers.dart';
 import '../widgets/production_widgets.dart';
+import '../widgets/production_sections_shortcut.dart';
 import '../widgets/section_picker_dialog.dart';
-import 'approval/approval_list_screen.dart';
+import 'approval/approval_workspace_screen.dart';
 import 'cutting_delivery_screen.dart';
+import 'cutting_transfer_screen.dart';
 import 'cutting_receipt_screen.dart';
 import 'production_pieces_sheet.dart';
+import '../../../tailoring_line/presentation/screens/tailor_delivery_screen.dart';
+import '../../../tailoring_line/presentation/screens/tailor_receipt_screen.dart';
+import '../../../tailoring_line/presentation/screens/tailor_transfer_screen.dart';
 
 /// شاشة محطة إنتاج — قائمة فواتير، عاملون، تحديد، وعملية واحدة
 /// A production station screen — invoice list, workers, selection and one action.
@@ -27,8 +32,8 @@ class ProductionSectionScreen extends ConsumerStatefulWidget {
       _ProductionSectionScreenState();
 }
 
-class _ProductionSectionScreenState
-    extends ConsumerState<ProductionSectionScreen> {
+class _ProductionSectionScreenState extends ConsumerState<ProductionSectionScreen>
+    with ProductionSectionExitMixin<ProductionSectionScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
   final Set<int> _selected = {};
 
@@ -47,11 +52,15 @@ class _ProductionSectionScreenState
 
   @override
   Widget build(BuildContext context) {
-    // الاعتماد والتسليم للقص والاستلام من القص لها شاشات مخصّصة، فلا تمر من القالب العام.
-    // Approval, cutting delivery and cutting receipt have dedicated screens; this shell never renders them.
-    if (section.id == 'approval') return const ApprovalListScreen();
+    // الاعتماد والتسليم والاستلام والتحويل للقص لها شاشات مخصّصة خارج القالب العام.
+    // Approval, cutting delivery/receipt and cutter transfer have dedicated screens outside this shell.
+    if (section.id == 'approval') return const ApprovalWorkspaceScreen();
     if (section.id == 'to_cut') return const CuttingDeliveryScreen();
     if (section.id == 'from_cut') return const CuttingReceiptScreen();
+    if (section.id == 'cut_transfer') return const CuttingTransferScreen();
+    if (section.id == 'to_tailor') return const TailorDeliveryScreen();
+    if (section.id == 'from_tailor') return const TailorReceiptScreen();
+    if (section.id == 'tailor_transfer') return const TailorTransferScreen();
 
     final auth = ref.watch(authNotifierProvider);
 
@@ -103,16 +112,15 @@ class _ProductionSectionScreenState
             onPressed: _refreshAll,
             icon: const Icon(Icons.refresh_rounded, size: 20),
           ),
-          IconButton(
-            tooltip: 'تبديل القسم',
-            onPressed: _switchSection,
-            icon: const Icon(Icons.grid_view_rounded, size: 20),
-          ),
+          ProductionSectionsShortcut(onPressed: _openSectionPicker),
           const SizedBox(width: 4),
         ],
       ),
-      body: Column(
-        children: [
+      body: ProductionSectionsBackGuard(
+        onBack: _openSectionPicker,
+        canPop: canExitProduction,
+        child: Column(
+          children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
             child: Column(
@@ -207,6 +215,7 @@ class _ProductionSectionScreenState
               ),
             ),
         ],
+        ),
       ),
     );
   }
@@ -709,6 +718,7 @@ class _ProductionSectionScreenState
           items: items,
         ),
       ),
+      ProductionSectionKind.transfer => null,
       ProductionSectionKind.planned => null,
     };
 
@@ -755,19 +765,25 @@ class _ProductionSectionScreenState
     }
   }
 
-  Future<void> _switchSection() async {
-    final picked = await showProductionSectionPicker(context);
+  Future<void> _openSectionPicker() async {
+    final result = await showProductionSectionPicker(context);
+    if (!mounted || result == null) return;
+    if (result.exitToTailoring) {
+      exitProductionSection();
+      return;
+    }
+    final picked = result.section!;
+    if (picked.id == section.id) return;
 
-    if (!mounted || picked == null || picked.id == section.id) return;
-
-    await Navigator.of(context).pushReplacement(
+    Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (_) => picked.id == 'approval'
-            ? const ApprovalListScreen()
+            ? const ApprovalWorkspaceScreen()
             : ProductionSectionScreen(section: picked),
       ),
     );
   }
+
 }
 
 String _isoDate(DateTime date) {

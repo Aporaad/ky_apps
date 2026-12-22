@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import '../../../../core/constants/api_constants.dart';
+import '../../../../core/network/app_exception.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/storage/secure_storage_service.dart';
 import '../models/auth_response.dart';
@@ -150,7 +151,10 @@ class AuthRepository {
         return _enrollmentFrom(response.data);
       } on DioException catch (e) {
         lastError = e;
-        if (!_isRetriable(e) || attempt == _enrollmentAttempts) break;
+        if (!AppException.isTransientNetwork(e) ||
+            attempt == _enrollmentAttempts) {
+          break;
+        }
         await Future<void>.delayed(_enrollmentRetryDelay);
       } catch (_) {
         return const BiometricEnrollmentResult.failed(
@@ -161,21 +165,6 @@ class AuthRepository {
     }
 
     return _enrollmentFailure(lastError);
-  }
-
-  /// هل الخطأ عابر يستحق محاولة ثانية؟ (نفس الطلب مُعيَّد الكتابة بنفس القيم)
-  /// Is the error transient enough for a second attempt? The request is idempotent.
-  bool _isRetriable(DioException error) {
-    switch (error.type) {
-      case DioExceptionType.connectionTimeout:
-      case DioExceptionType.sendTimeout:
-      case DioExceptionType.receiveTimeout:
-      case DioExceptionType.connectionError:
-      case DioExceptionType.unknown:
-        return true;
-      default:
-        return false;
-    }
   }
 
   /// ردّ 200 الذي يحمل `success=false` لا يُعدّ نجاحاً
@@ -237,7 +226,7 @@ class AuthRepository {
       );
     }
 
-    if (_isRetriable(error)) {
+    if (AppException.isTransientNetwork(error)) {
       return const BiometricEnrollmentResult.failed(
         BiometricEnrollmentFailure.network,
         BiometricEnrollmentResult.networkMessage,
@@ -386,7 +375,10 @@ class AuthRepository {
         revoked = true;
         break;
       } on DioException catch (e) {
-        if (!_isRetriable(e) || attempt == _enrollmentAttempts) break;
+        if (!AppException.isTransientNetwork(e) ||
+            attempt == _enrollmentAttempts) {
+          break;
+        }
         await Future<void>.delayed(_enrollmentRetryDelay);
       } catch (_) {
         break;
@@ -442,9 +434,14 @@ class AuthRepository {
       await _persistPermissions(snapshot);
 
       return snapshot;
-    } on DioException {
-      // 401: المعترض طهّر التخزين وأسقط الجلسة، وبقية الأخطاء (5xx/شبكة/مهلة/إلغاء) فشل عابر
-      // A 401 was already handled by the interceptor; every other error is a transient failure
+    } on DioException catch (e) {
+      // الشبكة المؤقتة تُرمى كـ AppException لتمييز «لا أعرف الجواب» عن «مرفوض» في المزود
+      // Transient network errors are thrown as AppException so the notifier separates "no answer" from "denied".
+      final appError = AppException.from(e);
+      if (appError.isRetryable) {
+        throw appError;
+      }
+      // 401: المعترض طهّر التخزين وأسقط الجلسة، وبقية الأخطاء (5xx/إلغاء) فشل خادمي أو إلغاء
       return null;
     } catch (_) {
       return null;

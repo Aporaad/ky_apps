@@ -14,6 +14,8 @@ class VoucherCard extends StatelessWidget {
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
   final bool busy;
+  final String? updateCode;
+  final String? deleteCode;
   const VoucherCard({
     super.key,
     required this.voucher,
@@ -21,6 +23,8 @@ class VoucherCard extends StatelessWidget {
     this.onEdit,
     this.onDelete,
     this.busy = false,
+    this.updateCode,
+    this.deleteCode,
   });
 
   @override
@@ -28,7 +32,7 @@ class VoucherCard extends StatelessWidget {
     // الحقائق المختصرة: القيد ثم البنك أو الشيك ثم المستخدم — في سطر واحد عند الضيق
     // The short facts: ledger entry, then bank/cheque, then the user — one ellipsised row.
     final facts = <String>[
-      'القيد: ${voucher.entryNo}',
+      if (voucher.entryNo > 0) 'القيد: ${voucher.entryNo}',
       if (voucher.bankName?.isNotEmpty ?? false) 'البنك: ${voucher.bankName}',
       if (voucher.cheqNo?.isNotEmpty ?? false) 'الشيك: ${voucher.cheqNo}',
       if (voucher.createdByName?.isNotEmpty ?? false)
@@ -84,7 +88,7 @@ class VoucherCard extends StatelessWidget {
                   children: [
                     if (onEdit != null)
                       PermissionGate(
-                        code: '${voucher.key.direction.module}.update',
+                        code: updateCode ?? '${voucher.key.direction.module}.update',
                         child: FinanceActionIcon(
                           tooltip: 'تعديل السند',
                           onPressed: busy ? null : onEdit,
@@ -93,7 +97,7 @@ class VoucherCard extends StatelessWidget {
                       ),
                     if (onDelete != null)
                       PermissionGate(
-                        code: '${voucher.key.direction.module}.delete',
+                        code: deleteCode ?? '${voucher.key.direction.module}.delete',
                         child: FinanceActionIcon(
                           tooltip: 'حذف السند',
                           color: AppColors.error,

@@ -14,25 +14,71 @@ class SalesReportStats extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tiles = <({String label, String value, Color color, IconData icon})>[
-      (label: 'الفواتير', value: '${summary.billsCount}', color: AppColors.primary, icon: Icons.receipt_long_rounded),
-      (label: 'المردودات', value: '${summary.returnsCount}', color: AppColors.error, icon: Icons.assignment_return_rounded),
-      (label: 'قيمة المردود', value: salesNumber(summary.returnsTotal), color: AppColors.error, icon: Icons.money_off_rounded),
-      (label: 'الإجمالي', value: salesNumber(summary.total), color: AppColors.textSecondary, icon: Icons.numbers_rounded),
-      (label: 'الخصم', value: salesNumber(summary.discount), color: AppColors.warning, icon: Icons.local_offer_rounded),
-      (label: 'الصافي', value: salesNumber(summary.net), color: AppColors.accent, icon: Icons.account_balance_wallet_rounded),
-      (label: 'المدفوع', value: salesNumber(summary.paid), color: AppColors.success, icon: Icons.payments_rounded),
-      (label: 'المتبقي', value: salesNumber(summary.remaining), color: AppColors.error, icon: Icons.pending_actions_rounded),
-      (label: 'صافي بعد المردودات', value: salesNumber(summary.netAfterReturns), color: AppColors.info, icon: Icons.query_stats_rounded),
+      (
+        label: 'الفواتير',
+        value: '${summary.billsCount}',
+        color: AppColors.primary,
+        icon: Icons.receipt_long_rounded,
+      ),
+      (
+        label: 'المردودات',
+        value: '${summary.returnsCount}',
+        color: AppColors.error,
+        icon: Icons.assignment_return_rounded,
+      ),
+      (
+        label: 'قيمة المردود',
+        value: salesNumber(summary.returnsTotal),
+        color: AppColors.error,
+        icon: Icons.money_off_rounded,
+      ),
+      (
+        label: 'الإجمالي',
+        value: salesNumber(summary.total),
+        color: AppColors.textSecondary,
+        icon: Icons.numbers_rounded,
+      ),
+      (
+        label: 'الخصم',
+        value: salesNumber(summary.discount),
+        color: AppColors.warning,
+        icon: Icons.local_offer_rounded,
+      ),
+      (
+        label: 'الصافي بعد الخصم',
+        value: salesNumber(summary.net),
+        color: AppColors.accent,
+        icon: Icons.account_balance_wallet_rounded,
+      ),
+      // (
+      //   label: 'المدفوع',
+      //   value: salesNumber(summary.paid),
+      //   color: AppColors.success,
+      //   icon: Icons.payments_rounded,
+      // ),
+      // (
+      //   label: 'المتبقي',
+      //   value: salesNumber(summary.remaining),
+      //   color: AppColors.error,
+      //   icon: Icons.pending_actions_rounded,
+      // ),
+      (
+        label: 'الصافي بعد المردودات',
+        value: salesNumber(summary.netAfterReturns),
+        color: AppColors.info,
+        icon: Icons.query_stats_rounded,
+      ),
     ];
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final cross = width < 600
-            ? 3
-            : width < 960
-            ? 4
-            : 5;
+        final cross =
+            width < 600
+                ? 3
+                : width < 960
+                ? 4
+                : 5;
         const double spacing = 6;
         final tileWidth = (width - (cross - 1) * spacing) / cross;
         final tileHeight = (tileWidth * 0.56).clamp(54.0, 92.0);

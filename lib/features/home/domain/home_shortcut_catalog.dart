@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:dm_app/features/tailoring/presentation/screens/multi_invoice_host_screen.dart';
 
 import '../../../core/constants/permission_codes.dart';
 import '../../../core/utils/permission_check.dart';
@@ -17,6 +18,7 @@ import '../../admin/presentation/screens/security_settings_screen.dart'
 import '../../app_config/presentation/screens/app_config_screen.dart';
 import '../../customers/presentation/screens/add_customer_screen.dart';
 import '../../customers/presentation/screens/all_customers_screen.dart';
+import '../../finance/presentation/screens/worker_withdrawal_host_screen.dart';
 import '../../sales/presentation/screens/sales_invoice_form_screen.dart';
 import '../../sales/presentation/screens/sales_invoices_list_screen.dart';
 import '../../sales/presentation/screens/sales_reports_screen.dart';
@@ -32,7 +34,6 @@ import '../../purchases/presentation/screens/suppliers_list_screen.dart';
 import '../../finance/presentation/screens/finance_links.dart';
 import '../../finance/data/models/finance_document_key.dart';
 import '../../finance/data/models/finance_form_models.dart';
-import '../../tailoring/presentation/screens/cutting_bill_add_screen.dart';
 import '../../workers/presentation/screens/cutters_list_screen.dart';
 import '../../workers/presentation/screens/employees_list_screen.dart';
 import '../../workers/presentation/screens/tailors_list_screen.dart';
@@ -126,7 +127,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
   ),
   HomeShortcut(
     id: 'tailoring.bills',
-    title: 'استعراض فاتورة تفصيل',
+    title: 'فواتير التفصيل',
     icon: Icons.receipt_long_rounded,
     sectionId: 'tailoring',
     target: ScreenTarget(buildCuttingBillsListScreen),
@@ -138,17 +139,9 @@ const List<HomeShortcut> homeShortcutCatalog = [
     title: 'إضافة فاتورة تفصيل',
     icon: Icons.add_circle_outline_rounded,
     sectionId: 'tailoring',
-    target: ScreenTarget(CuttingBillAddScreen.new),
+    target: ScreenTarget(MultiInvoiceHostScreen.new),
     codes: [Perm.tailoringCreate],
     defaultOn: true,
-  ),
-  HomeShortcut(
-    id: 'tailoring.edit',
-    title: 'تعديل فاتورة تفصيل',
-    icon: Icons.edit_note_rounded,
-    sectionId: 'tailoring',
-    target: FlowTarget(openCuttingBillEdit),
-    codes: [Perm.tailoringUpdate],
   ),
   HomeShortcut(
     id: 'tailoring.progress',
@@ -349,6 +342,22 @@ const List<HomeShortcut> homeShortcutCatalog = [
     sectionId: 'finance',
     target: ScreenTarget(buildPaymentsScreen),
     codes: [Perm.paymentsView],
+  ),
+  HomeShortcut(
+    id: 'finance.worker_withdrawals',
+    title: 'مسحوبات العاملين',
+    icon: Icons.payments_rounded,
+    sectionId: 'finance',
+    target: ScreenTarget(buildWorkerWithdrawalsScreen),
+    codes: [Perm.paymentsView],
+  ),
+  HomeShortcut(
+    id: 'finance.worker_withdrawals_create',
+    title: 'إنشاء مسحوبات العاملين',
+    icon: Icons.add_card_rounded,
+    sectionId: 'finance',
+    target: ScreenTarget(_buildWorkerWithdrawalCreateScreen),
+    codes: [Perm.paymentsCreate],
   ),
   HomeShortcut(
     id: 'finance.search',
@@ -924,3 +933,6 @@ Future<void> _openNewReceipt(BuildContext context) async {
 Future<void> _openNewPayment(BuildContext context) async {
   await openVoucherForm(context, VoucherDirection.payment);
 }
+
+
+Widget _buildWorkerWithdrawalCreateScreen() => const WorkerWithdrawalHostScreen();

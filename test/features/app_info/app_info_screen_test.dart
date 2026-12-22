@@ -72,7 +72,7 @@ void main() {
   /// تهيئة معلومة القيم: كل حقول الشركة مضبوطة — مرجع تتنوّع عنه بقية الحالات
   /// A known config with every company field set — the baseline the other cases vary from.
   AppConfigModel fullConfig() => AppConfigModel.defaults().copyWith(
-    companyName: 'شركة الكبودي للخياطة',
+    companyName: 'شركة الديرمان للخياطة',
     companyAddress: 'صنعاء - شارع المطار',
     companyWebsite: 'example.com',
     companyPhone: '01234567',
@@ -131,7 +131,7 @@ void main() {
 
       // الاسم مرة واحدة فقط: الترويسة تعرض الشعار، وبطاقة الشركة تعرض الاسم
       // The name appears exactly once: the header carries the logo, the company card the name.
-      expect(find.text('شركة الكبودي للخياطة'), findsOneWidget);
+      expect(find.text('شركة الديرمان للخياطة'), findsOneWidget);
       expect(find.text('صنعاء - شارع المطار'), findsOneWidget);
       expect(find.text('example.com'), findsOneWidget);
       expect(find.text('01234567'), findsOneWidget);
@@ -197,7 +197,7 @@ void main() {
       // اسم وهاتف فقط: بقية الحقول فارغة في قاعدة البيانات
       // Only a name and a phone: every other field is blank in the database.
       final config = AppConfigModel.defaults().copyWith(
-        companyName: 'شركة الكبودي للخياطة',
+        companyName: 'شركة الديرمان للخياطة',
         companyAddress: '',
         companyAddressEn: '',
         companyWebsite: '',
@@ -207,7 +207,7 @@ void main() {
 
       await pumpScreen(tester, config: config);
 
-      expect(find.text('شركة الكبودي للخياطة'), findsOneWidget);
+      expect(find.text('شركة الديرمان للخياطة'), findsOneWidget);
       expect(find.text('الهاتف'), findsOneWidget);
 
       // لا بطاقة فارغة ولا لوحة خدمات فارغة: الحقل الشاغر يُخفى لا يُplaceholder

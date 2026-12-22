@@ -164,6 +164,15 @@ void main() {
   });
 
   group('The client code mirror is internally consistent', () {
+    test('invoice & print settings grants mirror the server catalog', () {
+      expect(Perm.appConfigPrintSettingsView, 'app_config.print_settings_view');
+      expect(Perm.appConfigPrintSettingsUpdate, 'app_config.print_settings_update');
+      expect(allPermissionCodes, contains(Perm.appConfigPrintSettingsView));
+      expect(allPermissionCodes, contains(Perm.appConfigPrintSettingsUpdate));
+      expect(permActionLabels['print_settings_view'], isNotEmpty);
+      expect(permActionLabels['print_settings_update'], isNotEmpty);
+    });
+
     test('codes are unique and every module in the order has a wildcard and a label', () {
       // هذه الاختبارات تمسك ما لا يمسكه مترجم: كود مكتوب مرتين أو قسم نُسيت تسميته
       // These catch what no compiler can: a code listed twice, or a module with no label.

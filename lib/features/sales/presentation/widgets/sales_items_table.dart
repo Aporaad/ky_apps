@@ -77,9 +77,8 @@ class SalesDataTable extends StatelessWidget {
           // كل الأعمدة تتقاسم العرض المتاح بالكامل — بلا تمرير جانبي مهما ضاقت الشاشة.
           // All columns share the whole available width — no side scroll however narrow.
           final fallback = columns.length * _fallbackColumnWidth;
-          final tableWidth = constraints.maxWidth.isFinite
-              ? constraints.maxWidth
-              : fallback;
+          final tableWidth =
+              constraints.maxWidth.isFinite ? constraints.maxWidth : fallback;
 
           final int? cap = maxVisibleRows;
           final bool scrollBody = cap != null && rows.length > cap;
@@ -96,12 +95,13 @@ class SalesDataTable extends StatelessWidget {
                   _ScrollableTableBody(
                     height: cap * approxRowHeight,
                     itemCount: rows.length,
-                    itemBuilder: (_, i) => _row(
-                      cells: rows[i],
-                      rowIndex: i,
-                      header: false,
-                      striped: i.isOdd,
-                    ),
+                    itemBuilder:
+                        (_, i) => _row(
+                          cells: rows[i],
+                          rowIndex: i,
+                          header: false,
+                          striped: i.isOdd,
+                        ),
                   )
                 else
                   for (var i = 0; i < rows.length; i++)
@@ -139,20 +139,24 @@ class SalesDataTable extends StatelessWidget {
   }) {
     // دمج لون الخلفية والحواف في decoration واحدة لتفادي تعارض color + decoration.
     // Merge background color and borders in a single decoration to avoid color+decoration clash.
-    final Color bg = header
-        ? AppColors.primary.withValues(alpha: 0.08)
-        : isFooter
+    final Color bg =
+        header
+            ? AppColors.primary.withValues(alpha: 0.08)
+            : isFooter
             ? AppColors.primary.withValues(alpha: 0.06)
             : striped
-                ? AppColors.surfaceSubtle
-                : AppColors.surface;
+            ? AppColors.surfaceSubtle
+            : AppColors.surface;
 
-    final decoration = isFooter
-        ? BoxDecoration(
-            color: bg,
-            border: const Border(top: BorderSide(color: AppColors.border, width: 1.2)),
-          )
-        : BoxDecoration(color: bg);
+    final decoration =
+        isFooter
+            ? BoxDecoration(
+              color: bg,
+              border: const Border(
+                top: BorderSide(color: AppColors.border, width: 1.2),
+              ),
+            )
+            : BoxDecoration(color: bg);
 
     return Container(
       decoration: decoration,
@@ -165,16 +169,17 @@ class SalesDataTable extends StatelessWidget {
                 // الوزن يُضرب في 100 لتحويله إلى flex صحيح دون فقدان النسب العشرية.
                 // The weight is scaled by 100 into an integer flex without losing decimals.
                 flex: single ? 100 : (_weight(c) * 100).round(),
-                child: single
-                    ? _cell(cells[c], header: header, center: true)
-                    : _buildDataCell(
-                        cells[c],
-                        rowIndex: rowIndex,
-                        colIndex: c,
-                        header: header,
-                        isFooter: isFooter,
-                        right: rightAlign == null ? c == 1 : rightAlign![c],
-                      ),
+                child:
+                    single
+                        ? _cell(cells[c], header: header, center: true)
+                        : _buildDataCell(
+                          cells[c],
+                          rowIndex: rowIndex,
+                          colIndex: c,
+                          header: header,
+                          isFooter: isFooter,
+                          right: rightAlign == null ? c == 1 : rightAlign![c],
+                        ),
               ),
           ],
         ),
@@ -204,10 +209,7 @@ class SalesDataTable extends StatelessWidget {
       isLink: isLink,
     );
     if (!isLink) return cell;
-    return InkWell(
-      onTap: () => onCellTap!(rowIndex, colIndex),
-      child: cell,
-    );
+    return InkWell(onTap: () => onCellTap!(rowIndex, colIndex), child: cell);
   }
 
   Widget _cell(
@@ -221,70 +223,79 @@ class SalesDataTable extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(minHeight: 32),
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
-      decoration: header
-          ? const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.border)))
-          : null,
+      decoration:
+          header
+              ? const BoxDecoration(
+                border: Border(bottom: BorderSide(color: AppColors.border)),
+              )
+              : null,
       // رأس العمود يلتف على كلماته بدل ضغطه أفقياً حتى يبقى مقروءاً على الجوال.
       // A column header wraps at its words instead of being squeezed horizontally, so it
       // stays legible on a phone.
-      child: header
-          // سطر واحد دائماً؛ عند ضيق المساحة يتغيّر حجم الخط فقط ولا ينقسم الصف.
-          // Always one line: under a narrow width only the font size changes; no wrap.
-          ? FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.center,
-              child: Text(
-                text.isEmpty ? '—' : text,
-                softWrap: false,
-                maxLines: 1,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 10,
-                  height: 1.2,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+      child:
+          header
+              // سطر واحد دائماً؛ عند ضيق المساحة يتغيّر حجم الخط فقط ولا ينقسم الصف.
+              // Always one line: under a narrow width only the font size changes; no wrap.
+              ? FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.center,
+                child: Text(
+                  text.isEmpty ? '—' : text,
+                  softWrap: false,
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 10,
+                    height: 1.2,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
-              ),
-            )
-          : right
+              )
+              : right
               // عمود النص (اسم الصنف/العميل) يلتف على سطرين بحجم مقروء.
               // The text column (item/customer name) wraps on two lines at a readable size.
               ? Text(
+                text.isEmpty ? '—' : text,
+                softWrap: true,
+                maxLines: 2,
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontSize: isFooter ? 11 : 10.5,
+                  height: 1.35,
+                  fontWeight: isFooter ? FontWeight.bold : FontWeight.w600,
+                  color:
+                      isLink
+                          ? AppColors.primary
+                          : isFooter
+                          ? AppColors.primary
+                          : AppColors.textSecondary,
+                  decoration: isLink ? TextDecoration.underline : null,
+                ),
+              )
+              : FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.center,
+                child: Text(
                   text.isEmpty ? '—' : text,
-                  softWrap: true,
-                  maxLines: 2,
-                  textAlign: TextAlign.right,
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: isFooter ? 11 : 10.5,
-                    height: 1.35,
-                    fontWeight: isFooter ? FontWeight.bold : FontWeight.w600,
-                    color: isLink
-                        ? AppColors.primary
-                        : isFooter
+                    fontSize: isFooter ? 11 : 11,
+                    fontWeight:
+                        (isFooter || isLink)
+                            ? FontWeight.bold
+                            : FontWeight.w600,
+                    color:
+                        isLink
+                            ? AppColors.primary
+                            : isFooter
                             ? AppColors.primary
                             : AppColors.textSecondary,
                     decoration: isLink ? TextDecoration.underline : null,
                   ),
-                )
-              : FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.center,
-                  child: Text(
-                    text.isEmpty ? '—' : text,
-                    maxLines: 1,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: isFooter ? 11 : 11,
-                      fontWeight: (isFooter || isLink) ? FontWeight.bold : FontWeight.w600,
-                      color: isLink
-                          ? AppColors.primary
-                          : isFooter
-                              ? AppColors.primary
-                              : AppColors.textSecondary,
-                      decoration: isLink ? TextDecoration.underline : null,
-                    ),
-                  ),
                 ),
+              ),
     );
   }
 }
