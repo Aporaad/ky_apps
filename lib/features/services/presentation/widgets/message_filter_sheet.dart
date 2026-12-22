@@ -134,6 +134,27 @@ class _MessageFilterSheetState extends State<MessageFilterSheet> {
                             ),
                         ],
                       ),
+                      if (widget.isWhatsapp) ...[
+                        _title('نوع الوجهة'),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final entry in const {
+                              'all': 'الكل',
+                              'phone': 'أرقام',
+                              'group': 'مجموعات',
+                            }.entries)
+                              _chip(
+                                label: entry.value,
+                                selected: _draft.destination == entry.key,
+                                onTap: () => setState(
+                                  () => _draft = _draft.copyWith(destination: entry.key),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
                       _title('تاريخ الإنشاء'),
                       _pair(
                         _dateButton(

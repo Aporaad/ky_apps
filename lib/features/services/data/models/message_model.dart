@@ -83,6 +83,9 @@ class MessageModel {
   final String? queueStatus;
   final String? isSent;
   final String? mobileNo;
+  final bool isGroup;
+  final int? groupId;
+  final String? groupName;
   final String? customerName;
   final String messageText;
   final int? providerId;
@@ -119,6 +122,9 @@ class MessageModel {
     this.queueStatus,
     this.isSent,
     this.mobileNo,
+    this.isGroup = false,
+    this.groupId,
+    this.groupName,
     this.customerName,
     this.messageText = '',
     this.providerId,
@@ -177,6 +183,9 @@ class MessageModel {
       queueStatus: _parseString(json['queue_status'], isArabic: false),
       isSent: _parseString(json['is_sent'], isArabic: false),
       mobileNo: _parseString(json['mobile_no'], isArabic: false),
+      isGroup: _parseBool(json['is_group'] ?? json['IS_GROUP']),
+      groupId: _parseInt(json['group_id'] ?? json['GROUP_ID']),
+      groupName: _parseString(json['group_name'] ?? json['GROUP_NAME']),
       customerName: _parseString(json['customer_name']),
       messageText: _parseString(json['message_text'] ?? json['msg_text']) ?? '',
       providerId: _parseInt(json['provider_id']),
@@ -226,6 +235,9 @@ class MessageModel {
       queueStatus: queueStatus,
       isSent: isSent,
       mobileNo: mobileNo ?? this.mobileNo,
+      isGroup: isGroup,
+      groupId: groupId,
+      groupName: groupName,
       customerName: customerName ?? this.customerName,
       messageText: messageText ?? this.messageText,
       providerId: providerId,
@@ -254,6 +266,14 @@ class MessageModel {
       updatedAt: updatedAt,
       actions: actions ?? this.actions,
     );
+  }
+
+  static bool _parseBool(dynamic v) {
+    if (v == null) return false;
+    if (v is bool) return v;
+    if (v is num) return v.toInt() == 1;
+    final s = v.toString().trim().toLowerCase();
+    return s == '1' || s == 'true' || s == 'yes' || s == 'y';
   }
 
   static int? _parseInt(dynamic v) {

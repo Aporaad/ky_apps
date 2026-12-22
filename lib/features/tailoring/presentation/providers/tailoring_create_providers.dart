@@ -25,9 +25,18 @@ final tailoringCreateRepositoryProvider = Provider<TailoringCreateRepository>((
 /// مرجع الإنشاء — يُحمَّل مرة لكل فتح للنموذج ويتجدد عند إعادة الاستدعاء.
 /// The creation reference — loaded once per form open, refreshed on invalidate.
 final tailoringCreateReferenceProvider =
-    FutureProvider.autoDispose<TailoringCreateReference>((ref) async {
-      return ref.watch(tailoringCreateRepositoryProvider).fetchReference();
-    });
+    FutureProvider.autoDispose<TailoringCreateReference>(
+      (ref) async {
+        return ref.watch(tailoringCreateRepositoryProvider).fetchReference();
+      },
+      // بلا إعادة محاولة تلقائية: Riverpod 3 يعيد المحاولة 10 مرات على أي فشل (حتى 401)،
+      // فكان الطلب المرفوض يتكرر أثناء نافذة إعادة المصادقة وكل 401 متأخر يعيد فتحها.
+      // الإعادة تبقى لزر «إعادة المحاولة» أو لفتح جديد للنموذج.
+      // No automatic retry: Riverpod 3 retries any failure 10 times (even a 401), which kept
+      // rejected requests firing during the re-auth dialog and each late 401 reopened it.
+      // Retry stays on the «إعادة المحاولة» button or a fresh open of the form.
+      retry: (_, __) => null,
+    );
 
 /// خيارات فلاتر منتقي التعديل من الجداول الأساسية.
 /// Edit-picker facets from the base tables.

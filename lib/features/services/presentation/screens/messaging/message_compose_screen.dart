@@ -6,6 +6,7 @@ import '../../../../../core/theme/app_colors.dart';
 import '../../../../auth/presentation/providers/auth_notifier.dart';
 import '../../../data/models/provider_model.dart';
 import '../../../data/models/provider_subscription_model.dart';
+import '../../../data/models/whatsapp_group_model.dart';
 import '../../../providers/messages_provider.dart';
 import '../../../providers/services_providers.dart';
 
@@ -36,8 +37,13 @@ class _MessageComposeScreenState extends ConsumerState<MessageComposeScreen> {
   final _filePathCtrl = TextEditingController();
   final _fileTypeCtrl = TextEditingController();
   final _captionCtrl = TextEditingController();
+  final _groupSearchCtrl = TextEditingController();
 
   bool _busy = false;
+  bool _byGroups = false;
+  bool _loadingGroups = false;
+  List<WhatsAppGroupModel> _groups = const [];
+  final Set<int> _selectedGroupIds = {};
   bool _direct = false;
   bool _loadingDestinations = true;
   List<_Destination> _destinations = const [];
@@ -49,6 +55,7 @@ class _MessageComposeScreenState extends ConsumerState<MessageComposeScreen> {
   void initState() {
     super.initState();
     Future.microtask(_loadDestinations);
+    if (_isWhatsapp) Future.microtask(_loadGroups);
   }
 
   @override
@@ -61,6 +68,7 @@ class _MessageComposeScreenState extends ConsumerState<MessageComposeScreen> {
       _filePathCtrl,
       _fileTypeCtrl,
       _captionCtrl,
+      _groupSearchCtrl,
     ]) {
       c.dispose();
     }
@@ -100,6 +108,44 @@ class _MessageComposeScreenState extends ConsumerState<MessageComposeScreen> {
       if (!mounted) return;
       setState(() => _loadingDestinations = false);
     }
+  }
+
+  /// تحميل المجموعات النشطة فقط لاختيار وجهة الإرسال
+  /// Load active groups only for the send-destination picker.
+  Future<void> _loadGroups() async {
+    if (!_isWhatsapp) return;
+    if (mounted) setState(() => _loadingGroups = true);
+    try {
+      final page = await ref
+          .read(whatsappGroupRepositoryProvider)
+          .fetchGroups(active: true, limit: 200);
+      if (!mounted) return;
+      setState(() {
+        _groups = page.rows;
+        _loadingGroups = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loadingGroups = false);
+    }
+  }
+
+  /// الحد الأقصى للوجهات: 20 للإرسال المباشر، 50 للطابور
+  /// Destination ceiling: 20 for direct send, 50 for the queue.
+  int get _maxTargets => _direct && _isWhatsapp ? 20 : 50;
+
+  void _toggleGroup(WhatsAppGroupModel group) {
+    if (_selectedGroupIds.contains(group.seq)) {
+      setState(() => _selectedGroupIds.remove(group.seq));
+      return;
+    }
+    if (_selectedGroupIds.length >= _maxTargets) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('الحد الأقصى $_maxTargets مجموعة في الطلب الواحد')),
+      );
+      return;
+    }
+    setState(() => _selectedGroupIds.add(group.seq));
   }
 
   /// تطبيع الرقم اليمني: إزالة الفواصل، ثم `0` بادئة ← `967`، ثم تسعة أرقام تبدأ بـ7 ← `967`
@@ -143,14 +189,36 @@ class _MessageComposeScreenState extends ConsumerState<MessageComposeScreen> {
       return;
     }
 
-    final numbers = _numbers();
-    final valid = numbers.where(_validNumber).toList();
-
-    if (valid.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('أدخل رقماً واحداً صالحاً على الأقل')),
-      );
+    if (_byGroups && !_isWhatsapp) {
       return;
+    }
+
+    List<String> valid = const [];
+    List<int> selectedIds = const [];
+
+    if (_byGroups) {
+      selectedIds = _selectedGroupIds.toList();
+      if (selectedIds.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('اختر مجموعة واحدة على الأقل')),
+        );
+        return;
+      }
+      if (selectedIds.length > _maxTargets) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('الحد الأقصى $_maxTargets مجموعة في الطلب الواحد')),
+        );
+        return;
+      }
+    } else {
+      final numbers = _numbers();
+      valid = numbers.where(_validNumber).toList();
+      if (valid.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('أدخل رقماً واحداً صالحاً على الأقل')),
+        );
+        return;
+      }
     }
 
     if (_textCtrl.text.trim().isEmpty && !(_isWhatsapp && _filePathCtrl.text.trim().isNotEmpty)) {
@@ -163,7 +231,7 @@ class _MessageComposeScreenState extends ConsumerState<MessageComposeScreen> {
     setState(() => _busy = true);
 
     final payload = <String, dynamic>{
-      'mobile_nos': valid,
+      if (_byGroups) 'group_ids': selectedIds else 'mobile_nos': valid,
       'msg_text': _textCtrl.text.trim(),
       'mode': _direct ? 'direct' : 'queue',
       if (_customerCtrl.text.trim().isNotEmpty) 'customer_name': _customerCtrl.text.trim(),
@@ -292,37 +360,62 @@ class _MessageComposeScreenState extends ConsumerState<MessageComposeScreen> {
                   ),
                 ),
               const SizedBox(height: 14),
-              _sectionTitle('الأرقام (مفصولة بفواصل أو أسطر) *'),
-              TextFormField(
-                controller: _numbersCtrl,
-                minLines: 2,
-                maxLines: 4,
-                keyboardType: TextInputType.phone,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  hintText: '9677xxxxxxxx, 7xxxxxxxx',
-                  isDense: true,
+              if (_isWhatsapp) ...[
+                _sectionTitle('نوع المستلم'),
+                SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(
+                      value: false,
+                      icon: Icon(Icons.phone_rounded, size: 17),
+                      label: Text('أرقام'),
+                    ),
+                    ButtonSegment(
+                      value: true,
+                      icon: Icon(Icons.groups_rounded, size: 17),
+                      label: Text('مجموعات'),
+                    ),
+                  ],
+                  selected: {_byGroups},
+                  onSelectionChanged: (s) => setState(() => _byGroups = s.first),
                 ),
-                validator: (v) {
-                  final numbers = (v ?? '')
-                      .split(RegExp(r'[,\n\s;]+'))
-                      .map((e) => normalizeNumber(e.trim()))
-                      .where((e) => e.isNotEmpty)
-                      .toList();
-                  if (numbers.isEmpty) return 'الأرقام مطلوبة';
-                  if (!numbers.any(_validNumber)) return 'لا يوجد رقم صالح';
-                  return null;
-                },
-              ),
-              if (_numbers().isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    '${_numbers().where(_validNumber).length} رقم صالح'
-                    '${_numbers().where((n) => !_validNumber(n)).isNotEmpty ? ' · ${_numbers().where((n) => !_validNumber(n)).length} مرفوض' : ''}',
-                    style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                const SizedBox(height: 14),
+              ],
+              if (!_byGroups) ...[
+                _sectionTitle('الأرقام (مفصولة بفواصل أو أسطر) *'),
+                TextFormField(
+                  controller: _numbersCtrl,
+                  minLines: 2,
+                  maxLines: 4,
+                  keyboardType: TextInputType.phone,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    hintText: '9677xxxxxxxx, 7xxxxxxxx',
+                    isDense: true,
                   ),
+                  validator: (v) {
+                    final numbers = (v ?? '')
+                        .split(RegExp(r'[,\n\s;]+'))
+                        .map((e) => normalizeNumber(e.trim()))
+                        .where((e) => e.isNotEmpty)
+                        .toList();
+                    if (numbers.isEmpty) return 'الأرقام مطلوبة';
+                    if (!numbers.any(_validNumber)) return 'لا يوجد رقم صالح';
+                    return null;
+                  },
                 ),
+                if (_numbers().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      '${_numbers().where(_validNumber).length} رقم صالح'
+                      '${_numbers().where((n) => !_validNumber(n)).isNotEmpty ? ' · ${_numbers().where((n) => !_validNumber(n)).length} مرفوض' : ''}',
+                      style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                    ),
+                  ),
+              ] else ...[
+                _buildGroupPicker(),
+              ],
               const SizedBox(height: 14),
               _sectionTitle('نص الرسالة *'),
               TextFormField(
@@ -428,6 +521,107 @@ class _MessageComposeScreenState extends ConsumerState<MessageComposeScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildGroupPicker() {
+    final query = _groupSearchCtrl.text.trim().toLowerCase();
+    final filtered = _groups.where((g) {
+      if (query.isEmpty) return true;
+      return g.gName.toLowerCase().contains(query) ||
+          g.gNumber.toLowerCase().contains(query) ||
+          (g.code ?? '').toLowerCase().contains(query) ||
+          (g.note ?? '').toLowerCase().contains(query);
+    }).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(child: _sectionTitle('المجموعات (اختيار متعدد) *')),
+            Text(
+              'المحدد: ${_selectedGroupIds.length}',
+              style: TextStyle(fontSize: 11.5, color: AppColors.primary, fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
+        TextField(
+          controller: _groupSearchCtrl,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(
+            hintText: 'بحث في المجموعات النشطة...',
+            isDense: true,
+            prefixIcon: Icon(Icons.search_rounded, size: 18),
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (_loadingGroups)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (_groups.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.error.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+            ),
+            child: Text(
+              'لا توجد مجموعات نشطة. افتح «مجموعات واتساب» وأضف/فعّل مجموعة أولاً.',
+              style: TextStyle(fontSize: 12, color: AppColors.textPrimary),
+            ),
+          )
+        else if (filtered.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Center(
+              child: Text('لا مجموعات بهذا البحث', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+            ),
+          )
+        else
+          Container(
+            constraints: const BoxConstraints(maxHeight: 240),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: ListView.separated(
+              shrinkWrap: true,
+              itemCount: filtered.length,
+              separatorBuilder: (_, __) => const Divider(height: 1),
+              itemBuilder: (_, i) {
+                final g = filtered[i];
+                return CheckboxListTile(
+                  dense: true,
+                  value: _selectedGroupIds.contains(g.seq),
+                  onChanged: (_) => _toggleGroup(g),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: Text(
+                    g.gName.isEmpty ? 'مجموعة #${g.seq}' : g.gName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                  subtitle: Text(
+                    g.gNumber,
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                );
+              },
+            ),
+          ),
+        const SizedBox(height: 4),
+        Text(
+          _direct && _isWhatsapp
+              ? 'الحد الأقصى للإرسال المباشر: 20 مجموعة'
+              : 'الحد الأقصى للطابور: 50 مجموعة',
+          style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+        ),
+      ],
     );
   }
 

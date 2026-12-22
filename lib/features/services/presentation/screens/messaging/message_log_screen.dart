@@ -275,6 +275,7 @@ class _MessageLogScreenState extends ConsumerState<MessageLogScreen> {
   /// Did the filter part change, excluding sort/direction? (sort does not change scope.)
   bool _sameScope(MessageFilter a, MessageFilter b) =>
       a.source == b.source &&
+      a.destination == b.destination &&
       a.from == b.from &&
       a.to == b.to &&
       a.updatedFrom == b.updatedFrom &&
@@ -464,6 +465,9 @@ class _ActiveFilterBar extends StatelessWidget {
 
     if (filter.source != 'all') {
       parts.add(filter.source == 'queue' ? 'الطابور' : 'الأرشيف');
+    }
+    if (filter.destination != 'all') {
+      parts.add(filter.destination == 'group' ? 'مجموعات' : 'أرقام');
     }
     if (filter.from.isNotEmpty || filter.to.isNotEmpty) {
       parts.add('إنشاء ${filter.from.isEmpty ? '…' : filter.from} → ${filter.to.isEmpty ? '…' : filter.to}');

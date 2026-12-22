@@ -4,6 +4,7 @@ import '../data/repositories/job_repository.dart';
 import '../data/repositories/provider_repository.dart';
 import '../data/repositories/service_config_repository.dart';
 import '../data/repositories/sms_repository.dart';
+import '../data/repositories/whatsapp_group_repository.dart';
 import '../data/repositories/whatsapp_repository.dart';
 
 /// مزوّدة مستودعات قسم الخدمات — Dio مركزي عبر `dioClientProvider`
@@ -18,6 +19,10 @@ final smsRepositoryProvider = Provider<SmsRepository>((ref) {
 
 final whatsappRepositoryProvider = Provider<WhatsappRepository>((ref) {
   return WhatsappRepository(client: ref.watch(dioClientProvider));
+});
+
+final whatsappGroupRepositoryProvider = Provider<WhatsAppGroupRepository>((ref) {
+  return WhatsAppGroupRepository(client: ref.watch(dioClientProvider));
 });
 
 final serviceConfigRepositoryProvider = Provider<ServiceConfigRepository>((ref) {

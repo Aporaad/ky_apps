@@ -94,8 +94,8 @@ class DioClient {
         onNetworkError: onNetworkError,
       ),
       LogInterceptor(
-        requestBody: true,
-        responseBody: true,
+        requestBody: false,
+        responseBody: false,
         error: true,
         requestHeader: false,
         responseHeader: false,

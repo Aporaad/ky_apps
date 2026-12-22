@@ -311,9 +311,9 @@ class AuthNotifier extends Notifier<AuthState> with WidgetsBindingObserver {
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState lifecycleState) {
-    if (lifecycleState != AppLifecycleState.resumed ||
-        !state.isAuthenticated ||
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed ||
+        !this.state.isAuthenticated ||
         _isCheckingRestoredSession) {
       return;
     }
@@ -869,6 +869,11 @@ class AuthNotifier extends Notifier<AuthState> with WidgetsBindingObserver {
 
   /// معالجة 401 من الخادم: محاولة إعادة مصادقة صامتة بالبصمة أولاً إن كانت مفعلة، وإلا نافذة إعادة الدخول
   void handleUnauthorized() {
+    // أثناء تنفيذ تسجيل دخول (نافذة إعادة المصادقة أو شاشة الدخول) لا يُفتح حوار جديد:
+    // الطلب المتأخر لردّه 401 يجب أن ينتظر نتيجة الدخول الجارية.
+    // While a sign-in is in flight (re-auth dialog or login screen) never open another dialog:
+    // a late 401 must wait for the sign-in already underway.
+    if (state.isLoading || state.isBiometricLoading) return;
     if (_isCheckingRestoredSession) {
       forceLogout(
         reason: AppException.sessionExpiredMessage,
@@ -946,7 +951,12 @@ class AuthNotifier extends Notifier<AuthState> with WidgetsBindingObserver {
 
   /// طلب إعادة تسجيل الدخول في نافذة منبثقة مع الحفاظ على الشاشة الحالية والمدخلات
   void requestReauth({String? reason}) {
-    if (!state.isAuthenticated || state.requiresReauth) return;
+    if (!state.isAuthenticated ||
+        state.requiresReauth ||
+        state.isLoading ||
+        state.isBiometricLoading) {
+      return;
+    }
     _isRefreshingSession = false;
     state = state.copyWith(
       requiresReauth: true,

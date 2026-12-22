@@ -68,6 +68,10 @@ class MessageCard extends StatelessWidget {
                     const SizedBox(width: 4),
                   ],
                   MessageStatusBadge(status: message.status),
+                  if (message.isGroup) ...[
+                    const SizedBox(width: 4),
+                    const _GroupBadge(),
+                  ],
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
@@ -96,8 +100,12 @@ class MessageCard extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 [
-                  message.mobileNo ?? '—',
-                  if (message.customerName != null) message.customerName!,
+                  message.isGroup
+                      ? (message.groupName ?? 'مجموعة #${message.groupId ?? '—'}')
+                      : (message.mobileNo ?? '—'),
+                  if (message.customerName != null &&
+                      (!message.isGroup || message.customerName != message.groupName))
+                    message.customerName!,
                   if (message.attempts != null)
                     'محاولات ${message.attempts}${message.attemptLimit != null ? '/${message.attemptLimit}' : ''}',
                   if (message.isFromArchive) 'أرشيف' else 'طابور',
@@ -146,6 +154,34 @@ class MessageCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// وسم صغير يميّز رسائل المجموعات عن رسائل الأرقام
+/// A small badge that marks group messages apart from number messages.
+class _GroupBadge extends StatelessWidget {
+  const _GroupBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppColors.whatsapp.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.groups_rounded, size: 11, color: Color(0xFF128C7E)),
+          SizedBox(width: 2),
+          Text(
+            'مجموعة',
+            style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF128C7E)),
+          ),
+        ],
       ),
     );
   }

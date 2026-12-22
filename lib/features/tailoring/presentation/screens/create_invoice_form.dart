@@ -423,6 +423,13 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen>
   /// The shared navigation props for every form text field: Enter/Tab = next field.
   void _chainComplete(String key) => _focusNext(key);
 
+  /// إعادة المحاولة بعد فشل: تُبطل مرجع النوافذ المستضافة أولاً حتى لا يُقرأ الخطأ المخزّن
+  /// Retry after a failure: invalidate the hosted reference first so the cached error is dropped
+  Future<void> _retryBootstrap() async {
+    if (widget.isHosted) ref.invalidate(tailoringCreateReferenceProvider);
+    await _bootstrap();
+  }
+
   Future<void> _bootstrap() async {
     try {
       // كتابة التحميل الآلي (البيان الافتراضي وغيره) لا تعدّيلاً من المستخدم —
@@ -2271,7 +2278,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen>
         );
         if (refresh == true && mounted) {
           setState(() => _error = null);
-          await _bootstrap();
+          await _retryBootstrap();
         }
         return;
       }
@@ -3006,7 +3013,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen>
               FilledButton.icon(
                 onPressed: () {
                   setState(() => _error = null);
-                  _bootstrap();
+                  _retryBootstrap();
                 },
                 icon: Icon(Icons.refresh_rounded, size: 18),
                 label: Text('إعادة المحاولة'),

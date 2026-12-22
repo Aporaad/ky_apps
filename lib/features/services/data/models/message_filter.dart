@@ -12,6 +12,9 @@ class MessageFilter {
   /// all | queue | archive
   final String source;
 
+  /// all | phone | group
+  final String destination;
+
   final String search;
 
   /// نطاق تاريخ الإنشاء
@@ -41,6 +44,7 @@ class MessageFilter {
   const MessageFilter({
     this.status = 'all',
     this.source = 'all',
+    this.destination = 'all',
     this.search = '',
     this.from = '',
     this.to = '',
@@ -70,6 +74,7 @@ class MessageFilter {
     if (hasFile != 'all') count++;
     if (errorCode.trim().isNotEmpty) count++;
     if (source != 'all') count++;
+    if (destination != 'all') count++;
     if (sort != 'updated_at' || dir != 'desc') count++;
 
     return count;
@@ -78,6 +83,7 @@ class MessageFilter {
   MessageFilter copyWith({
     String? status,
     String? source,
+    String? destination,
     String? search,
     String? from,
     String? to,
@@ -94,6 +100,7 @@ class MessageFilter {
     return MessageFilter(
       status: status ?? this.status,
       source: source ?? this.source,
+      destination: destination ?? this.destination,
       search: search ?? this.search,
       from: from ?? this.from,
       to: to ?? this.to,
@@ -124,6 +131,7 @@ class MessageFilter {
     return {
       'status': status,
       'source': source,
+      if (destination != 'all') 'destination': destination,
       if (search.trim().isNotEmpty) 'search': search.trim(),
       if (from.isNotEmpty) 'created_from': from,
       if (to.isNotEmpty) 'created_to': to,
@@ -146,6 +154,7 @@ class MessageFilter {
       other is MessageFilter &&
       other.status == status &&
       other.source == source &&
+      other.destination == destination &&
       other.search == search &&
       other.from == from &&
       other.to == to &&
@@ -163,6 +172,7 @@ class MessageFilter {
   int get hashCode => Object.hash(
         status,
         source,
+        destination,
         search,
         from,
         to,

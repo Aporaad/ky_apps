@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import '../storage/secure_storage_service.dart';
 import '../utils/device_id_helper.dart';
@@ -5,6 +8,12 @@ import '../utils/device_id_helper.dart';
 /// معالج وسيط لحقن التوكن ومعرّف الجهاز تلقائياً في ترويسات الطلبات، والتقاط موعد انتهاء الجلسة من الردود
 /// Interceptor that injects the Bearer token and device id into request headers and captures the session deadline.
 class AuthInterceptor extends Interceptor {
+  static const String tokenUsedAtRequestExtraKey =
+      'ky_auth_token_used_at_request';
+
+  static String tokenFingerprint(String token) =>
+      sha256.convert(utf8.encode(token)).toString();
+
   final SecureStorageService _storage;
   final Future<String> Function()? _deviceTokenResolver;
 
@@ -41,6 +50,7 @@ class AuthInterceptor extends Interceptor {
     final token = await _storage.getToken();
     if (token != null && token.isNotEmpty) {
       options.headers['Authorization'] = 'Bearer $token';
+      options.extra[tokenUsedAtRequestExtraKey] = tokenFingerprint(token);
       // ترويسة معرّف الجهاز لكل الطلبات المصادقة (يربطها الخادم بـ APP_USER_DEVICES.DEVICE_ID)
       // Device id header on every authenticated request (resolved server-side to DEVICE_ID).
       final deviceToken = await _resolveDeviceToken();

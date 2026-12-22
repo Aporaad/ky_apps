@@ -1383,7 +1383,7 @@ class _PreviousModelsBodyState extends State<_PreviousModelsBody> {
                                 ),
                               ),
                               _highlightedText(
-                                '${m.date ?? '—'}',
+                                m.date ?? '—',
                                 query,
                                 TextStyle(
                                   fontSize: 12,

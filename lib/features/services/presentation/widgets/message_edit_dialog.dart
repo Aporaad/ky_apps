@@ -90,9 +90,13 @@ class _MessageEditDialogState extends State<MessageEditDialog> {
       _serverErrors = const {};
     });
 
+    final isGroup = widget.message.isGroup;
     final payload = <String, dynamic>{
       'msg_text': _text.text.trim(),
-      if (_mobile.text.trim().isNotEmpty) 'mobile_no': _mobile.text.trim(),
+      // رسالة المجموعة: نحافظ على GROUP_ID ولا نرسل MOBILE_NO صفرياً كأنه رقم
+      // Group message: keep GROUP_ID and never send a zero MOBILE_NO as if it were a phone.
+      if (isGroup && widget.message.groupId != null) 'group_id': widget.message.groupId,
+      if (!isGroup && _mobile.text.trim().isNotEmpty) 'mobile_no': _mobile.text.trim(),
       'customer_name': _customer.text.trim(),
       if (_providerId.text.trim().isNotEmpty) 'provider_id': int.tryParse(_providerId.text.trim()),
       if (_serviceId.text.trim().isNotEmpty) 'service_id': int.tryParse(_serviceId.text.trim()),
@@ -151,12 +155,28 @@ class _MessageEditDialogState extends State<MessageEditDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _label('رقم الجوال'),
-                    TextFormField(
-                      controller: _mobile,
-                      keyboardType: TextInputType.phone,
-                      decoration: InputDecoration(isDense: true, errorText: _errorOf('mobile_no')),
-                    ),
+                    _label(widget.message.isGroup ? 'المجموعة' : 'رقم الجوال'),
+                    if (widget.message.isGroup)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceSubtle,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Text(
+                          '${widget.message.groupName ?? 'مجموعة'} (#${widget.message.groupId ?? '—'})',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      )
+                    else
+                      TextFormField(
+                        controller: _mobile,
+                        keyboardType: TextInputType.phone,
+                        decoration: InputDecoration(isDense: true, errorText: _errorOf('mobile_no')),
+                      ),
                   ],
                 ),
               ),
@@ -165,7 +185,7 @@ class _MessageEditDialogState extends State<MessageEditDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _label('اسم العميل'),
+                    _label(widget.message.isGroup ? 'اسم المجموعة' : 'اسم العميل'),
                     TextFormField(
                       controller: _customer,
                       decoration: InputDecoration(

@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import '../storage/secure_storage_service.dart';
 import 'app_exception.dart';
+import 'auth_interceptor.dart';
 
 /// معالج وسيط مركزي للتعامل مع أخطاء الـ API — يقرر عبر التصنيف الموحد [AppException]
 /// Centralized interceptor for API errors — decides through the unified [AppException]
@@ -45,6 +46,29 @@ class ErrorInterceptor extends Interceptor {
       // 2. The only real session end (a 401 outside auth paths and not a fallback):
       //    notify the auth state, or clear storage when there is no one to notify.
       case AppFailureCategory.sessionExpired:
+        final sentToken =
+            err.requestOptions.extra[AuthInterceptor.tokenUsedAtRequestExtraKey];
+        try {
+          final currentToken = await _storage.getToken();
+          final currentFingerprint =
+              (currentToken == null || currentToken.isEmpty)
+                  ? null
+                  : AuthInterceptor.tokenFingerprint(currentToken);
+          // الطلب بدأ قبل تبديل الجلسة أو بلا توكن بينما توجد الآن جلسة جديدة:
+          // لا يجوز لرده المتأخر أن يفتح نافذة إعادة المصادقة على الرمز الجديد.
+          // The request belongs to an older session, or went out without a token while a
+          // fresh session now exists: its late 401 must not reopen re-auth on the new token.
+          final staleRequest =
+              sentToken is String
+                  ? (currentFingerprint == null ||
+                        sentToken != currentFingerprint)
+                  : currentFingerprint != null;
+          if (staleRequest) {
+            return handler.next(err.copyWith(message: failure.message));
+          }
+        } catch (_) {
+          // عند تعذر قراءة التخزين نرجع للسلوك الآمن المعتاد: 401 يطلب إعادة المصادقة.
+        }
         if (onUnauthorized != null) {
           onUnauthorized!.call();
         } else {

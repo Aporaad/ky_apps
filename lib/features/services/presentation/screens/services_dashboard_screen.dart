@@ -8,6 +8,7 @@ import 'config/service_config_screen.dart';
 import 'jobs/jobs_list_screen.dart';
 import 'messaging/notifications_log_screen.dart';
 import 'messaging/sms_log_screen.dart';
+import 'messaging/whatsapp_groups_screen.dart';
 import 'messaging/whatsapp_log_screen.dart';
 import 'providers/providers_list_screen.dart';
 
@@ -47,6 +48,14 @@ class ServicesDashboardScreen extends ConsumerWidget {
         color: const Color(0xFF10B981),
         code: Perm.whatsappView,
         push: () => const WhatsappLogScreen(),
+      ),
+      _ServiceTile(
+        title: 'مجموعات واتساب',
+        subtitle: 'إدارة مجموعات واتساب المستهدفة للإرسال',
+        icon: Icons.groups_outlined,
+        color: const Color(0xFF25D366),
+        code: Perm.whatsappView,
+        push: () => const WhatsAppGroupsScreen(),
       ),
       _ServiceTile(
         title: 'الإشعارات',

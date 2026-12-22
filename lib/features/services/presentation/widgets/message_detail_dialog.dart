@@ -109,10 +109,16 @@ class _MessageDetailDialogState extends ConsumerState<MessageDetailDialog> {
               icon: Icons.person_outline_rounded,
               child: Column(
                 children: [
-                  DialogRow('الرقم', m.mobileNo ?? '—'),
-                  if (_isWhatsapp && m.mobileNo != null)
-                    DialogRow('معرّف المحادثة', '${m.mobileNo}@c.us'),
-                  DialogRow('اسم العميل', m.customerName ?? '—'),
+                  if (m.isGroup) ...[
+                    const DialogRow('النوع', 'مجموعة واتساب'),
+                    DialogRow('اسم المجموعة', m.groupName ?? '—'),
+                    DialogRow('معرّف المجموعة', m.groupId?.toString() ?? '—'),
+                  ] else ...[
+                    DialogRow('الرقم', m.mobileNo ?? '—'),
+                    if (_isWhatsapp && m.mobileNo != null)
+                      DialogRow('معرّف المحادثة', '${m.mobileNo}@c.us'),
+                    DialogRow('اسم العميل', m.customerName ?? '—'),
+                  ],
                 ],
               ),
             ),
