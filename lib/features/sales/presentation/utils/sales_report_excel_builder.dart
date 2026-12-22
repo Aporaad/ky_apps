@@ -75,6 +75,32 @@ List<int> buildSalesReportExcel({
     ]);
   }
 
+  if (report.returnRows.isNotEmpty) {
+    final returnsSheet = excel['مردود المبيعات'];
+    returnsSheet.appendRow([
+      TextCellValue('رقم المردود'),
+      TextCellValue('السنة'),
+      TextCellValue('التاريخ'),
+      TextCellValue('العميل'),
+      TextCellValue('الإجمالي'),
+      TextCellValue('الخصم'),
+      TextCellValue('الصافي'),
+      TextCellValue('النوع'),
+    ]);
+    for (final row in report.returnRows) {
+      returnsSheet.appendRow([
+        TextCellValue('${row.returnNo}'),
+        TextCellValue('${row.year}'),
+        TextCellValue(row.date ?? ''),
+        TextCellValue(row.custName),
+        DoubleCellValue(row.total ?? 0),
+        DoubleCellValue(row.discount ?? 0),
+        DoubleCellValue(row.net ?? 0),
+        TextCellValue(row.billTypeLabel),
+      ]);
+    }
+  }
+
   final summary = excel['الملخّص'];
   void line(String label, String value) =>
       summary.appendRow([TextCellValue(label), TextCellValue(value)]);

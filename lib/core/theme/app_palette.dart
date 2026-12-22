@@ -15,8 +15,13 @@ class AppPalette {
 
   // ── القيم الافتراضية الحالية (تطابق `AppConfig::DEFAULTS` في الخادم) ──
   // Current defaults — must match the server `AppConfig::DEFAULTS`.
-  static const Color _defaultPrimary = Color.fromRGBO(162, 126, 78, 1); // #A27E4E
-  static const Color _defaultAccent = Color(0xFF0D9488); // secondary
+  static const Color _defaultPrimary = Color.fromRGBO(
+    7,
+    68,
+    89,
+    1,
+  ); // #A27E4Ergb(7, 68, 89)
+  static const Color _defaultAccent = Color(0xFFc6b16e); // secondary
   static const Color _defaultBackground = Color(0xFFF8FAFC);
   static const Color _defaultTextPrimary = Color(0xFF0F172A);
   static const Color _defaultTextSecondary = Color(0xFF475569);

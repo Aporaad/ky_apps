@@ -86,6 +86,7 @@ class AppConfigNotifier extends Notifier<AppConfigState> {
   @override
   AppConfigState build() {
     _repository = ref.read(appConfigRepositoryProvider);
+    ref.onDispose(() => _cancelToken?.cancel('provider disposed'));
     // نبدأ من الافتراضي ثم نملأ من الكاش/الخادم بشكل غير متزامن داخل microtask
     // Start from defaults, then hydrate from cache/server asynchronously via a microtask.
     Future.microtask(load);
@@ -95,7 +96,9 @@ class AppConfigNotifier extends Notifier<AppConfigState> {
   /// تحميل أول: الكاش أولاً (تجربة فورية) ثم مزامنة الخادم في الخلفية
   /// Initial load: cache first (instant), then background server sync.
   Future<void> load() async {
-    final cached = await _repository.loadFromCache();
+    final client = ref.read(dioClientProvider);
+    await client.initializeBaseUrl();
+    final cached = await _repository.loadFromCache(sourceUrl: client.baseUrl);
     final logoPath = await _repository.getLogoPath();
     if (cached != null) {
       // نطبّق الكاش على اللوحة فوراً حتى يُبنى ThemeData الصح عند الإقلاع
@@ -121,13 +124,17 @@ class AppConfigNotifier extends Notifier<AppConfigState> {
     _cancelToken = token;
 
     try {
-      final remote = await _repository.fetchPublicConfig();
+      final remote = await _repository.fetchPublicConfig(cancelToken: token);
+      if (!ref.mounted || _cancelToken != token) return;
       if (remote == null) {
         // بلا اتصال/فشل: نُبقي الكاش أو الافتراضي دون رسالة مرعبة للمستخدم
         // Offline/failed: keep cache or defaults without scaring the user.
         return;
       }
-      await _repository.saveToCache(remote);
+      await _repository.saveToCache(
+        remote,
+        sourceUrl: ref.read(dioClientProvider).baseUrl,
+      );
       state = state.copyWith(
         config: remote,
         syncedWithServer: true,
@@ -149,7 +156,10 @@ class AppConfigNotifier extends Notifier<AppConfigState> {
     state = state.copyWith(saving: true, errorMessage: () => null);
     try {
       final saved = await _repository.updateConfig(updated);
-      await _repository.saveToCache(saved);
+      await _repository.saveToCache(
+        saved,
+        sourceUrl: ref.read(dioClientProvider).baseUrl,
+      );
       // نُدفع الألوان للوحة الآن؛ المستدعي يستدعي إعادة التشغيل لتطبيق السمة كاملة
       // Push colors to the palette now; the caller triggers the restart to restyle.
       saved.applyToPalette();
@@ -241,9 +251,10 @@ final appConfigNotifierProvider =
 /// Seed [AppPalette] early from cache before the first theme build (called in `main()`).
 Future<AppConfigModel> bootstrapAppConfig() async {
   final storage = SecureStorageService();
-  final repository =
-      AppConfigRepository(client: DioClient(storage: storage), storage: storage);
-  final cached = await repository.loadFromCache();
+  final client = DioClient(storage: storage);
+  await client.initializeBaseUrl();
+  final repository = AppConfigRepository(client: client, storage: storage);
+  final cached = await repository.loadFromCache(sourceUrl: client.baseUrl);
   final config = cached ?? AppConfigModel.defaults();
   config.applyToPalette();
   return config;

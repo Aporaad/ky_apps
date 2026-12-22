@@ -10,7 +10,7 @@ void main() {
       // The expectation named a different host than the input: normalizeUrl trims
       // and strips trailing slashes, it never rewrites the host.
       expect(
-        ApiConfigRepository.normalizeUrl('  http://192.168.0.9:8000/api/  '),
+        ApiConfigRepository.normalizeUrl('  http://192.168.0.210:8000/api/  '),
         'http://192.168.0.9:8000/api',
       );
       expect(

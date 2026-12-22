@@ -73,7 +73,7 @@ import 'home_shortcut_flows.dart';
 /// الثابت `const` لأن كل الأهداف مراجع بنّاءات ودوال عليا (لا كلاشرات).
 /// The list is `const` because every target is a constructor or top-level function reference.
 const List<HomeShortcut> homeShortcutCatalog = [
-    // ── الكشوفات الشخصية / my_statement ──────────────────────
+  // ── الكشوفات الشخصية / my_statement ──────────────────────
   // بطاقتان تفتحان شاشة مباشرة بصلاحيات مستقلة، بلا قسم خاص بهما في الدرج.
   // Two cards opening screens directly with independent permissions, no dedicated drawer section.
   HomeShortcut(
@@ -92,9 +92,9 @@ const List<HomeShortcut> homeShortcutCatalog = [
     sectionId: 'home',
     target: ScreenTarget(MyWorkStatementScreen.new),
     codes: [Perm.myStatementWork],
-    defaultOn: true,
+    defaultOn: false,
   ),
-    HomeShortcut(
+  HomeShortcut(
     id: 'accounts.statement',
     title: 'كشف حساب مالي',
     icon: Icons.request_quote_rounded,
@@ -112,7 +112,6 @@ const List<HomeShortcut> homeShortcutCatalog = [
     codes: [Perm.accountsStatementGroup],
     defaultOn: true,
   ),
-  
 
   // ── التفصيل / tailoring ──────────────────────────────────
   // القسم خرج من «قيد التطوير»: وجهته الآن لوحة تحكم فيها العمليات الأربع فعلياً.
@@ -141,6 +140,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     sectionId: 'tailoring',
     target: ScreenTarget(CuttingBillAddScreen.new),
     codes: [Perm.tailoringCreate],
+    defaultOn: true,
   ),
   HomeShortcut(
     id: 'tailoring.edit',
@@ -159,7 +159,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     codes: [Perm.tailoringProgress],
   ),
 
-// ── المبيعات / sales ─────────────────────────────────────
+  // ── المبيعات / sales ─────────────────────────────────────
   // القسم خرج من «قيد التطوير»: وجهته الآن لوحة تحكم بثلاث عمليات فعلية.
   // The section left "under development": it now lands on a dashboard with three real operations.
   HomeShortcut(
@@ -170,11 +170,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     target: SectionTarget('sales'),
     // تُطابق `viewCodes` سجل البوابة حرفيًا: الفواتير، المردودات، التقارير.
     // Mirrors the portal registry viewCodes verbatim: invoices, returns, reports.
-    codes: [
-      Perm.salesView,
-      Perm.salesReturnsView,
-      Perm.salesReportsView,
-    ],
+    codes: [Perm.salesView, Perm.salesReturnsView, Perm.salesReportsView],
   ),
   HomeShortcut(
     id: 'sales.bills',
@@ -300,7 +296,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     target: ScreenTarget(SupplierFormScreen.new),
     codes: [Perm.purchasesSuppliersCreate],
   ),
-  
+
   // ── القيود والسندات / finance ───────────────────────
   // عشر بطاقات: القسم، ثلاث واجهات قراءة، ثم الإدخال والبحث والأجور. الافتراضي منها
   // بطاقتان فقط (القسم والبحث) كي لا يتضخم التشكيل الأول للشاشة الرئيسية.
@@ -468,14 +464,14 @@ const List<HomeShortcut> homeShortcutCatalog = [
     codes: [Perm.employeesView, Perm.cuttersView, Perm.tailorsView],
     defaultOn: false,
   ),
-    HomeShortcut(
+  HomeShortcut(
     id: 'workers.group_work',
     title: 'كشف عمل مجموعة',
     icon: Icons.summarize_rounded,
     sectionId: 'workers',
     target: ScreenTarget(WorkerGroupWorkReportScreen.new),
     codes: [Perm.cuttersGroupWorkReport, Perm.tailorsGroupWorkReport],
-    defaultOn: true,
+    // defaultOn: true,
   ),
   HomeShortcut(
     id: 'workers.employees',
@@ -493,7 +489,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     sectionId: 'workers',
     target: ScreenTarget(CuttersListScreen.new),
     codes: [Perm.cuttersView],
-    defaultOn: true,
+    // defaultOn: true,
   ),
   HomeShortcut(
     id: 'workers.tailors',
@@ -502,9 +498,8 @@ const List<HomeShortcut> homeShortcutCatalog = [
     sectionId: 'workers',
     target: ScreenTarget(TailorsListScreen.new),
     codes: [Perm.tailorsView],
-    defaultOn: true,
+    // defaultOn: true,
   ),
-
 
   HomeShortcut(
     id: 'workers.add_employee',
@@ -538,7 +533,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     icon: Icons.account_balance_rounded,
     sectionId: 'accounts',
     target: SectionTarget('accounts'),
-    codes: [Perm.accountsView],    
+    codes: [Perm.accountsView],
   ),
   HomeShortcut(
     id: 'accounts.tree',
@@ -580,7 +575,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     sectionId: 'accounts',
     target: ScreenTarget(CurrencyScreen.new),
     codes: [Perm.currenciesView],
-     defaultOn: true,
+    defaultOn: true,
   ),
 
   // ── المخازن / stores ─────────────────────────────────────
@@ -594,7 +589,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     icon: Icons.inventory_2_rounded,
     sectionId: 'stores',
     target: SectionTarget('stores'),
-    codes: [Perm.storesView],    
+    codes: [Perm.storesView],
   ),
   HomeShortcut(
     id: 'stores.receiving',
@@ -638,7 +633,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     icon: Icons.account_tree_outlined,
     sectionId: 'stores',
     target: ScreenTarget(CatalogsScreen.new),
-    codes: [Perm.storesCatalogsView, Perm.storesCatalogsManage],    
+    codes: [Perm.storesCatalogsView, Perm.storesCatalogsManage],
   ),
   HomeShortcut(
     id: 'stores.balances',
@@ -646,7 +641,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     icon: Icons.inventory_rounded,
     sectionId: 'stores',
     target: ScreenTarget(StockBalancesScreen.new),
-    codes: [Perm.storesReportsView],    
+    codes: [Perm.storesReportsView],
   ),
   HomeShortcut(
     id: 'stores.reports',
@@ -663,7 +658,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     icon: Icons.fact_check_outlined,
     sectionId: 'stores',
     target: ScreenTarget(StockSheetScreen.new),
-    codes: [Perm.storesStocktakeView],    
+    codes: [Perm.storesStocktakeView],
   ),
   HomeShortcut(
     id: 'stores.warehouses',
@@ -685,7 +680,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     // `support.view` وحدها يجب أن يصل إليها من الرئيسية أيضاً.
     // The same codes as the portal's management section: the support card lives there, and a
     // holder of support.view alone must reach it from the home grid too.
-    codes: [Perm.managementView, Perm.supportView],    
+    codes: [Perm.managementView, Perm.supportView],
   ),
   HomeShortcut(
     id: 'management.users',
@@ -859,7 +854,7 @@ const List<HomeShortcut> homeShortcutCatalog = [
     sectionId: 'tailoring',
     target: ScreenTarget(ProductionLineLauncherScreen.new),
     codes: Perm.productionViewCodes,
-    defaultOn: true,
+    // defaultOn: true,
   ),
 
   // ── الرئيسية / home ──────────────────────────────────────

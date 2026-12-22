@@ -41,8 +41,26 @@ Future<Uint8List> buildSalesReportPdf({
       build: (context) => [
         _summaryGrid(report.summary),
         pw.SizedBox(height: 10),
-        _sectionTitle('التوزيع حسب حالة السداد'),
-        _sliceTable(report.byStatus, 'الحالة'),
+        _sectionTitle('التوزيع حسب نوع الفاتورة'),
+        _sliceTable(
+          report.byBillType.isNotEmpty ? report.byBillType : report.byStatus,
+          'نوع الفاتورة',
+        ),
+        if (report.byCategory.isNotEmpty) ...[
+          pw.SizedBox(height: 10),
+          _sectionTitle('التوزيع حسب الفئة'),
+          _sliceTable(report.byCategory, 'الفئة'),
+        ],
+        if (report.mainGroupsStats.isNotEmpty) ...[
+          pw.SizedBox(height: 10),
+          _sectionTitle('المجموعات الرئيسية'),
+          _groupTable(report.mainGroupsStats, 'المجموعة الرئيسية'),
+        ],
+        if (report.subGroupsStats.isNotEmpty) ...[
+          pw.SizedBox(height: 10),
+          _sectionTitle('المجموعات الفرعية'),
+          _groupTable(report.subGroupsStats, 'المجموعة الفرعية'),
+        ],
         pw.SizedBox(height: 10),
         if (report.topItems.isNotEmpty || report.topCustomers.isNotEmpty) ...[
           pw.Row(
@@ -73,6 +91,11 @@ Future<Uint8List> buildSalesReportPdf({
         ],
         _sectionTitle('تفاصيل الفواتير (${report.rows.length})'),
         _detailTable(report.rows, report.summary),
+        if (report.returnRows.isNotEmpty) ...[
+          pw.SizedBox(height: 10),
+          _sectionTitle('مردود المبيعات (${report.returnRows.length})'),
+          _returnsTable(report.returnRows, report.summary),
+        ],
         pw.SizedBox(height: 12),
         pdfSignatures(),
       ],
@@ -83,15 +106,22 @@ Future<Uint8List> buildSalesReportPdf({
 }
 
 pw.Widget _metaSection(SalesReportParams params) {
+  final periodLabel = switch (params.periodType) {
+    'daily' => 'يومي',
+    'weekly' => 'أسبوعي',
+    'yearly' => 'سنوي',
+    _ => 'شهري',
+  };
   final filters = <String>[
     if (params.fromDate != null || params.toDate != null)
       'الفترة: ${params.fromDate == null ? '' : 'من ${_d(params.fromDate!)}'} ${params.toDate == null ? '' : 'إلى ${_d(params.toDate!)}'}'.trim(),
-    if (params.year != null) 'السنة: ${params.year}',
-    if (params.branch != null) 'فرع ${params.branch}',
-    if (params.billType != null) 'نوع الفاتورة: ${params.billType}',
-    if (params.paymentStatus != null)
-      'حالة السداد: ${SalesPaymentStatus.fromKey(params.paymentStatus)?.label ?? params.paymentStatus}',
-    if (params.paymentMethod != null) 'نوع السداد: ${params.paymentMethod}',
+    if (params.billTypes.isNotEmpty)
+      'نوع المبيعات: ${params.billTypes.map((e) => e == 1 ? 'نقدي' : e == 2 ? 'آجل' : e == 3 ? 'متعدد' : 'نوع $e').join('، ')}',
+    if (params.paymentStatuses.isNotEmpty)
+      'حالة السداد: ${params.paymentStatuses.map((k) => SalesPaymentStatus.fromKey(k)?.label ?? k).join('، ')}',
+    if (params.minAmount != null || params.maxAmount != null)
+      'المبلغ: ${params.minAmount ?? 0} - ${params.maxAmount ?? '∞'}',
+    'العرض: $periodLabel',
   ];
 
   return pw.Row(
@@ -207,6 +237,82 @@ pw.Widget _sliceTable(List<SalesReportSlice> slices, String firstCol) {
             pdfTd(s.key, align: pw.TextAlign.right),
             pdfTd('${s.count}'),
             pdfTd(salesNumber(s.amount)),
+          ]),
+        ),
+      ),
+    ],
+  );
+}
+
+pw.Widget _groupTable(List<SalesReportGroupStat> items, String firstCol) {
+  if (items.isEmpty) return _empty();
+
+  return pw.Table(
+    border: pw.TableBorder.all(color: ReportPdfColors.border, width: 0.4),
+    columnWidths: const {
+      0: pw.FlexColumnWidth(3),
+      1: pw.FlexColumnWidth(1.2),
+      2: pw.FlexColumnWidth(2),
+    },
+    children: [
+      pw.TableRow(
+        decoration: const pw.BoxDecoration(color: ReportPdfColors.headerBg),
+        children: reversedCells([
+          pdfTh(firstCol),
+          pdfTh('عدد المبيعات'),
+          pdfTh('صافي إجمالي المبلغ'),
+        ]),
+      ),
+      ...items.map(
+        (g) => pw.TableRow(
+          children: reversedCells([
+            pdfTd(g.name, align: pw.TextAlign.right),
+            pdfTd('${g.salesCount}'),
+            pdfTd(salesNumber(g.netAmount)),
+          ]),
+        ),
+      ),
+    ],
+  );
+}
+
+pw.Widget _returnsTable(List<SalesReportReturnRow> rows, SalesReportSummary s) {
+  if (rows.isEmpty) return _empty();
+
+  return pw.Table(
+    border: pw.TableBorder.all(color: ReportPdfColors.border, width: 0.4),
+    columnWidths: const {
+      0: pw.FlexColumnWidth(1.2),
+      1: pw.FlexColumnWidth(1.4),
+      2: pw.FlexColumnWidth(2.6),
+      3: pw.FlexColumnWidth(1.2),
+      4: pw.FlexColumnWidth(1.1),
+      5: pw.FlexColumnWidth(1.2),
+      6: pw.FlexColumnWidth(1.1),
+    },
+    children: [
+      pw.TableRow(
+        decoration: const pw.BoxDecoration(color: ReportPdfColors.headerBg),
+        children: reversedCells([
+          pdfTh('رقم'),
+          pdfTh('التاريخ'),
+          pdfTh('العميل'),
+          pdfTh('الإجمالي'),
+          pdfTh('الخصم'),
+          pdfTh('الصافي'),
+          pdfTh('النوع'),
+        ]),
+      ),
+      ...rows.map(
+        (r) => pw.TableRow(
+          children: reversedCells([
+            pdfTd(r.referenceLabel),
+            pdfTd(r.date ?? '—'),
+            pdfTd(r.custName.isEmpty ? '—' : r.custName, align: pw.TextAlign.right),
+            pdfTd(salesNumber(r.total)),
+            pdfTd(salesNumber(r.discount)),
+            pdfTd(salesNumber(r.net)),
+            pdfTd(r.billTypeLabel),
           ]),
         ),
       ),

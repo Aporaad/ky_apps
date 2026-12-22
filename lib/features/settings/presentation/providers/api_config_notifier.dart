@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/network/dio_client.dart';
+import '../../../../core/theme/app_palette.dart';
+import '../../../../core/utils/report_print_identity.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../data/repositories/api_config_repository.dart';
 import 'api_config_state.dart';
@@ -119,6 +121,7 @@ class ApiConfigNotifier extends Notifier<ApiConfigState> {
       return false;
     }
 
+    final previousUrl = local ? state.localApiUrl : state.internetApiUrl;
     final localUrl = local ? normalized : state.localApiUrl;
     final internetUrl = local ? state.internetApiUrl : normalized;
     if (localUrl.isEmpty || internetUrl.isEmpty) return false;
@@ -134,6 +137,9 @@ class ApiConfigNotifier extends Notifier<ApiConfigState> {
         internetUrl: internetUrl,
       );
       _dioClient.setConnectionUrls(local: localUrl, internet: internetUrl);
+      if (normalized != ApiConfigRepository.normalizeUrl(previousUrl)) {
+        await _clearApiScopedState();
+      }
       state = state.copyWith(
         localApiUrl: localUrl,
         internetApiUrl: internetUrl,
@@ -176,6 +182,7 @@ class ApiConfigNotifier extends Notifier<ApiConfigState> {
         internet: normalized,
       );
       await _dioClient.setUseLocalUrl(false);
+      await _clearApiScopedState();
 
       state = state.copyWith(
         activeApiUrl: normalized,
@@ -225,6 +232,10 @@ class ApiConfigNotifier extends Notifier<ApiConfigState> {
       );
       _dioClient.setConnectionUrls(local: local, internet: internet);
       await _dioClient.setUseLocalUrl(state.useLocalUrl);
+      final activeChanged = state.useLocalUrl
+          ? local != state.localApiUrl
+          : internet != state.internetApiUrl;
+      if (activeChanged) await _clearApiScopedState();
 
       state = state.copyWith(
         activeApiUrl: state.useLocalUrl ? local : internet,
@@ -245,17 +256,23 @@ class ApiConfigNotifier extends Notifier<ApiConfigState> {
 
   /// تفعيل أو إلغاء استخدام رابط الشبكة الداخلية مع حفظ الاختيار.
   /// Toggle the local-network endpoint and persist the choice.
-  Future<void> setUseLocalUrl(bool value) async {
+  Future<bool> setUseLocalUrl(bool value) async {
+    final changed = value != state.useLocalUrl;
     await _repository.saveUseLocalUrl(value);
     await _dioClient.setUseLocalUrl(value);
+    if (changed) await _clearApiScopedState();
     state = state.copyWith(
       useLocalUrl: value,
       activeApiUrl: value ? state.localApiUrl : state.internetApiUrl,
     );
+    return changed;
   }
 
   /// إعادة تعيين الرابط إلى الافتراضي
-  Future<void> resetToDefault() async {
+  Future<bool> resetToDefault() async {
+    final changed = state.localApiUrl != ApiConstants.defaultLocalApiUrl ||
+        state.internetApiUrl != ApiConstants.defaultInternetApiUrl ||
+        state.useLocalUrl;
     state = state.copyWith(isSaving: true);
     try {
       await _repository.resetToDefault();
@@ -268,6 +285,7 @@ class ApiConfigNotifier extends Notifier<ApiConfigState> {
         local: ApiConstants.defaultLocalApiUrl,
         internet: ApiConstants.defaultInternetApiUrl,
       );
+      if (changed) await _clearApiScopedState();
       state = state.copyWith(
         activeApiUrl: ApiConstants.defaultBaseUrl,
         localApiUrl: ApiConstants.defaultLocalApiUrl,
@@ -279,12 +297,22 @@ class ApiConfigNotifier extends Notifier<ApiConfigState> {
         internetTestResult: () => null,
         successMessage: () => 'تمت استعادة الرابط الافتراضي بنجاح',
       );
+      return changed;
     } catch (e) {
       state = state.copyWith(
         isSaving: false,
         errorMessage: () => 'فشل استعادة الرابط الافتراضي: $e',
       );
+      return false;
     }
+  }
+
+  /// يمسح بيانات الخادم السابق ويزيل هوية التقارير قبل إعادة تركيب التطبيق
+  /// Wipe the previous server state and report identity before the app tree is remounted.
+  Future<void> _clearApiScopedState() async {
+    await ref.read(secureStorageProvider).clearApiScopedData();
+    AppPalette.resetToDefaults();
+    ReportPrintIdentity.clear();
   }
 
   /// مسح رسائل الحالة ونتائج الفحص

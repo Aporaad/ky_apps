@@ -23,6 +23,10 @@ class AppConfigRepository {
   final DioClient _client;
   final SecureStorageService _storage;
 
+  static String _normalizeSourceUrl(String url) {
+    return url.trim().replaceFirst(RegExp(r'/+$'), '');
+  }
+
   /// كلمة سر إعدادات API الافتراضية — محلية بالكامل داخل التطبيق
   /// Default API-settings password — fully local inside the app itself.
   ///
@@ -43,9 +47,12 @@ class AppConfigRepository {
 
   /// جلب التهيئة العامة (نقطة نهاية عامة، بلا مصادقة) — null عند أي فشل شبكة
   /// Fetch the public config (a public endpoint). Returns null on any network failure.
-  Future<AppConfigModel?> fetchPublicConfig() async {
+  Future<AppConfigModel?> fetchPublicConfig({CancelToken? cancelToken}) async {
     try {
-      final response = await _dio.get<dynamic>(ApiConstants.appConfig);
+      final response = await _dio.get<dynamic>(
+        ApiConstants.appConfig,
+        cancelToken: cancelToken,
+      );
       final body = response.data;
       if (body is Map<String, dynamic>) {
         return AppConfigModel.fromJson(body);
@@ -81,7 +88,21 @@ class AppConfigRepository {
 
   /// قراءة التهيئة من الكاش (null = لا كاش بعد) — لا يفشل أبداً على بيانات تالفة
   /// Read cached config (null if none); never throws on corrupt data.
-  Future<AppConfigModel?> loadFromCache() async {
+  Future<AppConfigModel?> loadFromCache({String? sourceUrl}) async {
+    final expectedSource = sourceUrl == null
+        ? null
+        : _normalizeSourceUrl(sourceUrl);
+    if (expectedSource != null && expectedSource.isNotEmpty) {
+      final cachedRaw = await _storage.getAppConfigSourceUrl();
+      final cachedSource = cachedRaw == null
+          ? null
+          : _normalizeSourceUrl(cachedRaw);
+      if (cachedSource != expectedSource) {
+        await _storage.deleteAppConfig();
+        await _storage.deleteAppConfigSourceUrl();
+        return null;
+      }
+    }
     final raw = await _storage.getAppConfig();
     if (raw == null || raw.trim().isEmpty) return null;
     try {
@@ -97,8 +118,11 @@ class AppConfigRepository {
 
   /// كتابة التهيئة إلى الكاش بصيغة JSON (من الحمولة العامة)
   /// Persist the config cache as JSON (from the public payload).
-  Future<void> saveToCache(AppConfigModel config) async {
+  Future<void> saveToCache(AppConfigModel config, {String? sourceUrl}) async {
     await _storage.saveAppConfig(jsonEncode(config.toJsonForUpdate()));
+    if (sourceUrl != null && sourceUrl.trim().isNotEmpty) {
+      await _storage.saveAppConfigSourceUrl(_normalizeSourceUrl(sourceUrl));
+    }
   }
 
   /// قراءة/كتابة التجزئة المحلية لكلمة سر API

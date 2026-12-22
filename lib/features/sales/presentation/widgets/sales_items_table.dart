@@ -31,6 +31,22 @@ class SalesDataTable extends StatelessWidget {
   /// Optional relative column weights — the names column takes a larger share.
   final List<double>? flexes;
 
+  /// دالة النقر على خلية محددة (مثلاً فتح فاتورة أو مردود عند النقر على رقمه).
+  /// Optional tap callback for a cell (e.g. opening an invoice/return on number tap).
+  final void Function(int rowIndex, int colIndex)? onCellTap;
+
+  /// أعمدة الروابط القابلة للنقر (تُميّز بلون أساسي وخط تحتي).
+  /// Columns rendered as clickable links (primary color + underline).
+  final Set<int> linkColumns;
+
+  /// أقصى عدد صفوف يظهر قبل تفعيل التمرير الداخلي داخل القسم (null = بدون تقييد).
+  /// Maximum visible body rows before enabling internal scrolling (null = unbounded).
+  final int? maxVisibleRows;
+
+  /// رسالة مخصصة عند فراغ الجدول.
+  /// Custom empty-state text.
+  final String emptyMessage;
+
   const SalesDataTable({
     super.key,
     required this.columns,
@@ -38,6 +54,10 @@ class SalesDataTable extends StatelessWidget {
     this.footer,
     this.rightAlign,
     this.flexes,
+    this.onCellTap,
+    this.linkColumns = const {},
+    this.maxVisibleRows,
+    this.emptyMessage = 'لا توجد أصناف مسجّلة',
   });
 
   /// أقل عرض احتياطي عند غياب قيود عرض محددة (نظرياً لا يحدث داخل البطاقات).
@@ -61,16 +81,36 @@ class SalesDataTable extends StatelessWidget {
               ? constraints.maxWidth
               : fallback;
 
+          final int? cap = maxVisibleRows;
+          final bool scrollBody = cap != null && rows.length > cap;
+          const double approxRowHeight = 35;
+
           return SizedBox(
             width: tableWidth,
             child: Column(
               children: [
                 _row(cells: columns, header: true),
                 if (rows.isEmpty)
-                  _row(cells: ['لا توجد أصناف مسجّلة'], header: false, single: true)
+                  _row(cells: [emptyMessage], header: false, single: true)
+                else if (scrollBody)
+                  _ScrollableTableBody(
+                    height: cap * approxRowHeight,
+                    itemCount: rows.length,
+                    itemBuilder: (_, i) => _row(
+                      cells: rows[i],
+                      rowIndex: i,
+                      header: false,
+                      striped: i.isOdd,
+                    ),
+                  )
                 else
                   for (var i = 0; i < rows.length; i++)
-                    _row(cells: rows[i], header: false, striped: i.isOdd),
+                    _row(
+                      cells: rows[i],
+                      rowIndex: i,
+                      header: false,
+                      striped: i.isOdd,
+                    ),
                 if (footer != null && footer!.isNotEmpty)
                   _row(cells: footer!, header: false, isFooter: true),
               ],
@@ -91,6 +131,7 @@ class SalesDataTable extends StatelessWidget {
 
   Widget _row({
     required List<String> cells,
+    int? rowIndex,
     required bool header,
     bool striped = false,
     bool single = false,
@@ -126,8 +167,10 @@ class SalesDataTable extends StatelessWidget {
                 flex: single ? 100 : (_weight(c) * 100).round(),
                 child: single
                     ? _cell(cells[c], header: header, center: true)
-                    : _cell(
+                    : _buildDataCell(
                         cells[c],
+                        rowIndex: rowIndex,
+                        colIndex: c,
                         header: header,
                         isFooter: isFooter,
                         right: rightAlign == null ? c == 1 : rightAlign![c],
@@ -139,12 +182,41 @@ class SalesDataTable extends StatelessWidget {
     );
   }
 
+  Widget _buildDataCell(
+    String text, {
+    required int? rowIndex,
+    required int colIndex,
+    required bool header,
+    required bool isFooter,
+    required bool right,
+  }) {
+    final isLink =
+        !header &&
+        !isFooter &&
+        rowIndex != null &&
+        onCellTap != null &&
+        linkColumns.contains(colIndex);
+    final cell = _cell(
+      text,
+      header: header,
+      isFooter: isFooter,
+      right: right,
+      isLink: isLink,
+    );
+    if (!isLink) return cell;
+    return InkWell(
+      onTap: () => onCellTap!(rowIndex, colIndex),
+      child: cell,
+    );
+  }
+
   Widget _cell(
     String text, {
     required bool header,
     bool isFooter = false,
     bool right = false,
     bool center = false,
+    bool isLink = false,
   }) {
     return Container(
       constraints: const BoxConstraints(minHeight: 32),
@@ -186,7 +258,12 @@ class SalesDataTable extends StatelessWidget {
                     fontSize: isFooter ? 11 : 10.5,
                     height: 1.35,
                     fontWeight: isFooter ? FontWeight.bold : FontWeight.w600,
-                    color: isFooter ? AppColors.primary : AppColors.textSecondary,
+                    color: isLink
+                        ? AppColors.primary
+                        : isFooter
+                            ? AppColors.primary
+                            : AppColors.textSecondary,
+                    decoration: isLink ? TextDecoration.underline : null,
                   ),
                 )
               : FittedBox(
@@ -198,11 +275,58 @@ class SalesDataTable extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: isFooter ? 11 : 11,
-                      fontWeight: isFooter ? FontWeight.bold : FontWeight.w600,
-                      color: isFooter ? AppColors.primary : AppColors.textSecondary,
+                      fontWeight: (isFooter || isLink) ? FontWeight.bold : FontWeight.w600,
+                      color: isLink
+                          ? AppColors.primary
+                          : isFooter
+                              ? AppColors.primary
+                              : AppColors.textSecondary,
+                      decoration: isLink ? TextDecoration.underline : null,
                     ),
                   ),
                 ),
+    );
+  }
+}
+
+class _ScrollableTableBody extends StatefulWidget {
+  final double height;
+  final int itemCount;
+  final IndexedWidgetBuilder itemBuilder;
+
+  const _ScrollableTableBody({
+    required this.height,
+    required this.itemCount,
+    required this.itemBuilder,
+  });
+
+  @override
+  State<_ScrollableTableBody> createState() => _ScrollableTableBodyState();
+}
+
+class _ScrollableTableBodyState extends State<_ScrollableTableBody> {
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: widget.height,
+      child: Scrollbar(
+        controller: _controller,
+        thumbVisibility: true,
+        child: ListView.builder(
+          controller: _controller,
+          padding: EdgeInsets.zero,
+          itemCount: widget.itemCount,
+          itemBuilder: widget.itemBuilder,
+        ),
+      ),
     );
   }
 }

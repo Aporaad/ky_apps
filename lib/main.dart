@@ -14,7 +14,11 @@ Future<void> main() async {
   // Seed the palette from cache before the first theme build, so the correct look shows
   // from the very first frame (before the server sync completes).
   await bootstrapAppConfig();
-  runApp(const ProviderScope(child: RestartWidget(child: KyApp())));
+  // يجب أن يكون RestartWidget خارج ProviderScope حتى يؤدي تبديل الـ API إلى التخلص من
+  // كل providers والكاشات الموجودة في الذاكرة، وليس إعادة بناء KyApp فقط.
+  // RestartWidget must wrap ProviderScope so an API switch disposes every provider and its
+  // in-memory cache instead of rebuilding KyApp while stale state remains alive.
+  runApp(const RestartWidget(child: ProviderScope(child: KyApp())));
 }
 
 /// التطبيق الرئيسي مع دعم التعريب الكامل واتجاه RTL
