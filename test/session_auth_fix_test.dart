@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:dm_app/core/network/auth_interceptor.dart';
+import 'package:dm_app/core/network/error_interceptor.dart';
+import 'package:dm_app/core/network/write_retry_queue.dart';
+import 'package:dm_app/core/storage/secure_storage_service.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ky_apps/core/network/auth_interceptor.dart';
-import 'package:ky_apps/core/network/error_interceptor.dart';
-import 'package:ky_apps/core/network/write_retry_queue.dart';
-import 'package:ky_apps/core/storage/secure_storage_service.dart';
 
 class _MemStorage extends SecureStorageService {
   String? token;
@@ -68,32 +68,44 @@ Future<Dio> _dioWith401(
 
 void main() {
   group('Stale 401 guard', () {
-    test('ignores a late 401 from a request sent with an older token', () async {
-      final storage = _MemStorage()..token = 'old-token';
-      var unauthorizedCalls = 0;
-      final dio = await _dioWith401(
-        storage,
-        _UnauthorizedAdapter(storage, swapTo: 'new-token'),
-        () => unauthorizedCalls++,
-      );
+    test(
+      'ignores a late 401 from a request sent with an older token',
+      () async {
+        final storage = _MemStorage()..token = 'old-token';
+        var unauthorizedCalls = 0;
+        final dio = await _dioWith401(
+          storage,
+          _UnauthorizedAdapter(storage, swapTo: 'new-token'),
+          () => unauthorizedCalls++,
+        );
 
-      await expectLater(dio.get('/tailoring/create/reference'), throwsA(isA<DioException>()));
-      expect(unauthorizedCalls, 0);
-      expect(storage.token, 'new-token');
-    });
+        await expectLater(
+          dio.get('/tailoring/create/reference'),
+          throwsA(isA<DioException>()),
+        );
+        expect(unauthorizedCalls, 0);
+        expect(storage.token, 'new-token');
+      },
+    );
 
-    test('ignores a late 401 from a tokenless request after a new session exists', () async {
-      final storage = _MemStorage();
-      var unauthorizedCalls = 0;
-      final dio = await _dioWith401(
-        storage,
-        _UnauthorizedAdapter(storage, swapTo: 'new-token'),
-        () => unauthorizedCalls++,
-      );
+    test(
+      'ignores a late 401 from a tokenless request after a new session exists',
+      () async {
+        final storage = _MemStorage();
+        var unauthorizedCalls = 0;
+        final dio = await _dioWith401(
+          storage,
+          _UnauthorizedAdapter(storage, swapTo: 'new-token'),
+          () => unauthorizedCalls++,
+        );
 
-      await expectLater(dio.get('/tailoring/create/reference'), throwsA(isA<DioException>()));
-      expect(unauthorizedCalls, 0);
-    });
+        await expectLater(
+          dio.get('/tailoring/create/reference'),
+          throwsA(isA<DioException>()),
+        );
+        expect(unauthorizedCalls, 0);
+      },
+    );
 
     test('reports a 401 whose token still matches the stored token', () async {
       final storage = _MemStorage()..token = 'same-token';
@@ -104,7 +116,10 @@ void main() {
         () => unauthorizedCalls++,
       );
 
-      await expectLater(dio.get('/tailoring/create/reference'), throwsA(isA<DioException>()));
+      await expectLater(
+        dio.get('/tailoring/create/reference'),
+        throwsA(isA<DioException>()),
+      );
       expect(unauthorizedCalls, 1);
     });
   });
@@ -114,7 +129,9 @@ void main() {
       final dio = Dio();
       final queue = WriteRetryQueue(dioProvider: () => dio);
 
-      queue.enqueueIfEligible(RequestOptions(path: '/customers', method: 'GET'));
+      queue.enqueueIfEligible(
+        RequestOptions(path: '/customers', method: 'GET'),
+      );
       expect(queue.length, 0);
 
       queue.enqueueIfEligible(
@@ -132,7 +149,11 @@ void main() {
       expect(queue.length, 1);
 
       queue.enqueueIfEligible(
-        RequestOptions(path: '/customers/1', method: 'PUT', data: {'name': 'خالد'}),
+        RequestOptions(
+          path: '/customers/1',
+          method: 'PUT',
+          data: {'name': 'خالد'},
+        ),
       );
       expect(queue.length, 2);
     });
